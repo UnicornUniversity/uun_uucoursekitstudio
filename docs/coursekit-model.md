@@ -82,6 +82,15 @@ Obrázky odpovědí T04/T05: `question/addImageByBidAndOid { bid, oid, image: bi
 `name` (shortLsi, povinné), `desc`, `responsiblePerson`, `blockOid`, `category` (create: `checkpoint`\|`finalTest`; čtení: prerequisiteTest \| scanTest \| checkpoint \| finalExam \| null), `limitType` `testLimit`\|`questionLimit`, `displayActivityLog`, `hideTest`, `maxDuration` 60–18000 s, `wrongAnswersShare` 0–100, `minScoreToPass`, `minScoreToFullStar` 1–100, `shuffleRanges`, `maxQuestionNumber` 1–100, `evaluateRanges`,
 **`priorityRanges`** [1..10] `{ label: LSI, startPoint: lessonOid, endPoint: lessonOid, priority 0–100, minScoreToPass, minScoreToFullStar, mandatoryQuestionList id[..10], questionList id[..10], shuffleQuestions, hiddenQuestionsShare 1–100 }` (povinné).
 
+## Ověřeno na reálném kurzu (MongoDB Essentials, 2026-11-28)
+
+- uuCourseKit UI volá čtení jako **GET s query**: `branch/load?id=<bid>`, `branch/loadStructure?id=<bid>`, `lesson/loadContentByBidAndOid?bid&oid`, `test/loadByBidAndOid?bid&oid&addQuestionsData=true`.
+- Obrázky: `topic/ebc/file/getDataByBidAndOid?bid&oid&uuEbcData.fileOid=<imageOid>`, soubory lekce `lesson/ebc/collection/listFilesByBidAndOid?bid&oid&uuEbcData.collectionOid=…` → binárky jsou v uuEbc kolekcích entity (pattern `<entita>/ebc/...ByBidAndOid`).
+- Nastavení kurzu je v `branch/load` → `data.branchConfig.data`; pořadí bloků se čte jako `blockList`, zkušební testy `trialTestsOrder`. Kartička v `lessonContentList` má `type: "knowledgeCard"` a `lessonList`. Podrobně viz `phase0-findings.md`.
+- `topic.imageOid` (ne `image`) při čtení; `lesson.uuEccData` obsahuje `mainPageOid` a `pageList` (uuEcc stránka lekce).
+- Texty mohou mít jen některé jazyky (`name: {en}`), prázdné řetězce i `null` hodnoty (`startDesc: {en: null}`).
+- UI používá uu5 knihovnu **`uu-coursekitg02` (1.38.4)** — komponenty kurzu, kandidát na věrný náhled kartiček/otázek v aplikaci.
+
 ## uuCmd (103) — přehled pro aplikaci
 
 | Entita | Čtení | Zápis |

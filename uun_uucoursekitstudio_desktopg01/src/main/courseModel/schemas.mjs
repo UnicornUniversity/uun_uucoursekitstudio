@@ -92,7 +92,8 @@ export const topicSchema = z.looseObject({
   desc: nullish(lsiLong),
   blockOid: nullish(ref),
   lessonOidList: z.array(ref).default([]),
-  image: nullish(z.string()), // local asset path or remote binary code
+  imageOid: nullish(z.string()), // remote uuEbc file of the topic image (topic/ebc/file/getDataByBidAndOid)
+  image: nullish(z.string()), // local asset path of a new image, uploaded as topic image on publish
 });
 
 export const lessonItem = z.object({ oid: ref, type: z.enum(["question", "knowledgeCard"]) });

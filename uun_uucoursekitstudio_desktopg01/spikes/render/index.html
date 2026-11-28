@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spike: uu5string render</title>
+<script src="https://cdn.plus4u.net/uu-uu5loaderg01/1.0.0/uu5loaderg01.min.js" crossorigin></script>
+<script>
+  // libraries a course uu5string may use, loaded up front (namespace -> [library, version])
+  var uu5DemoDependencies = { uu5bricksg01: "1.x", "uu5richtextg01-bricks": "3.x", uu_bml_drawg04: "1.x" };
+</script>
+<script src="https://cdng02.plus4u.net/b686718ad49d3ec4d88936576cd830c2/uu-uu5g05/1.x/assets/example-config.js" crossorigin></script>
+<script>
+window.SAMPLES = {"card": "<uu5string/>\n<Uu5Bricks.Section style='<uu5json/>{\"textAlign\":\"center\",\"fontSize\":\"28px\",\"lineHeight\":\"38px\",\"fontWeight\":\"bold\"}'>\n<Uu5RichTextBricks.Block style=\"<uu5json/>{}\" uu5String=\"<uu5string/>Co jsou <strong>vyjmenovaná</strong> slova?\"/>\n</Uu5Bricks.Section>", "bml": "<uu5string/><UuBml.Draw.Diagram value=\"<uu5json/>{\\\"id\\\":\\\"diagram_0001\\\",\\\"author\\\":\\\"15-0000-1\\\",\\\"size\\\":{\\\"width\\\":1056,\\\"height\\\":512},\\\"editMode\\\":{\\\"frameVisible\\\":true,\\\"gridVisible\\\":true,\\\"socketsVisible\\\":false,\\\"plugsVisible\\\":false,\\\"anchorsVisible\\\":false,\\\"consoleVisible\\\":false},\\\"presentationMode\\\":{\\\"frameVisible\\\":false,\\\"gridVisible\\\":false,\\\"socketsVisible\\\":false,\\\"plugsVisible\\\":false,\\\"anchorsVisible\\\":false},\\\"elementMap\\\":{\\\"icon_0002\\\":{\\\"id\\\":\\\"icon_0002\\\",\\\"elementType\\\":\\\"Icon\\\",\\\"sourceUuBmlStencil\\\":\\\"uuplus4umall\\\",\\\"uuBmlIconCode\\\":\\\"product\\\",\\\"position\\\":{\\\"x\\\":128,\\\"y\\\":128},\\\"uuIdentity\\\":null,\\\"text\\\":\\\"Browser\\\",\\\"searchKey\\\":\\\"\\\",\\\"textHidden\\\":false,\\\"textWidth\\\":64,\\\"importance\\\":\\\"high\\\",\\\"plural\\\":false,\\\"state\\\":{},\\\"label\\\":{},\\\"topPointList\\\":[\\\"4c39bb9b\\\",\\\"307522ee\\\",\\\"0ecf8c66\\\",\\\"a48fb840\\\",\\\"921ac040\\\",\\\"54a9f036\\\",\\\"b7d0235e\\\",\\\"4307abcd\\\",\\\"aa1df17f\\\"],\\\"rightPointList\\\":[\\\"d61873ac\\\",\\\"22bff960\\\",\\\"c0745bd7\\\",\\\"d791c41a\\\",\\\"636ce869\\\",\\\"ffda86b8\\\",\\\"05c408ba\\\",\\\"0ec8c7e0\\\"],\\\"bottomPointList\\\":[\\\"1f64b3c5\\\",\\\"4a02d021\\\",\\\"b5cbeaec\\\",\\\"20bd77d7\\\",\\\"dd6ea342\\\",\\\"bdd95c77\\\",\\\"76448bc4\\\",\\\"f3829a39\\\",\\\"248e325d\\\"],\\\"leftPointList\\\":[\\\"288d9f79\\\",\\\"230751e4\\\",\\\"b07497ae\\\",\\\"f65281e8\\\",\\\"b3159260\\\",\\\"8110bc79\\\",\\\"b41f3b4a\\\",\\\"c6b4d747\\\"],\\\"textBackgroundVisible\\\":false,\\\"pluggedSocketsMap\\\":{\\\"d791c41a\\\":[{\\\"elementId\\\":\\\"conn_0005\\\",\\\"plugId\\\":\\\"conn_0005_pa\\\"}]}},\\\"icon_0003\\\":{\\\"id\\\":\\\"icon_0003\\\",\\\"elementType\\\":\\\"Icon\\\",\\\"sourceUuBmlStencil\\\":\\\"uubmlitstuff\\\",\\\"uuBmlIconCode\\\":\\\"applicationServer\\\",\\\"position\\\":{\\\"x\\\":512,\\\"y\\\":128},\\\"uuIdentity\\\":null,\\\"text\\\":\\\"Server\\\",\\\"searchKey\\\":\\\"\\\",\\\"textHidden\\\":false,\\\"textWidth\\\":64,\\\"importance\\\":\\\"highest\\\",\\\"plural\\\":false,\\\"state\\\":{},\\\"label\\\":{},\\\"topPointList\\\":[\\\"8a638092\\\",\\\"68b4dc3b\\\",\\\"1623fb18\\\",\\\"0cf353c9\\\",\\\"22b6928f\\\",\\\"25898018\\\",\\\"9cf0ef3d\\\",\\\"dde21a83\\\",\\\"b62a6514\\\"],\\\"rightPointList\\\":[\\\"b35bca7d\\\",\\\"ed8e130f\\\",\\\"3f9ee475\\\",\\\"d3d856f8\\\",\\\"ffb8ca0b\\\",\\\"4d37db9a\\\",\\\"01b79bc9\\\",\\\"7947f0e9\\\"],\\\"bottomPointList\\\":[\\\"ca1c61e3\\\",\\\"a5125a1d\\\",\\\"207cfb8c\\\",\\\"79cbafc1\\\",\\\"94584fa7\\\",\\\"271846bb\\\",\\\"0a493829\\\",\\\"a9f78575\\\",\\\"c4d68998\\\"],\\\"leftPointList\\\":[\\\"8f40f34d\\\",\\\"94954527\\\",\\\"7442eabd\\\",\\\"878eedba\\\",\\\"9fadbde7\\\",\\\"1cff4e33\\\",\\\"41c4c097\\\",\\\"b6bda71f\\\"],\\\"textBackgroundVisible\\\":false,\\\"pluggedSocketsMap\\\":{\\\"878eedba\\\":[{\\\"elementId\\\":\\\"conn_0005\\\",\\\"plugId\\\":\\\"conn_0005_pb\\\"}],\\\"d3d856f8\\\":[{\\\"elementId\\\":\\\"conn_0006\\\",\\\"plugId\\\":\\\"conn_0006_pa\\\"}]}},\\\"icon_0004\\\":{\\\"id\\\":\\\"icon_0004\\\",\\\"elementType\\\":\\\"Icon\\\",\\\"sourceUuBmlStencil\\\":\\\"uuconference\\\",\\\"uuBmlIconCode\\\":\\\"document\\\",\\\"position\\\":{\\\"x\\\":896,\\\"y\\\":128},\\\"uuIdentity\\\":null,\\\"text\\\":\\\"DB\\\",\\\"searchKey\\\":\\\"\\\",\\\"textHidden\\\":false,\\\"textWidth\\\":64,\\\"importance\\\":\\\"high\\\",\\\"plural\\\":false,\\\"state\\\":{},\\\"label\\\":{},\\\"topPointList\\\":[\\\"5a08fb11\\\",\\\"436a12b3\\\",\\\"6fec8219\\\",\\\"5a9fe94a\\\",\\\"f90d80d1\\\",\\\"96047c69\\\",\\\"aa9e2e04\\\",\\\"015bf633\\\",\\\"30c439cd\\\"],\\\"rightPointList\\\":[\\\"addbe685\\\",\\\"328b4f1e\\\",\\\"1ecf1872\\\",\\\"609de41a\\\",\\\"3ea3fbce\\\",\\\"9c684501\\\",\\\"f6cc4491\\\",\\\"564b00e8\\\"],\\\"bottomPointList\\\":[\\\"b10204e6\\\",\\\"ed5b90f4\\\",\\\"ff776afd\\\",\\\"dff457a6\\\",\\\"421ffb02\\\",\\\"cf50df51\\\",\\\"207bb3c7\\\",\\\"cb3c8f58\\\",\\\"dd359baa\\\"],\\\"leftPointList\\\":[\\\"28702a85\\\",\\\"7f21500b\\\",\\\"b21f9a4f\\\",\\\"c29b8ba2\\\",\\\"bc2e1af4\\\",\\\"3b7c8469\\\",\\\"e89dd427\\\",\\\"622ca1e6\\\"],\\\"textBackgroundVisible\\\":false,\\\"pluggedSocketsMap\\\":{\\\"c29b8ba2\\\":[{\\\"elementId\\\":\\\"conn_0006\\\",\\\"plugId\\\":\\\"conn_0006_pb\\\"}]}},\\\"conn_0005\\\":{\\\"id\\\":\\\"conn_0005\\\",\\\"elementType\\\":\\\"Connector\\\",\\\"searchKey\\\":\\\"\\\",\\\"plugMap\\\":{\\\"conn_0005_pa\\\":{\\\"id\\\":\\\"conn_0005_pa\\\",\\\"position\\\":{\\\"x\\\":192,\\\"y\\\":160},\\\"elementId\\\":\\\"icon_0002\\\",\\\"socketId\\\":\\\"d791c41a\\\"},\\\"conn_0005_pb\\\":{\\\"id\\\":\\\"conn_0005_pb\\\",\\\"position\\\":{\\\"x\\\":512,\\\"y\\\":160},\\\"elementId\\\":\\\"icon_0003\\\",\\\"socketId\\\":\\\"878eedba\\\"}},\\\"socketMap\\\":{},\\\"middlePointList\\\":[],\\\"importance\\\":\\\"normal\\\",\\\"lineStyle\\\":\\\"solid\\\",\\\"relationType\\\":\\\"general\\\",\\\"startPoint\\\":{\\\"pointType\\\":\\\"Plug\\\",\\\"id\\\":\\\"conn_0005_pa\\\",\\\"pointer\\\":null},\\\"endPoint\\\":{\\\"pointType\\\":\\\"Plug\\\",\\\"id\\\":\\\"conn_0005_pb\\\",\\\"pointer\\\":\\\"general\\\"},\\\"label\\\":null,\\\"labelPosition\\\":null},\\\"conn_0006\\\":{\\\"id\\\":\\\"conn_0006\\\",\\\"elementType\\\":\\\"Connector\\\",\\\"searchKey\\\":\\\"\\\",\\\"plugMap\\\":{\\\"conn_0006_pa\\\":{\\\"id\\\":\\\"conn_0006_pa\\\",\\\"position\\\":{\\\"x\\\":576,\\\"y\\\":160},\\\"elementId\\\":\\\"icon_0003\\\",\\\"socketId\\\":\\\"d3d856f8\\\"},\\\"conn_0006_pb\\\":{\\\"id\\\":\\\"conn_0006_pb\\\",\\\"position\\\":{\\\"x\\\":896,\\\"y\\\":160},\\\"elementId\\\":\\\"icon_0004\\\",\\\"socketId\\\":\\\"c29b8ba2\\\"}},\\\"socketMap\\\":{},\\\"middlePointList\\\":[],\\\"importance\\\":\\\"normal\\\",\\\"lineStyle\\\":\\\"solid\\\",\\\"relationType\\\":\\\"general\\\",\\\"startPoint\\\":{\\\"pointType\\\":\\\"Plug\\\",\\\"id\\\":\\\"conn_0006_pa\\\",\\\"pointer\\\":null},\\\"endPoint\\\":{\\\"pointType\\\":\\\"Plug\\\",\\\"id\\\":\\\"conn_0006_pb\\\",\\\"pointer\\\":\\\"general\\\"},\\\"label\\\":null,\\\"labelPosition\\\":null}},\\\"elementZOrderList\\\":[\\\"icon_0002\\\",\\\"icon_0003\\\",\\\"icon_0004\\\",\\\"conn_0005\\\",\\\"conn_0006\\\"]}\"/>", "plain": "<uu5string/>Prostý text s <strong>tučným</strong> a <em>kurzívou</em>."};
+</script>
+<style>.uu-app-devkit-demo-middleware-controls{display:none} body{margin:0;font-family:sans-serif} .box{border:1px dashed #bbb;margin:12px;padding:12px} h3{margin:4px 12px;font-size:14px;color:#555}</style>
+</head>
+<body>
+<div id="uu5"></div>
+<pre id="log" style="margin:12px;font-size:12px;color:#a00"></pre>
+<script>
+  window.__log = (m) => { document.getElementById("log").textContent += m + "\n"; };
+  window.addEventListener("error", (e) => window.__log("error: " + e.message));
+  window.addEventListener("unhandledrejection", (e) => window.__log("rejection: " + (e.reason && e.reason.message || e.reason)));
+</script>
+<script type="text/babel">
+  import { Utils } from "uu5g05";
+  import React from "react";
+  import Uu5Elements from "uu5g05-elements";
+  import Uu5Bricks from "uu5bricksg01";
+  import Uu5RichTextBricks from "uu5richtextg01-bricks";
+  import * as _UuBml from "uu_bml_drawg04";
+  const UuBml = { ..._UuBml, ...(_UuBml.default || {}) };
+  import { useState } from "uu5g05";
+
+  class Guard extends React.Component {
+    state = { error: null };
+    static getDerivedStateFromError(error) { return { error }; }
+    componentDidCatch(error) { window.__log("render: " + error.message); }
+    render() { return this.state.error ? <div style={{ color: "#a00" }}>Chyba vykreslení: {String(this.state.error.message)}</div> : this.props.children; }
+  }
+
+  function Sample({ name }) {
+    const children = new Utils.Uu5String(window.SAMPLES[name]).toChildren();
+    return <><h3>{name}</h3><div className="box" data-sample={name}><Guard>{children}</Guard></div></>;
+  }
+
+  // edit mode of the diagram outside uuEcc: value comes from the uu5string, edits come back in onEditEnd
+  function bmlValue(uu5string) {
+    const m = uu5string.match(/value="<uu5json\/>([\s\S]*?)"\/>/);
+    return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/\\"/g, '"')) : null;
+  }
+  function EditableBml() {
+    const [value, setValue] = useState(() => bmlValue(window.SAMPLES.bml));
+    const [edit, setEdit] = useState(false);
+    window.__bmlLast = value;
+    return <>
+      <h3>bml-edit <button data-edit onClick={() => setEdit(true)}>Upravit</button></h3>
+      <div className="box" data-sample="bml-edit"><Guard>
+        <UuBml.Draw.Diagram value={value} editMode={{ edit, onChange: () => {}, onEditEnd: (e) => { window.__bmlEditEnd = e; const p = e && (e.props || e.data && e.data.props); if (p && p.value) setValue(p.value); setEdit(false); } }} />
+      </Guard></div>
+    </>;
+  }
+
+  window.__ready = true;
+  Utils.Dom.render(
+    <Uu5Elements.AlertBus>
+      {Object.keys(window.SAMPLES).map((n) => <Sample key={n} name={n} />)}
+      <EditableBml />
+    </Uu5Elements.AlertBus>,
+    document.getElementById("uu5"),
+  );
+</script>
+</body>
+</html>
