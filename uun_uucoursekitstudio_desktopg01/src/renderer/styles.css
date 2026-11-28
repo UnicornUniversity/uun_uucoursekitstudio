@@ -556,3 +556,39 @@ body[data-glass] .src-tile{background:var(--glass-thin);-webkit-backdrop-filter:
 #plancanvas .tbgroup button.pcv-full,#plancanvas .tbgroup button:last-child:not(:has(span)){padding:0 9px}
 /* lessons fill the width: as many columns as fit, empty tracks collapse */
 .pv-grid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+/* plan: drag and drop and comments in the reading view */
+.pv-tip{margin:-8px 0 0;font-size:12px}
+.pvw [draggable=true]{cursor:grab}
+.pvw .dragging{opacity:.35}
+.pv-lesson.drop-before{box-shadow:-4px 0 0 0 var(--acc)}
+.pv-lesson.drop-after{box-shadow:4px 0 0 0 var(--acc)}
+.pv-items li.drop-before{box-shadow:0 -2px 0 0 var(--acc)}
+.pv-items li.drop-after{box-shadow:0 2px 0 0 var(--acc)}
+.pv-th.drop-before,.pv-topic.drop-before > .pv-th{box-shadow:0 -2px 0 0 var(--acc)}
+.pv-topic.drop-after{box-shadow:0 2px 0 0 var(--acc)}
+.pv-block.drop-before{box-shadow:0 -3px 0 0 var(--acc)}
+.pv-block.drop-after{box-shadow:0 3px 0 0 var(--acc)}
+.pv-grid.drop-into,.pv-items.drop-into,.pv-block.drop-into{outline:2px dashed var(--acc);outline-offset:4px;border-radius:12px}
+.pv-empty{padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12px}
+.pv-items .pv-empty{padding:8px;list-style:none}
+.pv-items li{position:relative;border-radius:6px}
+.pv-cbtn{flex:none;width:24px;height:24px;padding:0;border:0;background:none;display:grid;place-items:center;color:var(--mute);opacity:0;border-radius:6px}
+.pv-cbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.pv-lesson:hover > header .pv-cbtn,.pv-items li:hover .pv-cbtn,.pv-cbtn.on{opacity:1}
+.pv-cbtn:hover{background:var(--bg);color:var(--fg)}
+.pv-cbtn.on{color:#e0a030}
+.pv-comment{margin:4px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,#e0a030 14%,transparent);border:1px solid color-mix(in srgb,#e0a030 35%,transparent);font-size:12px;color:var(--fg);cursor:text;white-space:pre-wrap}
+.pv-comment::before{content:"💬 ";}
+.pv-comment.ro{cursor:default}
+.pv-comment-in{display:block;width:100%;margin-top:4px;padding:6px 10px;border-radius:10px;border:1px solid #e0a030;background:var(--bg);color:var(--fg);font:12px/1.45 inherit;resize:vertical;outline:none;box-sizing:border-box}
+.pv-in{flex:1}
+/* the revision popover above the bottom bar */
+.pcv-revw{position:relative}
+.pcv-revw > button.on{border-color:var(--acc);color:var(--acc)}
+.pcv-rev{position:absolute;right:0;bottom:calc(100% + 10px);z-index:5;width:min(460px,80vw);max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.pcv-rev ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.pcv-rev li{display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:9px;background:var(--bg)}
+.pcv-rev li .mute{font-size:11px}
+.pcv-rev p{margin:0;font-size:12.5px}
+.pcv-rev-row{display:flex;justify-content:flex-end;gap:8px}
+#plancanvas .pcv-bar button{display:inline-flex;align-items:center;gap:6px}#plancanvas .pcv-bar .ico{width:15px;height:15px}

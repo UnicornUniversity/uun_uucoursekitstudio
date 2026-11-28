@@ -206,7 +206,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           </div>
         </header>
         {planHandle && <PlanCanvas handle={planHandle} />}
-        <div id="dash-scroll" hidden={Boolean(planHandle)}><div className="cv-main">
+        <div id="dash-scroll"><div className="cv-main">
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">

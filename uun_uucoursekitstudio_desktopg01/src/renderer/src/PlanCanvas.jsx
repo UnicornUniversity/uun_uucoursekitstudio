@@ -7,7 +7,7 @@ import { Ico } from "./ui.jsx";
 import { markdown } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 import { planCounts } from "./ChatPanel.jsx";
-import { ITEM_TYPES, updateNode, removeNode, moveNode, addChild } from "./coursePlan.js";
+import { ITEM_TYPES, updateNode, removeNode, moveNode, addChild, moveTo, planComments } from "./coursePlan.js";
 import { QUESTION_LABEL } from "./editors.jsx";
 
 const CHANGE_LABEL = { keep: "ponechat", add: "nové", modify: "upravit", remove: "smazat" };
@@ -77,35 +77,99 @@ const ITEM_SHORT = (t) => (t === "card" ? "K" : t);
 const plural = (n, one, few, many) => `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
 const anchor = (path) => `pl-${path.join("-")}`;
 
-/** A lesson as a card of the plan (reading). */
-function LessonCard({ l, path, edit, plan, onChange, lessons }) {
+/**
+ * Drag and drop in the reading view: `dnd` = { drag, over, start(e, path), overNode(e, path, axis), overInto(e, path), drop(e), end() }.
+ * A node goes before / after another of its level, or into an (empty) parent one level up.
+ */
+function useDnd(plan, onChange, enabled) {
+  const [drag, setDrag] = useState(null), [over, setOver] = useState(null);
+  const same = (a, b) => a && b && a.join() === b.join();
+  return {
+    drag, over, enabled,
+    props(path, axis = "y") {
+      if (!enabled) return {};
+      return {
+        draggable: true,
+        onDragStart: (e) => { e.stopPropagation(); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", path.join(".")); setDrag(path); },
+        onDragEnd: () => { setDrag(null); setOver(null); },
+        onDragOver: (e) => {
+          if (!drag || drag.length !== path.length || same(drag, path)) return;
+          e.preventDefault(); e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect(), where = (axis === "x" ? e.clientX - r.left < r.width / 2 : e.clientY - r.top < r.height / 2) ? "before" : "after";
+          if (!same(over?.path, path) || over.where !== where) setOver({ path, where });
+        },
+        onDrop: (e) => { if (!over || !drag) return; e.preventDefault(); e.stopPropagation(); onChange(moveTo(plan, drag, over.path, over.where)); setDrag(null); setOver(null); },
+      };
+    },
+    /** A parent (topic for lessons, lesson for items, block for topics) that takes a node at its end — e.g. when empty. */
+    into(path) {
+      if (!enabled) return {};
+      return {
+        onDragOver: (e) => { if (!drag || drag.length !== path.length + 1 || same(drag.slice(0, -1), path)) return; e.preventDefault(); if (!same(over?.path, path) || over.where !== "into") setOver({ path, where: "into" }); },
+        onDrop: (e) => { if (!over || over.where !== "into" || !drag) return; e.preventDefault(); e.stopPropagation(); onChange(moveTo(plan, drag, path, "into")); setDrag(null); setOver(null); },
+      };
+    },
+    cls(path) {
+      if (!enabled) return "";
+      return `${same(drag, path) ? " dragging" : ""}${same(over?.path, path) ? ` drop-${over.where}` : ""}`;
+    },
+  };
+}
+
+/** The comment of the author on a part of the plan (for a revision by the agent). */
+function Comment({ node, path, plan, onChange, open, setOpen, can }) {
+  const set = (comment) => onChange(updateNode(plan, path, { comment: comment || undefined }));
+  if (!can) return node.comment ? <p className="pv-comment ro">{node.comment}</p> : null;
+  if (!open && !node.comment) return null;
+  return open
+    ? <textarea className="pv-comment-in" autoFocus rows={2} placeholder="Komentář pro agenta: co změnit, proč…" defaultValue={node.comment ?? ""}
+        onBlur={(e) => { set(e.target.value.trim()); setOpen(false); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
+    : <p className="pv-comment" role="button" tabIndex={0} title="Upravit komentář" onClick={() => setOpen(true)}>{node.comment}</p>;
+}
+const CommentBtn = ({ on, onClick }) => (
+  <button type="button" className={`pv-cbtn${on ? " on" : ""}`} title="Okomentovat" aria-label="Okomentovat" onClick={(e) => { e.stopPropagation(); onClick(); }}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H6l-3 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z" /></svg>
+  </button>
+);
+
+/** A lesson as a card of the plan (reading): drag it, drag its items, comment on it and its items. */
+function LessonCard({ l, path, plan, onChange, dnd, can }) {
+  const [open, setOpen] = useState(null); // "lesson" | item index whose comment is being written
   const cards = l.items.filter((i) => i.type === "card").length, qs = l.items.length - cards;
-  if (edit) return <Node node={l} path={path} len={lessons} plan={plan} edit onChange={onChange} />;
   return (
-    <article className={`pv-lesson${l.change ? ` c-${l.change}` : ""}`} id={anchor(path)}>
+    <article className={`pv-lesson${l.change ? ` c-${l.change}` : ""}${dnd.cls(path)}`} id={anchor(path)} {...dnd.props(path, "x")}>
       <header>
         <span className="pv-num">{path[2] + 1}</span>
         <h4>{l.name || "(bez názvu)"}</h4>
         {l.change && l.change !== "keep" && <span className={`pl-chip c-${l.change}`}>{CHANGE_LABEL[l.change]}</span>}
+        {can && <CommentBtn on={Boolean(l.comment)} onClick={() => setOpen("lesson")} />}
       </header>
       {l.goal && <p className="pv-goal">{l.goal}</p>}
-      {l.items.length > 0 && (
-        <ul className="pv-items">
-          {l.items.map((it, i) => (
-            <li key={i} title={it.note || undefined}>
+      <Comment node={l} path={path} plan={plan} onChange={onChange} open={open === "lesson"} setOpen={(v) => setOpen(v ? "lesson" : null)} can={can} />
+      <ul className={`pv-items${dnd.cls(path).includes("drop-into") ? " drop-into" : ""}`} {...dnd.into(path)}>
+        {l.items.map((it, i) => {
+          const ip = [...path, i];
+          return (
+            <li key={i} className={`${it.comment ? "has-c" : ""}${dnd.cls(ip)}`} {...dnd.props(ip, "y")}>
               <span className={`pv-t ${it.type === "card" ? "card" : "q"}`} title={typeLabel(it.type)}>{ITEM_SHORT(it.type)}</span>
-              <span className="pv-in">{it.name}{it.note && <small>{it.note}</small>}</span>
+              <span className="pv-in">{it.name}{it.note && <small>{it.note}</small>}
+                <Comment node={it} path={ip} plan={plan} onChange={onChange} open={open === i} setOpen={(v) => setOpen(v ? i : null)} can={can} />
+              </span>
+              {can && <CommentBtn on={Boolean(it.comment)} onClick={() => setOpen(i)} />}
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+        {!l.items.length && <li className="pv-empty mute">Přetáhněte sem kartičky a otázky</li>}
+      </ul>
       <footer className="mute">{[cards && plural(cards, "kartička", "kartičky", "kartiček"), qs && plural(qs, "otázka", "otázky", "otázek")].filter(Boolean).join(" · ") || "zatím bez obsahu"}</footer>
     </article>
   );
 }
 
-/** The structure for reading (blocks → topics → a grid of lesson cards), or for editing (the outline with fields). */
-function Structure({ plan, edit, onChange }) {
+/** The structure for reading (blocks → topics → a grid of lesson cards: drag and drop, comments), or for editing (the outline with fields). */
+function Structure({ plan, edit, onChange, can }) {
+  const dnd = useDnd(plan, onChange, can);
   if (edit) return (
     <div className="pl-tree">
       {plan.blocks.map((b, i) => <Node key={i} node={b} path={[i]} len={plan.blocks.length} plan={plan} edit onChange={onChange} />)}
@@ -113,14 +177,18 @@ function Structure({ plan, edit, onChange }) {
     </div>
   );
   return (
-    <div className="pvw">
+    <div className={`pvw${dnd.drag ? " dnd-on" : ""}`}>
+      {can && <p className="pv-tip mute">Tip: lekce, kartičky, otázky, témata i bloky přesunete myší. Bublinou u lekce nebo položky přidáte komentář pro agenta.</p>}
       {plan.blocks.map((b, bi) => (
-        <section key={bi} className={`pv-block${b.change ? ` c-${b.change}` : ""}`} id={anchor([bi])}>
-          <h3 className="pv-bh"><span className="pv-bk">Blok {bi + 1}</span>{b.name || "(bez názvu)"}{b.change && b.change !== "keep" && <span className={`pl-chip c-${b.change}`}>{CHANGE_LABEL[b.change]}</span>}</h3>
+        <section key={bi} className={`pv-block${b.change ? ` c-${b.change}` : ""}${dnd.cls([bi])}`} id={anchor([bi])} {...dnd.into([bi])}>
+          <h3 className="pv-bh" {...dnd.props([bi], "y")}><span className="pv-bk">Blok {bi + 1}</span>{b.name || "(bez názvu)"}{b.change && b.change !== "keep" && <span className={`pl-chip c-${b.change}`}>{CHANGE_LABEL[b.change]}</span>}</h3>
           {b.topics.map((t, ti) => (
-            <div key={ti} className="pv-topic" id={anchor([bi, ti])}>
-              <h4 className="pv-th">{t.name || "(bez názvu)"}<span className="mute">{plural(t.lessons.length, "lekce", "lekce", "lekcí")}</span></h4>
-              <div className="pv-grid">{t.lessons.map((l, li) => <LessonCard key={li} l={l} path={[bi, ti, li]} plan={plan} lessons={t.lessons.length} />)}</div>
+            <div key={ti} className={`pv-topic${dnd.cls([bi, ti])}`} id={anchor([bi, ti])}>
+              <h4 className="pv-th" {...dnd.props([bi, ti], "y")}>{t.name || "(bez názvu)"}<span className="mute">{plural(t.lessons.length, "lekce", "lekce", "lekcí")}</span></h4>
+              <div className={`pv-grid${dnd.cls([bi, ti]).includes("drop-into") ? " drop-into" : ""}`} {...dnd.into([bi, ti])}>
+                {t.lessons.map((l, li) => <LessonCard key={li} l={l} path={[bi, ti, li]} plan={plan} onChange={onChange} dnd={dnd} can={can} />)}
+                {!t.lessons.length && <div className="pv-empty mute">Přetáhněte sem lekci</div>}
+              </div>
             </div>
           ))}
         </section>
@@ -132,11 +200,14 @@ function Structure({ plan, edit, onChange }) {
 /** `handle` from ChatPanel's onPlan: { entry, busy, update(entry), approve(), answer(), discard(), close() }. */
 export default function PlanCanvas({ handle }) {
   const { entry: e, busy } = handle;
-  const [full, setFull] = useState(true); // a plan opens over the whole window
+  const full = true; // a plan is always shown over the whole window; Esc / ✕ closes it and the canvas shows what it showed before
   const [edit, setEdit] = useState(false);
   const [textEdit, setTextEdit] = useState(false);
   const [side, setSide] = useState(() => (e.questions?.length ?? 0) > 0); // the summary and questions panel
   const main = useRef(null);
+  const [revOpen, setRevOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const comments = e.plan ? planComments(e.plan) : [];
   const proposed = e.state === "proposed";
   const editing = proposed && edit;
   const edited = JSON.stringify(e.plan) !== JSON.stringify(e.original?.plan) || e.text !== e.original?.text;
@@ -144,13 +215,13 @@ export default function PlanCanvas({ handle }) {
   const setPlan = (plan) => handle.update({ ...e, plan });
   useEffect(() => {
     const k = (ev) => {
-      if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === "f") { ev.preventDefault(); setFull((f) => !f); }
-      else if (ev.key === "Escape" && full && !ev.target.closest?.("input,textarea,select")) { ev.stopPropagation(); setFull(false); }
+      if (ev.key !== "Escape" || ev.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("#rules,#confirm")) return;
+      ev.stopPropagation(); handle.close();
     };
     document.addEventListener("keydown", k, true);
     return () => document.removeEventListener("keydown", k, true);
-  }, [full]);
-  useEffect(() => { document.body.classList.toggle("plan-full", full); return () => document.body.classList.remove("plan-full"); }, [full]);
+  }, [handle]);
+  useEffect(() => { document.body.classList.add("plan-full"); return () => document.body.classList.remove("plan-full"); }, []);
   const jump = (path) => main.current?.querySelector(`#${anchor(path)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
@@ -173,10 +244,7 @@ export default function PlanCanvas({ handle }) {
             <button type="button" className={side ? "on" : ""} aria-pressed={side} onClick={() => setSide(!side)} title="Shrnutí agenta a jeho otázky">
               <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="15" y1="4" x2="15" y2="20" /></svg><span>Shrnutí{e.questions?.length ? " a otázky" : ""}</span>{unanswered > 0 && proposed && <span className="pcv-badge">{unanswered}</span>}
             </button>
-            <button type="button" className="pcv-full" title={full ? "Zmenšit (Esc, ⇧⌘F)" : "Celá obrazovka (⇧⌘F)"} aria-label={full ? "Zmenšit" : "Celá obrazovka"} onClick={() => setFull(!full)}>
-              <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">{full ? <><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" y1="10" x2="21" y2="3" /><line x1="3" y1="21" x2="10" y2="14" /></> : <><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" /></>}</svg>
-            </button>
-            <button type="button" title="Zavřít plán" aria-label="Zavřít plán" onClick={handle.close}><Ico name="cross" /></button>
+            <button type="button" title="Zavřít plán (Esc)" aria-label="Zavřít plán" onClick={handle.close}><Ico name="cross" /></button>
           </div>
         </div>
       </header>
@@ -194,7 +262,7 @@ export default function PlanCanvas({ handle }) {
         )}
         <div className="pcv-main" ref={main}>
           {editing && <p className="pcv-hint">Upravujete plán: názvy, cíle lekcí, typy otázek, pořadí, přidávání a mazání. Změny se pošlou agentovi se schválením.</p>}
-          {e.plan ? <Structure plan={e.plan} edit={editing} onChange={setPlan} /> : <div className="md pcv-text solo" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
+          {e.plan ? <Structure plan={e.plan} edit={editing} onChange={setPlan} can={proposed} /> : <div className="md pcv-text solo" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
         </div>
         {side && (
           <aside className="pcv-side">
@@ -211,6 +279,19 @@ export default function PlanCanvas({ handle }) {
           <span className="mute">{edited ? "Plán jste upravili: agent provede upravenou verzi." : "Zkontrolujte plán; můžete ho upravit, odpovědět na otázky nebo ho rovnou provést."}</span>
           <span className="grow" />
           {edited && <button type="button" onClick={() => handle.update({ ...e, plan: e.original.plan, text: e.original.text })} title="Zahodit úpravy a vrátit se k návrhu agenta"><Ico name="undo" />Návrh agenta</button>}
+          <span className="pcv-revw">
+            <button type="button" className={revOpen ? "on" : ""} onClick={() => setRevOpen(!revOpen)} title="Poslat plán agentovi k přepracování s vašimi komentáři">Revize{comments.length ? ` (${comments.length})` : ""}</button>
+            {revOpen && (
+              <div className="pcv-rev" role="dialog" aria-label="Revize plánu">
+                <b>Revize plánu</b>
+                {comments.length ? (
+                  <ul>{comments.map((c, i) => <li key={i}><span className="mute">{c.label}</span>{c.comment}</li>)}</ul>
+                ) : <p className="mute">Komentáře přidáte bublinou u lekce nebo položky. Nebo napište obecnou poznámku.</p>}
+                <textarea className="field" rows={3} autoFocus placeholder="Obecná poznámka k plánu: co zkrátit, přidat, změnit…" value={note} onChange={(ev) => setNote(ev.target.value)} />
+                <div className="pcv-rev-row"><button type="button" onClick={() => setRevOpen(false)}>Zrušit</button><button type="button" className="primary" disabled={busy || (!comments.length && !note.trim())} onClick={() => { handle.revise(note); setRevOpen(false); setNote(""); }}>Poslat k přepracování</button></div>
+              </div>
+            )}
+          </span>
           <button type="button" className="danger" onClick={handle.discard}>Zahodit plán</button>
           <button type="button" className="primary" disabled={busy} onClick={handle.approve}>{edited ? "Provést upravený plán" : "Provést plán"}</button>
         </footer>

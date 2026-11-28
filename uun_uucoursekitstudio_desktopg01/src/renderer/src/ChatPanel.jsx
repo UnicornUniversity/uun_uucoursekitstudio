@@ -7,7 +7,7 @@ import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/l
 import { call, on, useMenuAction } from "./api.js";
 import { markdown } from "./markdown.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
-import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, plansFromHistory } from "./coursePlan.js";
+import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, revisionMessage, plansFromHistory } from "./coursePlan.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 
 const TOOL = {
@@ -164,6 +164,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       update: (next) => updateEntry(planIdx, () => next),
       approve: () => approvePlan(planIdx),
       answer: () => answerPlan(planIdx),
+      revise: (note) => { const x = ref.current.entries[planIdx]; setMode("plan"); send(revisionMessage(x, note), { plan: true, display: `Přepracuj plán podle mých komentářů.${note?.trim() ? ` ${note.trim()}` : ""}` }); },
       discard: () => { updateEntry(planIdx, (x) => ({ ...x, state: "discarded" })); setPlanIdx(null); },
       close: () => setPlanIdx(null),
     });
