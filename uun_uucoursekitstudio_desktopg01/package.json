@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "uuCourseKit Studio \u2014 desktop app for authoring uuCourseKit g02 course content with an AI model (Claude Code, Codex)",
+  "description": "uuCourseKit Studio — desktop app for authoring uuCourseKit g02 course content with an AI model (Claude Code, Codex)",
   "main": "src/main/main.mjs",
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
@@ -13,7 +13,10 @@
     "icon": "electron scripts/make-icon.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@uun/uustudio-core": "file:../../uun_uustudio/uun_uustudio_coreg01",
+    "mammoth": "^1.13.0",
     "zod": "^4.6.7"
   },
   "engines": {

@@ -194,3 +194,11 @@ test("client: GET with query and Bearer token; uuAppErrorMap becomes CourseKitEr
   await assert.rejects(c.loadLessonContent(BID, OID.lesson1), (e) => e instanceof CourseKitError && e.status === 403 && /no rights/.test(e.message));
   assert.throws(() => createCourseKitClient({ baseUri: "https://x/uu-bookkit-maing01/abc", token: async () => "" }), /base URI/);
 });
+
+test("concurrent writes of one file do not collide and the last one wins", async () => {
+  const { writeJson } = await import("../src/main/courseStore.mjs");
+  const dir = await tmp();
+  const f = path.join(dir, ".studio", "state.json");
+  await Promise.all(Array.from({ length: 30 }, (_, i) => writeJson(f, { i })));
+  assert.deepEqual(JSON.parse(await readFile(f, "utf8")), { i: 29 });
+});

@@ -8,6 +8,8 @@ import AccountButton from "./AccountButton.jsx";
 import CourseTree from "./CourseTree.jsx";
 import { CourseEditor, RulesEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
+import ChatPanel from "./ChatPanel.jsx";
+import SourcesPanel from "./SourcesPanel.jsx";
 
 const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám strukturu", lessons: "Načítám lekce", tests: "Načítám testy", write: "Ukládám", done: "Hotovo" };
 
@@ -18,6 +20,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [item, setItem] = useState(null); // a card or question opened from a lesson: { key, lessonOid }
   const [tab, setTab] = useState("overview");
   const [lang, setLang] = useState(null);
+  const [revision, setRevision] = useState(0); // grows when the agent changes the course: the tree and the open editor load again
+  const [chatOpen, setChatOpen] = useState(() => { try { return localStorage.getItem("ckstudio.chat") !== "0"; } catch { return true; } });
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
   const toast = useToast();
@@ -25,6 +29,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const load = useCallback(() => call("course:open", dir).then(setCourse, (e) => toast(e.message, { err: true })), [dir, toast]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => on("pull:progress", (p) => setPulling(p)), []);
+  useEffect(() => on("course:changed", (p) => { if (p.dir?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop()) { setRevision((r) => r + 1); load(); } }), [dir, load]);
+  useEffect(() => { try { localStorage.setItem("ckstudio.chat", chatOpen ? "1" : "0"); } catch { /* per viewer */ } }, [chatOpen]);
 
   async function doPull() {
     setPulling({ step: "branch" });
@@ -43,7 +49,16 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const pulled = Boolean(course?.remote);
   const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
   const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
-  const tabs = [["overview", "Přehled"], ...(selected ? [["entity", tabLabel]] : []), ["versions", "Verze"]];
+  const tabs = [["overview", "Přehled"], ...(selected ? [["entity", tabLabel]] : []), ["sources", "Materiály"], ["versions", "Verze"]];
+  // what the author has open, for the agent ("this lesson", "the selected question")
+  const context = (() => {
+    if (item) return `${KIND_LABEL[item.key.split("/")[0]]} ${item.key} in lesson/${item.lessonOid}`;
+    if (!selected || selected === "rules") return selected === "rules" ? "the rules of the course" : "";
+    if (selected === "course") return "the settings of the course";
+    const [kind, oid] = selected.split("/");
+    const l = kind === "lesson" ? course?.lessons?.find((x) => x.oid === oid) : null;
+    return `${KIND_LABEL[kind]} ${selected}${l ? ` „${lsiText(l.name, editLang)}“` : ""}`;
+  })();
   const changed = () => load();
   async function addBlock() {
     try { const r = await call("course:mutate", dir, "addBlock", { lang: editLang }); await load(); select(`block/${r.result}`); } catch (e) { toast(e.message, { err: true }); }
@@ -53,14 +68,14 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     if (item) {
       const [kind, oid] = item.key.split("/");
       const back = () => setItem(null);
-      return kind === "knowledgeCard" ? <CardEditor key={item.key} {...common} oid={oid} onBack={back} /> : <QuestionEditor key={item.key} {...common} oid={oid} onBack={back} />;
+      return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} />;
     }
-    if (selected === "course") return <CourseEditor {...common} />;
+    if (selected === "course") return <CourseEditor key={`course#${revision}`} {...common} />;
     if (selected === "rules") return <RulesEditor dir={dir} />;
     const [kind, oid] = selected.split("/");
-    if (kind === "block" || kind === "topic") return <StructureEditor key={selected} {...common} entityKey={selected} onSelect={select} />;
-    if (kind === "lesson") return <LessonEditor key={selected} {...common} oid={oid} onSelect={select} onOpenItem={(key) => setItem({ key, lessonOid: oid })} />;
-    if (kind === "test") return <TestEditor key={selected} {...common} oid={oid} lessons={course.lessons} />;
+    if (kind === "block" || kind === "topic") return <StructureEditor key={`${selected}#${revision}`} {...common} entityKey={selected} onSelect={select} />;
+    if (kind === "lesson") return <LessonEditor key={`${selected}#${revision}`} {...common} oid={oid} onSelect={select} onOpenItem={(key) => setItem({ key, lessonOid: oid })} />;
+    if (kind === "test") return <TestEditor key={`${selected}#${revision}`} {...common} oid={oid} lessons={course.lessons} />;
     return null;
   }
 
@@ -85,6 +100,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <div className="dash-tools">
             {course?.project?.course?.url && <button type="button" className="icon" title="Otevřít v uuCourseKit" aria-label="Otevřít v uuCourseKit" onClick={() => window.open(course.project.course.url, "_blank")}><Ico name="open" /></button>}
             <button type="button" className="icon" title="Nastavení" aria-label="Nastavení" onClick={onSettings}><Ico name="settings" /></button>
+            <button type="button" className={`icon${chatOpen ? " on" : ""}`} title={chatOpen ? "Skrýt agenta" : "Zobrazit agenta"} aria-label="Agent" aria-pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></button>
             <button type="button" className="primary" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}>
               <Ico name="sync" />{pulled ? "Stáhnout znovu" : "Stáhnout kurz"}
             </button>
@@ -109,9 +125,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <div className="cv-tabs" role="tablist">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
       </section>
+      {chatOpen && pulled && <ChatPanel dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }

@@ -1,0 +1,100 @@
+// The agent of a course: one Claude or Codex conversation at a time per project, the course tools, the chats in .studio/state.json.
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { ClaudeAgent, CodexAgent, chats as Chats, studioMcpHttp, accessPolicy } from "@uun/uustudio-core";
+import { readModel, readProject, writeJson, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
+import { listSources } from "./sources.mjs";
+import { createCourseTools, writeToolNames, SERVER } from "./courseMcp.mjs";
+import { courseAgentPrompt } from "./agentPrompt.mjs";
+
+const stateFile = (dir) => path.join(dir, STUDIO_DIR, "state.json");
+export const writeState = (dir, s) => writeJson(stateFile(dir), s);
+/** The chats of a project; a state that had to be completed (a first blank chat with its id) is saved at once, so ids stay stable. */
+export async function readState(dir) {
+  let raw = null;
+  try { raw = await readFile(stateFile(dir), "utf8"); } catch { /* new project */ }
+  const s = Chats.normalize(raw ? JSON.parse(raw) : {});
+  if (JSON.stringify(s) !== (raw ? JSON.stringify(JSON.parse(raw)) : "")) await writeState(dir, s);
+  return s;
+}
+
+/** Read – change – write of the state of a project, one after another (the chat saves while the agent records its session). */
+const locks = new Map();
+export function updateState(dir, fn) {
+  const run = async () => { const st = await readState(dir); const r = await fn(st); await writeState(dir, st); return r; };
+  const next = (locks.get(dir) ?? Promise.resolve()).then(run, run);
+  locks.set(dir, next.catch(() => {}));
+  return next;
+}
+
+/** "codex:<model>" runs Codex, anything else Claude (empty = the default model of Claude Code). */
+export const providerOfModel = (model) => (/^codex(:|$)/.test(String(model ?? "")) ? "codex" : "claude");
+
+export function createAgentSessions({ emit = () => {}, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
+  const sessions = new Map(); // dir -> { agent, provider, chatId, busy, http }
+
+  async function turnFor(dir, { context, lang }, provider) {
+    return async ({ plan, economy }) => {
+      const [model, rules, sources, project] = await Promise.all([readModel(dir), readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), listSources(dir), readProject(dir)]);
+      const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
+      const names = model.course?.name ?? {};
+      const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, sources, context, plan, economy });
+      const tools = createCourseTools({ dir, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }) });
+      if (provider === "codex") {
+        const s = sessions.get(dir);
+        await s?.http?.close().catch(() => {});
+        const http = await startHttp(tools.tools);
+        if (s) s.http = http;
+        return { instructions, httpServers: { [SERVER]: http.url } };
+      }
+      return {
+        instructions,
+        mcpServers: { [SERVER]: tools.server() },
+        planDenied: writeToolNames(),
+        // the project files are changed only through the tools; reading the sources folder is allowed
+        disallowed: ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"],
+        verdict: (tool, input) => {
+          if (String(tool).startsWith("mcp__")) return { behavior: "allow" };
+          return accessPolicy({ cwd: dir, repoDir: null, tool, target: input?.file_path ?? input?.path ?? input?.notebook_path });
+        },
+      };
+    };
+  }
+
+  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null }) {
+    const provider = providerOfModel(model);
+    let s = sessions.get(dir);
+    if (s?.busy) throw new Error("The agent is still working on the previous request.");
+    const state = await readState(dir);
+    const chat = state.chats.find((c) => c.id === chatId) ?? Chats.current(state);
+    const sessionId = provider === "codex" ? chat.codexSessionId : chat.sessionId;
+    if (!s || s.provider !== provider || s.chatId !== chat.id) {
+      s?.agent?.stop?.();
+      s = { provider, chatId: chat.id, busy: false, http: s?.http ?? null };
+      sessions.set(dir, s);
+    }
+    const onEvent = async (ev) => {
+      emit("agent:event", { dir, chatId: chat.id, ev });
+      if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
+    };
+    const turn = await turnFor(dir, { context, lang }, provider);
+    const opts = { cwd: dir, onEvent, sessionId: sessionId ?? undefined, turn };
+    s.agent = provider === "codex" ? makeCodex(opts) : makeClaude(opts);
+    s.busy = true;
+    try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan, economy }); }
+    finally { s.busy = false; }
+    return { chatId: chat.id };
+  }
+
+  return {
+    send,
+    stop: (dir) => { sessions.get(dir)?.agent?.stop?.(); return true; },
+    busy: (dir) => Boolean(sessions.get(dir)?.busy),
+    async chats(dir) { const st = await readState(dir); return { list: Chats.list(st), current: Chats.current(st) }; },
+    newChat: (dir) => updateState(dir, (st) => Chats.newChat(st).chat),
+    switchChat: (dir, id) => updateState(dir, (st) => { Chats.switchChat(st, id); return Chats.current(st); }),
+    deleteChat: (dir, id) => updateState(dir, (st) => { Chats.deleteChat(st, id); return Chats.current(st); }),
+    saveEntries: (dir, id, entries) => updateState(dir, (st) => { Chats.saveEntries(st, id, entries); return true; }),
+    async closeAll() { for (const s of sessions.values()) { s.agent?.stop?.(); await s.http?.close().catch(() => {}); } sessions.clear(); },
+  };
+}

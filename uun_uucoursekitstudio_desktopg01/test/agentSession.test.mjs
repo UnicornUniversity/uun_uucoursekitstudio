@@ -1,0 +1,81 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createAgentSessions, readState, providerOfModel } from "../src/main/agentSession.mjs";
+import { courseAgentPrompt } from "../src/main/agentPrompt.mjs";
+import { createProject } from "../src/main/projects.mjs";
+import { pull } from "../src/main/sync/pull.mjs";
+import { fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
+
+async function project() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cksess-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  return p.dir;
+}
+
+test("a Claude turn gets the course instructions, the course tools and no file writing", async () => {
+  const dir = await project();
+  const seen = [], events = [];
+  const sessions = createAgentSessions({
+    emit: (ch, p) => events.push([ch, p]),
+    makeClaude: (o) => ({ async send(prompt, model, opts) { const t = await o.turn(opts); seen.push({ prompt, model, opts, t }); o.onEvent({ type: "init", model: "x", sessionId: "S1" }); o.onEvent({ type: "result", isError: false, text: "ok" }); }, stop() {} }),
+  });
+  const { chatId } = await sessions.send(dir, { prompt: "Navrhni lekci", plan: true, context: "lekce Zlomky", lang: "cs" });
+  const t = seen[0].t;
+  assert.match(t.instructions, /uuCourseKit Studio/);
+  assert.match(t.instructions, /EDITING LANGUAGE \(write texts in it\): cs/);
+  assert.match(t.instructions, /Cílová skupina/, "the rules of the course");
+  assert.match(t.instructions, /PLANNING MODE/);
+  assert.match(t.instructions, /lekce Zlomky/);
+  assert.deepEqual(Object.keys(t.mcpServers), ["course-studio"]);
+  assert.ok(t.planDenied.includes("mcp__course-studio__card_add"));
+  assert.ok(t.disallowed.includes("Write") && t.disallowed.includes("Bash"));
+  assert.equal(t.verdict("mcp__course-studio__card_add", {}).behavior, "allow");
+  assert.equal(t.verdict("Read", { file_path: "/etc/passwd" }).behavior, "deny");
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await readState(dir)).chats.find((c) => c.id === chatId).sessionId, "S1");
+  assert.ok(events.some(([ch, p]) => ch === "agent:event" && p.ev.type === "result"));
+});
+
+test("a Codex model runs Codex with the tools over HTTP; chats are kept per project", async () => {
+  const dir = await project();
+  const seen = [];
+  const sessions = createAgentSessions({
+    makeCodex: (o) => ({ async send(prompt, model, opts) { seen.push({ model, t: await o.turn(opts) }); }, stop() {} }),
+    startHttp: async () => ({ url: "http://127.0.0.1:1/mcp/t", close: async () => {} }),
+  });
+  await sessions.send(dir, { prompt: "x", model: "codex:gpt-5" });
+  assert.equal(seen[0].model, "gpt-5");
+  assert.deepEqual(seen[0].t.httpServers, { "course-studio": "http://127.0.0.1:1/mcp/t" });
+  assert.equal(providerOfModel("opus"), "claude");
+  const first = (await sessions.chats(dir)).current;
+  await sessions.saveEntries(dir, first.id, [{ kind: "user", text: "Navrhni strukturu kurzu" }]);
+  const second = await sessions.newChat(dir);
+  assert.notEqual(second.id, first.id);
+  const { list } = await sessions.chats(dir);
+  assert.deepEqual(list.map((c) => c.title).sort(), ["New chat", "Navrhni strukturu kurzu"].sort());
+});
+
+test("the prompt says what to do without rules and in economy mode", () => {
+  const p = courseAgentPrompt({ courseName: "K", languages: ["cs", "en"], editingLanguage: "en", economy: true });
+  assert.match(p, /no rules/);
+  assert.match(p, /Economy mode is ON/);
+  assert.match(p, /T09 several gaps/);
+});
+
+test("saving the chat and recording the session at the same time lose nothing", async () => {
+  const { updateState } = await import("../src/main/agentSession.mjs");
+  const { chats } = await import("@uun/uustudio-core");
+  const dir = await project();
+  const id = (await readState(dir)).currentChatId;
+  await Promise.all([
+    updateState(dir, (st) => { chats.saveEntries(st, id, [{ kind: "user", text: "a" }]); }),
+    updateState(dir, (st) => { chats.setSession(st, id, "S9"); }),
+  ]);
+  const c = (await readState(dir)).chats.find((x) => x.id === id);
+  assert.equal(c.sessionId, "S9");
+  assert.equal(c.entries.length, 1);
+});

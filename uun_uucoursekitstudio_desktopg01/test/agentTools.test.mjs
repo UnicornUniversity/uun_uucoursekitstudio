@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createCourseTools, checkUu5String, writeToolNames, WRITE_TOOLS } from "../src/main/courseMcp.mjs";
+import { addFileSource, addLinkSource, listSources, htmlToText, linkKind } from "../src/main/sources.mjs";
+import { createProject } from "../src/main/projects.mjs";
+import { pull } from "../src/main/sync/pull.mjs";
+import { readModel } from "../src/main/courseStore.mjs";
+import { fakeClient, OID, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
+
+async function setup() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cktools-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  const changes = [];
+  const { tools } = createCourseTools({ dir: p.dir, onChange: (k) => changes.push(...k) });
+  const call = async (name, args = {}) => { const t = tools.find((x) => x.name === name); assert.ok(t, name); const r = await t.handler(args, {}); return { ...r, json: (() => { try { return JSON.parse(r.content[0].text); } catch { return r.content[0].text; } })() }; };
+  return { dir: p.dir, call, changes, tools };
+}
+
+test("the agent reads the outline, an entity and a lesson", async () => {
+  const { call } = await setup();
+  const o = (await call("course_outline")).json;
+  assert.equal(o.course.name.cs, "Matematika 6");
+  assert.equal(o.blocks[0].topics[0].lessons[0].oid, OID.lesson1);
+  assert.equal(o.blocks[0].topics[0].lessons[0].questions, 2);
+  assert.equal((await call("entity_get", { key: `question/${OID.q1}` })).json.data.type, "T02");
+  assert.equal((await call("lesson_get", { lessonOid: OID.lesson1 })).json.items.length, 3);
+  assert.equal((await call("entity_get", { key: "lesson/nope" })).isError, true);
+  assert.match((await call("rules_get")).json, /Cílová skupina/);
+});
+
+test("the agent builds structure and content; the window hears about it", async () => {
+  const { call, dir, changes } = await setup();
+  const t = (await call("structure_add", { kind: "topic", parentOid: OID.block, name: "Geometrie" })).json;
+  const l = (await call("structure_add", { kind: "lesson", parentOid: t.oid, name: "Úhly" })).json;
+  const c = (await call("card_add", { lessonOid: l.oid, name: "Pravý úhel", task: "<uu5string/>Co je pravý úhel?", solution: "<uu5string/>Úhel 90°." })).json;
+  assert.equal(c.ok, true);
+  const q = (await call("question_add", { lessonOid: l.oid, type: "T02", data: { name: { cs: "Velikost pravého úhlu" }, task: { cs: "<uu5string/>Kolik stupňů má pravý úhel?" }, answerList: [{ cs: "<uu5string/>90°" }, { cs: "<uu5string/>45°" }, { cs: "<uu5string/>180°" }] } })).json;
+  assert.equal(q.ok, true, JSON.stringify(q.problems));
+  const m = await readModel(dir);
+  assert.deepEqual(m.lesson[l.oid].itemList.map((i) => i.type), ["knowledgeCard", "question"]);
+  assert.equal(m.question[q.oid].answerList[0].cs, "<uu5string/>90°");
+  assert.ok(changes.includes(`question/${q.oid}`));
+});
+
+test("problems are reported back so the agent can fix them", async () => {
+  const { call } = await setup();
+  const bad = (await call("entity_update", { key: `question/${OID.q1}`, patch: { answerList: [{ cs: "jen jedna" }], task: { cs: "<uu5string/><Uu5Bricks.Section>neuzavřeno" } } })).json;
+  assert.equal(bad.ok, false);
+  assert.ok(bad.problems[`question/${OID.q1}`].schema.length);
+  assert.ok(bad.problems[`question/${OID.q1}`].uu5string["task.cs"]);
+  assert.deepEqual(checkUu5String("<uu5string/><Uu5Bricks.Section style='<uu5json/>{\"a\":1}'><Uu5RichTextBricks.Block uu5String=\"<uu5string/>x\"/></Uu5Bricks.Section>"), []);
+  assert.match(checkUu5String("Bez prefixu <b>x</b>")[0], /must start/);
+  assert.match(checkUu5String("<uu5string/><a>x</b>")[0], /does not match/);
+  assert.equal((await call("structure_add", { kind: "lesson", name: "bez rodiče" })).isError, true);
+});
+
+test("sources: files with text, links, search, coverage", async () => {
+  const { dir, call } = await setup();
+  const f = path.join(path.dirname(dir), "zlomky.md");
+  await writeFile(f, "# Zlomky\nZlomek je část celku.\nJmenovatel říká, na kolik dílů.\n");
+  const s = await addFileSource(dir, f);
+  const h = path.join(path.dirname(dir), "stranka.html");
+  await writeFile(h, "<html><head><title>T</title><style>x{}</style></head><body><h1>Procenta</h1><p>Procento je setina.</p></body></html>");
+  await addFileSource(dir, h);
+  await addLinkSource(dir, "https://uuapp.plus4u.net/uu-bookkit-maing01/abc/book/page?code=1", { title: "Kniha" });
+  assert.equal((await listSources(dir)).length, 3);
+  assert.deepEqual((await call("sources_search", { query: "část celku" })).json.map((x) => x.id), [s.id]);
+  assert.match((await call("source_read", { id: s.id })).json.text, /Jmenovatel/);
+  const link = (await listSources(dir)).find((x) => x.kind === "bookkit");
+  assert.match((await call("source_read", { id: link.id })).json.note, /uuBookKit tools/);
+  assert.deepEqual((await call("coverage_set", { lessonOid: OID.lesson1, sourceIds: [s.id] })).json.sources, [s.id]);
+  assert.deepEqual((await listSources(dir)).find((x) => x.id === s.id).lessonOids, [OID.lesson1]);
+  assert.equal(htmlToText("<p>a&amp;b</p><script>x</script><li>c</li>"), "a&b\n- c");
+  assert.equal(linkKind("https://uuapp.plus4u.net/uu-managementkit-maing02/x/document?oid=1"), "managementkit");
+});
+
+test("Plan mode removes every tool that writes", () => {
+  assert.ok(writeToolNames().every((n) => n.startsWith("mcp__course-studio__")));
+  assert.equal(writeToolNames().length, WRITE_TOOLS.length);
+  assert.ok(!WRITE_TOOLS.includes("course_outline"));
+});

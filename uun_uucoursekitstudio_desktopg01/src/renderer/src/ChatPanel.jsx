@@ -1,0 +1,223 @@
+// The chat with the agent, built like the chat of uu5Mock Studio (#chat, #log, .msg, details.steps, #working, .inputbox, the mode
+// menu, Eco, the model, the limits ring, the token line under an answer, the chat history).
+import React from "react";
+import { useState, useEffect, useRef, useCallback } from "uu5g05";
+import { usageDelta, usageLabel, usageTitle, isBigRequest } from "@uun/uustudio-core/usage";
+import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/limitsView";
+import { call, on } from "./api.js";
+import { markdown } from "./markdown.js";
+import { Ico, Confirm, useToast } from "./ui.jsx";
+
+const TOOL = {
+  course_outline: "Čtu strukturu kurzu", rules_get: "Čtu pravidla kurzu", entity_get: "Čtu položku kurzu", lesson_get: "Čtu lekci",
+  structure_add: "Přidávám do struktury", structure_move: "Přesouvám ve struktuře", structure_remove: "Mažu ze struktury", entity_update: "Upravuji",
+  card_add: "Přidávám kartičku", question_add: "Přidávám otázku", item_move: "Přesouvám v lekci", item_remove: "Odebírám z lekce",
+  sources_list: "Čtu seznam materiálů", source_read: "Čtu studijní materiál", sources_search: "Hledám v materiálech", coverage_set: "Zapisuji pokrytí lekce", uu5string_check: "Kontroluji uu5string",
+};
+const labelOf = (t) => {
+  const short = String(t.name).replace(/^mcp__course-studio__/, "");
+  if (TOOL[short]) return TOOL[short] + (t.input?.name ? `: ${t.input.name}` : t.input?.key ? `: ${t.input.key}` : t.input?.type ? ` ${t.input.type}` : "");
+  if (/^mcp__.*bookkit/i.test(t.name)) return "Čtu knihu uuBookKit";
+  if (/^mcp__.*managementkit/i.test(t.name)) return "Čtu dokument uuManagementKit";
+  if (t.name === "Skill") return `Čtu skill ${t.input?.skill ?? ""}`;
+  if (t.name === "Read") return `Čtu ${String(t.input?.file_path ?? "").split("/").pop()}`;
+  return t.name;
+};
+const splitNext = (text) => { const m = /\n?<next-step>([\s\S]*?)<\/next-step>\s*$/.exec(text ?? ""); return m ? { body: text.slice(0, m.index).trimEnd(), next: m[1].trim() } : { body: text ?? "", next: null }; };
+const sameDir = (a, b) => a && b && a.split(/[\\/]/).pop() === b.split(/[\\/]/).pop();
+
+export default function ChatPanel({ dir, context, lang, onClose }) {
+  const [entries, setEntries] = useState([]);
+  const [chatId, setChatId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [work, setWork] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [mode, setMode] = useState("agent");
+  const [modeMenu, setModeMenu] = useState(false);
+  const [eco, setEco] = useState(() => { try { return localStorage.getItem("ckstudio.eco") === "1"; } catch { return false; } });
+  const [model, setModel] = useState(() => { try { return localStorage.getItem("ckstudio.model") ?? ""; } catch { return ""; } });
+  const [agents, setAgents] = useState(null);
+  const [limits, setLimits] = useState(null);
+  const [limOpen, setLimOpen] = useState(false);
+  const [hist, setHist] = useState(null); // { list, top, left }
+  const [confirmDel, setConfirmDel] = useState(null);
+  const log = useRef(null), ref = useRef({ entries: [], chatId: null, ctx: 0 });
+  const toast = useToast();
+  ref.current.entries = entries; ref.current.chatId = chatId;
+
+  const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).catch(() => {}); }, [dir]);
+  const show = (chat) => { setChatId(chat.id); setEntries(chat.entries ?? []); };
+  useEffect(() => { call("agent:chats", dir).then((r) => show(r.current), (e) => toast(e.message, { err: true })); call("agent:models").then(setAgents, () => setAgents([])); }, [dir]);
+  useEffect(() => { try { localStorage.setItem("ckstudio.eco", eco ? "1" : "0"); localStorage.setItem("ckstudio.model", model); } catch { /* per viewer */ } }, [eco, model]);
+  useEffect(() => { log.current && (log.current.scrollTop = log.current.scrollHeight); }, [entries, work]);
+
+  const refreshLimits = useCallback((force) => call("agent:limits", providerOf(model), force).then(setLimits, () => setLimits(null)), [model]);
+  useEffect(() => { refreshLimits(false); const t = setInterval(() => !document.hidden && refreshLimits(true), 5 * 60000); return () => clearInterval(t); }, [refreshLimits]);
+
+  // the events of the agent (see events.mjs of the core)
+  useEffect(() => on("agent:event", ({ dir: d, chatId: c, ev }) => {
+    if (!sameDir(d, dir) || c !== ref.current.chatId) return;
+    setEntries((prev) => {
+      const list = [...prev];
+      const last = () => list[list.length - 1];
+      if (ev.type === "status") setWork(ev.kind === "tool" ? "Pracuji…" : ev.kind === "thinking" ? "Přemýšlím…" : "Píšu odpověď…");
+      else if (ev.type === "text_delta") {
+        setWork("Píšu odpověď…");
+        let e = last(); if (e?.kind !== "ai" || e.done) { e = { kind: "ai", text: "" }; list.push(e); } else list[list.length - 1] = e = { ...e };
+        e.text += ev.text;
+      } else if (ev.type === "turn") {
+        if (ev.ctx) ref.current.ctx = ev.ctx;
+        const e = last(); if (e?.kind === "ai") list[list.length - 1] = { ...e, done: true };
+        for (const t of ev.tools ?? []) {
+          let g = last(); if (g?.kind !== "steps") { g = { kind: "steps", steps: [] }; list.push(g); } else list[list.length - 1] = g = { ...g, steps: [...g.steps] };
+          g.steps.push({ id: t.id, label: labelOf(t), status: "run" });
+          setWork(labelOf(t));
+        }
+      } else if (ev.type === "tool_result") {
+        for (let i = 0; i < list.length; i++) if (list[i].kind === "steps" && list[i].steps.some((s) => s.id === ev.id)) list[i] = { ...list[i], steps: list[i].steps.map((s) => (s.id === ev.id ? { ...s, status: ev.isError ? "bad" : "ok" } : s)) };
+        setWork("Přemýšlím…");
+      } else if (ev.type === "result" || ev.type === "stopped" || ev.type === "app_error") {
+        for (let i = 0; i < list.length; i++) if (list[i].kind === "steps") list[i] = { ...list[i], steps: list[i].steps.map((s) => (s.status === "run" ? { ...s, status: ev.type === "result" ? "ok" : "bad" } : s)) };
+        if (ev.type === "result") {
+          const ai = last()?.kind === "ai" ? last() : null;
+          if (ai) { const { body, next } = splitNext(ai.text); list[list.length - 1] = { ...ai, text: body, done: true }; setSuggestion(ev.isError ? "" : next ?? ""); }
+          if (ev.isError) list.push({ kind: "err", text: `Chyba: ${ev.text}` });
+          if (ev.usage) {
+            const prevE = [...list].reverse().find((e) => e.kind === "usage" && !e.perRequest);
+            const u = ev.usage.perRequest ? { ...ev.usage, cum: ev.usage } : (() => { const d = usageDelta(ev.usage, prevE?.cum ?? null); return d ? { ...d, cum: ev.usage, ctx: ref.current.ctx || undefined } : null; })();
+            if (u) list.push({ kind: "usage", ...u });
+          }
+          const userE = [...list].reverse().find((e) => e.kind === "user");
+          if (userE?.plan && !ev.isError) list.push({ kind: "planAction" });
+          setTimeout(() => refreshLimits(true), 1500);
+        } else if (ev.type === "stopped") list.push({ kind: "note", text: "Zastaveno" });
+        else list.push({ kind: "err", text: ev.message });
+        setBusy(false); setWork("");
+        persist(list);
+      }
+      return list;
+    });
+  }), [dir, persist, refreshLimits]);
+
+  async function send(text = prompt, { plan = mode === "plan" } = {}) {
+    const t = String(text).trim();
+    if (!t || busy) return;
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: t, plan }];
+    setEntries(list); persist(list); setPrompt(""); setSuggestion(""); setBusy(true); setWork("Přemýšlím…");
+    try { await call("agent:send", dir, { chatId, prompt: t, model, plan, economy: eco, context, lang }); }
+    catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
+  }
+  const keyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+    else if (e.key === "Tab" && !prompt && suggestion) { e.preventDefault(); setPrompt(suggestion); }
+  };
+  async function openHist(e) {
+    e.stopPropagation();
+    if (hist) return setHist(null);
+    const r = e.currentTarget.getBoundingClientRect(), { list } = await call("agent:chats", dir);
+    setHist({ list, top: r.bottom + 6, left: Math.max(8, Math.min(r.right - 330, innerWidth - 338)) });
+  }
+  useEffect(() => { if (!hist && !modeMenu && !limOpen) return; const c = () => { setHist(null); setModeMenu(false); setLimOpen(false); }; addEventListener("click", c); return () => removeEventListener("click", c); }, [hist, modeMenu, limOpen]);
+
+  const claude = agents?.find((a) => a.provider === "claude"), codex = agents?.find((a) => a.provider === "codex");
+  const ws = windowsFor(limits, model);
+  const top = ws.length ? ws.reduce((a, w) => (w.used > a.used ? w : a)) : null;
+
+  return (
+    <aside id="chat">
+      <header>
+        <span>Agent</span>
+        {busy && <span id="chatbusy" className="dots" role="status" aria-label="Agent pracuje"><i /><i /><i /></span>}
+        <div className="tools">
+          <button id="newchat" type="button" title="Nová konverzace (předchozí zůstane v historii)" aria-label="Nová konverzace" disabled={busy} onClick={async () => show(await call("agent:newChat", dir))}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" /></svg></button>
+          <button id="chathist" type="button" title="Historie konverzací" aria-label="Historie konverzací" disabled={busy} onClick={openHist}><Ico name="history" /></button>
+          {onClose && <button type="button" className="icon" title="Skrýt chat" aria-label="Skrýt chat" onClick={onClose}><Ico name="cross" /></button>}
+        </div>
+      </header>
+      <div id="log" ref={log}>
+        {entries.length === 0 && (
+          <div className="msg note chat-hello">
+            Popište, co má agent udělat. Například:<br />„Navrhni strukturu kurzu podle studijních materiálů.“<br />„Vytvoř obsah lekce: 3 kartičky a 6 otázek různých typů.“<br />„Přelož vybranou lekci do angličtiny.“
+          </div>
+        )}
+        {entries.map((e, i) => <Entry key={i} e={e} onRunPlan={() => { setMode("agent"); send("Proveď tento plán.", { plan: false }); }} />)}
+      </div>
+      {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || "Pracuji…"}</span></div>}
+      <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <div className="inputbox">
+          <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? "Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte." : "Co má agent udělat s kurzem…"} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} />
+          {busy
+            ? <button id="stop" type="button" title="Zastavit" onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg><span className="lbl">Zastavit</span></button>
+            : <button id="send" type="submit" title="Odeslat (Enter)" disabled={!prompt.trim()}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">Odeslat</span></button>}
+        </div>
+        <div className="row">
+          <div id="modesw">
+            <button id="modebtn" type="button" aria-haspopup="menu" aria-expanded={modeMenu} title="Co agent se zprávou udělá" onClick={(e) => { e.stopPropagation(); setModeMenu(!modeMenu); }}>
+              <span id="mode-label">{mode === "plan" ? "Plán" : "Agent"}</span><svg className="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+            </button>
+            {modeMenu && (
+              <div id="modemenu" role="menu" onClick={(e) => e.stopPropagation()}>
+                <button type="button" role="menuitemradio" aria-checked={mode === "agent"} className={`mm-item${mode === "agent" ? " on" : ""}`} onClick={() => { setMode("agent"); setModeMenu(false); }}><b>Agent</b><small>Rovnou vytváří a upravuje obsah kurzu</small></button>
+                <button type="button" role="menuitemradio" aria-checked={mode === "plan"} className={`mm-item${mode === "plan" ? " on" : ""}`} onClick={() => { setMode("plan"); setModeMenu(false); }}><b>Plán</b><small>Nejdřív navrhne strukturu a obsah; nic nezmění, dokud plán neschválíte</small></button>
+              </div>
+            )}
+          </div>
+          <span id="ecosw"><button id="ecobtn" type="button" aria-pressed={eco} title="Eco: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny)" onClick={() => setEco(!eco)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" /><path d="M2 21c0-3 1.9-5.3 6-7" /></svg>Eco</button></span>
+          <span className="grow" style={{ flex: 1 }} />
+          <select id="model" title="Model pro tento požadavek" value={model} onChange={(e) => setModel(e.target.value)}>
+            {(claude?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }]).map((m) => <option key={`c${m.id}`} value={m.id}>{codex ? `Claude · ${m.label}` : m.label}</option>)}
+            {codex?.models?.map((m) => <option key={m.id} value={m.id}>Codex · {m.label}</option>)}
+          </select>
+          {top && (
+            <span id="limsw" onClick={(e) => e.stopPropagation()}>
+              <button id="limbtn" type="button" className={`lvl-${levelOf(top.used)}`} aria-haspopup="dialog" aria-expanded={limOpen} title={`Limit předplatného: ${top.label} ${Math.round(top.used)} %`} onClick={() => setLimOpen(!limOpen)}>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle className="lim-track" cx="10" cy="10" r="7.5" /><circle className="lim-fill" cx="10" cy="10" r="7.5" pathLength="100" strokeDasharray={`${Math.max(top.used > 0 ? 2 : 0, top.used)} 100`} /></svg>
+              </button>
+              {limOpen && (
+                <div id="limtip" role="dialog" aria-label="Limity předplatného">
+                  <b>{limits?.provider === "codex" ? "Codex" : "Claude"}{limits?.plan ? ` · ${limits.plan}` : ""}</b>
+                  {ws.map((w) => (
+                    <div key={w.label} className={`lim-row lvl-${levelOf(w.used)}`}>
+                      <span>{w.label}</span><span className="lim-p">{Math.round(w.used)} %</span><i style={{ "--u": `${w.used}%` }} /><small>{resetText(w.resetsAt) ? `Obnoví se ${resetText(w.resetsAt)}` : ""}</small>
+                    </div>
+                  ))}
+                  <p>Využití vašeho předplatného, jako /usage v Claude Code. Aktualizuje se po každém požadavku.</p>
+                </div>
+              )}
+            </span>
+          )}
+        </div>
+      </form>
+      {hist && (
+        <div id="histmenu" style={{ top: hist.top, left: hist.left }} onClick={(e) => e.stopPropagation()}>
+          <h4>Historie konverzací</h4>
+          {hist.list.map((c) => (
+            <div key={c.id} className={`row${c.id === chatId ? " cur" : ""}`}>
+              <button type="button" className="open" onClick={async () => { setHist(null); show(await call("agent:switchChat", dir, c.id)); }}><b>{c.title === "New chat" ? "Nová konverzace" : c.title}</b><small>{new Date(c.updatedAt).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" })} · {c.messages} zpráv</small></button>
+              <button type="button" className="del" title="Smazat konverzaci" aria-label="Smazat konverzaci" onClick={() => { setHist(null); setConfirmDel(c); }}><Ico name="cross" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      {confirmDel && <Confirm danger title={`Smazat konverzaci „${confirmDel.title}“?`} detail="Konverzace se odstraní. Obsah kurzu zůstane beze změny." okText="Smazat" onCancel={() => setConfirmDel(null)} onOk={async () => { const c = confirmDel; setConfirmDel(null); show(await call("agent:deleteChat", dir, c.id)); }} />}
+    </aside>
+  );
+}
+
+function Entry({ e, onRunPlan }) {
+  if (e.kind === "steps") {
+    const running = e.steps.find((s) => s.status === "run");
+    return (
+      <details className="steps">
+        <summary><span className={`st ${running ? "run" : "ok"}`} />{running ? running.label : `${e.steps.length} ${e.steps.length === 1 ? "krok" : e.steps.length < 5 ? "kroky" : "kroků"}`}</summary>
+        <ul>{e.steps.map((s, i) => <li key={i}><span className={`st ${s.status}`} /> {s.label}</li>)}</ul>
+      </details>
+    );
+  }
+  if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext")}</div>;
+  if (e.kind === "planAction") return <div className="plan-actions"><button type="button" className="primary" onClick={onRunPlan}>Provést plán</button><span className="mute">nebo napište, co v plánu změnit</span></div>;
+  if (e.kind === "ai") return <div className="msg ai" dangerouslySetInnerHTML={{ __html: markdown(splitNext(e.text).body) }} />;
+  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title="Odesláno v režimu Plán">Plán</span>}{e.text}</div>;
+  return <div className={`msg ${e.kind}`}>{e.text}</div>;
+}

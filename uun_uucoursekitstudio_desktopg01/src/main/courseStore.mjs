@@ -14,12 +14,24 @@ export const fileNameOf = (oid) => `${String(oid).replace(/^local:/, "local-").r
 async function readJson(file, fallback = null) {
   try { return JSON.parse(await readFile(file, "utf8")); } catch (e) { if (e.code === "ENOENT") return fallback; throw new Error(`${file}: ${e.message}`); }
 }
-/** Write through a temporary file, so a crash never leaves half a file. */
-export async function writeJson(file, value) {
-  await mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  await rename(tmp, file);
+/**
+ * Write through a temporary file, so a crash never leaves half a file. Writes of one file go one after another (the chat saves while the
+ * agent records its session), each with its own temporary file.
+ */
+const queues = new Map();
+let seq = 0;
+export function writeJson(file, value) {
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  const run = async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${++seq}.tmp`;
+    await writeFile(tmp, text, "utf8");
+    await rename(tmp, file);
+  };
+  const next = (queues.get(file) ?? Promise.resolve()).then(run, run);
+  const done = next.finally(() => { if (queues.get(file) === done) queues.delete(file); });
+  queues.set(file, done);
+  return next;
 }
 
 export const emptyModel = () => ({ course: null, block: {}, topic: {}, lesson: {}, knowledgeCard: {}, question: {}, test: {} });

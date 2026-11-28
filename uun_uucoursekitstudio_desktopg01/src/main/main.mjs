@@ -1,5 +1,5 @@
 // uuCourseKit Studio — Electron main process.
-import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -55,7 +55,9 @@ app.whenReady().then(async () => {
     safeStorage, BrowserWindow, session, partition: "persist:plus4u",
     onChange: () => win?.webContents.send("account:changed"),
   });
-  const api = createApi({ reveal: (p) => shell.showItemInFolder(p), auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+  const api = createApi({
+    reveal: (p) => shell.showItemInFolder(p),
+    pickFiles: async () => (await dialog.showOpenDialog(win, { title: "Přidat studijní materiály", properties: ["openFile", "multiSelections"], filters: [{ name: "Dokumenty", extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   for (const [channel, fn] of Object.entries(api)) {
     ipcMain.handle(channel, async (_e, ...args) => {
       try { return { ok: true, data: await fn(...args) }; } catch (e) {

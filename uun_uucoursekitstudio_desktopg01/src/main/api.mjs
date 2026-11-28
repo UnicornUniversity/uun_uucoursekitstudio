@@ -12,6 +12,9 @@ import { validateEntity } from "./courseModel/schemas.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
+import { listSources, addFileSource, addLinkSource, removeSource, setCoverage } from "./sources.mjs";
+import { createAgentSessions } from "./agentSession.mjs";
+import { listAgents, readLimits } from "@uun/uustudio-core";
 
 /**
  * auth: { status(), login(), logout(), tokenFor(uri, { interactive }) } (plus4uAuth of the core)
@@ -19,7 +22,7 @@ import { createCourseKitClient } from "./courseKitClient.mjs";
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 
-export function createApi({ auth, emit = () => {}, reveal = () => {}, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles = async () => [], agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
     const [r, d] = await Promise.all([realpath(root).catch(() => path.resolve(root)), realpath(dir).catch(() => path.resolve(dir))]);
@@ -86,6 +89,29 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, root = pro
       const issues = Object.fromEntries(changed.map((k) => [k, validateEntity(k.split("/")[0], after[k])]).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.issues]));
       return { result, changed, removed, issues };
     },
+    // ---- the agent ----
+    "agent:models": (refresh) => agentList({ refresh: Boolean(refresh) }),
+    "agent:limits": (provider, refresh) => limits(provider === "codex" ? "codex" : "claude", { refresh: Boolean(refresh) }),
+    "agent:chats": async (dir) => agents.chats(await inRoot(dir)),
+    "agent:newChat": async (dir) => agents.newChat(await inRoot(dir)),
+    "agent:switchChat": async (dir, id) => agents.switchChat(await inRoot(dir), id),
+    "agent:deleteChat": async (dir, id) => agents.deleteChat(await inRoot(dir), id),
+    "agent:saveEntries": async (dir, id, entries) => agents.saveEntries(await inRoot(dir), id, entries),
+    /** Runs the request; the answer comes as agent:event events. Resolves when the agent has finished. */
+    "agent:send": async (dir, req) => agents.send(await inRoot(dir), req ?? {}),
+    "agent:stop": async (dir) => agents.stop(await inRoot(dir)),
+    // ---- study materials ----
+    "sources:list": async (dir) => listSources(await inRoot(dir)),
+    "sources:addFiles": async (dir) => {
+      dir = await inRoot(dir);
+      const files = await pickFiles();
+      const added = [], failed = [];
+      for (const f of files) { try { added.push(await addFileSource(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); } }
+      return { added, failed };
+    },
+    "sources:addLink": async (dir, url, title) => addLinkSource(await inRoot(dir), String(url ?? "").trim(), { title }),
+    "sources:remove": async (dir, id) => removeSource(await inRoot(dir), id),
+    "sources:setCoverage": async (dir, lessonOid, ids) => { const r = await setCoverage(await inRoot(dir), lessonOid, ids); emit("course:changed", { dir, keys: [`lesson/${lessonOid}`] }); return r; },
     "course:rules": async (dir) => readFile(path.join(await inRoot(dir), RULES_FILE), "utf8").catch(() => ""),
     "course:setRules": async (dir, text) => { await writeFile(path.join(await inRoot(dir), RULES_FILE), String(text ?? ""), "utf8"); return true; },
     "course:pull": async (dir) => {

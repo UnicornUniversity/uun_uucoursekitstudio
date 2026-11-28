@@ -4,7 +4,7 @@
  */
 #uu5{flex:1;min-width:0;display:flex}
 .boot{font:13px system-ui;color:var(--mute);padding:24px}
-#dash{position:static;flex:1}
+#dash{position:static;flex:1;min-width:0;overflow:hidden}
 #dash-brand img{width:22px;height:22px;border-radius:5px}
 #dash-top h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dash-top .crumb{color:var(--mute);font-weight:400}
@@ -135,3 +135,30 @@ body[data-glass] .ef-seg,body[data-glass] .ef-lang{background:var(--glass-thin);
 .dc-pic .ctile-img,.ctile-img{position:absolute;right:12px;bottom:10px;width:30%;height:auto;max-height:48%;object-fit:contain;object-position:right bottom}
 #dash-grid.list .ctile-top,#dash-grid.list .ctile-title,#dash-grid.list .ctile-sub{display:none}
 #dash-grid.list .dc-pic .ctile-img{width:70%;right:15%;bottom:15%;max-height:70%}
+
+/* ---------- the agent: the chat of uu5Mock Studio as the right column of the course screen ---------- */
+#dash > #chat{flex:none;border-right:0;border-left:1px solid var(--line);min-height:0}
+[data-platform="darwin"] #dash > #chat header{padding-left:14px}
+#dash > #chat header{height:58px;padding:0 10px 0 16px;-webkit-app-region:drag}
+#dash > #chat header > *{-webkit-app-region:no-drag}
+#dash > #chat header .tools{display:flex;gap:4px;align-items:center}
+#dash > #chat header .tools button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:none;color:var(--mute);border-radius:8px}
+#dash > #chat header .tools button:hover:not(:disabled){background:var(--bg);color:var(--fg)}
+#dash > #chat #log{min-height:0}
+#chat .chat-hello{align-self:stretch;line-height:1.6;color:var(--mute);font-size:12.5px}
+#chat .msg.user .sent-plan{display:inline-block;margin-right:6px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.22);font-size:11px;font-weight:600}
+#chat .plan-actions{display:flex;align-items:center;gap:10px}
+#chat .plan-actions button.primary{padding:6px 14px;border-radius:999px}
+#chat #form .row{display:flex;align-items:center}
+#chat #limsw{position:relative}
+#chat #limtip{position:absolute;right:0;bottom:calc(100% + 8px)}
+.dash-tools .icon.on{color:var(--acc)}
+body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-left:1px solid var(--glass-sep)!important;border-right:0!important}
+/* coverage matrix */
+.cov-wrap{overflow:auto;margin-top:10px}
+.cov{border-collapse:collapse;font-size:12.5px;min-width:100%}
+.cov th,.cov td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.cov th:first-child,.cov td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.cov th{font-weight:600;color:var(--mute)}
+.cov tr.uncovered td:first-child{color:#e0a030}
+body[data-glass] .cov th:first-child,body[data-glass] .cov td:first-child{background:transparent}
