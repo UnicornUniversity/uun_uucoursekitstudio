@@ -15,7 +15,8 @@ import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEn
 import { pull, localChanges } from "./sync/pull.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
-import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile } from "./sources.mjs";
+import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
+import { bookBase, downloadBook } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
@@ -25,7 +26,21 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 
+/** GET of a uuCmd of any Plus4U application with the user's token. */
+function uuAppGetter(auth) {
+  return (base) => async (cmd, params = {}) => {
+    const t = await auth.tokenFor(base, { interactive: true });
+    const res = await fetch(`${base}/${cmd}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`, { headers: { Authorization: `Bearer ${typeof t === "string" ? t : t.access}`, Accept: "application/json" }, signal: AbortSignal.timeout(30000) });
+    let body = {};
+    try { body = await res.json(); } catch { /* no JSON */ }
+    const err = Object.entries(body.uuAppErrorMap ?? {}).find(([, e]) => !e?.type || e.type === "error");
+    if (!res.ok || err) throw new Error(`${cmd}: ${err?.[1]?.message ?? err?.[0] ?? `HTTP ${res.status}`}`);
+    return body;
+  };
+}
+
 export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+  const uuAppGet = uuAppGetter(auth);
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
     const [r, d] = await Promise.all([realpath(root).catch(() => path.resolve(root)), realpath(dir).catch(() => path.resolve(dir))]);
@@ -154,7 +169,22 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
     },
     /** The text of a material for the viewer (the whole extracted text, up to 2 MB). */
     "sources:read": async (dir, id) => readSource(await inRoot(dir), id, { limit: 2_000_000 }),
-    "sources:refresh": async (dir, id) => refreshLinkSource(await inRoot(dir), id),
+    /** Downloads a linked document again: a web page, or a uuBookKit book as an offline copy of its text (with the user's Plus4U sign-in). */
+    "sources:refresh": async (dir, id) => {
+      dir = await inRoot(dir);
+      const src = (await listSources(dir)).find((s) => s.id === id);
+      if (!src) throw new Error("The material does not exist.");
+      if (src.kind !== "bookkit") return refreshLinkSource(dir, id);
+      const base = bookBase(src.url);
+      if (!base) throw new Error("Not an address of a uuBookKit book.");
+      const client = uuAppGet(base);
+      const r = await downloadBook(client, { onProgress: (p) => emit("sources:progress", { dir, id, ...p }) });
+      if (!r.pages) throw new Error(r.failed[0]?.error ?? "The book has no pages that could be read.");
+      const keepTitle = src.title && src.title !== src.url;
+      const saved = await saveSourceText(dir, id, r.text, { title: keepTitle ? src.title : r.title, pages: r.pages, failedPages: r.failed.length, truncated: r.truncated || undefined });
+      emit("course:changed", { dir, keys: [] });
+      return saved;
+    },
     /** Opens the original: a file in its default app, a link in the browser. */
     "sources:open": async (dir, id) => {
       dir = await inRoot(dir);

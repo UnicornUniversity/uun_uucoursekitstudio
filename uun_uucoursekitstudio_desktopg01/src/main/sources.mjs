@@ -96,6 +96,18 @@ export async function refreshLinkSource(dir, id, { fetch = globalThis.fetch } = 
   return next;
 }
 
+/** Keeps a downloaded text of a source (an offline copy of a linked document). */
+export async function saveSourceText(dir, id, text, patch = {}) {
+  const list = await listSources(dir), src = list.find((s) => s.id === id);
+  if (!src) throw new Error(`Source ${id} does not exist.`);
+  await mkdir(path.join(dir, SOURCES_DIR, "text"), { recursive: true });
+  await writeFile(textFile(dir, id), text, "utf8");
+  const next = { ...src, ...patch, text: `text/${id}.md`, chars: text.length, fetchedAt: new Date().toISOString() };
+  delete next.error;
+  await saveSources(dir, list.map((s) => (s.id === id ? next : s)));
+  return next;
+}
+
 /** Absolute path of the original file of a source (only inside sources/). */
 export function sourceFile(dir, src) {
   const file = path.resolve(dir, SOURCES_DIR, String(src?.file ?? ""));

@@ -9,7 +9,7 @@ const CHANNELS = new Set([
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
   "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:remove", "sources:setCoverage",
 ]);
-const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress"]);
+const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress"]);
 
 contextBridge.exposeInMainWorld("studio", {
   async call(channel, ...args) {

@@ -84,7 +84,7 @@ app.whenReady().then(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const js = (code) => win.webContents.executeJavaScript(code, true);
     const capture = async (file) => (await import("node:fs/promises")).writeFile(file, (await win.webContents.capturePage()).toPNG());
-    try { await (await import(pathToFileURL(path.resolve(process.env.STUDIO_SCRIPT)).href)).default({ win, js, capture, wait }); } catch (e) { console.error("[script]", e); }
+    try { await (await import(pathToFileURL(path.resolve(process.env.STUDIO_SCRIPT)).href)).default({ win, js, capture, wait, auth }); } catch (e) { console.error("[script]", e); }
     app.quit();
   });
   app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
