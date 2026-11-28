@@ -6,7 +6,7 @@ import { call, on, lsiText, formatTs, KIND_LABEL } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
 import CourseTree from "./CourseTree.jsx";
-import EntityPanel from "./EntityPanel.jsx";
+import { CourseEditor, RulesEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
 
 const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám strukturu", lessons: "Načítám lekce", tests: "Načítám testy", write: "Ukládám", done: "Hotovo" };
@@ -14,8 +14,10 @@ const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám struktu
 export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack }) {
   const { dir } = project;
   const [course, setCourse] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(null); // course | rules | block/… | topic/… | lesson/… | test/…
+  const [item, setItem] = useState(null); // a card or question opened from a lesson: { key, lessonOid }
   const [tab, setTab] = useState("overview");
+  const [lang, setLang] = useState(null);
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
   const toast = useToast();
@@ -35,10 +37,32 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     finally { setPulling(null); }
   }
 
-  const name = lsiText(course?.course?.name) || project.name;
+  const languages = course?.course?.languages?.length ? course.course.languages : ["cs"];
+  const editLang = lang && languages.includes(lang) ? lang : course?.course?.primaryLanguage ?? languages[0];
+  const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
-  const select = (key) => { setSelected(key); setTab("entity"); };
-  const tabs = [["overview", "Přehled"], ...(selected ? [["entity", KIND_LABEL[selected.split("/")[0]] ?? "Detail"]] : []), ["versions", "Verze"]];
+  const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
+  const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
+  const tabs = [["overview", "Přehled"], ...(selected ? [["entity", tabLabel]] : []), ["versions", "Verze"]];
+  const changed = () => load();
+  async function addBlock() {
+    try { const r = await call("course:mutate", dir, "addBlock", { lang: editLang }); await load(); select(`block/${r.result}`); } catch (e) { toast(e.message, { err: true }); }
+  }
+  function editor() {
+    const common = { dir, lang: editLang, onChanged: changed };
+    if (item) {
+      const [kind, oid] = item.key.split("/");
+      const back = () => setItem(null);
+      return kind === "knowledgeCard" ? <CardEditor key={item.key} {...common} oid={oid} onBack={back} /> : <QuestionEditor key={item.key} {...common} oid={oid} onBack={back} />;
+    }
+    if (selected === "course") return <CourseEditor {...common} />;
+    if (selected === "rules") return <RulesEditor dir={dir} />;
+    const [kind, oid] = selected.split("/");
+    if (kind === "block" || kind === "topic") return <StructureEditor key={selected} {...common} entityKey={selected} onSelect={select} />;
+    if (kind === "lesson") return <LessonEditor key={selected} {...common} oid={oid} onSelect={select} onOpenItem={(key) => setItem({ key, lessonOid: oid })} />;
+    if (kind === "test") return <TestEditor key={selected} {...common} oid={oid} lessons={course.lessons} />;
+    return null;
+  }
 
   return (
     <div id="dash">
@@ -47,7 +71,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         <nav id="dash-nav"><button type="button" onClick={onBack}><Ico name="back" />Všechny kurzy</button></nav>
         <div className="ct-head">Struktura kurzu</div>
         <div id="course-tree">
-          {course && pulled ? <CourseTree tree={course.tree} selected={selected} onSelect={select} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
+          {course && pulled ? <CourseTree tree={course.tree} tests={course.tests} selected={selected} onSelect={select} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
         </div>
         <div id="dash-where">
           <span className="mute">Projekt</span>
@@ -69,16 +93,23 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </header>
         <div id="dash-scroll"><div className="cv-main">
           {course && (
-            <div className="cv-sub">
+            <div className="cv-sub cv-row">
+              <span className="grow">
               větev {course.project?.course?.bid} · {pulled ? `staženo ${formatTs(course.remote.pulledAt)}` : "zatím nestaženo"}
               {course.localChanges.length > 0 && ` · lokální změny: ${course.localChanges.length}`}
+              </span>
+              {languages.length > 1 && (
+                <span className="ef-seg" role="radiogroup" aria-label="Jazyk úprav" title="Jazyk, ve kterém upravujete texty">
+                  {languages.map((l) => <button key={l} type="button" role="radio" aria-checked={editLang === l} onClick={() => setLang(l)}>{l}</button>)}
+                </span>
+              )}
             </div>
           )}
           {pulling && <div className="cv-progress"><span className="st run" />{STEP_LABEL[pulling.step] ?? pulling.step}{pulling.total ? ` ${pulling.done}/${pulling.total}` : ""}…</div>}
           <div className="cv-tabs" role="tablist">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? <EntityPanel dir={dir} entityKey={selected} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
       </section>
     </div>

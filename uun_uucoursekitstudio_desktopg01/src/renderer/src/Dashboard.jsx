@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useMemo } from "uu5g05";
 import { call, lsiText, formatTs } from "./api.js";
 import { Ico, Dialog, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
+import CourseTile from "./CourseTile.jsx";
 
 const FILTERS = [["all", "Všechny"], ["pulled", "Stažené"], ["new", "Nestažené"]];
 
@@ -66,7 +67,7 @@ export default function Dashboard({ account, onAccountChange, onSettings, onOpen
               ) : shown.map((p) => (
                 <div key={p.dir} className="dcw">
                   <button type="button" className="dc" onClick={() => open(p)} title={p.dir}>
-                    <div className="dc-pic"><span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span></div>
+                    <div className="dc-pic">{p.logo ? <CourseTile logo={p.logo} fallbackTitle={lsiText(p.courseName) || p.name} /> : <span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span>}</div>
                     <div className="dc-meta">
                       <b>{p.name}</b>
                       <span className="mute">{lsiText(p.courseName) || `větev ${p.course?.bid}`}</span>

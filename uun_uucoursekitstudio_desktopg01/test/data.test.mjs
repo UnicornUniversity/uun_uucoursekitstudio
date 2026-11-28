@@ -97,7 +97,7 @@ test("pull: loads the branch, writes the model, records remote state and a snaps
   assert.deepEqual(r.counts, { block: 1, topic: 2, lesson: 3, knowledgeCard: 1, question: 3, test: 1 });
   assert.deepEqual(r.issues, []);
   assert.equal(r.localChangesKept, 0);
-  assert.ok(client.calls.every((c) => c.includes(BID)), "every call names the branch");
+  assert.ok(client.calls.filter((c) => !["getLogo", "getBinary"].includes(c[0])).every((c) => c.includes(BID)), "every call of course content names the branch (the logo belongs to the workspace)");
   assert.equal(client.calls.filter((c) => c[0] === "loadLessonContent").length, 3);
   assert.deepEqual([progress[0], progress.at(-1)], ["branch", "done"]);
   const remote = await readRemote(dir);
@@ -106,6 +106,11 @@ test("pull: loads the branch, writes the model, records remote state and a snaps
   assert.equal(remote.entities[`question/${OID.q1}`].rev, 1);
   assert.deepEqual((await listSnapshots(dir)).map((s) => s.kind), ["pull"]);
   assert.deepEqual(localChanges(await readModel(dir), remote), []);
+  // the logo of Visual settings is kept for the tile of the course
+  const [listed] = await listProjects(path.dirname(dir));
+  assert.equal(listed.logo.title.cs, "Matematika 6");
+  assert.equal(listed.logo.background.from, "#083da8");
+  assert.match(listed.logo.imageUrl, /^data:image\/svg\+xml;base64,/);
 });
 
 test("pull again: local changes are kept in a before-pull snapshot, remote changes arrive", async () => {

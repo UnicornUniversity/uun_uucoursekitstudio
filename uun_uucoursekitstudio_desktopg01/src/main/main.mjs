@@ -1,6 +1,7 @@
 // uuCourseKit Studio — Electron main process.
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { createPlus4uAuth } from "@uun/uustudio-core";
 import { configureCore, APP_NAME } from "./appConfig.mjs";
@@ -8,6 +9,7 @@ import { createApi } from "./api.mjs";
 import { listProjects } from "./projects.mjs";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
+const ICON = path.resolve(import.meta.dirname, "../../build/icon.png");
 const ORIGIN = "app://studio";
 
 // The window is served from app://studio/ (not localhost), so the uu5 loader config uses the production library registry.
@@ -21,6 +23,7 @@ function serveRenderer() {
     const url = new URL(req.url);
     const file = path.normalize(path.join(RENDERER, decodeURIComponent(url.pathname)));
     if (!file.startsWith(RENDERER + path.sep)) return new Response("Not found", { status: 404 });
+    if (!existsSync(file)) return new Response("Not found", { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });
 }
@@ -30,6 +33,7 @@ function createWindow() {
     width: 1400, height: 900, minWidth: 960, minHeight: 600, title: APP_NAME, show: false,
     // as uu5Mock Studio: the page draws the title bar; the traffic lights sit centred in the 58 px header rows (as in uu5Mock Studio)
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 22 } } : {}),
+    ...(process.platform !== "darwin" ? { icon: ICON } : {}),
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#18181b" : "#f3f4f6",
     webPreferences: { preload: path.join(import.meta.dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -42,6 +46,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if (process.platform === "darwin" && !app.isPackaged) try { app.dock.setIcon(ICON); } catch { /* no icon in dev */ }
   configureCore();
   serveRenderer();
   const auth = createPlus4uAuth({

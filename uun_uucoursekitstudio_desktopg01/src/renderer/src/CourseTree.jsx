@@ -1,10 +1,11 @@
-// Blocks → topics → lessons of the course, in the order of uuCourseKit; rows look like the dashboard navigation of uu5Mock Studio.
+// The course in the sidebar: settings and rules, blocks → topics → lessons (order of uuCourseKit), tests; rows look like the
+// dashboard navigation of uu5Mock Studio.
 import React from "react";
 import { useState } from "uu5g05";
 import { lsiText } from "./api.js";
 import { Ico } from "./ui.jsx";
 
-function Row({ depth, label, meta, open, onToggle, active, onClick }) {
+function Row({ depth, label, meta, open, onToggle, active, onClick, icon }) {
   return (
     <button
       type="button"
@@ -16,36 +17,42 @@ function Row({ depth, label, meta, open, onToggle, active, onClick }) {
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === "ArrowRight" && onToggle && !open) onToggle(); if (e.key === "ArrowLeft" && onToggle && open) onToggle(); }}
     >
-      <span className="ct-tw" onClick={(e) => { if (onToggle) { e.stopPropagation(); onToggle(); } }}>{onToggle && <Ico name={open ? "chevD" : "chevR"} />}</span>
+      <span className="ct-tw" onClick={(e) => { if (onToggle) { e.stopPropagation(); onToggle(); } }}>{onToggle ? <Ico name={open ? "chevD" : "chevR"} /> : icon ? <Ico name={icon} /> : null}</span>
       <span className="ct-label">{label}</span>
       {meta != null && <span className="ct-n">{meta}</span>}
     </button>
   );
 }
 
-export default function CourseTree({ tree, selected, onSelect }) {
+export default function CourseTree({ tree, tests = [], selected, onSelect, lang, onAddBlock }) {
   const [closed, setClosed] = useState({});
   const toggle = (key) => setClosed((c) => ({ ...c, [key]: !c[key] }));
+  const sel = (key) => selected === key || (selected?.startsWith?.("lesson-item:") && selected.split(":")[1] === key);
   return (
     <div role="tree" aria-label="Struktura kurzu">
-      <Row depth={0} label="Nastavení kurzu" active={selected === "course"} onClick={() => onSelect("course")} />
+      <Row depth={0} label="Nastavení kurzu" icon="settings" active={selected === "course"} onClick={() => onSelect("course")} />
+      <Row depth={0} label="Pravidla kurzu" icon="book" active={selected === "rules"} onClick={() => onSelect("rules")} />
+      <div className="ct-head">Struktura</div>
       {tree.blocks.map((b) => {
         const bk = `block/${b.oid}`;
         return (
           <div key={bk}>
-            <Row depth={0} label={lsiText(b.name)} open={!closed[bk]} onToggle={() => toggle(bk)} active={selected === bk} onClick={() => onSelect(bk)} />
+            <Row depth={0} label={lsiText(b.name, lang) || "(bez názvu)"} open={!closed[bk]} onToggle={() => toggle(bk)} active={sel(bk)} onClick={() => onSelect(bk)} />
             {!closed[bk] && b.topics.map((t) => {
               const tk = `topic/${t.oid}`;
               return (
                 <div key={tk}>
-                  <Row depth={1} label={lsiText(t.name)} open={!closed[tk]} onToggle={() => toggle(tk)} active={selected === tk} onClick={() => onSelect(tk)} />
-                  {!closed[tk] && t.lessons.map((l) => <Row key={l.oid} depth={2} label={lsiText(l.name)} meta={l.itemList?.length ?? 0} active={selected === `lesson/${l.oid}`} onClick={() => onSelect(`lesson/${l.oid}`)} />)}
+                  <Row depth={1} label={lsiText(t.name, lang) || "(bez názvu)"} open={!closed[tk]} onToggle={() => toggle(tk)} active={sel(tk)} onClick={() => onSelect(tk)} />
+                  {!closed[tk] && t.lessons.map((l) => <Row key={l.oid} depth={2} label={lsiText(l.name, lang) || "(bez názvu)"} meta={l.itemList?.length ?? 0} active={sel(`lesson/${l.oid}`)} onClick={() => onSelect(`lesson/${l.oid}`)} />)}
                 </div>
               );
             })}
           </div>
         );
       })}
+      <button type="button" className="ct-row ct-add" onClick={onAddBlock}><span className="ct-tw"><Ico name="plus" /></span><span className="ct-label">Přidat blok</span></button>
+      {tests.length > 0 && <div className="ct-head">Testy</div>}
+      {tests.map((t) => <Row key={t.oid} depth={0} label={lsiText(t.name, lang) || "(bez názvu)"} icon="list" active={selected === `test/${t.oid}`} onClick={() => onSelect(`test/${t.oid}`)} />)}
       {tree.missing?.length > 0 && <p className="mute" style={{ padding: "6px 10px", color: "#e0a030" }}>Chybí {tree.missing.length} položek struktury.</p>}
     </div>
   );

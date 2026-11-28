@@ -1,0 +1,183 @@
+// Changes of the local course model that keep its references consistent:
+//   course.blockOidList → block.topicOidList → topic.lessonOidList → lesson.itemList
+//   knowledgeCard.lessonOidList and question.usageList point back to the lessons (and tests) that use them.
+// Every function mutates `model` in place and returns what it created / changed. New entities get a local id (local:…)
+// that publishing replaces with the oid from uuCourseKit.
+import { randomBytes } from "node:crypto";
+import { QUESTION_TYPES } from "./schemas.mjs";
+
+export const newLocalId = () => `local:${randomBytes(6).toString("hex")}`;
+
+const need = (model, kind, oid) => {
+  const e = model[kind]?.[oid];
+  if (!e) throw new Error(`${kind} ${oid} does not exist.`);
+  return e;
+};
+const lsi = (lang, text) => ({ [lang]: text });
+const without = (list = [], oid) => list.filter((x) => (typeof x === "string" ? x : x.oid) !== oid);
+
+export function addBlock(model, { name = "Nový blok", lang = "cs" } = {}) {
+  const oid = newLocalId();
+  model.block[oid] = { oid, name: lsi(lang, name), state: "underConstruction", topicOidList: [] };
+  model.course.blockOidList = [...(model.course.blockOidList ?? []), oid];
+  return oid;
+}
+
+export function addTopic(model, blockOid, { name = "Nové téma", lang = "cs" } = {}) {
+  const block = need(model, "block", blockOid);
+  const oid = newLocalId();
+  model.topic[oid] = { oid, name: lsi(lang, name), state: "underConstruction", blockOid, lessonOidList: [] };
+  block.topicOidList = [...(block.topicOidList ?? []), oid];
+  return oid;
+}
+
+export function addLesson(model, topicOid, { name = "Nová lekce", lang = "cs" } = {}) {
+  const topic = need(model, "topic", topicOid);
+  const oid = newLocalId();
+  model.lesson[oid] = { oid, name: lsi(lang, name), state: "underConstruction", topicOid, itemList: [], minScoreToPass: 60, minScoreToFullStar: 90 };
+  topic.lessonOidList = [...(topic.lessonOidList ?? []), oid];
+  return oid;
+}
+
+export function addCard(model, lessonOid, { lang = "cs", name = "Nová kartička", task = "<uu5string/>", solution = "<uu5string/>", index } = {}) {
+  const lesson = need(model, "lesson", lessonOid);
+  const oid = newLocalId();
+  model.knowledgeCard[oid] = { oid, name: lsi(lang, name), state: "underConstruction", task: lsi(lang, task), solution: lsi(lang, solution), taskLayout: null, solutionLayout: null, lessonOidList: [lessonOid] };
+  insertItem(lesson, { oid, type: "knowledgeCard" }, index);
+  return oid;
+}
+
+/** A new question of a type with valid placeholder content (it passes the schema, so the author starts from something that works). */
+export function questionTemplate(type, lang = "cs") {
+  const t = (s) => lsi(lang, s);
+  const u = (s) => t(`<uu5string/>${s}`);
+  const base = { name: t("Nová otázka"), state: "underConstruction", type, instruction: u("Vyberte správnou odpověď."), task: u("Znění otázky"), timeLimit: 60, hiddenQuestion: false };
+  switch (type) {
+    case "T01": return { ...base, instruction: u("Doplňte chybějící část."), task: t("Text s mezerou $1"), answerList: [t("správně"), t("špatně")], answersInOneColumn: false };
+    case "T02": return { ...base, answerList: [u("Správná odpověď"), u("Špatná odpověď"), u("Špatná odpověď")], answersInOneColumn: false };
+    case "T03": return { ...base, instruction: u("Vyberte všechny správné odpovědi."), answerList: [u("Správná odpověď"), u("Špatná odpověď"), u("Správná odpověď")], correctAnswerIndexList: [0, 2], answersInOneColumn: false, answerIsMandatory: true };
+    case "T04": return { ...base, answerList: [{ imageOid: null, desc: u("Obrázek 1 (správný)") }, { imageOid: null, desc: u("Obrázek 2") }], fillImages: false };
+    case "T05": return { ...base, instruction: u("Vyberte všechny správné obrázky."), answerList: [{ imageOid: null, desc: u("Obrázek 1") }, { imageOid: null, desc: u("Obrázek 2") }], correctAnswerIndexList: [0], fillImages: false };
+    case "T06": return { ...base, instruction: u("Spojte, co k sobě patří."), answerList: [[u("A"), u("1")], [u("B"), u("2")]], groupAnswers: false };
+    case "T07": return { ...base, instruction: u("Seřaďte ve správném pořadí."), answerList: [u("První"), u("Druhý"), u("Třetí")], horizontal: false, labelAnswers: "numbers" };
+    case "T08": return { ...base, instruction: u("Rozhodněte, zda tvrzení platí."), task: u("Tvrzení"), correctAnswer: true, answerType: "text" };
+    case "T09": return { ...base, instruction: u("Doplňte chybějící části."), task: t("První $1 a druhá $2 mezera"), answerList: [[t("ano"), t("ne")], [t("ano"), t("ne")]], answersInOneColumn: false };
+    default: throw new Error(`Unknown question type: ${type}`);
+  }
+}
+
+export function addQuestion(model, lessonOid, type, { lang = "cs", index } = {}) {
+  if (!QUESTION_TYPES[type]) throw new Error(`Unknown question type: ${type}`);
+  const lesson = need(model, "lesson", lessonOid);
+  const oid = newLocalId();
+  model.question[oid] = { oid, ...questionTemplate(type, lang), usageList: [{ oid: lessonOid, type: "lesson" }] };
+  insertItem(lesson, { oid, type: "question" }, index);
+  return oid;
+}
+
+function insertItem(lesson, item, index) {
+  const list = [...(lesson.itemList ?? [])];
+  list.splice(index == null ? list.length : Math.max(0, Math.min(index, list.length)), 0, item);
+  lesson.itemList = list;
+}
+
+/** Puts an existing card or question also into another lesson (shared items are normal in uuCourseKit). */
+export function linkItem(model, lessonOid, itemKind, itemOid, { index } = {}) {
+  const lesson = need(model, "lesson", lessonOid);
+  const item = need(model, itemKind, itemOid);
+  if ((lesson.itemList ?? []).some((i) => i.oid === itemOid)) return false;
+  insertItem(lesson, { oid: itemOid, type: itemKind }, index);
+  if (itemKind === "knowledgeCard") item.lessonOidList = [...new Set([...(item.lessonOidList ?? []), lessonOid])];
+  else item.usageList = [...(item.usageList ?? []), { oid: lessonOid, type: "lesson" }];
+  return true;
+}
+
+/** Takes a card or question out of a lesson; an item no lesson or test uses any more is deleted. Returns { deleted }. */
+export function unlinkItem(model, lessonOid, itemOid) {
+  const lesson = need(model, "lesson", lessonOid);
+  const entry = (lesson.itemList ?? []).find((i) => i.oid === itemOid);
+  if (!entry) return { deleted: false };
+  lesson.itemList = without(lesson.itemList, itemOid);
+  const kind = entry.type;
+  const item = model[kind]?.[itemOid];
+  if (!item) return { deleted: false };
+  if (kind === "knowledgeCard") item.lessonOidList = (item.lessonOidList ?? []).filter((o) => o !== lessonOid);
+  else item.usageList = (item.usageList ?? []).filter((u) => !(u.type === "lesson" && u.oid === lessonOid));
+  const used = kind === "knowledgeCard" ? item.lessonOidList.length : item.usageList.length;
+  if (!used) { delete model[kind][itemOid]; removeFromTests(model, itemOid); return { deleted: true }; }
+  return { deleted: false };
+}
+
+function removeFromTests(model, questionOid) {
+  for (const t of Object.values(model.test)) for (const r of t.priorityRanges ?? []) {
+    r.questionList = (r.questionList ?? []).filter((o) => o !== questionOid);
+    r.mandatoryQuestionList = (r.mandatoryQuestionList ?? []).filter((o) => o !== questionOid);
+  }
+}
+
+/** The list that orders an entity, as [owner, field] (course.blockOidList, block.topicOidList, topic.lessonOidList, lesson.itemList). */
+function orderingOf(model, kind, oid, lessonOid) {
+  if (kind === "block") return [model.course, "blockOidList"];
+  if (kind === "topic") return [need(model, "block", need(model, "topic", oid).blockOid), "topicOidList"];
+  if (kind === "lesson") return [need(model, "topic", need(model, "lesson", oid).topicOid), "lessonOidList"];
+  if (kind === "knowledgeCard" || kind === "question") return [need(model, "lesson", lessonOid), "itemList"];
+  throw new Error(`${kind} has no order.`);
+}
+
+/** Moves an entity by `delta` places within its parent (cards and questions within `lessonOid`). Returns the new index. */
+export function move(model, kind, oid, delta, { lessonOid } = {}) {
+  const [owner, field] = orderingOf(model, kind, oid, lessonOid);
+  const list = [...(owner[field] ?? [])];
+  const i = list.findIndex((x) => (typeof x === "string" ? x : x.oid) === oid);
+  if (i < 0) throw new Error(`${kind} ${oid} is not in its parent.`);
+  const j = Math.max(0, Math.min(list.length - 1, i + delta));
+  const [x] = list.splice(i, 1);
+  list.splice(j, 0, x);
+  owner[field] = list;
+  return j;
+}
+
+/** Moves a topic to another block or a lesson to another topic (appended at the end). */
+export function reparent(model, kind, oid, newParentOid) {
+  if (kind === "topic") {
+    const t = need(model, "topic", oid), from = need(model, "block", t.blockOid), to = need(model, "block", newParentOid);
+    from.topicOidList = without(from.topicOidList, oid); to.topicOidList = [...(to.topicOidList ?? []), oid]; t.blockOid = newParentOid;
+  } else if (kind === "lesson") {
+    const l = need(model, "lesson", oid), from = need(model, "topic", l.topicOid), to = need(model, "topic", newParentOid);
+    from.lessonOidList = without(from.lessonOidList, oid); to.lessonOidList = [...(to.lessonOidList ?? []), oid]; l.topicOid = newParentOid;
+  } else throw new Error(`${kind} cannot be moved to another parent.`);
+}
+
+/** Deletes a block, topic or lesson with everything under it; cards and questions only used there go too. Returns the deleted keys. */
+export function removeStructure(model, kind, oid) {
+  const deleted = [];
+  const dropLesson = (lo) => {
+    const l = model.lesson[lo];
+    if (!l) return;
+    for (const it of [...(l.itemList ?? [])]) { const r = unlinkItem(model, lo, it.oid); if (r.deleted) deleted.push(`${it.type}/${it.oid}`); }
+    for (const t of Object.values(model.test)) for (const r of t.priorityRanges ?? []) { if (r.startPoint === lo) r.startPoint = null; if (r.endPoint === lo) r.endPoint = null; }
+    delete model.lesson[lo]; deleted.push(`lesson/${lo}`);
+  };
+  const dropTopic = (to) => { const t = model.topic[to]; if (!t) return; for (const lo of t.lessonOidList ?? []) dropLesson(lo); delete model.topic[to]; deleted.push(`topic/${to}`); };
+  if (kind === "lesson") { const l = need(model, "lesson", oid); const p = model.topic[l.topicOid]; if (p) p.lessonOidList = without(p.lessonOidList, oid); dropLesson(oid); }
+  else if (kind === "topic") { const t = need(model, "topic", oid); const p = model.block[t.blockOid]; if (p) p.topicOidList = without(p.topicOidList, oid); dropTopic(oid); }
+  else if (kind === "block") {
+    const b = need(model, "block", oid);
+    model.course.blockOidList = without(model.course.blockOidList, oid);
+    for (const to of b.topicOidList ?? []) dropTopic(to);
+    delete model.block[oid]; deleted.push(`block/${oid}`);
+  } else throw new Error(`${kind} is not a part of the structure.`);
+  return deleted;
+}
+
+/** Replaces the business data of an entity (its oid and the references owned by the structure stay). */
+export function updateEntity(model, key, data) {
+  if (key === "course") { model.course = { ...data, blockOidList: model.course.blockOidList, trialTestOidList: data.trialTestOidList ?? model.course.trialTestOidList }; return; }
+  const [kind, oid] = key.split("/");
+  const cur = need(model, kind, oid);
+  const keep = { oid, ...(kind === "block" ? { topicOidList: cur.topicOidList } : {}), ...(kind === "topic" ? { lessonOidList: cur.lessonOidList, blockOid: cur.blockOid } : {}), ...(kind === "lesson" ? { topicOid: cur.topicOid, itemList: cur.itemList } : {}), ...(kind === "knowledgeCard" ? { lessonOidList: cur.lessonOidList } : {}), ...(kind === "question" ? { usageList: cur.usageList } : {}) };
+  model[kind][oid] = { ...data, ...keep };
+}
+
+/** Adds a language to texts: copies nothing, the author fills it in (or the agent translates, phase 2 of the product). */
+export const languagesOf = (model) => model.course?.languages?.length ? model.course.languages : ["cs"];

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseCourseUri, formatCourseUri } from "./courseUri.mjs";
 import { readProject, writeProject, readRemote, RULES_FILE } from "./courseStore.mjs";
+import { readLogo } from "./courseLogo.mjs";
 
 export const projectsRoot = ({ env = process.env, home = os.homedir() } = {}) => env.STUDIO_PROJECTS_DIR || path.join(home, "Documents", "uuCourseKit Studio");
 
@@ -43,7 +44,7 @@ export async function listProjects(root = projectsRoot()) {
     const p = await readProject(dir).catch(() => null);
     if (!p) continue;
     const r = await readRemote(dir).catch(() => null);
-    out.push({ dir, name: p.name, course: p.course, createdAt: p.createdAt, pulledAt: r?.pulledAt ?? null, courseName: r?.courseName ?? null });
+    out.push({ dir, name: p.name, course: p.course, createdAt: p.createdAt, pulledAt: r?.pulledAt ?? null, courseName: r?.courseName ?? null, logo: await readLogo(dir).catch(() => null) });
   }
   return out.sort((a, b) => String(b.pulledAt ?? b.createdAt).localeCompare(String(a.pulledAt ?? a.createdAt)));
 }

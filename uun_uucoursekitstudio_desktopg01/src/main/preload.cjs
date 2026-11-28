@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const CHANNELS = new Set([
   "app:info", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
-  "projects:list", "projects:create", "projects:reveal", "course:open", "course:entity", "course:pull",
+  "projects:list", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "course:pull",
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
 ]);
 const EVENTS = new Set(["pull:progress", "account:changed"]);

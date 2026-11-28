@@ -5,6 +5,7 @@ import { normalizeCourse, entityMap, hashOf } from "../courseModel/normalize.mjs
 import { validateEntity } from "../courseModel/schemas.mjs";
 import { readModel, writeModel, readProject, readRemote, writeRemote } from "../courseStore.mjs";
 import { createSnapshot } from "../snapshots.mjs";
+import { saveLogo } from "../courseLogo.mjs";
 
 /** Entities whose working copy differs from the last pull: [key]. All of them when there was no pull. */
 export function localChanges(model, remote) {
@@ -56,6 +57,9 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
     if (!r.ok) issues.push({ key, name: e?.name ?? null, issues: r.issues.slice(0, 5) });
   }
 
+  onProgress({ step: "logo" });
+  const logo = client.getLogo ? await saveLogo(dir, client).catch(() => null) : null; // the look of the course tile; a failure does not stop the pull
+
   onProgress({ step: "write" });
   await writeModel(dir, model);
   const pulledAt = now().toISOString();
@@ -65,5 +69,5 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   const snapshot = await createSnapshot(dir, { kind: "pull", label: "pull", now: now() });
   const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
   onProgress({ step: "done" });
-  return { pulledAt, counts, issues, localChangesKept: changed.length, beforeSnapshot, snapshot: snapshot.id };
+  return { pulledAt, counts, logo: Boolean(logo), issues, localChangesKept: changed.length, beforeSnapshot, snapshot: snapshot.id };
 }

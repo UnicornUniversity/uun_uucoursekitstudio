@@ -9,7 +9,8 @@
     "test": "node --test \"test/*.test.mjs\"",
     "build:renderer": "vite build",
     "start": "vite build && electron .",
-    "dev": "STUDIO_DEBUG=1 npm start"
+    "dev": "STUDIO_DEBUG=1 npm start",
+    "icon": "electron scripts/make-icon.mjs"
   },
   "dependencies": {
     "@uun/uustudio-core": "file:../../uun_uustudio/uun_uustudio_coreg01",

@@ -1,1 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#3b6cf0"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#g)"/><path d="M14 25l18-9 18 9-18 9z" fill="#fff"/><path d="M22 30v9c0 3 4.5 6 10 6s10-3 10-6v-9l-10 5z" fill="#fff" opacity=".9"/><path d="M48 26v12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- uuCourseKit Studio: the family look of uu5Mock Studio (rounded square, gradient, sheen, the two arcs) with a graduation cap -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fc4ff"/><stop offset="1" stop-color="#1550d6"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#sheen)"/>
+  <g fill="#fff" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">
+    <!-- board of the cap -->
+    <path d="M512 236 L782 352 L512 468 L242 352 Z" stroke-width="44"/>
+    <!-- crown of the cap -->
+    <path d="M362 418 V500 Q512 580 662 500 V418 L512 482 Z" stroke-width="40"/>
+    <!-- tassel -->
+    <path d="M760 362 V500" fill="none" stroke-width="34"/>
+    <circle cx="760" cy="520" r="28" stroke="none"/>
+  </g>
+  <!-- the two arcs of the family (as in the icon of uu5Mock Studio) -->
+  <g fill="none" stroke="#fff" stroke-width="62" stroke-linecap="round">
+    <path d="M326 640 Q512 748 698 640"/>
+    <path d="M264 728 Q512 868 760 728"/>
+  </g>
+</svg>

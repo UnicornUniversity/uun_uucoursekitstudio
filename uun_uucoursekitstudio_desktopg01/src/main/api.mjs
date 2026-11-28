@@ -1,9 +1,12 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
-import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { listProjects, createProject, projectsRoot } from "./projects.mjs";
-import { readModel, readProject, readRemote } from "./courseStore.mjs";
+import path from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { readModel, readProject, readRemote, writeEntity, deleteEntity, RULES_FILE } from "./courseStore.mjs";
+import * as Edit from "./courseModel/edit.mjs";
+import { hashOf } from "./courseModel/normalize.mjs";
 import { courseTree, entityMap } from "./courseModel/normalize.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
@@ -14,6 +17,8 @@ import { createCourseKitClient } from "./courseKitClient.mjs";
  * auth: { status(), login(), logout(), tokenFor(uri, { interactive }) } (plus4uAuth of the core)
  * emit(channel, payload): sends an event to the window (pull progress)
  */
+const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
+
 export function createApi({ auth, emit = () => {}, reveal = () => {}, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
@@ -29,7 +34,9 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, root = pro
     const tree = courseTree(model);
     const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
     const invalid = Object.entries(entityMap(model)).filter(([k, e]) => !validateEntity(k.split("/")[0], e).ok).map(([k]) => k);
-    return { dir, project, course: model.course, tree, counts, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid };
+    const tests = Object.values(model.test).map((t) => ({ oid: t.oid, name: t.name, category: t.category ?? null }));
+    const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons.map((l) => ({ oid: l.oid, name: l.name }))));
+    return { dir, project, course: model.course, tree, tests, lessons, counts, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid };
   }
 
   return {
@@ -49,6 +56,38 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, root = pro
       if (!e) throw new Error(`Not found: ${key}`);
       return { key, data: e, validation: validateEntity(key.split("/")[0], e) };
     },
+    /** Content of a lesson for its editor: the lesson and its cards and questions in order, each with its validation. */
+    "course:lesson": async (dir, oid) => {
+      dir = await inRoot(dir);
+      const model = await readModel(dir);
+      const lesson = model.lesson[oid];
+      if (!lesson) throw new Error(`Lesson ${oid} does not exist.`);
+      const items = (lesson.itemList ?? []).map((it) => {
+        const data = model[it.type]?.[it.oid] ?? null;
+        return { ...it, data, shared: data ? (it.type === "knowledgeCard" ? (data.lessonOidList ?? []).length : (data.usageList ?? []).length) > 1 : false, validation: data ? validateEntity(it.type, data) : { ok: false, issues: [{ path: "", message: "missing" }] } };
+      });
+      return { lesson, items, languages: Edit.languagesOf(model), validation: validateEntity("lesson", lesson) };
+    },
+    /**
+     * One change of the model (see courseModel/edit.mjs): op is the name of an edit function, args its arguments after the model.
+     * Only the files of entities that changed are written. Returns { result, changed, removed, issues }.
+     */
+    "course:mutate": async (dir, op, ...args) => {
+      dir = await inRoot(dir);
+      if (!MUTATIONS.has(op)) throw new Error(`Unknown change: ${op}`);
+      const model = await readModel(dir);
+      const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
+      const result = Edit[op](model, ...args);
+      const after = entityMap(model);
+      const changed = Object.keys(after).filter((k) => before[k] !== hashOf(after[k]));
+      const removed = Object.keys(before).filter((k) => !(k in after));
+      for (const k of changed) { const [kind] = k.split("/"); await writeEntity(dir, kind, after[k]); }
+      for (const k of removed) { const [kind, oid] = k.split("/"); await deleteEntity(dir, kind, oid); }
+      const issues = Object.fromEntries(changed.map((k) => [k, validateEntity(k.split("/")[0], after[k])]).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.issues]));
+      return { result, changed, removed, issues };
+    },
+    "course:rules": async (dir) => readFile(path.join(await inRoot(dir), RULES_FILE), "utf8").catch(() => ""),
+    "course:setRules": async (dir, text) => { await writeFile(path.join(await inRoot(dir), RULES_FILE), String(text ?? ""), "utf8"); return true; },
     "course:pull": async (dir) => {
       dir = await inRoot(dir);
       const project = await readProject(dir);

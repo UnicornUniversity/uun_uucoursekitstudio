@@ -48,5 +48,7 @@ export function fakeClient(remote = remoteCourse(), calls = []) {
     loadStructure: async (...a) => (log("loadStructure", a), structuredClone(remote.structure)),
     loadLessonContent: async (bid, oid) => (log("loadLessonContent", [bid, oid]), structuredClone(remote.lessonContents[oid])),
     listTests: async (...a) => (log("listTests", a), structuredClone(remote.tests)),
+    getLogo: async () => (log("getLogo", []), { title: { cs: "Matematika 6" }, subtitle: { cs: "" }, imageUri: `${BASE}/public/assets/default-logo.svg`, spec: "course", background: { from: "#083da8", to: "#0094dd", direction: "bottomRight" } }),
+    getBinary: async (url) => (log("getBinary", [url]), { type: "image/svg+xml", data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>') }),
   };
 }

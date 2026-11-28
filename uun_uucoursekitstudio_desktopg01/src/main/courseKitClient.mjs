@@ -50,8 +50,18 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     }
   }
 
+  /** A binary (image) of the course: same host as the course → with the token, else public. Returns { type, data: Buffer }. */
+  async function getBinary(url) {
+    const sameApp = String(url).startsWith(`${baseUri}/`);
+    const res = await fetch(url, { headers: sameApp ? { Authorization: `Bearer ${await token()}` } : {}, signal: AbortSignal.timeout(timeout) });
+    if (!res.ok) throw new CourseKitError(`HTTP ${res.status} for ${url}`, { status: res.status });
+    return { type: (res.headers.get("content-type") || "").split(";")[0], data: Buffer.from(await res.arrayBuffer()) };
+  }
+
   return {
-    baseUri, get, post, listAll,
+    baseUri, get, post, listAll, getBinary,
+    /** The logo of the course as set in its Visual settings: { title, subtitle, imageUri, spec, background: { from, to, direction } }. */
+    getLogo: () => get("sys/uuAppWorkspace/productInfo/getLogo"),
     loadBranch: (bid) => get("branch/load", { id: bid }),
     loadStructure: (bid) => get("branch/loadStructure", { id: bid }),
     loadLessonContent: (bid, oid) => get("lesson/loadContentByBidAndOid", { bid, oid, full: true }),
