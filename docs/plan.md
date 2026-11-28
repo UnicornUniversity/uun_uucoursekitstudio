@@ -33,7 +33,7 @@ Aplikace závisí na core přes `"@uun/uustudio-core": "file:../../uun_uustudio/
    ```bash
    git push -u origin main
    ```
-**Rozhodnuto 2026-11-28:** OIDC klient zatím stejný jako uu5MockStudio (klient Plus4U MCP proxy, konfigurace jen v core `uun_uustudio`, ne v repu aplikace); vlastní klient později. Testovací kurz pro zápis: `https://uuapp.plus4u.net/uu-coursekit-maing02/b8f667b40a6134f85ba3b9d4bddc916f/home` (master větev, bez `bid`).
+**Rozhodnuto 2026-11-28:** OIDC klient zatím stejný jako uu5MockStudio (klient Plus4U MCP proxy, konfigurace jen v core `uun_uustudio`, ne v repu aplikace); vlastní klient později. Testovací kurz pro zápis: `https://uuapp.plus4u.net/uu-coursekit-maing02/b8f667b40a6134f85ba3b9d4bddc916f/courseMenu?bid=6b0551d16f27388da5d2053c` (větev `6b0551d16f27388da5d2053c`).
 
 2. **Testovací kurz:** určit kurz + `bid`, kam smím zapisovat (publish) — ideálně kopie/vedlejší větev, ne produkční `685d114817a7e80214fa12d1`. Pro čtení stačí ten produkční.
 3. **OIDC client:** rozhodnout, zda zaregistrovat vlastní Plus4U OIDC client pro studia (doporučeno; dodáte client id), nebo zatím dočasně převzít řešení z MockStudia.
