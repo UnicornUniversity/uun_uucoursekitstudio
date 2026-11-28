@@ -55,8 +55,24 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [rulesRev, setRulesRev] = useState(0); // the agent recorded a rule: the dialog loads again
   const [revision, setRevision] = useState(0); // grows when the agent changes the course: the tree and the open editor load again
   const [chatOpen, setChatOpen] = useState(() => { try { return localStorage.getItem("ckstudio.chat") !== "0"; } catch { return true; } });
-  const [treeOpen, setTreeOpen] = useState(() => { try { return localStorage.getItem("ckstudio.tree") !== "0"; } catch { return true; } });
-  useEffect(() => { try { localStorage.setItem("ckstudio.tree", treeOpen ? "1" : "0"); } catch { /* per viewer */ } }, [treeOpen]);
+  // the structure panel: pinned next to the content, or folded to a rail on the left edge that slides it out on hover / click
+  const [treePinned, setTreePinned] = useState(() => { try { return localStorage.getItem("ckstudio.tree") !== "0"; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem("ckstudio.tree", treePinned ? "1" : "0"); } catch { /* per viewer */ } }, [treePinned]);
+  const [peek, setPeek] = useState(false);
+  const [narrowPane, setNarrowPane] = useState(false);
+  const peekTimer = useRef(null);
+  const showPeek = () => { clearTimeout(peekTimer.current); setPeek(true); };
+  const hidePeek = (ms = 350) => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(false), ms); };
+  useEffect(() => {
+    const pane = document.getElementById("dash-pane");
+    if (!pane) return;
+    const ro = new ResizeObserver(() => setNarrowPane(pane.offsetWidth < 820));
+    ro.observe(pane);
+    return () => ro.disconnect();
+  }, []);
+  const docked = treePinned && !narrowPane;
+  const treeOpen = docked || peek;
+  const setTreeOpen = (v) => (docked ? setTreePinned(v) : setPeek(v)); // a pick in the slid-out panel folds it away
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
   const toast = useToast();
@@ -159,9 +175,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   }
 
   return (
-    <div id="dash" className={`cs${chatOpen && pulled ? " with-chat" : ""}${treeOpen ? " with-tree" : ""}`}>
+    <div id="dash" className={`cs${chatOpen && pulled ? " with-chat" : ""}${docked ? " with-tree" : ""}`}>
       {/* as uu5Mock Studio: the agent docked on the left, the work on the right */}
-      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
+      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => setTab("sources")} />}
       <section id="dash-pane">
         <header id="dash-top" className="drag">
           <span className="grow" />
@@ -213,7 +229,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </div>
             )}
             <div id="projsw" className="tbgroup" role="group" aria-label="Kurz a agent">
-              <button type="button" className={treeOpen ? "on" : ""} aria-pressed={treeOpen} title={treeOpen ? "Skrýt strukturu kurzu" : "Zobrazit strukturu kurzu"} onClick={() => setTreeOpen(!treeOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="9" y1="4" x2="9" y2="20" /></svg><span>Struktura</span></button>
+              <button type="button" className={treePinned ? "on" : ""} aria-pressed={treePinned} title={treePinned ? "Odepnout strukturu: schová se k okraji a vyjede po najetí myší" : "Připnout strukturu vedle obsahu"} onClick={() => { setTreePinned(!treePinned); setPeek(false); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="9" y1="4" x2="9" y2="20" /></svg><span>Struktura</span></button>
               <div id="projinfow">
                 <button id="projinfo" type="button" aria-haspopup="menu" aria-expanded={courseMenu} className={courseMenu ? "open" : ""} title="Kurz: nastavení, pravidla, materiály, verze, uuCourseKit" onClick={() => setCourseMenu(!courseMenu)}>
                   {rulesCount ? <span className="rbadge" title={`${rulesCount} pravidel`}>{rulesCount}</span> : null}<Ico name="book" /><span>Kurz</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
@@ -242,17 +258,29 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </header>
         {planHandle && <PlanCanvas handle={planHandle} />}
         <div className="cs-body">
-        {treeOpen && (
-          // the structure of the course: a panel on the left edge of the work area (folds away with Struktura in the header)
-          <aside className="cs-tree" aria-label="Struktura kurzu">
-            <div className="ct-head">Struktura kurzu</div>
+        {!docked && (
+          // folded: a rail on the left edge; hovering or clicking it slides the panel out over the content
+          <nav className={`cs-rail${peek ? " on" : ""}`} aria-label="Kurz">
+            <button type="button" className={selected === "course" && !item ? "cur" : ""} title="Nastavení kurzu" aria-label="Nastavení kurzu" onClick={() => { setPeek(false); select("course"); }}><Ico name="settings" /></button>
+            <button type="button" title="Pravidla kurzu (⌥⌘R)" aria-label="Pravidla kurzu" onClick={() => { setPeek(false); setRulesOpen(true); }}><Ico name="book" />{rulesCount ? <span className="rbadge">{rulesCount}</span> : null}</button>
+            <span className="cs-rail-sep" />
+            <button type="button" className={peek ? "cur" : ""} title="Struktura kurzu (najeďte myší nebo klikněte)" aria-label="Struktura kurzu" aria-expanded={peek}
+              onMouseEnter={() => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(true), 150); }} onMouseLeave={() => hidePeek(500)} onClick={() => (peek ? setPeek(false) : showPeek())}>
+              <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="5" rx="1" /><rect x="11" y="10" width="10" height="4" rx="1" /><rect x="11" y="17" width="10" height="4" rx="1" /><path d="M6 8v11h5M6 12h5" /></svg>
+            </button>
+            {pulled && <button type="button" title="Přidat blok" aria-label="Přidat blok" onClick={() => { setPeek(false); addBlock(); }}><Ico name="plus" /></button>}
+          </nav>
+        )}
+        {course && (
+          <aside className={`cs-tree${docked ? "" : ` drawer${peek ? " open" : ""}`}`} aria-label="Struktura kurzu" onMouseEnter={docked ? undefined : showPeek} onMouseLeave={docked ? undefined : () => hidePeek()}>
+            <div className="cs-tree-head">
+              <span className="ct-head">Struktura kurzu</span>
+              <button type="button" className={`icon cs-pin${treePinned ? " on" : ""}`} title={treePinned ? "Odepnout: schovat k okraji, vyjede po najetí myší" : "Připnout vedle obsahu"} aria-label={treePinned ? "Odepnout strukturu" : "Připnout strukturu"} aria-pressed={treePinned} onClick={() => { setTreePinned(!treePinned); setPeek(false); }}>
+                <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z" /><line x1="12" y1="15" x2="12" y2="21" /></svg>
+              </button>
+            </div>
             <div id="course-tree">
               {course && pulled ? <CourseTree tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
-            </div>
-            <div id="dash-where">
-              <span className="mute">Projekt</span>
-              <b id="dash-path" title={dir}>{project.name}</b>
-              <div className="dw-row"><button type="button" onClick={() => call("projects:reveal", dir).catch((e) => toast(e.message, { err: true }))}>Zobrazit</button></div>
             </div>
           </aside>
         )}

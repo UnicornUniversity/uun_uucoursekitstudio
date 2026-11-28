@@ -44,7 +44,52 @@ export const planCounts = (plan) => {
  * `onPlan(handle | null)`: the plan open over the canvas — { entry, update(entry), approve(), answer(), discard(), close() } —
  * or null when none is open (CourseScreen shows it in place of the editors).
  */
-export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest }) {
+// the chat as a docked panel or a floating window (as chatdock.js of uu5Mock Studio): position, size and minimized state remembered
+const DOCK_KEY = "ckstudio.chatdock";
+const readDock = () => { try { const d = JSON.parse(localStorage.getItem(DOCK_KEY)); if (d && typeof d === "object") return d; } catch { /* per viewer */ } return { mode: "dock" }; };
+const KIND_LABEL_SRC = { file: "Soubor", bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
+
+export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources }) {
+  const [dock, setDock] = useState(readDock);
+  const [tab, setTab] = useState("agent"); // agent | sources
+  const [srcList, setSrcList] = useState(null);
+  const panel = useRef(null);
+  useEffect(() => { try { localStorage.setItem(DOCK_KEY, JSON.stringify(dock)); } catch { /* per viewer */ } }, [dock]);
+  const floating = dock.mode === "float";
+  useEffect(() => { document.body.dataset.chat = floating ? "float" : "dock"; return () => { delete document.body.dataset.chat; }; }, [floating]);
+  const fit = (d) => {
+    const w = Math.min(Math.max(d.w ?? 400, 300), innerWidth - 20), h = Math.min(Math.max(d.h ?? Math.min(680, innerHeight - 120), 240), innerHeight - 20);
+    return { ...d, w, h, x: Math.min(Math.max(d.x ?? innerWidth - w - 24, 8), innerWidth - w - 8), y: Math.min(Math.max(d.y ?? 70, 8), innerHeight - h - 8) };
+  };
+  const floatStyle = floating && !dock.collapsed ? (() => { const f = fit(dock); return { left: f.x, top: f.y, width: f.w, height: f.h }; })()
+    : floating ? { left: Math.min(dock.bx ?? innerWidth - 80, innerWidth - 70), top: Math.min(dock.by ?? innerHeight - 90, innerHeight - 70) } : undefined;
+  /** Dragging the header moves the window; a handle resizes it (n, s, e, w and the corners). */
+  function startMove(e) {
+    if (!floating || dock.collapsed || e.button !== 0 || e.target.closest("button,select,input,textarea")) return;
+    e.preventDefault();
+    const f = fit(dock), sx = e.clientX, sy = e.clientY;
+    const move = (ev) => setDock((d) => ({ ...d, ...f, x: f.x + ev.clientX - sx, y: f.y + ev.clientY - sy }));
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); setDock((d) => fit(d)); };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  }
+  function startResize(e, dirs) {
+    e.preventDefault(); e.stopPropagation();
+    const f = fit(dock), sx = e.clientX, sy = e.clientY;
+    const move = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy, n = { ...f };
+      if (dirs.includes("e")) n.w = f.w + dx;
+      if (dirs.includes("s")) n.h = f.h + dy;
+      if (dirs.includes("w")) { n.w = f.w - dx; n.x = f.x + dx; }
+      if (dirs.includes("n")) { n.h = f.h - dy; n.y = f.y + dy; }
+      n.w = Math.max(300, n.w); n.h = Math.max(240, n.h);
+      setDock((d) => ({ ...d, ...n }));
+    };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); setDock((d) => fit(d)); };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  }
+  const toggleMode = () => setDock((d) => (d.mode === "float" ? { ...d, mode: "dock", collapsed: false } : fit({ ...d, mode: "float", collapsed: false })));
+  const toggleMin = () => setDock((d) => ({ ...d, collapsed: !d.collapsed }));
+  useEffect(() => { if (tab === "sources") call("sources:list", dir).then(setSrcList, () => setSrcList([])); }, [tab, dir]);
   const [entries, setEntries] = useState([]);
   const [chatId, setChatId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -201,21 +246,51 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   const claudeModels = claude?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
   const modelTitle = [...claudeModels.map((m) => ({ ...m, p: "Claude" })), ...(codex?.models ?? []).map((m) => ({ ...m, p: "Codex" }))].filter((m) => m.id === model).map((m) => `${m.p} · ${m.label}`)[0] ?? model;
   return (
-    <aside id="chat"
+    <aside id="chat" ref={panel} className={`${floating ? "floating" : ""}${floating && dock.collapsed ? " collapsed" : ""}${tab === "sources" ? " tab-sources" : ""}`} style={floatStyle}
       onDragEnter={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true); } }}
       onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); attachDrop(e.dataTransfer.files); }}>
       {drag && <div id="drophint">Pusťte soubory: přidají se ke studijním materiálům a ke zprávě</div>}
-      <header>
-        <span>Agent</span>
+      {floating && dock.collapsed && (
+        // minimized: a round bubble; a click opens the window again
+        <button id="chatbubble" type="button" aria-label="Otevřít chat" title="Otevřít chat" onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>{busy && <i className="bub-busy" />}</button>
+      )}
+      {floating && !dock.collapsed && ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((d) => <div key={d} className={`crs crs-${d}`} onPointerDown={(e) => startResize(e, d)} />)}
+      <header onPointerDown={startMove} onDoubleClick={(e) => { if (floating && !e.target.closest("button")) toggleMin(); }}>
         {busy && <span id="chatbusy" className="dots" role="status" aria-label="Agent pracuje"><i /><i /><i /></span>}
         <div className="tools">
           <button id="newchat" type="button" title="Nová konverzace (předchozí zůstane v historii)" aria-label="Nová konverzace" disabled={busy} onClick={async () => show(await call("agent:newChat", dir))}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" /></svg></button>
           <button id="chathist" type="button" title="Historie konverzací" aria-label="Historie konverzací" disabled={busy} onClick={openHist}><Ico name="history" /></button>
-          {onClose && <button type="button" className="icon" title="Skrýt chat" aria-label="Skrýt chat" onClick={onClose}><Ico name="cross" /></button>}
+          <span className="wsep" aria-hidden="true" />
+          <button id="chatmode" type="button" title={floating ? "Ukotvit chat jako panel" : "Přepnout chat na plovoucí okno"} aria-label="Plovoucí okno / ukotvený panel" aria-pressed={floating} onClick={toggleMode}>
+            {floating
+              ? <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="9" y1="3" x2="9" y2="21" /></svg>
+              : <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 9V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" /><rect x="12" y="13" width="10" height="7" rx="2" /></svg>}
+          </button>
+          {floating && <button id="chatmin" type="button" title="Minimalizovat chat" aria-label="Minimalizovat chat" onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="18" x2="19" y2="18" /></svg></button>}
         </div>
       </header>
+      <nav id="ptabs" role="tablist" aria-label="Panel">
+        <button type="button" role="tab" aria-selected={tab === "agent"} className={tab === "agent" ? "on" : ""} onClick={() => setTab("agent")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>Agent</button>
+        <button type="button" role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}><Ico name="book" />Materiály{atts.length ? <span className="pt-n">{atts.length}</span> : null}</button>
+      </nav>
+      {tab === "sources" && (
+        // the study materials at hand: attach one to the next message (as Components in uu5Mock Studio)
+        <div id="srcpane">
+          {!srcList ? <p className="mute">Načítám…</p> : srcList.length === 0 ? <p className="mute">Zatím žádné materiály. Přetáhněte soubory do chatu nebo je přidejte v záložce Materiály kurzu.</p> : srcList.map((sr) => {
+            const on = atts.some((a) => a.id === sr.id);
+            return (
+              <div key={sr.id} className={`sp-row${on ? " on" : ""}`}>
+                <span className="sp-k">{sr.file ? (/\.(\w+)$/.exec(sr.file)?.[1] ?? "").toUpperCase() : KIND_LABEL_SRC[sr.kind] ?? sr.kind}</span>
+                <span className="sp-t" title={sr.title}>{sr.title}</span>
+                <button type="button" onClick={() => setAtts((a) => (on ? a.filter((x) => x.id !== sr.id) : [...a, { id: sr.id, title: sr.title, kind: sr.kind }]))}>{on ? "Odebrat" : "Přiložit"}</button>
+              </div>
+            );
+          })}
+          {onOpenSources && <button type="button" className="sp-manage" onClick={onOpenSources}>Spravovat materiály…</button>}
+        </div>
+      )}
       <div id="log" ref={log}>
         {entries.length === 0 && (
           <div className="msg note chat-hello">

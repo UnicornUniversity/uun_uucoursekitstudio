@@ -642,3 +642,49 @@ body[data-glass] .cs-tree{border-right-color:var(--glass-sep)}
 }
 @media (max-width:980px){:root[data-platform="darwin"] #dash.cs #dash-top{padding-left:86px}}
 #dash.cs #dash-pane{min-width:0;overflow:hidden}#dash-top #projpick{min-width:0;flex-shrink:1}#dash-top #projbtn{min-width:40px}
+/* the structure panel: pinned, or folded to a rail that slides it out over the content */
+.cs-tree-head{display:flex;align-items:center;gap:6px;padding-right:2px}
+.cs-tree-head .ct-head{flex:1}
+.cs-pin{width:28px;height:28px;padding:0;border-color:transparent;background:none;color:var(--mute);border-radius:8px;display:inline-grid;place-items:center}
+.cs-pin:hover{background:var(--bg);color:var(--fg)}
+.cs-pin.on{color:var(--acc)}
+.cs-pin .ico{width:15px;height:15px}
+.cs-tree.drawer{position:absolute;left:46px;top:6px;bottom:10px;z-index:25;width:min(300px,80%);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.4);transform:translateX(calc(-100% - 60px));opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease}
+.cs-tree.drawer.open{transform:none;opacity:1;pointer-events:auto}
+body[data-glass] .cs-tree.drawer{background:var(--glass-thick);-webkit-backdrop-filter:var(--glass-blur-thick);backdrop-filter:var(--glass-blur-thick);border-color:var(--glass-edge)}
+@container (max-width:820px){.cs-tree:not(.drawer){position:static;width:270px;box-shadow:none;border-radius:0;border:0;border-right:1px solid var(--line);background:none}}
+
+/* the folded structure: a column of icons (settings, rules, structure, add a block) */
+.cs-rail{flex:none;align-self:flex-start;margin:6px 0 10px 8px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--panel);display:flex;flex-direction:column;align-items:center;gap:4px}
+.cs-rail button{position:relative;width:34px;height:34px;padding:0;border:0;border-radius:10px;background:none;color:var(--mute);display:grid;place-items:center}
+.cs-rail button:hover{background:var(--bg);color:var(--fg)}
+.cs-rail button.cur{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.cs-rail .ico{width:17px;height:17px}
+.cs-rail .rbadge{top:-2px;right:-2px}
+.cs-rail-sep{width:20px;height:1px;background:var(--line);margin:2px 0}
+body[data-glass] .cs-rail{background:var(--glass-thin);border-color:var(--glass-edge)}
+.cs-tree.drawer{left:56px}
+/* ---- the chat: tabs, the materials pane, and the floating window with its bubble (as uu5Mock Studio) ---- */
+#dash > #chat #ptabs{display:flex}
+#dash > #chat header{justify-content:flex-end}
+#ptabs .pt-n{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--acc);color:#fff;font-size:10px;font-weight:600;display:inline-grid;place-items:center}
+#chat.tab-sources #log,#chat.tab-sources #working,#chat.tab-sources .nextstep{display:none}
+#srcpane{flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+#srcpane .sp-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#srcpane .sp-row.on{border-color:var(--acc)}
+#srcpane .sp-k{flex:none;min-width:44px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);font:600 10px ui-monospace,monospace;color:var(--mute);text-align:center}
+#srcpane .sp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+#srcpane .sp-row button{height:26px;padding:0 10px;font-size:12px}
+#srcpane .sp-manage{align-self:flex-start;margin-top:4px}
+body[data-chat="float"] #dash > #chat{position:fixed;z-index:40;margin:0;border:1px solid var(--line)!important;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.4);overflow:hidden;width:auto;--chat-r:14px}
+body[data-chat="float"] #dash > #chat header{cursor:grab;padding-left:14px!important;user-select:none}
+body[data-chat="float"] #dash > #chat .crs{display:block;position:absolute;z-index:6}
+body[data-chat="float"] #dash.cs #dash-top{padding-left:86px}
+body[data-chat="float"] #dash > #chat.collapsed{width:56px;height:56px;border:0!important;border-radius:50%;overflow:visible;background:transparent!important;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+body[data-chat="float"] #dash > #chat.collapsed > :not(#chatbubble){display:none!important}
+#chatbubble{display:none}
+body[data-chat="float"] #chat.collapsed #chatbubble{display:grid;place-items:center;position:absolute;inset:0;padding:0;border:0;border-radius:50%;background:var(--acc);color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#chatbubble .ico{width:22px;height:22px}
+#chatbubble .bub-busy{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:#2fa36b;box-shadow:0 0 0 2px var(--acc)}
+#chatmin{display:inline-flex}
+body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var(--glass-thick)!important;-webkit-backdrop-filter:var(--glass-blur-thick);backdrop-filter:var(--glass-blur-thick);border-color:var(--glass-edge)!important}
