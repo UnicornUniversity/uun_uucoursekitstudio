@@ -21,6 +21,8 @@ Dvě samostatná git repa vedle MockStudia (konvence vendora `uun`, generace `g0
     docs/                                ← plan.md, coursekit-model.md
   uun_uu5mockstudio/                     ← beze změny; na core přejde po MVP
 ```
+Remoty `uun_uucoursekitstudio`: `origin` = uucodebase (`ssh://…/uun_uucoursekitstudio.git`, vývoj), `github` = https://github.com/UnicornUniversity/uun_uucoursekitstudio (**vydané verze** — GitHub Releases s instalátory mac/win/linux a zdroj pro self-update, stejně jako MockStudio `githubUpdates.mjs` / `selfUpdate.mjs`). Core `uun_uustudio` je jen na uucodebase.
+
 Aplikace závisí na core přes `"@uun/uustudio-core": "file:../../uun_uustudio/uun_uustudio_coreg01"` (lokální vývoj); po založení vzdálených rep se přepne na git závislost (`git+<URL>#<tag>`) nebo privátní npm registry. MockStudio se nemění — moduly do core se kopírují s odkazem na zdroj.
 
 ### Co musíte udělat vy

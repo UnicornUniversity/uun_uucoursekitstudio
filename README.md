@@ -12,6 +12,8 @@ diagrams), tests, translations and graphics. Courses are kept offline in version
 | `docs/plan.md` | design and phases |
 | `docs/coursekit-model.md` | uuCourseKit g02 data model and uuCmds |
 
+Releases (installers, self-update feed): https://github.com/UnicornUniversity/uun_uucoursekitstudio/releases
+
 Depends on the shared core `@uun/uustudio-core` from the sibling repo `../uun_uustudio`
 (local `file:` dependency during development).
 
