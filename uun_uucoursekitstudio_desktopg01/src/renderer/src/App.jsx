@@ -1,5 +1,5 @@
 import React from "react";
-import { useState, useEffect, useCallback, BackgroundProvider } from "uu5g05";
+import { useState, useEffect, useCallback, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
 import { call, on } from "./api.js";
 import { useTheme } from "./useTheme.js";
 import { ToastProvider } from "./ui.jsx";
@@ -23,12 +23,14 @@ export default function App() {
 
   const shared = { account, onAccountChange: loadAccount, onSettings: () => setSettings(true) };
   return (
-    // uu5 content (uu5strings) follows the brightness of the app
+    // uu5 content (uu5strings) and uu5 popovers (they live in portals, e.g. the rich text toolbar) follow the brightness of the app
+    <AppBackgroundProvider background={theme.theme === "dark" ? "dark" : "light"}>
     <BackgroundProvider background={theme.theme === "dark" ? "dark" : "light"}>
       <ToastProvider>
         {project ? <CourseScreen {...shared} project={project} onBack={() => setProject(null)} /> : <Dashboard {...shared} onOpen={setProject} />}
         {settings && <SettingsDialog theme={theme} onClose={() => setSettings(false)} />}
       </ToastProvider>
     </BackgroundProvider>
+    </AppBackgroundProvider>
   );
 }

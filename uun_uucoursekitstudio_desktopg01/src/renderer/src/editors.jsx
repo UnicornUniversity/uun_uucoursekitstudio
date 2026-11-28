@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
 import { useDraft } from "./useDraft.js";
-import { Text, NumberField, Select, Toggle, LsiText, Uu5Field, ListEditor, Issues, getLsi, setLsi, UU5 } from "./fields.jsx";
+import { Text, NumberField, Select, Toggle, LsiText, Uu5Field, Uu5Inline, ListEditor, Issues, getLsi, setLsi, UU5 } from "./fields.jsx";
+import ItemPreview from "./ItemPreview.jsx";
 
 const STATES = [["underConstruction", "V přípravě"], ["onReview", "Prochází revizí"], ["published", "Publikováno"], ["passive", "Pasivní"]];
 export const QUESTION_LABEL = { T01: "Výběr do mezery", T02: "Jedna správná odpověď", T03: "Více správných odpovědí", T04: "Jeden správný obrázek", T05: "Více správných obrázků", T06: "Páry / trojice", T07: "Seřazení", T08: "Pravda / nepravda", T09: "Více mezer" };
@@ -191,11 +192,15 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
 }
 
 // ---- knowledge card ---------------------------------------------------------------------------------------
+const PreviewButton = ({ onClick }) => <button type="button" onClick={onClick} title="Jak položku uvidí student"><Ico name="eye" />Náhled</button>;
+
 export function CardEditor({ dir, oid, lang, onChanged, onBack }) {
   const d = useEditor(dir, `knowledgeCard/${oid}`, onChanged);
+  const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   return (
-    <Frame title={`Kartička: ${lsiText(d.data.name, lang)}`} draft={d} actions={onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}>
+    <Frame title={`Kartička: ${lsiText(d.data.name, lang)}`} draft={d} actions={<>{onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+      {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label="Název" value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <Uu5Field label="Zadání (líc)" value={d.data.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={6} />
@@ -209,7 +214,7 @@ export function CardEditor({ dir, oid, lang, onChanged, onBack }) {
 
 // ---- question ----------------------------------------------------------------------------------------------
 const lsiInput = (v, set, lang, placeholder) => <input className="field" value={getLsi(v, lang)} placeholder={placeholder} onChange={(e) => set(setLsi(v, lang, e.target.value))} />;
-const uu5Input = (v, set, lang, placeholder) => <input className="field mono" value={getLsi(v, lang)} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(setLsi(v, lang, e.target.value))} />;
+const uu5Input = (v, set, lang, placeholder) => <Uu5Inline value={v} lang={lang} onChange={set} placeholder={placeholder} />;
 
 /** The picture of an answer of T04 / T05 in one language: a new one (assets/…, uploaded on publish) or the one already in uuCourseKit. */
 function AnswerImage({ dir, qOid, answer, lang, onChange }) {
@@ -295,11 +300,13 @@ function Answers({ q, set, lang, dir }) {
 
 export function QuestionEditor({ dir, oid, lang, onChanged, onBack }) {
   const d = useEditor(dir, `question/${oid}`, onChanged);
+  const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   const q = d.data;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
-    <Frame title={`Otázka ${q.type}: ${lsiText(q.name, lang)}`} draft={d} actions={onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}>
+    <Frame title={`Otázka ${q.type}: ${lsiText(q.name, lang)}`} draft={d} actions={<>{onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+      {preview && <ItemPreview kind="question" data={q} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label="Název" value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
         <Uu5Field label="Instrukce" value={q.instruction} lang={lang} onChange={(v) => d.set({ instruction: v })} rows={2} />

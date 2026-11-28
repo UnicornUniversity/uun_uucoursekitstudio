@@ -1,5 +1,6 @@
 // Form fields of the editors, in the look of uu5Mock Studio (its inputs, buttons, segmented controls).
 // LSI values are maps language → text; the editors edit one language at a time (`lang`).
+import { RichEditor } from "./RichEditor.jsx";
 import React from "react";
 import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
@@ -57,14 +58,32 @@ export function LsiText({ label, help, value, lang, onChange, placeholder, wide 
   );
 }
 
+/** Whether a uu5string holds components (uuBml diagrams, bricks…) beyond the formatting the visual editor handles. */
+export const hasComponents = (t) => /<(?:UuBml|Uu5Bricks|UU5|Uu5Elements|Uu5TilesBricks|Uu5CodeKit|Uu5ChartsBricks)[.\w]*\b/.test(String(t ?? ""));
+
 /** Rendered uu5string (as uuCourseKit shows it). */
-export function Uu5Preview({ text }) {
+export function Uu5Preview({ text, bare = false, inline = false }) {
   const children = useMemo(() => {
     if (!text) return null;
     if (!isUu5(text)) return text;
     try { return new Utils.Uu5String(text).toChildren(); } catch (e) { return <span className="ef-err">Chyba v uu5stringu: {String(e.message ?? e)}</span>; }
   }, [text]);
+  if (bare) return inline ? <span className="uu5-content">{children}</span> : <div className="uu5-content">{children}</div>;
   return <div className="uu5-content ef-preview">{children ?? <span className="mute">—</span>}</div>;
+}
+
+/** A short uu5string (an answer): the inline RichText editor, or the source when it holds components. */
+export function Uu5Inline({ value, lang, onChange, placeholder }) {
+  const text = getLsi(value, lang);
+  const [src, setSrc] = useState(() => hasComponents(text));
+  const set = (t) => onChange(setLsi(value, lang, t));
+  return (
+    <div className="u5i">
+      {src ? <input className="field mono" value={text} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(e.target.value)} />
+        : <RichEditor inline value={text} onChange={set} placeholder={placeholder ?? "Text odpovědi…"} />}
+      <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? "Upravit vizuálně" : "Upravit zdroj (uu5string)"} aria-label={src ? "Upravit vizuálně" : "Upravit zdroj"} onClick={() => setSrc(!src)}>{"</>"}</button>
+    </div>
+  );
 }
 
 /**
@@ -73,7 +92,8 @@ export function Uu5Preview({ text }) {
  */
 export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false }) {
   const text = getLsi(value, lang);
-  const [mode, setMode] = useState("split"); // split | source | preview
+  // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens in the source
+  const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "split" : "visual"));
   const [bml, setBml] = useState(false);
   const set = (t) => onChange(setLsi(value, lang, t));
   const hasBml = /<UuBml\.Draw\.Diagram\b/.test(text);
@@ -90,13 +110,13 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
           </>
         )}
         <span className="ef-seg" role="radiogroup" aria-label="Zobrazení">
-          {[["source", "Zdroj"], ["split", "Obojí"], ["preview", "Náhled"]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
+          {(plain ? [["split", "Zdroj"], ["preview", "Náhled"]] : [["visual", "Vizuálně"], ["split", "Zdroj"], ["preview", "Náhled"]]).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
         </span>
       </div>
-      <div className={`ef-uu5 ${mode}`}>
+      {mode === "visual" ? <RichEditor value={text} onChange={set} placeholder="Pište text…" /> : <div className={`ef-uu5 ${mode}`}>
         {mode !== "preview" && <textarea className="field mono" rows={rows} spellCheck={false} value={text} placeholder={plain ? "" : `${UU5}Text…`} onChange={(e) => set(e.target.value)} />}
         {mode !== "source" && <Uu5Preview text={text} />}
-      </div>
+      </div>}
       {help && <span className="ef-help">{help}</span>}
       {bml && <BmlEditor value={bmlValueOf(text)} onClose={() => setBml(false)} onSave={(v) => { set(withBmlValue(text, v)); setBml(false); }} />}
     </div>

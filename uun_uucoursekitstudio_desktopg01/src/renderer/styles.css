@@ -256,3 +256,63 @@ body[data-glass] .cov th:first-child,body[data-glass] .cov td:first-child{backgr
 .sv-empty{display:grid;place-content:center;text-align:center;height:100%;gap:2px}
 .src-panel{position:relative;display:flex;flex-direction:column;gap:12px;min-height:100%}
 .src-drophint{position:absolute;inset:-8px;z-index:5;display:grid;place-items:center;padding:24px;text-align:center;border:2px dashed var(--accent);border-radius:16px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(2px);font-weight:600;pointer-events:none}
+/* WYSIWYG uu5string editor (Uu5RichTextForms.Editor has its own frame and toolbar) */
+.re-block .uu5-content, .re-block [contenteditable]{min-height:90px}
+.re-loading{min-height:96px;padding:10px 14px;border:1px dashed var(--line);border-radius:10px}
+/* AppBackgroundProvider (for dark uu5 popovers) paints the body: the app keeps its own background and text colour */
+html body:not([data-glass]){background:var(--canvas)!important;color:var(--fg)!important}
+html body[data-glass]{background:var(--glass-wash),var(--canvas)!important;background-attachment:fixed!important;color:var(--fg)!important}
+/* an answer: inline RichText editor with a switch to the source */
+.u5i{display:flex;align-items:flex-start;gap:6px;width:100%}
+.u5i > .re, .u5i > input{flex:1;min-width:0}
+.u5i-t{flex:none;width:30px;height:30px;font:600 11px ui-monospace,monospace;color:var(--mute)}
+.u5i-t.on{color:var(--acc)}
+/* preview of a card / question as the student sees it */
+#itemprev{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:45}
+#itemprev .card{width:min(780px,92vw);max-height:88vh;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+#itemprev .dlg-head{display:flex;align-items:flex-start;gap:12px}
+#itemprev .dlg-head h2{margin:0;font-size:17px;flex:1;min-width:0;overflow-wrap:anywhere}
+.ip-note{margin:0;font-size:12px}
+.ip-body{flex:1;min-height:0;overflow:auto;padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font-size:15px}
+.ip-q,.ip-card{display:flex;flex-direction:column;gap:14px}
+.ip-instr{color:var(--mute);font-size:13px}
+.ip-task{font-size:16px}
+.ip-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ip-answers.one{grid-template-columns:1fr}
+.ip-ans{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--panel)}
+.ip-ans input{margin-top:3px}
+.ip-ans.on{border-color:var(--acc)}
+.ok{--ipc:#2fa36b}.bad{--ipc:#e5484d}
+.ip-ans.ok,.ip-ans.bad,.ip-img.ok,.ip-img.bad,.ip-ord.ok,.ip-ord.bad,.ip-yn.ok,.ip-yn.bad{border-color:var(--ipc);box-shadow:0 0 0 2px color-mix(in srgb,var(--ipc) 35%,transparent)}
+.ip-gap{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit;margin:0 4px}
+.ip-gap.ok,.ip-gap.bad{border-color:var(--ipc)}
+.ip-cloze{line-height:2.2;font-size:16px}
+.ip-cloze .uu5-content{display:inline}
+.ip-images{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ip-img{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);height:auto;color:var(--fg)}
+.ip-img img{width:100%;height:120px;object-fit:contain;border-radius:8px}
+.ip-img.fill img{object-fit:cover}
+.ip-img.on{border-color:var(--acc)}
+.ip-img-d{font-size:12px;text-align:left}
+.ip-pairs{display:flex;flex-direction:column;gap:8px}
+.ip-pair{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ip-cell{flex:1 1 200px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.ip-pair .ip-gap{flex:1 1 200px;padding:9px 10px}
+.ip-order{display:flex;flex-direction:column;gap:8px}
+.ip-order.h{flex-direction:row;flex-wrap:wrap}
+.ip-ord{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.ip-ord .uu5-content{flex:1}
+.ip-ord-t{display:flex;gap:4px}
+.ip-yesno{display:flex;gap:12px}
+.ip-yn{flex:1;height:56px;font-size:16px;border-radius:12px}
+.ip-yn.on{border-color:var(--acc);color:var(--acc)}
+.ip-fb{padding:12px 14px;border-radius:12px;border:1px solid var(--ipc);background:color-mix(in srgb,var(--ipc) 12%,transparent);display:flex;flex-direction:column;gap:4px}
+.ip-fb b{color:var(--ipc)}
+.ip-actions{display:flex;align-items:center;gap:8px}
+.ip-faces{display:grid;gap:12px}
+.ip-faces.both{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.ip-face{position:relative;min-height:180px;padding:30px 22px 22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);font-size:16px}
+.ip-face.sol{background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
+.ip-face-k{position:absolute;top:10px;left:14px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.ip-seg{align-self:flex-start}
+.ip-actions .grow{flex:1}
