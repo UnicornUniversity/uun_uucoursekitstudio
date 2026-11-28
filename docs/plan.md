@@ -134,7 +134,7 @@ Jedna entita = jeden soubor; nové entity mají `localId` do publikace, pak se p
 ## Fáze
 
 **0 – Spiky:** 0.1 dočíst zbylé stránky (block, topic, update dtoIn, addImage, updateConfig, binary store) → `docs/coursekit-model.md` + zod. 0.2 Electron + uu5loader + Uu5String + `UuBml.Draw.Diagram` (zjistit, zda jde editační režim mimo uuEcc) + Vite. 0.3 Login → `tokenFor(baseUri)` → `branch/loadStructure` + `lesson/loadContentByBidAndOid` na kurzu `3400c0227592a9bf2365ba36907f22e3`, `bid=685d114817a7e80214fa12d1`.
-**1 – `studio-core`:** extrakce, vlastní OIDC client, převzaté testy.
+**1 – `studio-core`:** extrakce, převzaté testy. ✅ 2026-11-28 — core 0.1.0: agenti (`ClaudeAgent`, `CodexAgent` s `turn()` od aplikace), limity/tokeny, chaty, Plus4U přihlášení, uuApp klient, setup pluginů (`setPrerequisiteDefaults`), CDN cache, aktualizace (`setGithubRepo`), MCP přes HTTP; 126 testů. OIDC klient zatím jako MockStudio. **Zdroje (`docSources`/`docFetcher`) přesunuty do fáze 4** — v MockStudiu jsou provázané se sitemapou a stahováním webů.
 **2 – Shell + data:** app, login, propojení kurzu, pull, lokální model, snapshoty + diff.
 **3 – Editory:** strom, nastavení kurzu, pravidla, lekce, kartičky, otázky T01–T09 (formuláře ze schématu + uu5string editor s náhledem), uuBml náhled, testy.
 **4 – Agent:** chat, plan/agent, MCP `course-studio`, plugin `uucoursekit`, zdroje (soubory + BookKit/MK), pokrytí a `studyMaterial` odkazy.
