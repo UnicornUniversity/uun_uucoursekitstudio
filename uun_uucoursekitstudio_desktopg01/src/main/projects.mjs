@@ -13,26 +13,8 @@ export function slugOf(name) {
   return String(name ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "course";
 }
 
-export const RULES_TEMPLATE = `# Pravidla kurzu
-
-Pravidla, která agent dodržuje při návrhu struktury a obsahu tohoto kurzu.
-
-## Cílová skupina
-- Věk / úroveň:
-- Předchozí znalosti:
-
-## Jazyk a styl
-- Jazyk obsahu:
-- Tón (oslovení, formálnost):
-
-## Obsah
-- Délka lekce (počet kartiček a otázek):
-- Preferované typy otázek:
-- Co nepoužívat:
-
-## Grafika
-- Styl ilustrací:
-`;
+export { TEMPLATE as RULES_TEMPLATE } from "./rules.mjs"; // rules.md of a new course (R-001 … in sections)
+import { TEMPLATE as RULES_TEMPLATE } from "./rules.mjs";
 
 export async function listProjects(root = projectsRoot()) {
   let names = [];

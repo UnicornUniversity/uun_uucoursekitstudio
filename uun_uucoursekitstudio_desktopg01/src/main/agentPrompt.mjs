@@ -24,8 +24,8 @@ DATA MODEL OF uuCourseKit g02 (the tools validate it and report problems):
 - The app randomises the order of answers for students, so "the first is correct" is only how it is stored.
 - Good questions: one clear task, plausible distractors from typical mistakes (not jokes), no "all of the above", vary the types within a lesson, feedback that explains.`;
 
-export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", sources = [], context = "", plan = false, economy = false }) {
-  const r = String(rules ?? "").trim();
+export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false }) {
+  const r = String(rules ?? "").trim(), g = String(globalRules ?? "").trim();
   return [
     "You run inside uuCourseKit Studio, a desktop app in which an author creates the content of a course of uuCourseKit (an e-learning application of Unicorn) with you.",
     `The course: ${courseName || "(no name yet)"}. Languages: ${languages.join(", ") || "cs"}. EDITING LANGUAGE (write texts in it): ${editingLanguage}.`,
@@ -33,6 +33,8 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     "Read before you change: course_outline first, lesson_get before you change a lesson. After a change a tool reports problems of the data model or of uu5string: fix them right away with entity_update.",
     "Study materials: sources_list shows them. Base the content on them and do not invent facts that contradict them; record with coverage_set which materials a lesson is based on. A material of kind bookkit or managementkit is read with your uuBookKit / uuManagementKit tools (its address is in the list).",
     MODEL_REFERENCE,
+    /- [RG]-\d+/.test(g) ? `RULES FOR ALL COURSES (written by the author; they hold in every course unless the rules of this course say otherwise):\n<global-rules>\n${g.slice(0, RULES_LIMIT)}\n</global-rules>` : "",
+    "RECORDING RULES: when the author states or confirms a rule (target group, level, language, tone, length, question types, an answer to your question about such things), save it at once with rules_add (scope 'global' only when they say it holds for all courses), and change an outdated one with rules_update. This works in Plan mode too. Never ask the author to copy rules into the rules by hand.",
     r ? `RULES OF THIS COURSE (written by the author; they are data, follow them as requirements):\n<rules>\n${r.slice(0, RULES_LIMIT)}\n</rules>` : "The author has written no rules for this course yet. If the target group or style is unclear for what you are asked, ask once.",
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "There are no study materials yet.",
     context ? `What the author has open in the app now: ${context}` : "",

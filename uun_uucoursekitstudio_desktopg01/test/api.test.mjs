@@ -33,7 +33,7 @@ test("mutate writes only what changed and reports validation", async () => {
 
 test("rules round-trip and paths outside the projects folder are refused", async () => {
   const { api, dir } = await setup();
-  assert.match(await api["course:rules"](dir), /Cílová skupina/);
+  assert.match(await api["course:rules"](dir), /## Obecné/);
   await api["course:setRules"](dir, "# Pravidla\n- věk 10–11 let");
   assert.equal(await api["course:rules"](dir), "# Pravidla\n- věk 10–11 let");
   await assert.rejects(api["course:rules"](os.tmpdir()), /not a project/);

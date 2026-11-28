@@ -16,7 +16,10 @@ const text = (t) => ({ content: [{ type: "text", text: typeof t === "string" ? t
 const fail = (t) => ({ content: [{ type: "text", text: t }], isError: true });
 const lsi = (v, lang) => (v && typeof v === "object" ? v[lang] ?? Object.values(v).find(Boolean) ?? "" : v ?? "");
 
-/** Tools that change the course: taken away in Plan mode. */
+import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule } from "./rules.mjs";
+import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
+
+/** Tools that change the course: taken away in Plan mode (the rules tools stay). */
 export const WRITE_TOOLS = ["structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
@@ -53,7 +56,7 @@ function uu5Problems(entity) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, onChange = () => {}, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
@@ -87,8 +90,22 @@ export function createCourseTools({ dir, onChange = () => {}, lang: langOf = () 
           tests: Object.values(model.test).map((t) => ({ oid: t.oid, name: lsi(t.name, lang), category: t.category })),
         });
       })),
-    tool("rules_get", "The rules of this course written by the author (target group, language, tone, length of lessons, preferred question types …). Follow them.", {},
-      guard(async () => text(await readFile(path.join(dir, RULES_FILE), "utf8").catch(() => "(no rules)")))),
+    tool("rules_get", "The rules the author keeps: of this course (scope 'course': target group, language, tone, length of lessons, preferred question types …) or of all courses (scope 'global'). Follow them.", { scope: z.enum(["course", "global"]).optional() },
+      guard(async ({ scope }) => text((scope === "global" ? await readGlobalRules(path.dirname(dir)) : await readRules(dir)) || "(no rules)"))),
+    // allowed in Plan mode too: rules are what the author decided, not course content (the plan is still built only after approval)
+    tool("rules_add", "Record a rule the author stated or confirmed (an answer to your question, a decision, a requirement: e.g. 'Cílová skupina: studenti VŠ, základy sítí a Linuxu'). scope 'course' = this course (default), 'global' = all courses (only when the author says it holds always). section e.g. 'Obecné' (default), 'Struktura kurzu', 'Kartičky', 'Otázky', 'Jazyk a styl', 'Lekce: <name>'. Write it in the language of the author, one rule per call. Returns its id (R-001 / G-001).", { text: z.string(), scope: z.enum(["course", "global"]).optional(), section: z.string().optional() },
+      guard(async ({ text: t, scope, section }) => { const r = scope === "global" ? await appendGlobalRule(path.dirname(dir), t, section) : await appendRule(dir, t, section); onRules(); return text({ ok: true, id: r.id }); })),
+    tool("rules_update", "Change or delete a rule by its id (R-001 / G-001): new text, or empty text to delete it. Use when the author changes a decision.", { id: z.string().regex(/^[RG]-\d+$/), text: z.string() },
+      guard(async ({ id, text: t }) => {
+        const global = id.startsWith("G"), root = path.dirname(dir);
+        const md = global ? await readGlobalRules(root) : await readRules(dir);
+        const line = parseRules(md).find((l) => l.kind === "item" && l.id === id);
+        if (!line) throw new Error(`Rule ${id} does not exist.`);
+        const next = editItem(md, line.i, t);
+        if (global) await writeGlobalRules(root, next); else await writeRules(dir, next);
+        onRules();
+        return text({ ok: true, id, deleted: !t.trim() });
+      })),
     tool("entity_get", "One entity of the course as JSON: key is 'course' or '<kind>/<oid>' with kind block | topic | lesson | knowledgeCard | question | test.", { key: z.string() },
       guard(async ({ key }) => { const e = entityMap(await readModel(dir))[key]; return e ? text({ key, data: e, validation: validateEntity(key.split("/")[0], e) }) : fail(`Not found: ${key}`); })),
     tool("lesson_get", "A lesson with all its cards and questions in order (full data of each).", { lessonOid: ref },

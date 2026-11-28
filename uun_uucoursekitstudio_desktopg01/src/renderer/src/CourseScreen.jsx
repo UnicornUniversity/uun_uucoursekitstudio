@@ -6,8 +6,9 @@ import { call, on, lsiText, formatTs, KIND_LABEL, useMenuAction } from "./api.js
 import { Ico, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
 import CourseTree from "./CourseTree.jsx";
-import { CourseEditor, RulesEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
+import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
+import RulesDialog from "./RulesDialog.jsx";
 import ChatPanel from "./ChatPanel.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
 import PublishPanel from "./PublishPanel.jsx";
@@ -21,11 +22,15 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [item, setItem] = useState(null); // a card or question opened from a lesson: { key, lessonOid }
   const [tab, setTab] = useState("overview");
   const [lang, setLang] = useState(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rulesCount, setRulesCount] = useState(null);
+  const [rulesRev, setRulesRev] = useState(0); // the agent recorded a rule: the dialog loads again
   const [revision, setRevision] = useState(0); // grows when the agent changes the course: the tree and the open editor load again
   const [chatOpen, setChatOpen] = useState(() => { try { return localStorage.getItem("ckstudio.chat") !== "0"; } catch { return true; } });
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
   const toast = useToast();
+  const sameCourse = (d) => d?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop();
 
   const load = useCallback(() => call("course:open", dir).then(setCourse, (e) => toast(e.message, { err: true })), [dir, toast]);
   useEffect(() => { load(); }, [load]);
@@ -74,7 +79,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       return;
     }
     if (id === "course:settings") select("course");
-    else if (id === "course:rules") select("rules");
+    else if (id === "course:rules" || id === "rules:global") setRulesOpen(true);
     else if (id === "course:sources") setTab("sources");
     else if (id === "course:versions") setTab("versions");
     else if (id === "course:publish") setTab("publish");
@@ -83,7 +88,12 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "chat:toggle") setChatOpen((o) => !o);
     else if (id === "chat:new") setChatOpen(true);
   }, useRef, useEffect);
-  const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
+  useEffect(() => {
+    const count = () => call("rules:get", dir, "course").then((t) => setRulesCount((t.match(/^\s*[-*]\s+R-\d+/gm) ?? []).length), () => {});
+    count();
+    return on("rules:changed", (p) => { if (sameCourse(p.dir)) { count(); setRulesRev((n) => n + 1); } });
+  }, [dir]);
+  const select = (key) => { if (key === "rules") { setRulesOpen(true); return; } setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
   const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
   const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
@@ -111,7 +121,6 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} />;
     }
     if (selected === "course") return <CourseEditor key={`course#${revision}`} {...common} />;
-    if (selected === "rules") return <RulesEditor dir={dir} />;
     const [kind, oid] = selected.split("/");
     if (kind === "block" || kind === "topic") return <StructureEditor key={`${selected}#${revision}`} {...common} entityKey={selected} onSelect={select} />;
     if (kind === "lesson") return <LessonEditor key={`${selected}#${revision}`} {...common} oid={oid} onSelect={select} onOpenItem={(key) => setItem({ key, lessonOid: oid })} />;
@@ -138,6 +147,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         <header id="dash-top" className="drag">
           <h1>{name}</h1>
           <div className="dash-tools">
+            <button type="button" id="rulesbtn" className="icon" title="Pravidla, která agent dodržuje (⌥⌘R)" aria-label="Pravidla" onClick={() => setRulesOpen(true)}><Ico name="book" />{rulesCount ? <span className="tb-badge">{rulesCount}</span> : null}</button>
             {course?.project?.course?.url && <button type="button" className="icon" title="Otevřít v uuCourseKit" aria-label="Otevřít v uuCourseKit" onClick={() => window.open(course.project.course.url, "_blank")}><Ico name="open" /></button>}
             <button type="button" className={`icon${chatOpen ? " on" : ""}`} title={chatOpen ? "Skrýt agenta" : "Zobrazit agenta"} aria-label="Agent" aria-pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></button>
             {pulled && <button type="button" className={course?.localChanges?.length ? "primary" : ""} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit" onClick={() => setTab("publish")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span className="tb-label">Publikovat</span>{course?.localChanges?.length ? <span className="tb-count">{course.localChanges.length}</span> : null}</button>}
@@ -168,6 +178,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
       </section>
+      {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
       {chatOpen && pulled && <ChatPanel dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
     </div>
   );

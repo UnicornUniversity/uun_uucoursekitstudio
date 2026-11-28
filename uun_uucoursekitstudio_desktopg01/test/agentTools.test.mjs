@@ -29,7 +29,7 @@ test("the agent reads the outline, an entity and a lesson", async () => {
   assert.equal((await call("entity_get", { key: `question/${OID.q1}` })).json.data.type, "T02");
   assert.equal((await call("lesson_get", { lessonOid: OID.lesson1 })).json.items.length, 3);
   assert.equal((await call("entity_get", { key: "lesson/nope" })).isError, true);
-  assert.match((await call("rules_get")).json, /Cílová skupina/);
+  assert.match((await call("rules_get")).json, /Pravidla kurzu/);
 });
 
 test("the agent builds structure and content; the window hears about it", async () => {
@@ -82,4 +82,16 @@ test("Plan mode removes every tool that writes", () => {
   assert.ok(writeToolNames().every((n) => n.startsWith("mcp__course-studio__")));
   assert.equal(writeToolNames().length, WRITE_TOOLS.length);
   assert.ok(!WRITE_TOOLS.includes("course_outline"));
+});
+
+test("the agent records and changes rules (of the course and of all courses); they are not writing tools of Plan mode", async () => {
+  const { call } = await setup();
+  assert.equal((await call("rules_add", { text: "Cílová skupina: studenti VŠ, základy sítí a Linuxu" })).json.id, "R-001");
+  assert.equal((await call("rules_add", { text: "Odpovědi bez zkratek", scope: "global", section: "Jazyk a styl" })).json.id, "G-001");
+  assert.match((await call("rules_get")).json, /- R-001 Cílová skupina: studenti VŠ/);
+  assert.match((await call("rules_get", { scope: "global" })).json, /## Jazyk a styl\n\n- G-001 Odpovědi bez zkratek/);
+  await call("rules_update", { id: "R-001", text: "Cílová skupina: studenti 1. ročníku VŠ" });
+  assert.match((await call("rules_get")).json, /- R-001 Cílová skupina: studenti 1\. ročníku VŠ/);
+  assert.equal((await call("rules_update", { id: "R-009", text: "x" })).isError, true);
+  assert.ok(!WRITE_TOOLS.includes("rules_add") && !WRITE_TOOLS.includes("rules_update"));
 });

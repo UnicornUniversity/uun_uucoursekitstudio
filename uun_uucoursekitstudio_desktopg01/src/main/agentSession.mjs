@@ -35,11 +35,12 @@ export function createAgentSessions({ emit = () => {}, makeClaude = (o) => new C
 
   async function turnFor(dir, { context, lang }, provider) {
     return async ({ plan, economy }) => {
-      const [model, rules, sources, project] = await Promise.all([readModel(dir), readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), listSources(dir), readProject(dir)]);
+      // the rules of the course, and those of all courses (GLOBAL_RULES.md in the folder that holds the courses)
+      const [model, rules, globalRules, sources, project] = await Promise.all([readModel(dir), readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), readFile(path.join(path.dirname(dir), "GLOBAL_RULES.md"), "utf8").catch(() => ""), listSources(dir), readProject(dir)]);
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
-      const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, sources, context, plan, economy });
-      const tools = createCourseTools({ dir, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }) });
+      const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan, economy });
+      const tools = createCourseTools({ dir, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
         await s?.http?.close().catch(() => {});

@@ -33,6 +33,8 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
       },
       item("Všechny kurzy", "project:close", { accelerator: "Shift+CmdOrCtrl+D", enabled: has }),
       sep,
+      item("Pravidla pro všechny kurzy…", "rules:global"),
+      sep,
       item(`Zobrazit kurz ve ${fileManager}`, "project:reveal", { enabled: has }),
       item(`Zobrazit složku kurzů ve ${fileManager}`, "folder:reveal"),
       sep,
@@ -53,7 +55,7 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
     label: "Kurz",
     submenu: [
       item("Nastavení kurzu", "course:settings", { enabled: has }),
-      item("Pravidla kurzu", "course:rules", { enabled: has }),
+      item("Pravidla…", "course:rules", { accelerator: "Alt+CmdOrCtrl+R", enabled: has }),
       item("Studijní materiály", "course:sources", { enabled: has }),
       item("Verze", "course:versions", { enabled: has }),
       sep,

@@ -6,6 +6,7 @@ import { ToastProvider, useToast } from "./ui.jsx";
 import Dashboard from "./Dashboard.jsx";
 import CourseScreen from "./CourseScreen.jsx";
 import SettingsDialog from "./SettingsDialog.jsx";
+import RulesDialog from "./RulesDialog.jsx";
 
 /** "Check for Updates…" of the menu: asks GitHub and tells the result (inside the toast provider). */
 function MenuUpdateCheck() {
@@ -28,9 +29,11 @@ export default function App() {
   const [project, setProject] = useState(null); // { dir, name }
   const [settings, setSettings] = useState(false);
   const [createRequest, setCreateRequest] = useState(0); // "Link a course…" from the menu
+  const [globalRules, setGlobalRules] = useState(false); // rules of all courses opened from the menu with no course open
   useEffect(() => { call("app:menuContext", project?.dir ?? null).catch(() => {}); }, [project?.dir]);
   useMenuAction(async (id) => {
     if (id === "settings:open") setSettings(true);
+    else if (id === "rules:global" && !project) setGlobalRules(true);
     else if (id === "project:close") setProject(null);
     else if (id === "project:new") { setProject(null); setCreateRequest((n) => n + 1); }
     else if (id.startsWith("project:open:")) {
@@ -56,6 +59,7 @@ export default function App() {
       <ToastProvider>
         <MenuUpdateCheck />
         {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
+        {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
         {settings && <SettingsDialog theme={theme} onClose={() => setSettings(false)} />}
       </ToastProvider>
     </BackgroundProvider>

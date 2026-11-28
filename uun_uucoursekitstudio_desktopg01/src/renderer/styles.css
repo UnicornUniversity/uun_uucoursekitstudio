@@ -351,3 +351,9 @@ select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;b
 /* the RichText input reserves ~5 rows; an answer needs one or two */
 .re-inline [class^="uurichtextforms-"]{min-height:44px!important;height:auto!important}
 .re-inline [contenteditable]{padding-top:9px;padding-bottom:9px}
+/* the rules: badge on the toolbar icon, the dialog of uu5Mock Studio (#rules in its CSS) */
+#rulesbtn{position:relative}
+.tb-badge{position:absolute;top:-3px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--acc);color:#fff;font:600 10px/17px -apple-system,system-ui,sans-serif;text-align:center}
+#rules .rc-view{flex:1;min-height:120px;overflow:auto}
+#rules .rc-code{display:block;flex:1;min-height:300px}
+#rules .rc-item .rc-del .ico{width:14px;height:14px}

@@ -19,6 +19,7 @@ import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, r
 import { bookBase, downloadBook, mkTarget, downloadMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
+import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
 /**
@@ -252,6 +253,10 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
     "sources:setCoverage": async (dir, lessonOid, ids) => { const r = await setCoverage(await inRoot(dir), lessonOid, ids); emit("course:changed", { dir, keys: [`lesson/${lessonOid}`] }); return r; },
     "course:rules": async (dir) => readFile(path.join(await inRoot(dir), RULES_FILE), "utf8").catch(() => ""),
     "course:setRules": async (dir, text) => { await writeFile(path.join(await inRoot(dir), RULES_FILE), String(text ?? ""), "utf8"); return true; },
+    /** Rules of the course (scope "course", rules.md) or of all courses (scope "global", GLOBAL_RULES.md in the folder of the courses). */
+    "rules:get": async (dir, scope) => (scope === "global" ? (await readGlobalRules(root)) || GLOBAL_TEMPLATE : (await readRules(await inRoot(dir))) || RULES_TEMPLATE),
+    "rules:set": async (dir, scope, text) => { if (scope === "global") await writeGlobalRules(root, text); else await writeRules(await inRoot(dir), text); return true; },
+    "rules:add": async (dir, scope, text, section) => (scope === "global" ? appendGlobalRule(root, text, section) : appendRule(await inRoot(dir), text, section)),
     /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */
     "publish:preview": async (dir, resolutions) => {
       dir = await inRoot(dir);

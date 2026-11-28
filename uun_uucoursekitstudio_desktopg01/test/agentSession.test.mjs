@@ -27,7 +27,7 @@ test("a Claude turn gets the course instructions, the course tools and no file w
   const t = seen[0].t;
   assert.match(t.instructions, /uuCourseKit Studio/);
   assert.match(t.instructions, /EDITING LANGUAGE \(write texts in it\): cs/);
-  assert.match(t.instructions, /Cílová skupina/, "the rules of the course");
+  assert.match(t.instructions, /Pravidla kurzu/, "the rules of the course");
   assert.match(t.instructions, /PLANNING MODE/);
   assert.match(t.instructions, /lekce Zlomky/);
   assert.deepEqual(Object.keys(t.mcpServers), ["course-studio"]);

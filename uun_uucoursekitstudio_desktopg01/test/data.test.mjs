@@ -74,7 +74,7 @@ test("projects: create a project linked to a branch, list it", async () => {
   assert.equal(path.basename(p.dir), "matematika-6-trida");
   assert.equal(p.course.bid, BID);
   assert.equal(p.course.baseUri, BASE);
-  assert.match(await readFile(path.join(p.dir, "rules.md"), "utf8"), /Cílová skupina/);
+  assert.match(await readFile(path.join(p.dir, "rules.md"), "utf8"), /## Obecné/);
   const again = await createProject({ root, name: "Matematika 6. třída", courseUrl: URL_WITH_BID });
   assert.equal(path.basename(again.dir), "matematika-6-trida-2");
   assert.equal((await listProjects(root)).length, 2);
