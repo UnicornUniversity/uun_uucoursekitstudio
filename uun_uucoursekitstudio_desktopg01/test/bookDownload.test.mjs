@@ -37,3 +37,15 @@ test("uu5ToText understands quotes escaped with a backslash and drops JSON attri
   const t = uu5ToText(`<uu5string/><UU5.RichText.Block uu5string="A <UU5.Bricks.Span style=\\"{ \\\\\\"color\\\\\\": 1 }\\">B</UU5.Bricks.Span> C"/><UuBml.Draw.Diagram value="{ \\"id\\": 1 }"/>`);
   assert.equal(t, "A B C");
 });
+
+test("eccToText: headers, rich text and tables of a uuManagementKit section", async () => {
+  const { eccToText, mkTarget } = await import("../src/main/bookDownload.mjs");
+  const t = eccToText([{ uu5Tag: "Uu5Bricks.Section", props: { header: "Cíle" }, children: [{ uu5Tag: "Uu5RichTextBricks.Block", props: { uu5String: "<uu5string/><p>Text <i>a</i></p>" } }, "\n",
+    { uu5Tag: "Uu5TilesBricks.Table", props: { columnList: '<uu5json/>[{"header":"A"},{"header":"B"}]', data: '<uu5json/>[["1","2"]]' } }] }]);
+  assert.equal(t, "### Cíle\n\nText a\n\n| A | B |\n| --- | --- |\n| 1 | 2 |");
+  assert.deepEqual(mkTarget("https://uuapp.plus4u.net/uu-managementkit-maing02/38744216cb324edca986789798259ba9/document?oid=6af&pageOid=6b0"), { base: "https://uuapp.plus4u.net/uu-managementkit-maing02/38744216cb324edca986789798259ba9", oid: "6af", pageOid: "6b0" });
+});
+
+test("uu5ToText keeps list items as bullets", () => {
+  assert.equal(uu5ToText("<uu5string/><p>A</p><ul><li>x,</li><li>y</li></ul>"), "A\n\n- x,\n- y");
+});

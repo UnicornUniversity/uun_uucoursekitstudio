@@ -16,7 +16,7 @@ import { pull, localChanges } from "./sync/pull.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
 import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
-import { bookBase, downloadBook } from "./bookDownload.mjs";
+import { bookBase, downloadBook, mkTarget, downloadMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
@@ -174,11 +174,18 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
       dir = await inRoot(dir);
       const src = (await listSources(dir)).find((s) => s.id === id);
       if (!src) throw new Error("The material does not exist.");
-      if (src.kind !== "bookkit") return refreshLinkSource(dir, id);
-      const base = bookBase(src.url);
-      if (!base) throw new Error("Not an address of a uuBookKit book.");
-      const client = uuAppGet(base);
-      const r = await downloadBook(client, { onProgress: (p) => emit("sources:progress", { dir, id, ...p }) });
+      if (src.kind === "web") return refreshLinkSource(dir, id);
+      const onProgress = (p) => emit("sources:progress", { dir, id, ...p });
+      let r;
+      if (src.kind === "managementkit") {
+        const t = mkTarget(src.url);
+        if (!t) throw new Error("Not an address of a uuManagementKit document.");
+        r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress });
+      } else {
+        const base = bookBase(src.url);
+        if (!base) throw new Error("Not an address of a uuBookKit book.");
+        r = await downloadBook(uuAppGet(base), { onProgress });
+      }
       if (!r.pages) throw new Error(r.failed[0]?.error ?? "The book has no pages that could be read.");
       const keepTitle = src.title && src.title !== src.url;
       const saved = await saveSourceText(dir, id, r.text, { title: keepTitle ? src.title : r.title, pages: r.pages, failedPages: r.failed.length, truncated: r.truncated || undefined });

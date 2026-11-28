@@ -25,6 +25,7 @@ export function uu5ToText(src, depth = 0) {
     const [, close, name, attrs] = m;
     const block = BLOCK.test(name);
     if (/Header$/i.test(name) || /^h[1-6]$/i.test(name)) { out += close ? "</h3>" : "\n<h3>"; continue; }
+    if (/^li$|Li$/.test(name)) { out += close ? "" : "\n- "; continue; }
     if (close) { out += block ? "\n" : " "; continue; }
     let extra = "";
     for (const a of attrs.matchAll(ATTR)) {
@@ -84,4 +85,60 @@ function lsiContent(content, lang) {
   const s = String(content ?? "");
   const m = new RegExp(`<(?:UU5\\.Bricks|Uu5Bricks)\\.Lsi\\.Item\\s+language=['"]${lang}['"][^>]*>([\\s\\S]*?)</(?:UU5\\.Bricks|Uu5Bricks)\\.Lsi\\.Item>`).exec(s);
   return m ? m[1] : s;
+}
+
+// ---- uuManagementKit documents ------------------------------------------------------------------------------------------------
+// document/load gives uuEccData.documentOid; document/ecc/document/load gives the page list and a page with its sections, whose content
+// is a tree of components ({ uu5Tag, props, children } or text).
+export const MK_RE = /^(https:\/\/[^/]+\/uu-managementkit-maing\d+\/[0-9a-f]{32})(?:\/|$)/i;
+export function mkTarget(url) {
+  const base = MK_RE.exec(String(url))?.[1];
+  if (!base) return null;
+  const q = new URL(url).searchParams;
+  return { base, oid: q.get("oid") || q.get("id"), pageOid: q.get("pageOid") };
+}
+
+const json = (v) => { try { return JSON.parse(String(v).replace(/^<uu5json\/>/, "")); } catch { return null; } };
+const cell = (v) => uu5ToText(typeof v === "string" ? v : v?.content ?? v?.header ?? JSON.stringify(v ?? "")).replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
+
+/** Text of an uuEcc content tree. */
+export function eccToText(node) {
+  if (node == null) return "";
+  if (typeof node === "string") return node.includes("<") ? uu5ToText(node) : node.trim();
+  if (Array.isArray(node)) return node.map(eccToText).filter(Boolean).join("\n\n");
+  const p = node.props ?? {}, out = [];
+  if (typeof p.header === "string" && p.header.trim()) out.push(`### ${uu5ToText(p.header)}`);
+  if (typeof p.uu5String === "string") out.push(uu5ToText(p.uu5String));
+  const cols = json(p.columnList), rows = json(p.data);
+  if (Array.isArray(rows) && rows.length) {
+    const head = Array.isArray(cols) && cols.length ? cols.map(cell) : (Array.isArray(rows[0]) ? rows[0].map((_, i) => `${i + 1}`) : Object.keys(rows[0]));
+    const body = rows.map((r) => (Array.isArray(r) ? r : head.map((h, i) => r?.[Object.keys(r)[i]])).map(cell));
+    out.push([`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...body.map((r) => `| ${r.join(" | ")} |`)].join("\n"));
+  }
+  if (node.children != null) out.push(eccToText(node.children));
+  return out.filter(Boolean).join("\n\n");
+}
+
+/** Downloads a uuManagementKit document: all its visible pages. Returns { title, text, pages, failed }. */
+export async function downloadMkDocument(get, { oid, onProgress = () => {} }) {
+  if (!oid) throw new Error("The address does not name a document (oid=…).");
+  const doc = (await get("document/load", { oid })).data ?? {};
+  const eccOid = doc.uuEccData?.documentOid;
+  if (!eccOid) throw new Error("The document has no content.");
+  const load = (pageOid) => get("document/ecc/document/load", { oid, "uuEccData.documentOid": eccOid, ...(pageOid ? { "uuEccData.pageOid": pageOid } : {}) });
+  const first = await load();
+  const list = (first.pageList ?? []).filter((p) => !p.hidden);
+  const pages = [], failed = [];
+  onProgress({ done: 0, total: list.length });
+  for (const [i, p] of list.entries()) {
+    try {
+      const page = p.pageOid === first.requestedPage?.oid ? first.requestedPage : (await load(p.pageOid)).requestedPage;
+      const sections = [page?.topSection, ...(page?.mainPanel?.sectionList ?? []), page?.bottomSection].filter(Boolean);
+      const text = sections.map((s) => eccToText(s.content)).filter(Boolean).join("\n\n");
+      pages.push(list.length > 1 ? `## ${p.name}\n\n${text}` : text);
+    } catch (e) { failed.push({ code: p.pageOid, error: e.message }); }
+    onProgress({ done: i + 1, total: list.length });
+  }
+  const title = doc.name || first.name || "uuManagementKit";
+  return { title, text: [`# ${title}`, ...pages].join("\n\n").replace(/\n{3,}/g, "\n\n"), pages: pages.length, failed };
 }
