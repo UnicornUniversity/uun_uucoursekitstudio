@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeSt
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { createPlus4uAuth } from "@uun/uustudio-core";
+import { createPlus4uAuth, checkGithub, githubRepo } from "@uun/uustudio-core";
 import { configureCore, APP_NAME } from "./appConfig.mjs";
 import { createApi } from "./api.mjs";
 import { listProjects } from "./projects.mjs";
@@ -57,6 +57,13 @@ app.whenReady().then(async () => {
   });
   const api = createApi({
     reveal: (p) => shell.showItemInFolder(p),
+    appInfo: () => ({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform }),
+    // the releases on GitHub (only in the packaged app, or with STUDIO_UPDATE_CHECK=1)
+    checkUpdate: async () => (app.isPackaged || process.env.STUDIO_UPDATE_CHECK ? checkGithub({
+      current: app.getVersion(),
+      fetchJson: async (url) => { const r = await net.fetch(url, { headers: { Accept: "application/vnd.github+json", "User-Agent": "uuCourseKit-Studio" }, signal: AbortSignal.timeout(15000) }); return { status: r.status, json: r.ok ? await r.json() : null }; },
+    }) : { status: "off" }),
+    openRelease: (url) => { if (typeof url === "string" && url.startsWith(`https://github.com/${githubRepo()}/`)) { shell.openExternal(url); return true; } return false; },
     pickImage: async () => (await dialog.showOpenDialog(win, { title: "Vybrat obrázek", properties: ["openFile"], filters: [{ name: "Obrázky", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
     pickFiles: async () => (await dialog.showOpenDialog(win, { title: "Přidat studijní materiály", properties: ["openFile", "multiSelections"], filters: [{ name: "Dokumenty", extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   for (const [channel, fn] of Object.entries(api)) {

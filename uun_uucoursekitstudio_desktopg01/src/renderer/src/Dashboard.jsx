@@ -20,6 +20,14 @@ export default function Dashboard({ account, onAccountChange, onSettings, onOpen
 
   const load = useCallback(() => call("projects:list").then(setProjects, (e) => { setProjects([]); toast(e.message, { err: true }); }), [toast]);
   useEffect(() => { load(); call("app:info").then((i) => setRoot(i.root), () => {}); }, [load]);
+  // a newer version on GitHub (the packaged app asks once per start); "Later" hides that version
+  const [update, setUpdate] = useState(null);
+  useEffect(() => {
+    call("app:checkUpdate").then((u) => {
+      let later = null; try { later = localStorage.getItem("ckstudio.updateLater"); } catch { /* per viewer */ }
+      if (u?.status === "available" && u.version !== later) setUpdate(u);
+    }, () => {});
+  }, []);
   useEffect(() => { try { localStorage.setItem("ckstudio.dashView", view); } catch { /* per-viewer convenience */ } }, [view]);
 
   const shown = useMemo(() => (projects ?? []).filter((p) => (filter === "all" || (filter === "pulled" ? p.pulledAt : !p.pulledAt)) && (!query || `${p.name} ${lsiText(p.courseName)}`.toLowerCase().includes(query.toLowerCase()))), [projects, filter, query]);
@@ -48,6 +56,14 @@ export default function Dashboard({ account, onAccountChange, onSettings, onOpen
             <AccountButton account={account} onChange={onAccountChange} />
           </div>
         </header>
+        {update && (
+          <div id="updates"><div id="appupdate">
+            <span id="au-text">Je k dispozici verze {update.version}</span>
+            <button id="au-download" type="button" onClick={() => call("app:openRelease", update.asset?.url ?? update.url)}>Stáhnout</button>
+            <button type="button" onClick={() => call("app:openRelease", update.url)}>Poznámky</button>
+            <button type="button" onClick={() => { try { localStorage.setItem("ckstudio.updateLater", update.version); } catch { /* per viewer */ } setUpdate(null); }}>Později</button>
+          </div></div>
+        )}
         <div id="dash-scroll"><main id="dash-main">
           <section id="dash-recent" style={{ marginTop: 8 }}>
             <div className="dash-head">

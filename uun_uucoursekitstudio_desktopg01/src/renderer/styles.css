@@ -182,3 +182,44 @@ body[data-glass] .cov th:first-child,body[data-glass] .cov td:first-child{backgr
 .ans-badge{position:absolute;left:4px;top:4px;padding:0 6px;border-radius:999px;background:var(--acc);color:#fff;font-size:10px;font-weight:600}
 .ans-tools{display:flex;flex-direction:column;gap:4px}
 .ans-tools button{padding:3px 10px;font-size:12px;border-radius:999px}
+
+/* the header of the pane: one row whatever the width (the chat makes the pane narrow) */
+#dash-top{gap:16px}
+#dash-top h1{flex:1;min-width:0}
+.dash-tools{flex:none;align-items:center}
+.dash-tools > button,.dash-tools > span > button{flex:none;white-space:nowrap;height:34px}
+.dash-tools .icon:not(.acctbtn){width:34px;height:34px;padding:0;border-radius:999px;display:inline-grid;place-items:center}
+.dash-tools .acctbtn{height:38px}
+.dash-tools button:not(.icon):not(.acctbtn){padding:0 14px}
+/* a narrow pane (small window, open chat): labels of the header buttons give way to their icons */
+#dash-pane{container-type:inline-size}
+.tb-count{min-width:18px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.25);font-size:11.5px;font-weight:700;text-align:center}
+.dash-tools button:not(.primary) .tb-count{background:var(--acc);color:#fff}
+@container (max-width: 760px){
+  .dash-tools .tb-label{display:none}
+  .dash-tools button:has(.tb-label){padding:0 10px}
+}
+
+/* ---------- a smaller window ---------- */
+.cv-kv{grid-template-columns:minmax(100px,170px) minmax(0,1fr)}
+.cv-kv > *{min-width:0;overflow-wrap:anywhere}
+.cv-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.cv-tabs::-webkit-scrollbar{display:none}
+.cv-tabs button{flex:none}
+#dash-top h1{min-width:60px}
+@media (max-width:1280px){
+  #dash-side{width:236px}
+  #dash > #chat{width:330px}
+  .cv-main{width:calc(100% - 40px)}
+}
+/* under 1100 px the chat floats over the content (closed with its ✕, opened with the chat button) */
+@media (max-width:1100px){
+  #dash > #chat{position:fixed;right:10px;top:64px;bottom:10px;z-index:30;width:min(360px,calc(100vw - 40px));border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+  body[data-glass] #dash > #chat{background:var(--glass-thick)!important;-webkit-backdrop-filter:var(--glass-blur-thick);backdrop-filter:var(--glass-blur-thick);border:1px solid var(--glass-edge)!important;border-radius:22px}
+  #dash-side{width:220px}
+}
+@media (max-width:820px){
+  #dash-side{width:190px}
+  .cv-kv{grid-template-columns:1fr}
+  .cv-kv > :nth-child(odd){margin-top:6px}
+}

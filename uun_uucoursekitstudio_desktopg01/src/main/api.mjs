@@ -25,7 +25,7 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 
-export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
     const [r, d] = await Promise.all([realpath(root).catch(() => path.resolve(root)), realpath(dir).catch(() => path.resolve(dir))]);
@@ -46,7 +46,11 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles 
   }
 
   return {
-    "app:info": async () => ({ root }),
+    "app:info": async () => ({ root, ...appInfo() }),
+    /** A newer release on GitHub: { status: "available", version, url, asset } | { status: "current" | "off" | "error" }. */
+    "app:checkUpdate": () => checkUpdate(),
+    /** Opens a page or an installer of the GitHub repository of the app in the browser (nothing else). */
+    "app:openRelease": (url) => openRelease(url),
     "account:status": () => auth.status(),
     "account:login": () => auth.login(),
     "account:logout": () => auth.logout(),
