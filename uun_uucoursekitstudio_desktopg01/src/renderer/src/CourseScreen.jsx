@@ -48,7 +48,31 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const editLang = lang && languages.includes(lang) ? lang : course?.course?.primaryLanguage ?? languages[0];
   const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
+  // Undo / Redo of course changes (deletes, moves, saves): ⌘Z / ⇧⌘Z outside a text field, or Edit ▸ Undo / Redo
+  const editable = (el) => Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
+  async function travel(which) {
+    try {
+      const r = await call(which === "undo" ? "course:undo" : "course:redo", dir);
+      toast(`${which === "undo" ? "Vráceno" : "Zopakováno"}: ${r.label}${which === "undo" && r.redo ? " (⇧⌘Z zopakuje)" : ""}`);
+      setRevision((n) => n + 1); load();
+    } catch (e) { toast(e.message, { err: !/Není co/.test(e.message) }); }
+  }
+  useEffect(() => {
+    const k = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.altKey) return;
+      if (editable(e.target) || document.querySelector("[aria-modal=true]")) return; // the text field / dialog undoes itself
+      e.preventDefault();
+      travel(e.shiftKey ? "redo" : "undo");
+    };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  });
   useMenuAction((id) => {
+    if (id === "edit:undo" || id === "edit:redo") {
+      if (editable(document.activeElement)) document.execCommand(id === "edit:undo" ? "undo" : "redo");
+      else travel(id === "edit:undo" ? "undo" : "redo");
+      return;
+    }
     if (id === "course:settings") select("course");
     else if (id === "course:rules") select("rules");
     else if (id === "course:sources") setTab("sources");

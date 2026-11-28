@@ -43,7 +43,9 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
 
   const edit = {
     label: "Úpravy",
-    submenu: [{ role: "undo", label: "Zpět" }, { role: "redo", label: "Znovu" }, sep, { role: "cut", label: "Vyjmout" }, { role: "copy", label: "Kopírovat" }, { role: "paste", label: "Vložit" }, { role: "pasteAndMatchStyle", label: "Vložit bez formátování" }, { role: "selectAll", label: "Vybrat vše" }],
+    // Undo / Redo: in a text field they undo the typing, elsewhere the last change of the course (the window decides, as in
+    // uu5Mock Studio); the shortcuts are shown but not registered, so the editors still get ⌘Z themselves
+    submenu: [item("Zpět", "edit:undo", { accelerator: "CmdOrCtrl+Z", registerAccelerator: false }), item("Znovu", "edit:redo", { accelerator: "Shift+CmdOrCtrl+Z", registerAccelerator: false }), sep, { role: "cut", label: "Vyjmout" }, { role: "copy", label: "Kopírovat" }, { role: "paste", label: "Vložit" }, { role: "pasteAndMatchStyle", label: "Vložit bez formátování" }, { role: "selectAll", label: "Vybrat vše" }],
   };
 
   // Course: what the open course is made of and its exchange with uuCourseKit

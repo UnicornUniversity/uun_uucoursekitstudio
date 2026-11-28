@@ -18,6 +18,7 @@ import { createCourseKitClient } from "./courseKitClient.mjs";
 import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
 import { bookBase, downloadBook, mkTarget, downloadMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
+import { createHistory } from "./history.mjs";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
 /**
@@ -25,6 +26,25 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  * emit(channel, payload): sends an event to the window (pull progress)
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
+const KIND_CS = { course: "kurzu", block: "bloku", topic: "tématu", lesson: "lekce", knowledgeCard: "kartičky", question: "otázky", test: "testu" };
+/** The name of a change for Undo / Redo ("Smazání lekce", "Úprava otázky"). */
+function changeLabel(op, args) {
+  const kind = op === "updateEntity" ? String(args[0]).split("/")[0] : op === "move" || op === "reparent" || op === "removeStructure" ? args[0] : null;
+  switch (op) {
+    case "addBlock": return "Přidání bloku";
+    case "addTopic": return "Přidání tématu";
+    case "addLesson": return "Přidání lekce";
+    case "addCard": return "Přidání kartičky";
+    case "addQuestion": return `Přidání otázky ${args[1] ?? ""}`.trim();
+    case "linkItem": return "Přidání položky do lekce";
+    case "unlinkItem": return "Odebrání položky z lekce";
+    case "move": return `Přesun ${KIND_CS[kind] ?? "položky"}`;
+    case "reparent": return `Přesun ${KIND_CS[kind] ?? "položky"}`;
+    case "removeStructure": return `Smazání ${KIND_CS[kind] ?? "položky"}`;
+    case "updateEntity": return `Úprava ${KIND_CS[kind] ?? "položky"}`;
+    default: return "Změna";
+  }
+}
 
 /** GET of a uuCmd of any Plus4U application with the user's token. */
 function uuAppGetter(auth) {
@@ -41,6 +61,19 @@ function uuAppGetter(auth) {
 
 export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth);
+  const history = createHistory();
+  /** Undo / redo: writes the entities of the change back, after checking nobody else changed them. */
+  async function travel(dir, which) {
+    dir = await inRoot(dir);
+    const map = entityMap(await readModel(dir));
+    const { entry, write } = history.take(dir, which, (k) => map[k] ?? null);
+    for (const [k, e] of Object.entries(write)) {
+      const [kind, oid] = k.split("/");
+      if (e) await writeEntity(dir, kind, e); else if (kind !== "course") await deleteEntity(dir, kind, oid);
+    }
+    emit("course:changed", { dir, keys: Object.keys(write) });
+    return { label: entry.label, keys: Object.keys(write), ...history.state(dir) };
+  }
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
     const [r, d] = await Promise.all([realpath(root).catch(() => path.resolve(root)), realpath(dir).catch(() => path.resolve(dir))]);
@@ -115,11 +148,17 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
       const after = entityMap(model);
       const changed = Object.keys(after).filter((k) => before[k] !== hashOf(after[k]));
       const removed = Object.keys(before).filter((k) => !(k in after));
+      const prev = entityMap(await readModel(dir)); // the entities as they were (the model above was changed in place)
       for (const k of changed) { const [kind] = k.split("/"); await writeEntity(dir, kind, after[k]); }
       for (const k of removed) { const [kind, oid] = k.split("/"); await deleteEntity(dir, kind, oid); }
+      const touched = [...changed, ...removed];
+      history.record(dir, changeLabel(op, args), Object.fromEntries(touched.map((k) => [k, prev[k] ?? null])), Object.fromEntries(touched.map((k) => [k, after[k] ?? null])));
       const issues = Object.fromEntries(changed.map((k) => [k, validateEntity(k.split("/")[0], after[k])]).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.issues]));
       return { result, changed, removed, issues };
     },
+    "course:undo": (dir) => travel(dir, "undo"),
+    "course:redo": (dir) => travel(dir, "redo"),
+    "course:history": async (dir) => history.state(await inRoot(dir)),
     // ---- the agent ----
     "agent:models": (refresh) => agentList({ refresh: Boolean(refresh) }),
     "agent:limits": (provider, refresh) => limits(provider === "codex" ? "codex" : "claude", { refresh: Boolean(refresh) }),
