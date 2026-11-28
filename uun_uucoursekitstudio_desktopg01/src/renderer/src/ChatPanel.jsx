@@ -26,6 +26,9 @@ const labelOf = (t) => {
 const splitNext = (text) => { const m = /\n?<next-step>([\s\S]*?)<\/next-step>\s*$/.exec(text ?? ""); return m ? { body: text.slice(0, m.index).trimEnd(), next: m[1].trim() } : { body: text ?? "", next: null }; };
 const sameDir = (a, b) => a && b && a.split(/[\\/]/).pop() === b.split(/[\\/]/).pop();
 
+/** "Default (recommended)" → "Default": the footer of the chat is narrow. */
+const shortModel = (label) => String(label ?? "").replace(/\s*\([^)]*\)\s*$/, "") || label;
+
 export default function ChatPanel({ dir, context, lang, onClose }) {
   const [entries, setEntries] = useState([]);
   const [chatId, setChatId] = useState(null);
@@ -142,6 +145,8 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
   const ws = windowsFor(limits, model);
   const top = ws.length ? ws.reduce((a, w) => (w.used > a.used ? w : a)) : null;
 
+  const claudeModels = claude?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
+  const modelTitle = [...claudeModels.map((m) => ({ ...m, p: "Claude" })), ...(codex?.models ?? []).map((m) => ({ ...m, p: "Codex" }))].filter((m) => m.id === model).map((m) => `${m.p} · ${m.label}`)[0] ?? model;
   return (
     <aside id="chat"
       onDragEnter={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true); } }}
@@ -200,9 +205,14 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
           </div>
           <span id="ecosw"><button id="ecobtn" type="button" aria-pressed={eco} title="Eco: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny)" onClick={() => setEco(!eco)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" /><path d="M2 21c0-3 1.9-5.3 6-7" /></svg>Eco</button></span>
           <span className="grow" style={{ flex: 1 }} />
-          <select id="model" title="Model pro tento požadavek" value={model} onChange={(e) => setModel(e.target.value)}>
-            {(claude?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }]).map((m) => <option key={`c${m.id}`} value={m.id}>{codex ? `Claude · ${m.label}` : m.label}</option>)}
-            {codex?.models?.map((m) => <option key={m.id} value={m.id}>Codex · {m.label}</option>)}
+          {/* short labels ("Default", not "Claude · Default (recommended)"); the provider is the group, as in uu5Mock Studio */}
+          <select id="model" title={`Model pro tento požadavek: ${modelTitle}`} value={model} onChange={(e) => setModel(e.target.value)}>
+            {codex ? (
+              <>
+                <optgroup label="Claude">{claudeModels.map((m) => <option key={`c${m.id}`} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}</optgroup>
+                <optgroup label="Codex">{codex.models?.map((m) => <option key={m.id} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}</optgroup>
+              </>
+            ) : claudeModels.map((m) => <option key={`c${m.id}`} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}
           </select>
           {top && (
             <span id="limsw" onClick={(e) => e.stopPropagation()}>

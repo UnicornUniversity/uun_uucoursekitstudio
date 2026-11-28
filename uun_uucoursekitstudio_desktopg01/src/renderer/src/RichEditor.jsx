@@ -47,7 +47,8 @@ export function RichEditor({ value, onChange, inline = false, placeholder, autoF
   if (error) return <div className="ef-err">Vizuální editor se nenačetl: {error}</div>;
   if (!L) return <div className="re-loading mute">Načítám editor…</div>;
   // the input of uu5RichText with its own frame and the toolbar inside (not a floating one)
-  const Comp = inline ? L.InlineEditor ?? L.Editor : L.Editor;
+  // (also for short texts: the InlineEditor opens its own "Update content" modal whose cross does not close it)
+  const Comp = L.Editor;
   return (
     <div className={`re ${inline ? "re-inline" : "re-block"}`}>
       <Comp value={state} placeholder={placeholder} autoFocus={autoFocus} actionList={inline ? ACTIONS_INLINE : ACTIONS} external={false} initialExpanded={!inline}

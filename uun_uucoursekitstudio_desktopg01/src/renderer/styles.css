@@ -342,3 +342,12 @@ body[data-glass] .addmenu-list{background:var(--g-menu,var(--panel));-webkit-bac
 /* selects: own chevron, kept off the edge (the native one sits on the border) */
 select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px 15px;text-overflow:ellipsis}
 .inav .grow{flex:1}
+.re-inline .uu5-content, .re-inline [contenteditable]{min-height:0}
+/* the footer of the chat fits: the model picker is as wide as its label, up to a limit, and shrinks first */
+#chat #form .row{min-width:0;flex-wrap:nowrap}
+#chat #model{flex:0 1 auto;min-width:0;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* short texts (answers): a compact editor */
+.re-inline [contenteditable]{min-height:22px!important}
+/* the RichText input reserves ~5 rows; an answer needs one or two */
+.re-inline [class^="uurichtextforms-"]{min-height:44px!important;height:auto!important}
+.re-inline [contenteditable]{padding-top:9px;padding-bottom:9px}
