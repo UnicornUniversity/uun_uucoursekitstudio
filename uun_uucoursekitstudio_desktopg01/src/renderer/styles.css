@@ -316,3 +316,29 @@ html body[data-glass]{background:var(--glass-wash),var(--canvas)!important;backg
 .ip-face-k{position:absolute;top:10px;left:14px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .ip-seg{align-self:flex-start}
 .ip-actions .grow{flex:1}
+/* items of a lesson in the tree */
+.ct-item{font-size:12.5px;min-height:28px}
+.ct-kind{flex:none;min-width:26px;height:18px;padding:0 5px;display:inline-grid;place-items:center;border-radius:6px;border:1px solid var(--line);font:600 10px ui-monospace,monospace;color:var(--mute)}
+.ct-kind.knowledgeCard{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+.ct-item.on .ct-kind{color:var(--fg)}
+/* moving between the items of the lesson in the card / question editor */
+.inav{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 4px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.inav-back{display:inline-flex;align-items:center;gap:6px;min-width:0;border-color:transparent;background:none}
+.inav-lesson{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.inav-sel{width:auto;max-width:min(360px,40vw);height:32px}
+.inav-pos{font-size:12px;white-space:nowrap}
+body[data-glass] .inav{background:var(--glass-thin);border-color:var(--glass-stroke)}
+/* "Add" menu of the lesson content */
+.addmenu{position:relative}
+.addmenu > button .ico:last-child{width:14px;height:14px;margin-left:2px}
+.addmenu-list{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:330px;max-height:min(520px,70vh);overflow:auto;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:2px}
+.addmenu-list button{display:flex;align-items:flex-start;gap:10px;width:100%;height:auto;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;color:var(--fg)}
+.addmenu-list button:hover,.addmenu-list button:focus-visible{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.addmenu-list button > span:last-child{display:flex;flex-direction:column;gap:1px;min-width:0}
+.addmenu-list button .mute{font-size:12px}
+.addmenu-list .li-kind{flex:none;min-width:64px;justify-content:center;margin-top:1px}
+.addmenu-sep{padding:8px 10px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+body[data-glass] .addmenu-list{background:var(--g-menu,var(--panel));-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+/* selects: own chevron, kept off the edge (the native one sits on the border) */
+select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px 15px;text-overflow:ellipsis}
+.inav .grow{flex:1}

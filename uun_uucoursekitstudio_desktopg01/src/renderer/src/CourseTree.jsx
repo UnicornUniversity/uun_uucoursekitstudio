@@ -24,9 +24,13 @@ function Row({ depth, label, meta, open, onToggle, active, onClick, icon }) {
   );
 }
 
-export default function CourseTree({ tree, tests = [], selected, onSelect, lang, onAddBlock }) {
+const ITEM_KIND = (it) => (it.type === "knowledgeCard" ? "K" : it.qtype ?? "?");
+
+export default function CourseTree({ tree, tests = [], selected, item, onSelect, onSelectItem, lang, onAddBlock }) {
   const [closed, setClosed] = useState({});
+  const [openLessons, setOpenLessons] = useState({}); // lessons show their items when opened (and always the selected one)
   const toggle = (key) => setClosed((c) => ({ ...c, [key]: !c[key] }));
+  const lessonOpen = (lk) => openLessons[lk] ?? selected === lk;
   const sel = (key) => selected === key || (selected?.startsWith?.("lesson-item:") && selected.split(":")[1] === key);
   return (
     <div role="tree" aria-label="Struktura kurzu">
@@ -43,7 +47,24 @@ export default function CourseTree({ tree, tests = [], selected, onSelect, lang,
               return (
                 <div key={tk}>
                   <Row depth={1} label={lsiText(t.name, lang) || "(bez názvu)"} open={!closed[tk]} onToggle={() => toggle(tk)} active={sel(tk)} onClick={() => onSelect(tk)} />
-                  {!closed[tk] && t.lessons.map((l) => <Row key={l.oid} depth={2} label={lsiText(l.name, lang) || "(bez názvu)"} meta={l.itemList?.length ?? 0} active={sel(`lesson/${l.oid}`)} onClick={() => onSelect(`lesson/${l.oid}`)} />)}
+                  {!closed[tk] && t.lessons.map((l) => {
+                    const lk = `lesson/${l.oid}`, items = l.items ?? [];
+                    return (
+                      <div key={lk}>
+                        <Row depth={2} label={lsiText(l.name, lang) || "(bez názvu)"} meta={items.length} open={lessonOpen(lk)} onToggle={items.length ? () => setOpenLessons((o) => ({ ...o, [lk]: !lessonOpen(lk) })) : undefined}
+                          active={sel(lk) && !item} onClick={() => onSelect(lk)} />
+                        {lessonOpen(lk) && items.map((it) => {
+                          const ik = `${it.type}/${it.oid}`;
+                          return (
+                            <button key={ik} type="button" role="treeitem" aria-selected={item === ik && selected === lk} className={`ct-row ct-item l3${item === ik && selected === lk ? " on" : ""}`} style={{ paddingLeft: 8 + 3 * 14 }} onClick={() => onSelectItem(l.oid, ik)}>
+                              <span className={`ct-kind ${it.type}`}>{ITEM_KIND(it)}</span>
+                              <span className="ct-label">{lsiText(it.name, lang) || "(bez názvu)"}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}

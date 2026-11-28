@@ -25,7 +25,7 @@ export function useDraft(dir, key, { onSaved, toast } = {}) {
 
   const save = useCallback(async () => {
     const d = dataRef.current;
-    if (!d) return;
+    if (!d) return false;
     setSaving(true);
     try {
       const r = await call("course:mutate", dir, "updateEntity", key, d);
@@ -34,7 +34,8 @@ export function useDraft(dir, key, { onSaved, toast } = {}) {
       await reload();
       toast?.(issues ? "Uloženo jako rozpracované: obsah zatím neodpovídá datovému modelu." : "Uloženo.", { err: Boolean(issues) });
       onSaved?.(r);
-    } catch (e) { toast?.(`Uložení se nepodařilo: ${e.message}`, { err: true }); }
+      return true;
+    } catch (e) { toast?.(`Uložení se nepodařilo: ${e.message}`, { err: true }); return false; }
     finally { setSaving(false); }
   }, [dir, key, reload, toast, onSaved]);
 

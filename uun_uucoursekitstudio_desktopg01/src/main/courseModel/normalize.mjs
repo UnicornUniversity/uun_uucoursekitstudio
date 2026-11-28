@@ -89,7 +89,11 @@ export function courseTree(model) {
     ...b,
     topics: (b.topicOidList ?? []).map((oid) => pick("topic", oid)).filter(Boolean).map((t) => ({
       ...t,
-      lessons: (t.lessonOidList ?? []).map((oid) => pick("lesson", oid)).filter(Boolean),
+      // each lesson with a summary of its cards and questions (for the tree and moving between them in the editors)
+      lessons: (t.lessonOidList ?? []).map((oid) => pick("lesson", oid)).filter(Boolean).map((l) => ({
+        ...l,
+        items: (l.itemList ?? []).map((it) => { const e = model[it.type]?.[it.oid]; return { oid: it.oid, type: it.type, name: e?.name ?? null, qtype: it.type === "question" ? e?.type ?? null : null }; }),
+      })),
     })),
   }));
   return { blocks, missing };

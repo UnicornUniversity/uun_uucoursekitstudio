@@ -11,9 +11,10 @@ const STATES = [["underConstruction", "V přípravě"], ["onReview", "Prochází
 export const QUESTION_LABEL = { T01: "Výběr do mezery", T02: "Jedna správná odpověď", T03: "Více správných odpovědí", T04: "Jeden správný obrázek", T05: "Více správných obrázků", T06: "Páry / trojice", T07: "Seřazení", T08: "Pravda / nepravda", T09: "Více mezer" };
 
 /** The frame of every editor: title, save bar, issues. */
-function Frame({ title, draft, children, actions }) {
+function Frame({ title, draft, children, actions, top }) {
   return (
     <>
+      {top}
       <div className="ed-head">
         <h2 className="cv-h2">{title}</h2>
         <span className="grow" />
@@ -134,10 +135,38 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect }) {
 }
 
 // ---- lesson ------------------------------------------------------------------------------------------------
+const QUESTION_HINT = { T01: "Doplnění do mezery výběrem z možností", T02: "Výběr jedné odpovědi", T03: "Zaškrtnutí všech správných", T04: "Výběr jednoho obrázku", T05: "Výběr více obrázků", T06: "Spojování dvojic nebo trojic", T07: "Seřazení položek", T08: "Tvrzení je pravda, nebo ne", T09: "Více mezer v textu" };
+
+/** "Add" with a menu: a knowledge card or a question of one of the types. `onPick("card" | "T01"…)`. */
+function AddItemMenu({ onPick }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (!e.target.closest?.(".addmenu")) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const pick = (v) => { setOpen(false); onPick(v); };
+  return (
+    <div className="addmenu">
+      <button type="button" className="primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />Přidat<Ico name="chevD" /></button>
+      {open && (
+        <div className="addmenu-list" role="menu">
+          <button type="button" role="menuitem" onClick={() => pick("card")}><span className="li-kind knowledgeCard">Kartička</span><span><b>Znalostní kartička</b><span className="mute">Zadání a řešení k zapamatování</span></span></button>
+          <div className="addmenu-sep">Otázka</div>
+          {Object.entries(QUESTION_LABEL).map(([t, l]) => (
+            <button key={t} type="button" role="menuitem" onClick={() => pick(t)}><span className="li-kind">{t}</span><span><b>{l}</b><span className="mute">{QUESTION_HINT[t]}</span></span></button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }) {
   const d = useEditor(dir, `lesson/${oid}`, onChanged);
   const [content, setContent] = useState(null);
-  const [qType, setQType] = useState("T02");
   const [confirm, setConfirm] = useState(false);
   const toast = useToast();
   const loadContent = useCallback(() => call("course:lesson", dir, oid).then(setContent, (e) => toast(e.message, { err: true })), [dir, oid, toast]);
@@ -153,9 +182,10 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
       <div className="cv-card">
         <div className="ed-head" style={{ marginBottom: 8 }}>
           <b>Obsah lekce</b><span className="mute">{content ? `${content.items.length} položek` : ""}</span><span className="grow" />
-          <button type="button" onClick={async () => { const r = await mutate("addCard", oid, { lang }); if (r) onOpenItem(`knowledgeCard/${r.result}`); }}><Ico name="plus" />Kartička</button>
-          <select className="field" style={{ width: "auto" }} value={qType} onChange={(e) => setQType(e.target.value)} aria-label="Typ otázky">{Object.entries(QUESTION_LABEL).map(([t, l]) => <option key={t} value={t}>{t} · {l}</option>)}</select>
-          <button type="button" onClick={async () => { const r = await mutate("addQuestion", oid, qType, { lang }); if (r) onOpenItem(`question/${r.result}`); }}><Ico name="plus" />Otázka</button>
+          <AddItemMenu onPick={async (what) => {
+            const r = what === "card" ? await mutate("addCard", oid, { lang }) : await mutate("addQuestion", oid, what, { lang });
+            if (r) onOpenItem(`${what === "card" ? "knowledgeCard" : "question"}/${r.result}`);
+          }} />
         </div>
         {!content ? <p className="mute">Načítám…</p> : content.items.length === 0 ? <p className="mute">Lekce zatím nemá kartičky ani otázky.</p> : (
           <div className="li-list">
@@ -192,14 +222,53 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
 }
 
 // ---- knowledge card ---------------------------------------------------------------------------------------
+/**
+ * Moving between the cards and questions of the lesson while editing one: back to the lesson, previous / next (also ⌥↑ / ⌥↓), and a
+ * list of all items. Unsaved changes are saved before moving on.
+ * `nav` = { lessonName, items: [{ oid, type, name, qtype }], current: key, go(key), back() }.
+ */
+function ItemNav({ nav, draft, lang }) {
+  const toast = useToast();
+  const keys = nav.items.map((it) => `${it.type}/${it.oid}`);
+  const i = keys.indexOf(nav.current);
+  async function go(key) {
+    if (!key || key === nav.current) return;
+    if (draft.dirty && !(await draft.save())) { toast("Změny se nepodařilo uložit, zůstávám u položky.", { err: true }); return; }
+    nav.go(key);
+  }
+  async function back() { if (draft.dirty && !(await draft.save())) return; nav.back(); }
+  useEffect(() => {
+    const k = (e) => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      go(keys[i + (e.key === "ArrowUp" ? -1 : 1)]);
+    };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  });
+  const label = (it, n) => `${n + 1}. ${it.type === "knowledgeCard" ? "Kartička" : it.qtype ?? "Otázka"} · ${lsiText(it.name, lang) || "(bez názvu)"}`;
+  return (
+    <div className="inav">
+      <button type="button" className="inav-back" onClick={back} title="Zpět na obsah lekce"><Ico name="back" /><span className="inav-lesson">{nav.lessonName || "Lekce"}</span></button>
+      <span className="grow" />
+      <button type="button" className="icon" disabled={i <= 0} onClick={() => go(keys[i - 1])} title="Předchozí položka (⌥↑)" aria-label="Předchozí položka"><Ico name="back" /></button>
+      <select className="field inav-sel" value={nav.current} onChange={(e) => go(e.target.value)} aria-label="Položka lekce">
+        {nav.items.map((it, n) => <option key={it.oid} value={`${it.type}/${it.oid}`}>{label(it, n)}</option>)}
+      </select>
+      <span className="mute inav-pos">{i + 1} / {nav.items.length}</span>
+      <button type="button" className="icon" disabled={i < 0 || i >= keys.length - 1} onClick={() => go(keys[i + 1])} title="Další položka (⌥↓)" aria-label="Další položka"><Ico name="chevR" /></button>
+    </div>
+  );
+}
+
 const PreviewButton = ({ onClick }) => <button type="button" onClick={onClick} title="Jak položku uvidí student"><Ico name="eye" />Náhled</button>;
 
-export function CardEditor({ dir, oid, lang, onChanged, onBack }) {
+export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `knowledgeCard/${oid}`, onChanged);
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   return (
-    <Frame title={`Kartička: ${lsiText(d.data.name, lang)}`} draft={d} actions={<>{onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame title={`Kartička: ${lsiText(d.data.name, lang)}`} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label="Název" value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
@@ -298,14 +367,14 @@ function Answers({ q, set, lang, dir }) {
   }
 }
 
-export function QuestionEditor({ dir, oid, lang, onChanged, onBack }) {
+export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `question/${oid}`, onChanged);
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   const q = d.data;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
-    <Frame title={`Otázka ${q.type}: ${lsiText(q.name, lang)}`} draft={d} actions={<>{onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame title={`Otázka ${q.type}: ${lsiText(q.name, lang)}`} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {preview && <ItemPreview kind="question" data={q} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label="Název" value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />

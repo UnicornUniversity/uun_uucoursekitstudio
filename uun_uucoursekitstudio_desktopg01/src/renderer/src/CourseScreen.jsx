@@ -49,6 +49,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
   const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
+  const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
+  const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
   const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
   const tabs = [["overview", "Přehled"], ...(selected ? [["entity", tabLabel]] : []), ["sources", "Materiály"], ["versions", "Verze"], ["publish", "Publikace"]];
   // what the author has open, for the agent ("this lesson", "the selected question")
@@ -69,7 +71,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     if (item) {
       const [kind, oid] = item.key.split("/");
       const back = () => setItem(null);
-      return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} />;
+      const lesson = lessonOf(item.lessonOid);
+      const nav = lesson && { lessonName: lsiText(lesson.name, editLang), items: lesson.items ?? [], current: item.key, go: (key) => setItem({ key, lessonOid: item.lessonOid }), back };
+      return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} />;
     }
     if (selected === "course") return <CourseEditor key={`course#${revision}`} {...common} />;
     if (selected === "rules") return <RulesEditor dir={dir} />;
@@ -87,7 +91,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         <nav id="dash-nav"><button type="button" onClick={onBack}><Ico name="back" />Všechny kurzy</button></nav>
         <div className="ct-head">Struktura kurzu</div>
         <div id="course-tree">
-          {course && pulled ? <CourseTree tree={course.tree} tests={course.tests} selected={selected} onSelect={select} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
+          {course && pulled ? <CourseTree tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={select} onSelectItem={openItem} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
         </div>
         <div id="dash-where">
           <span className="mute">Projekt</span>
