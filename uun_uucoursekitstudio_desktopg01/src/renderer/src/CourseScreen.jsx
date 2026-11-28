@@ -9,6 +9,7 @@ import CourseTree from "./CourseTree.jsx";
 import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
 import RulesDialog from "./RulesDialog.jsx";
+import PlanCanvas from "./PlanCanvas.jsx";
 import ChatPanel from "./ChatPanel.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
 import PublishPanel from "./PublishPanel.jsx";
@@ -23,6 +24,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [tab, setTab] = useState("overview");
   const [lang, setLang] = useState(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [planHandle, setPlanHandle] = useState(null); // the plan of the agent open over the canvas (ChatPanel owns it)
   const [rulesCount, setRulesCount] = useState(null);
   const [rulesRev, setRulesRev] = useState(0); // the agent recorded a rule: the dialog loads again
   const [revision, setRevision] = useState(0); // grows when the agent changes the course: the tree and the open editor load again
@@ -157,7 +159,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             <AccountButton account={account} onChange={onAccountChange} />
           </div>
         </header>
-        <div id="dash-scroll"><div className="cv-main">
+        {planHandle && <PlanCanvas handle={planHandle} />}
+        <div id="dash-scroll" hidden={Boolean(planHandle)}><div className="cv-main">
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">
@@ -179,7 +182,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div></div>
       </section>
       {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
-      {chatOpen && pulled && <ChatPanel dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
+      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }

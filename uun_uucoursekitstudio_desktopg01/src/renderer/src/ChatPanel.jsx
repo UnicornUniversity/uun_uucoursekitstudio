@@ -7,11 +7,14 @@ import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/l
 import { call, on, useMenuAction } from "./api.js";
 import { markdown } from "./markdown.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
+import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage } from "./coursePlan.js";
+import PlanQuestions from "./PlanQuestions.jsx";
 
 const TOOL = {
   course_outline: "Čtu strukturu kurzu", rules_get: "Čtu pravidla kurzu", entity_get: "Čtu položku kurzu", lesson_get: "Čtu lekci",
   structure_add: "Přidávám do struktury", structure_move: "Přesouvám ve struktuře", structure_remove: "Mažu ze struktury", entity_update: "Upravuji",
   card_add: "Přidávám kartičku", question_add: "Přidávám otázku", item_move: "Přesouvám v lekci", item_remove: "Odebírám z lekce",
+  rules_add: "Zapisuji pravidlo", rules_update: "Upravuji pravidlo",
   sources_list: "Čtu seznam materiálů", source_read: "Čtu studijní materiál", sources_search: "Hledám v materiálech", coverage_set: "Zapisuji pokrytí lekce", uu5string_check: "Kontroluji uu5string",
 };
 const labelOf = (t) => {
@@ -29,7 +32,18 @@ const sameDir = (a, b) => a && b && a.split(/[\\/]/).pop() === b.split(/[\\/]/).
 /** "Default (recommended)" → "Default": the footer of the chat is narrow. */
 const shortModel = (label) => String(label ?? "").replace(/\s*\([^)]*\)\s*$/, "") || label;
 
-export default function ChatPanel({ dir, context, lang, onClose }) {
+const PLAN_STATE = { proposed: "návrh", approved: "schválený", superseded: "nahrazený novějším", discarded: "zahozený" };
+export const planCounts = (plan) => {
+  if (!plan) return "";
+  const c = countPlan(plan), n = (k, one, few, many) => (c[k] ? `${c[k]} ${c[k] === 1 ? one : c[k] < 5 ? few : many}` : null);
+  return [n("blocks", "blok", "bloky", "bloků"), n("topics", "téma", "témata", "témat"), n("lessons", "lekce", "lekce", "lekcí"), n("cards", "kartička", "kartičky", "kartiček"), n("questions", "otázka", "otázky", "otázek")].filter(Boolean).join(" · ");
+};
+
+/**
+ * `onPlan(handle | null)`: the plan open over the canvas — { entry, update(entry), approve(), answer(), discard(), close() } —
+ * or null when none is open (CourseScreen shows it in place of the editors).
+ */
+export default function ChatPanel({ dir, context, lang, onClose, onPlan }) {
   const [entries, setEntries] = useState([]);
   const [chatId, setChatId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +62,7 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
   const [atts, setAtts] = useState([]); // study materials attached to the next message: [{ id, title, kind }]
   const [drag, setDrag] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [planIdx, setPlanIdx] = useState(null); // the plan entry open over the canvas
   const log = useRef(null), ref = useRef({ entries: [], chatId: null, ctx: 0 });
   const toast = useToast();
   ref.current.entries = entries; ref.current.chatId = chatId;
@@ -95,8 +110,15 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
             const u = ev.usage.perRequest ? { ...ev.usage, cum: ev.usage } : (() => { const d = usageDelta(ev.usage, prevE?.cum ?? null); return d ? { ...d, cum: ev.usage, ctx: ref.current.ctx || undefined } : null; })();
             if (u) list.push({ kind: "usage", ...u });
           }
+          // an answer of Plan mode becomes a plan: the structure and the questions as data, opened over the canvas
           const userE = [...list].reverse().find((e) => e.kind === "user");
-          if (userE?.plan && !ev.isError) list.push({ kind: "planAction" });
+          const at = list.length - 1 - [...list].reverse().findIndex((e) => e.kind === "ai");
+          if (userE?.plan && !ev.isError && list[at]?.kind === "ai" && isPlanAnswer(list[at].text)) {
+            const r = extractPlan(list[at].text);
+            for (let i = 0; i < list.length; i++) if (list[i].kind === "plan" && list[i].state === "proposed") list[i] = { ...list[i], state: "superseded" };
+            list[at] = { kind: "plan", title: r.title, text: r.text, plan: r.plan, questions: r.questions, answers: {}, original: { text: r.text, plan: r.plan }, state: "proposed" };
+            setTimeout(() => setPlanIdx(at));
+          }
           setTimeout(() => refreshLimits(true), 1500);
         } else if (ev.type === "stopped") list.push({ kind: "note", text: "Zastaveno" });
         else list.push({ kind: "err", text: ev.message });
@@ -119,16 +141,35 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
     try { added(await call("sources:addPaths", dir, paths)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); }
   }
 
-  async function send(text = prompt, { plan = mode === "plan" } = {}) {
+  async function send(text = prompt, { plan = mode === "plan", display } = {}) {
     const t = String(text).trim();
     if ((!t && !atts.length) || busy) return;
-    const shown = t || "Přečti přiložené materiály.";
-    const forAgent = atts.length ? `${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${atts.map((a) => `„${a.title}“ [${a.id}]`).join(", ")}.` : shown;
+    const shown = display ?? (t || "Přečti přiložené materiály.");
+    const forAgent = display ? t : atts.length ? `${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${atts.map((a) => `„${a.title}“ [${a.id}]`).join(", ")}.` : shown;
     const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: atts }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork("Přemýšlím…");
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
+  // the plan over the canvas: its entry and what can be done with it
+  const updateEntry = (i, fn) => setEntries((prev) => { const list = prev.map((e, n) => (n === i ? fn(e) : e)); persist(list); return list; });
+  const approvePlan = (i) => { const e = ref.current.entries[i]; updateEntry(i, (x) => ({ ...x, state: "approved" })); setPlanIdx(null); setMode("agent"); send(approvalMessage(e), { plan: false, display: "Provést plán." }); };
+  const answerPlan = (i) => { const e = ref.current.entries[i]; setMode("plan"); send(answerMessage(e), { plan: true, display: "Tady jsou moje odpovědi, uprav plán." }); };
+  useEffect(() => {
+    const e = planIdx != null ? entries[planIdx] : null;
+    if (!onPlan) return;
+    if (!e || e.kind !== "plan") { onPlan(null); return; }
+    onPlan({
+      entry: e, busy,
+      update: (next) => updateEntry(planIdx, () => next),
+      approve: () => approvePlan(planIdx),
+      answer: () => answerPlan(planIdx),
+      discard: () => { updateEntry(planIdx, (x) => ({ ...x, state: "discarded" })); setPlanIdx(null); },
+      close: () => setPlanIdx(null),
+    });
+  }, [entries, planIdx, busy]);
+  useEffect(() => () => onPlan?.(null), []);
+
   const keyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     else if (e.key === "Tab" && !prompt && suggestion) { e.preventDefault(); setPrompt(suggestion); }
@@ -169,7 +210,8 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
             Popište, co má agent udělat. Například:<br />„Navrhni strukturu kurzu podle studijních materiálů.“<br />„Vytvoř obsah lekce: 3 kartičky a 6 otázek různých typů.“<br />„Přelož vybranou lekci do angličtiny.“
           </div>
         )}
-        {entries.map((e, i) => <Entry key={i} e={e} onRunPlan={() => { setMode("agent"); send("Proveď tento plán.", { plan: false }); }} />)}
+        {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { setMode("agent"); send("Proveď tento plán.", { plan: false }); }}
+          onOpenPlan={() => setPlanIdx(i)} onApprove={() => approvePlan(i)} onAnswers={(answers) => updateEntry(i, (x) => ({ ...x, answers }))} onAnswer={() => answerPlan(i)} busy={busy} />)}
       </div>
       {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || "Pracuji…"}</span></div>}
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -250,7 +292,24 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
   );
 }
 
-function Entry({ e, onRunPlan }) {
+function PlanCard({ e, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy }) {
+  const proposed = e.state === "proposed";
+  return (
+    <div className={`msg plan ${e.state}`}>
+      <div className="plan-head"><b>{e.title || "Plán"}</b><span className={`plan-state ${e.state}`}>{PLAN_STATE[e.state]}</span></div>
+      {e.plan && <div className="plan-count mute">{planCounts(e.plan)}</div>}
+      {e.text && <div className="plan-peek md" role="button" tabIndex={0} title="Otevřít celý plán" onClick={onOpenPlan} dangerouslySetInnerHTML={{ __html: markdown(e.text) }} />}
+      {proposed && !open && e.questions?.length > 0 && <PlanQuestions questions={e.questions} answers={e.answers} onChange={onAnswers} onSend={onAnswer} busy={busy} compact />}
+      <div className="plan-actions">
+        <button type="button" className={`plan-open${open ? " ghost" : ""}`} onClick={onOpenPlan}><Ico name="open" />{open ? "Plán je otevřený" : "Otevřít celý plán"}</button>
+        {proposed && <button type="button" className="primary" disabled={busy} onClick={onApprove}>Provést plán</button>}
+      </div>
+    </div>
+  );
+}
+
+function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy }) {
+  if (e.kind === "plan") return <PlanCard e={e} open={open} onOpenPlan={onOpenPlan} onApprove={onApprove} onAnswers={onAnswers} onAnswer={onAnswer} busy={busy} />;
   if (e.kind === "steps") {
     const running = e.steps.find((s) => s.status === "run");
     return (

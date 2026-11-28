@@ -24,6 +24,22 @@ DATA MODEL OF uuCourseKit g02 (the tools validate it and report problems):
 - The app randomises the order of answers for students, so "the first is correct" is only how it is stored.
 - Good questions: one clear task, plausible distractors from typical mistakes (not jokes), no "all of the above", vary the types within a lesson, feedback that explains.`;
 
+/** The shape of a plan in Plan mode: the window shows the structure as an editable tree over the whole canvas and the questions as cards with options. */
+const COURSE_PLAN = `THE PLAN (the app turns the blocks below into an editable plan; build nothing yet):
+1. "# Title", then a short summary of the approach and the key decisions as bullets (no outline of the structure in Markdown: the structure goes into the block).
+2. The structure the plan creates or changes, in one fenced block (JSON, no comments):
+\`\`\`course-plan
+{ "blocks": [ { "name": "…", "oid": "<existing oid, if it exists>", "change": "add|modify|keep|remove",
+  "topics": [ { "name": "…", "change": "…", "lessons": [ { "name": "…", "goal": "one line: what the student will be able to do", "change": "…",
+    "items": [ { "type": "card|T01|T02|T03|T04|T05|T06|T07|T08|T09", "name": "…", "note": "optional: what it asks or explains" } ] } ] } ] } ] }
+\`\`\`
+   Names in the editing language. For a change of an existing course include only the parts that change plus their parents (change "keep" for parents), with their oids. Plan the items of a lesson only when the request is about content.
+3. When something important is unclear (target group, level, scope, language, question types…), ask at most 4 questions in one block; the recommended option first, marked "(Doporučeno)":
+\`\`\`course-questions
+{ "questions": [ { "id": "q1", "header": "≤20 chars", "question": "…", "multiSelect": false, "options": [ { "label": "… (Doporučeno)", "description": "…" }, { "label": "…" } ] } ] }
+\`\`\`
+4. One last line asking whether to carry the plan out. When the author asks for changes or answers your questions, send the whole updated plan again.`;
+
 export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false }) {
   const r = String(rules ?? "").trim(), g = String(globalRules ?? "").trim();
   return [
@@ -39,7 +55,7 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "There are no study materials yet.",
     context ? `What the author has open in the app now: ${context}` : "",
     "Answer in the language of the author, briefly: what you created or changed (names, not oids) and what the author should check.",
-    plan ? `${PLAN_MODE}\nThe plan for a course is: the structure (blocks, topics, lessons with a one-line goal each) and for each lesson the planned cards and questions with their types. Use a Markdown outline. Build nothing yet.` : "",
+    plan ? `${PLAN_MODE}\n${COURSE_PLAN}` : "",
     economy ? ECONOMY_MODE : "",
     NEXT_STEP_RULE,
   ].filter(Boolean).join("\n\n");
