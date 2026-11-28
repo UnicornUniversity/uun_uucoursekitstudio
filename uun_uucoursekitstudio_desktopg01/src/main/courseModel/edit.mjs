@@ -39,7 +39,7 @@ export function addLesson(model, topicOid, { name = "Nová lekce", lang = "cs" }
   return oid;
 }
 
-export function addCard(model, lessonOid, { lang = "cs", name = "Nová kartička", task = "<uu5string/>", solution = "<uu5string/>", index } = {}) {
+export function addCard(model, lessonOid, { lang = "cs", name = lang === "cs" || lang === "sk" ? "Nová kartička" : "New card", task = "<uu5string/>", solution = "<uu5string/>", index } = {}) {
   const lesson = need(model, "lesson", lessonOid);
   const oid = newLocalId();
   model.knowledgeCard[oid] = { oid, name: lsi(lang, name), state: "underConstruction", task: lsi(lang, task), solution: lsi(lang, solution), taskLayout: null, solutionLayout: null, lessonOidList: [lessonOid] };
@@ -47,21 +47,28 @@ export function addCard(model, lessonOid, { lang = "cs", name = "Nová kartička
   return oid;
 }
 
+/** Placeholder texts of new content in Czech, else in English (the author or the agent replaces them). */
+const TEXTS = {
+  cs: { question: "Nová otázka", pick: "Vyberte správnou odpověď.", task: "Znění otázky", gap: "Doplňte chybějící část.", gapTask: "Text s mezerou $1", right: "správně", wrong: "špatně", ok: "Správná odpověď", ko: "Špatná odpověď", many: "Vyberte všechny správné odpovědi.", img: "Obrázek", manyImg: "Vyberte všechny správné obrázky.", pairs: "Spojte, co k sobě patří.", order: "Seřaďte ve správném pořadí.", first: "První", second: "Druhý", third: "Třetí", tf: "Rozhodněte, zda tvrzení platí.", claim: "Tvrzení", gaps: "Doplňte chybějící části.", gapsTask: "První $1 a druhá $2 mezera", yes: "ano", no: "ne" },
+  en: { question: "New question", pick: "Choose the correct answer.", task: "The question", gap: "Fill in the missing part.", gapTask: "Text with a gap $1", right: "right", wrong: "wrong", ok: "Correct answer", ko: "Wrong answer", many: "Choose all correct answers.", img: "Picture", manyImg: "Choose all correct pictures.", pairs: "Match what belongs together.", order: "Put in the correct order.", first: "First", second: "Second", third: "Third", tf: "Decide whether the statement is true.", claim: "Statement", gaps: "Fill in the missing parts.", gapsTask: "The first $1 and the second $2 gap", yes: "yes", no: "no" },
+};
+
 /** A new question of a type with valid placeholder content (it passes the schema, so the author starts from something that works). */
 export function questionTemplate(type, lang = "cs") {
+  const x = TEXTS[lang === "cs" || lang === "sk" ? "cs" : "en"];
   const t = (s) => lsi(lang, s);
   const u = (s) => t(`<uu5string/>${s}`);
-  const base = { name: t("Nová otázka"), state: "underConstruction", type, instruction: u("Vyberte správnou odpověď."), task: u("Znění otázky"), timeLimit: 60, hiddenQuestion: false };
+  const base = { name: t(x.question), state: "underConstruction", type, instruction: u(x.pick), task: u(x.task), timeLimit: 60, hiddenQuestion: false };
   switch (type) {
-    case "T01": return { ...base, instruction: u("Doplňte chybějící část."), task: t("Text s mezerou $1"), answerList: [t("správně"), t("špatně")], answersInOneColumn: false };
-    case "T02": return { ...base, answerList: [u("Správná odpověď"), u("Špatná odpověď"), u("Špatná odpověď")], answersInOneColumn: false };
-    case "T03": return { ...base, instruction: u("Vyberte všechny správné odpovědi."), answerList: [u("Správná odpověď"), u("Špatná odpověď"), u("Správná odpověď")], correctAnswerIndexList: [0, 2], answersInOneColumn: false, answerIsMandatory: true };
-    case "T04": return { ...base, answerList: [{ imageOid: null, desc: u("Obrázek 1 (správný)") }, { imageOid: null, desc: u("Obrázek 2") }], fillImages: false };
-    case "T05": return { ...base, instruction: u("Vyberte všechny správné obrázky."), answerList: [{ imageOid: null, desc: u("Obrázek 1") }, { imageOid: null, desc: u("Obrázek 2") }], correctAnswerIndexList: [0], fillImages: false };
-    case "T06": return { ...base, instruction: u("Spojte, co k sobě patří."), answerList: [[u("A"), u("1")], [u("B"), u("2")]], groupAnswers: false };
-    case "T07": return { ...base, instruction: u("Seřaďte ve správném pořadí."), answerList: [u("První"), u("Druhý"), u("Třetí")], horizontal: false, labelAnswers: "numbers" };
-    case "T08": return { ...base, instruction: u("Rozhodněte, zda tvrzení platí."), task: u("Tvrzení"), correctAnswer: true, answerType: "text" };
-    case "T09": return { ...base, instruction: u("Doplňte chybějící části."), task: t("První $1 a druhá $2 mezera"), answerList: [[t("ano"), t("ne")], [t("ano"), t("ne")]], answersInOneColumn: false };
+    case "T01": return { ...base, instruction: u(x.gap), task: t(x.gapTask), answerList: [t(x.right), t(x.wrong)], answersInOneColumn: false };
+    case "T02": return { ...base, answerList: [u(x.ok), u(x.ko), u(x.ko)], answersInOneColumn: false };
+    case "T03": return { ...base, instruction: u(x.many), answerList: [u(x.ok), u(x.ko), u(x.ok)], correctAnswerIndexList: [0, 2], answersInOneColumn: false, answerIsMandatory: true };
+    case "T04": return { ...base, answerList: [{ imageOid: null, desc: u(`${x.img} 1`) }, { imageOid: null, desc: u(`${x.img} 2`) }], fillImages: false };
+    case "T05": return { ...base, instruction: u(x.manyImg), answerList: [{ imageOid: null, desc: u(`${x.img} 1`) }, { imageOid: null, desc: u(`${x.img} 2`) }], correctAnswerIndexList: [0], fillImages: false };
+    case "T06": return { ...base, instruction: u(x.pairs), answerList: [[u("A"), u("1")], [u("B"), u("2")]], groupAnswers: false };
+    case "T07": return { ...base, instruction: u(x.order), answerList: [u(x.first), u(x.second), u(x.third)], horizontal: false, labelAnswers: "numbers" };
+    case "T08": return { ...base, instruction: u(x.tf), task: u(x.claim), correctAnswer: true, answerType: "text" };
+    case "T09": return { ...base, instruction: u(x.gaps), task: t(x.gapsTask), answerList: [[t(x.yes), t(x.no)], [t(x.yes), t(x.no)]], answersInOneColumn: false };
     default: throw new Error(`Unknown question type: ${type}`);
   }
 }

@@ -82,6 +82,7 @@ export default function PublishPanel({ dir, lang, account, onDone }) {
           </div>
         );
       })}
+      {preview?.warnings?.length > 0 && <div className="cv-card cv-warn"><b>Upozornění</b>{preview.warnings.map((w, i) => <div key={i} className="mute">{w.message}</div>)}</div>}
       {preview?.blocked?.length > 0 && <div className="cv-card cv-warn"><b>Rozhodněte {preview.blocked.length} konfliktů</b><div className="mute">U každého zvolte, jestli platí vaše verze, nebo verze z uuCourseKit. Vaše verze zůstane i ve verzi „Před publikací“.</div></div>}
       {toSend > 0 && (
         <details className="cv-card">

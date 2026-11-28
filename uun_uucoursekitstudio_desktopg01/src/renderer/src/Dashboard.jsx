@@ -92,22 +92,38 @@ const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/[0-9a-f]{32}\/[^?]*\?(.*
 function CreateProjectDialog({ onClose, onCreated }) {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const [touched, setTouched] = useState(false); // the author wrote a name: it is not replaced by the name of the course
+  const [peek, setPeek] = useState(null); // { courseName, branchName } | { error } | "loading"
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // the name of the course and its branch, read from uuCourseKit as soon as the address is valid
+  useEffect(() => {
+    const u = url.trim();
+    if (!URL_RE.test(u)) { setPeek(null); return; }
+    let live = true;
+    setPeek("loading");
+    const t = setTimeout(() => call("projects:peek", u).then((p) => {
+      if (!live) return;
+      setPeek(p);
+      if (!touched && p.courseName) setName(p.branchCode && p.branchCode !== "master" && p.branchName ? `${p.courseName} (${p.branchName})` : p.courseName);
+    }, (e) => live && setPeek({ error: e.message })), 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [url]);
   async function submit() {
     if (!URL_RE.test(url.trim())) return setErr("Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= (větev).");
     setBusy(true); setErr("");
-    try { onCreated(await call("projects:create", { courseUrl: url.trim(), name: name.trim() })); } catch (e) { setErr(e.message); setBusy(false); }
+    try { onCreated(await call("projects:create", { courseUrl: url.trim(), name: name.trim() || (peek && peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
   }
+  const info = peek === "loading" ? "Načítám název kurzu z uuCourseKit…" : peek?.error ? `Název kurzu se nepodařilo načíst (${/sign in|login|Sign in/i.test(peek.error) ? "přihlaste se do Plus4U" : peek.error}). Zadejte ho ručně.` : peek?.courseName ? `Kurz „${peek.courseName}“, větev ${peek.branchName || peek.branchCode || ""}.` : "Otevřete kurz v uuCourseKit a zkopírujte adresu z prohlížeče. Parametr bid určuje větev kurzu.";
   return (
     <Dialog boxId="dialog" as="form" title="Propojit kurz z uuCourseKit" onClose={onClose} onSubmit={submit}>
-      <label className="field-label" htmlFor="ck-url">Adresa kurzu</label>
+      <label className="field-label" htmlFor="dlg-input">Adresa kurzu</label>
       <input id="dlg-input" name="courseUrl" autoFocus autoComplete="off" spellCheck={false} placeholder="https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <p className="field-help">Otevřete kurz v uuCourseKit a zkopírujte adresu z prohlížeče. Parametr bid určuje větev kurzu.</p>
-      <label className="field-label" htmlFor="ck-name">Název projektu (jen pro vás)</label>
-      <input id="ck-name" className="field" autoComplete="off" placeholder="Např. Matematika 6. třída" value={name} onChange={(e) => setName(e.target.value)} />
+      <p className="field-help">{info}</p>
+      <label className="field-label" htmlFor="ck-name">Název projektu</label>
+      <input id="ck-name" className="field" autoComplete="off" placeholder={peek?.courseName || "Název kurzu se načte z uuCourseKit"} value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} />
       <p id="dlg-err" className="mute">{err}</p>
-      <div className="row"><button type="button" onClick={onClose}>Zrušit</button><button id="dlg-ok" type="submit" disabled={busy}>{busy ? "Propojuji…" : "Propojit"}</button></div>
+      <div className="row"><button type="button" onClick={onClose}>Zrušit</button><button id="dlg-ok" type="submit" disabled={busy || peek === "loading"}>{busy ? "Propojuji…" : "Propojit"}</button></div>
     </Dialog>
   );
 }

@@ -109,3 +109,32 @@ test("publish end to end with a fake branch: snapshot, calls, download again", a
   const again = await publishCourse({ dir: p.dir, client: fakeClient(remote) });
   assert.equal(again.ok, true); // the fake branch did not take the change, so the new download restored it: nothing to publish but the edit is in the snapshot
 });
+
+test("pictures of T04 / T05 answers are uploaded after the question exists, never sent as paths", async () => {
+  const base = model(), local = structuredClone(base);
+  const q = E.addQuestion(local, OID.lesson1, "T05");
+  local.question[q].answerList = [
+    { imageOid: null, desc: { cs: "<uu5string/>Pes" }, imageFile: { cs: "assets/aa-pes.png" } },
+    { imageOid: null, desc: { cs: "<uu5string/>Kočka" }, imageFile: { cs: "assets/bb-kocka.png", en: "assets/cc-cat.png" } },
+  ];
+  local.question[q].correctAnswerIndexList = [0];
+  const changes = compare({ base: baseOf(base), local, remote: model() });
+  const { ops } = planOps({ changes, local, bid: BID });
+  const create = ops.findIndex((o) => o.cmd === "question/createToBid");
+  const uploads = ops.filter((o) => o.cmd === "question/addImageByBidAndOid");
+  assert.equal(uploads.length, 3);
+  assert.ok(ops.indexOf(uploads[0]) > create);
+  assert.deepEqual(uploads.map((u) => [u.upload.index, u.upload.language]), [[0, "cs"], [1, "cs"], [1, "en"]]);
+  const calls = [];
+  const client = {
+    post: async (cmd, dto) => { calls.push([cmd, dto]); return cmd.endsWith("createToBid") ? { data: { oid: "c".repeat(24) } } : { data: {} }; },
+    addQuestionImage: async (bid, oid, o) => { calls.push(["addImage", { bid, oid, ...o, image: o.image.name }]); return { data: {} }; },
+  };
+  const r = await execute(ops, client, { readImage: async (file) => ({ name: file.split("/").pop(), type: "image/png", data: Buffer.from("x") }) });
+  assert.equal(r.failed, null);
+  const imgs = calls.filter(([c]) => c === "addImage").map(([, d]) => d);
+  assert.deepEqual(imgs[0], { bid: BID, oid: "c".repeat(24), language: "cs", index: 0, desc: "<uu5string/>Pes", image: "aa-pes.png" });
+  assert.equal(JSON.stringify(calls.filter(([c]) => c !== "addImage")).includes("imageFile"), false);
+  const upd = toDtoIn("question", { ...local.question[q], oid: OID.q1 }, { bid: BID });
+  assert.ok(upd.answerList.every((a) => !("imageFile" in a)));
+});

@@ -1,4 +1,6 @@
 // Calls of uuCourseKit g02 commands (see docs/coursekit-model.md). Reading is GET with query parameters, as the uuCourseKit UI does.
+import { ebcClient } from "@uun/uustudio-core";
+
 // `token()` gives a Plus4U access token for the course's baseUri (plus4uAuth.tokenFor of the core).
 
 export class CourseKitError extends Error {
@@ -58,8 +60,23 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     return { type: (res.headers.get("content-type") || "").split(";")[0], data: Buffer.from(await res.arrayBuffer()) };
   }
 
+  /** A command with a file (multipart, as uu_appg01 AppClient sends it): binary = { name, type, data: Buffer, field }. */
+  async function postFile(cmd, dtoIn, binary) {
+    const { body, contentType } = ebcClient.multipart(dtoIn, binary);
+    const res = await fetch(`${baseUri}/${cmd}`, { method: "POST", headers: { Authorization: `Bearer ${await token()}`, Accept: "application/json", "Content-Type": contentType }, body, signal: AbortSignal.timeout(timeout * 2) });
+    let out = {};
+    try { out = await res.json(); } catch { /* no JSON */ }
+    const err = firstError(out.uuAppErrorMap);
+    if (!res.ok || err) throw new CourseKitError(`${cmd}: ${err?.message || `HTTP ${res.status}`}`, { cmd, status: res.status, code: err?.code, errorMap: out.uuAppErrorMap });
+    return out;
+  }
+
   return {
-    baseUri, get, post, listAll, getBinary,
+    baseUri, get, post, postFile, listAll, getBinary,
+    /** A file of an entity (an image of an answer, of a topic): uuEbc of the entity. Returns { type, data }. */
+    getEntityFile: (kind, bid, oid, fileOid) => getBinary(`${baseUri}/${kind}/ebc/file/getDataByBidAndOid?${new URLSearchParams({ bid, oid, "uuEbcData.fileOid": fileOid })}`),
+    /** Sets the image of an answer of a T04 / T05 question in one language: image = { name, type, data }. */
+    addQuestionImage: (bid, oid, { language, index, desc, image }) => postFile("question/addImageByBidAndOid", { bid, oid, language, index, ...(desc ? { desc } : {}) }, { ...image, field: "image" }),
     /** The logo of the course as set in its Visual settings: { title, subtitle, imageUri, spec, background: { from, to, direction } }. */
     getLogo: () => get("sys/uuAppWorkspace/productInfo/getLogo"),
     loadBranch: (bid) => get("branch/load", { id: bid }),

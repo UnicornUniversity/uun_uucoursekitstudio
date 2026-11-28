@@ -3,10 +3,10 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const CHANNELS = new Set([
   "app:info", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
-  "projects:list", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "course:pull",
+  "projects:list", "projects:peek", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "course:pull",
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
   "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:saveEntries", "agent:send", "agent:stop",
-  "publish:preview", "publish:run",
+  "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
   "sources:list", "sources:addFiles", "sources:addLink", "sources:remove", "sources:setCoverage",
 ]);
 const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress"]);

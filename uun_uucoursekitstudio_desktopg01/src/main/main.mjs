@@ -57,6 +57,7 @@ app.whenReady().then(async () => {
   });
   const api = createApi({
     reveal: (p) => shell.showItemInFolder(p),
+    pickImage: async () => (await dialog.showOpenDialog(win, { title: "Vybrat obrázek", properties: ["openFile"], filters: [{ name: "Obrázky", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
     pickFiles: async () => (await dialog.showOpenDialog(win, { title: "Přidat studijní materiály", properties: ["openFile", "multiSelections"], filters: [{ name: "Dokumenty", extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   for (const [channel, fn] of Object.entries(api)) {
     ipcMain.handle(channel, async (_e, ...args) => {

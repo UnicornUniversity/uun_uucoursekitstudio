@@ -2,6 +2,8 @@
 // Every project path the window sends is checked to lie inside the projects folder.
 import { realpath } from "node:fs/promises";
 import { listProjects, createProject, projectsRoot } from "./projects.mjs";
+import { parseCourseUri } from "./courseUri.mjs";
+import { importImage, readAsset, toDataUrl, cachedImage } from "./assets.mjs";
 import path from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
 import { readModel, readProject, readRemote, writeEntity, deleteEntity, RULES_FILE } from "./courseStore.mjs";
@@ -23,7 +25,7 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 
-export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles = async () => [], agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
     const [r, d] = await Promise.all([realpath(root).catch(() => path.resolve(root)), realpath(dir).catch(() => path.resolve(dir))]);
@@ -51,6 +53,15 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles 
     "account:photo": () => auth.photo?.() ?? null,
     "projects:reveal": async (dir) => { reveal(dir ? await inRoot(dir) : root); return true; },
     "projects:list": () => listProjects(root),
+    /** The name of a course and its branch from its address (for the name of a new project). */
+    "projects:peek": async (courseUrl) => {
+      const c = parseCourseUri(courseUrl);
+      const r = await clientFor(c.baseUri).loadBranch(c.bid);
+      const d = r?.data ?? {}, cfg = d.branchConfig?.data ?? {};
+      const lang = cfg.primaryLanguage ?? cfg.languages?.[0] ?? "cs";
+      const pick = (v) => (v && typeof v === "object" ? v[lang] || Object.values(v).find(Boolean) || "" : v || "");
+      return { courseName: pick(cfg.name), branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang };
+    },
     "projects:create": ({ name, courseUrl }) => createProject({ root, name, courseUrl }),
     "course:open": (dir) => openCourse(dir),
     "course:entity": async (dir, key) => {
@@ -101,6 +112,23 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles 
     /** Runs the request; the answer comes as agent:event events. Resolves when the agent has finished. */
     "agent:send": async (dir, req) => agents.send(await inRoot(dir), req ?? {}),
     "agent:stop": async (dir) => agents.stop(await inRoot(dir)),
+    // ---- pictures of the content ----
+    /** Asks for a picture and copies it into assets/ of the course: { path, dataUrl } or null. */
+    "assets:pickImage": async (dir) => {
+      dir = await inRoot(dir);
+      const file = await pickImage();
+      if (!file) return null;
+      const rel = await importImage(dir, file);
+      return { path: rel, dataUrl: toDataUrl(await readAsset(dir, rel)) };
+    },
+    "assets:read": async (dir, rel) => toDataUrl(await readAsset(await inRoot(dir), rel)),
+    /** A picture already in uuCourseKit (an answer of T04 / T05): downloaded once, then from the cache. */
+    "assets:remote": async (dir, kind, oid, fileOid) => {
+      dir = await inRoot(dir);
+      const project = await readProject(dir);
+      const client = clientFor(project.course.baseUri);
+      return toDataUrl(await cachedImage(dir, fileOid, () => client.getEntityFile(kind, project.course.bid, oid, fileOid)));
+    },
     // ---- study materials ----
     "sources:list": async (dir) => listSources(await inRoot(dir)),
     "sources:addFiles": async (dir) => {
@@ -120,7 +148,7 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles 
       dir = await inRoot(dir);
       const project = await readProject(dir);
       const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
-      return { changes: r.changes, ops: r.ops, blocked: r.blocked, target: project.course };
+      return { changes: r.changes, ops: r.ops, blocked: r.blocked, warnings: r.warnings, target: project.course };
     },
     "publish:run": async (dir, resolutions) => {
       dir = await inRoot(dir);

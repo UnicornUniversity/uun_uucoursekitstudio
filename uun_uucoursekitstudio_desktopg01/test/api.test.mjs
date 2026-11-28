@@ -39,3 +39,12 @@ test("rules round-trip and paths outside the projects folder are refused", async
   await assert.rejects(api["course:rules"](os.tmpdir()), /not a project/);
   await assert.rejects(api["course:open"](path.join(dir, "..", "..")), /not a project/);
 });
+
+test("the name of a new project comes from the course", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpeek-"));
+  const api = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => fakeClient(remoteCourse()) });
+  const p = await api["projects:peek"](URL_WITH_BID);
+  assert.equal(p.courseName, "Matematika 6");
+  assert.equal(p.branchName, "Testovací větev");
+  assert.equal(p.primaryLanguage, "cs");
+});

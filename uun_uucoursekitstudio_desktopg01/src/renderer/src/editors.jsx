@@ -211,7 +211,38 @@ export function CardEditor({ dir, oid, lang, onChanged, onBack }) {
 const lsiInput = (v, set, lang, placeholder) => <input className="field" value={getLsi(v, lang)} placeholder={placeholder} onChange={(e) => set(setLsi(v, lang, e.target.value))} />;
 const uu5Input = (v, set, lang, placeholder) => <input className="field mono" value={getLsi(v, lang)} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(setLsi(v, lang, e.target.value))} />;
 
-function Answers({ q, set, lang }) {
+/** The picture of an answer of T04 / T05 in one language: a new one (assets/…, uploaded on publish) or the one already in uuCourseKit. */
+function AnswerImage({ dir, qOid, answer, lang, onChange }) {
+  const [url, setUrl] = useState(null);
+  const [error, setError] = useState(null);
+  const toast = useToast();
+  const local = answer?.imageFile?.[lang], remote = answer?.imageOid?.[lang];
+  useEffect(() => {
+    let live = true;
+    setUrl(null); setError(null);
+    const p = local ? call("assets:read", dir, local) : remote ? call("assets:remote", dir, "question", qOid, remote) : null;
+    p?.then((u) => live && setUrl(u), (e) => live && setError(e.message));
+    return () => { live = false; };
+  }, [dir, qOid, local, remote]);
+  async function pick() {
+    try { const r = await call("assets:pickImage", dir); if (r) onChange({ ...answer, imageFile: { ...(answer?.imageFile ?? {}), [lang]: r.path } }); }
+    catch (e) { toast(e.message, { err: true }); }
+  }
+  return (
+    <div className="ans-img">
+      <button type="button" className="ans-thumb" onClick={pick} title={local ? "Nový obrázek – nahraje se při publikaci" : remote ? "Obrázek v uuCourseKit" : "Vybrat obrázek"}>
+        {url ? <img src={url} alt="" /> : <span className="mute">{error ? "Obrázek se nenačetl" : local || remote ? "Načítám…" : "Bez obrázku"}</span>}
+        {local && <span className="ans-badge">nový</span>}
+      </button>
+      <div className="ans-tools">
+        <button type="button" onClick={pick}>{local || remote ? "Změnit" : "Vybrat obrázek"}</button>
+        {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>Zrušit změnu</button>}
+      </div>
+    </div>
+  );
+}
+
+function Answers({ q, set, lang, dir }) {
   const al = q.answerList ?? [];
   const setList = (answerList) => set({ answerList });
   const firstCorrect = (i) => (i === 0 ? <span className="ok" title="Správná odpověď">✓</span> : <span className="mute">{i + 1}.</span>);
@@ -227,7 +258,7 @@ function Answers({ q, set, lang }) {
       const correct = new Set(q.correctAnswerIndexList ?? []);
       return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ imageOid: null, desc: { [lang]: UU5 } })} addLabel="Přidat obrázek"
         marker={q.type === "T05" ? (i) => <input type="checkbox" title="Správný" checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} /> : firstCorrect}
-        render={(a, s) => <div className="ef-grid2">{uu5Input(a.desc, (v) => s({ ...a, desc: v }), lang, "Popis obrázku")}<span className="mute" style={{ alignSelf: "center" }}>{a.imageOid?.[lang] ? `obrázek ${a.imageOid[lang].slice(0, 8)}…` : "obrázek se nahraje při publikaci (fáze 5)"}</span></div>} />;
+        render={(a, s) => <div className="ans-row"><AnswerImage dir={dir} qOid={q.oid} answer={a} lang={lang} onChange={s} />{uu5Input(a.desc, (v) => s({ ...a, desc: v }), lang, "Popis obrázku")}</div>} />;
     }
     case "T06": {
       const cols = al[0]?.length === 3 ? 3 : 2;
@@ -276,7 +307,7 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack }) {
           help={gaps ? (q.type === "T01" ? "Místo mezery napište $1. První možnost v odpovědích je správná." : "Mezery označte $1, $2 … (tolik, kolik je mezer v odpovědích). První možnost každé mezery je správná.") : "Do zadání můžete vložit i uuBml diagram."} />
       </div>
       <div className="cv-card ed-form">
-        <div className="ef wide"><span className="ef-label">Odpovědi</span><Answers q={q} set={d.set} lang={lang} /></div>
+        <div className="ef wide"><span className="ef-label">Odpovědi</span><Answers q={q} set={d.set} lang={lang} dir={dir} />{(q.type === "T04" || q.type === "T05") && <span className="ef-help">Obrázky se nahrají do uuCourseKit při publikaci, pro každý jazyk zvlášť (jazyk úprav: {lang}).</span>}</div>
         {["T01", "T02", "T03", "T09"].includes(q.type) && <Toggle label="Odpovědi v jednom sloupci" value={q.answersInOneColumn} onChange={(v) => d.set({ answersInOneColumn: v })} />}
         {q.type === "T03" && <Toggle label="Odpověď je povinná" help="Musí být vybrána alespoň jedna odpověď." value={q.answerIsMandatory} onChange={(v) => d.set({ answerIsMandatory: v })} />}
       </div>

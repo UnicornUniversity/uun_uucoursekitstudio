@@ -93,3 +93,9 @@ test("update keeps the oid and the references owned by the structure", () => {
   assert.deepEqual(m.course.blockOidList, [OID.block]);
   assert.throws(() => E.updateEntity(m, "lesson/nope", {}), /does not exist/);
 });
+
+test("placeholders of new questions follow the language", () => {
+  assert.equal(E.questionTemplate("T02", "en").instruction.en, "<uu5string/>Choose the correct answer.");
+  assert.equal(E.questionTemplate("T02", "cs").instruction.cs, "<uu5string/>Vyberte správnou odpověď.");
+  for (const t of Object.keys(QUESTION_TYPES)) assert.ok(validateEntity("question", { oid: "local:x", ...E.questionTemplate(t, "en") }).ok, t);
+});

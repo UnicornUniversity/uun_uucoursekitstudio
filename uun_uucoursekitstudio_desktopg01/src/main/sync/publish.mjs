@@ -90,6 +90,8 @@ export function toDtoIn(kind, data, { bid, create = false, idMap = {}, configOid
   for (const k of PICK[kind]) if (data[k] !== undefined && !(create && LISTS[kind]?.includes(k))) dto[k] = data[k];
   if (kind === "question") {
     if (create) dto.type = data.type;
+    // the local pictures of answers (imageFile) are uploaded by addImage, never sent in the dtoIn
+    if (Array.isArray(dto.answerList)) dto.answerList = dto.answerList.map((a) => (a && typeof a === "object" && !Array.isArray(a) && "imageFile" in a ? (({ imageFile, ...rest }) => rest)(a) : a)); // eslint-disable-line no-unused-vars
     if (create && (data.type === "T04" || data.type === "T05")) delete dto.answerList; // the answers of image questions come with their images (addImage)
   }
   if (kind === "test" && create && !["checkpoint", "finalTest"].includes(dto.category)) delete dto.category;
@@ -138,6 +140,18 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       add({ label: label(updatedKeys.has(key) ? "Upravit" : "Seřadit obsah", c), kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
+  // pictures of answers of T04 / T05: the question exists now (created or updated above)
+  for (const c of push.filter((x) => x.kind === "question" && x.action !== "delete")) {
+    const data = L[c.key];
+    if (data?.type !== "T04" && data?.type !== "T05") continue;
+    (data.answerList ?? []).forEach((a, index) => {
+      for (const [language, file] of Object.entries(a?.imageFile ?? {})) {
+        if (!file) continue;
+        add({ label: `${label("Nahrát obrázek", c)} (${index + 1}, ${language})`, kind: "question", key: c.key, cmd: "question/addImageByBidAndOid",
+          upload: { file, language, index, desc: a.desc?.[language] ?? null, oid: c.oid }, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), language, index }) });
+      }
+    });
+  }
   // tests reference lessons and questions: after them
   for (const c of push.filter((x) => x.kind === "test" && (x.action === "create" || x.action === "update"))) {
     const data = L[c.key];
@@ -156,12 +170,15 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
 }
 
 /** Runs the plan: { done: [op ids], idMap, failed: { op, error } | null }. */
-export async function execute(ops, client, { onProgress = () => {} } = {}) {
+export async function execute(ops, client, { onProgress = () => {}, readImage = async () => { throw new Error("No reader of pictures."); } } = {}) {
   const idMap = {}, done = [];
   for (const [i, op] of ops.entries()) {
     onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
     try {
-      const r = await client.post(op.cmd, op.dto(idMap));
+      const dto = op.dto(idMap);
+      const r = op.upload
+        ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
+        : await client.post(op.cmd, dto);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;
         if (!oid) throw new Error(`${op.cmd} did not return the oid of the new entity.`);
@@ -191,6 +208,7 @@ export { keyOf, isLocal };
 import { readModel, writeModel, readProject, readRemote } from "../courseStore.mjs";
 import { createSnapshot } from "../snapshots.mjs";
 import { fetchRemote, pull } from "./pull.mjs";
+import { readAsset } from "../assets.mjs";
 
 /**
  * What a publish would do now: { changes, ops: [{ id, label, cmd }], blocked }. Reads the branch, writes nothing.
@@ -203,7 +221,12 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const remote = await fetchRemote(client, bid, onProgress);
   const changes = compare({ base: remoteState.entities, local, remote: remote.model });
   const { ops, blocked } = planOps({ changes, local, bid, configOid: local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid, resolutions });
-  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, plan: ops, local };
+  const warnings = [];
+  for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
+    const q = local.question[c.oid];
+    if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: `Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.` }); });
+  }
+  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local };
 }
 
 /**
@@ -215,7 +238,7 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
   if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
-  const result = await execute(pre.plan, client, { onProgress });
+  const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file) });
   if (result.failed) {
     await writeModel(dir, applyIdMap(pre.local, result.idMap));
     return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap };
