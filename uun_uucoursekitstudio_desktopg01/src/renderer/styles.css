@@ -441,3 +441,5 @@ body.plan-full #chat{visibility:hidden}
 #plancanvas{container-type:inline-size}
 @container (max-width:980px){.pc-cols{grid-template-columns:1fr!important}.pc-side{max-height:none}.pc-cols{overflow:auto}.pc-main,.pc-side{overflow:visible}}
 #plancanvas .pl-add{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}#plancanvas .pl-add .ico{width:13px;height:13px}
+@container (max-width:980px){#plancanvas .pc-cols{display:flex!important;flex-direction:column;overflow:auto}#plancanvas .pc-main,#plancanvas .pc-side{flex:none;overflow:visible;max-height:none}}
+#plancanvas .pl-add-block{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
