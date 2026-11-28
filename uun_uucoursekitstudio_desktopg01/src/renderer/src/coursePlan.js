@@ -129,7 +129,7 @@ const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The answers to the questions, sent in Plan mode: the agent updates the plan (keeping the author's edits). */
 export function answerMessage(entry) {
-  return `Moje odpovědi na tvé otázky:\n${answersText(entry.questions, entry.answers) || "(žádné)"}\n\nUprav podle nich plán. Ulož rozhodnutí, která jsou pravidly kurzu (cílová skupina, úroveň, styl…), nástrojem rules_add.${entry.plan ? `\nToto je aktuální struktura včetně mých úprav; zachovej je, pokud odpovědi nevedou jinam:\n${planBlock(entry.plan)}` : ""}`;
+  return `Moje odpovědi na tvé otázky:\n${answersText(entry.questions, entry.answers) || "(žádné)"}\n\nUprav podle nich plán a pošli ho celý znovu s úplným blokem \`\`\`course-plan. Ulož rozhodnutí, která jsou pravidly kurzu (cílová skupina, úroveň, styl…), nástrojem rules_add.${entry.plan ? `\nToto je aktuální struktura včetně mých úprav; zachovej je, pokud odpovědi nevedou jinam:\n${planBlock(entry.plan)}` : ""}`;
 }
 
 /** Approval of the plan, sent in Agent mode: exactly as proposed, or the edited version to follow. */
@@ -158,6 +158,14 @@ export function plansFromHistory(entries) {
     changed = true;
     return { kind: "plan", title: r.title, text: r.text, plan: r.plan, questions: r.questions, answers: {}, original: { text: r.text, plan: r.plan }, state: "superseded" };
   });
+  // a plan without a structure (a revision sent as a table) takes over the structure of the plan before it
+  let prev = null;
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (e.kind !== "plan") continue;
+    if (!e.plan && prev && !e.inherited) { const plan = inheritStructure(e.text, prev); list[i] = { ...e, plan, original: { ...(e.original ?? {}), text: e.original?.text ?? e.text, plan }, inherited: true }; changed = true; }
+    prev = list[i].plan ?? prev;
+  }
   if (!changed) return entries;
   // the newest plan stays a proposal unless a later message (Agent mode) carried something out after it
   const last = list.map((e, i) => (e.kind === "plan" ? i : -1)).filter((i) => i >= 0).at(-1);
@@ -209,9 +217,27 @@ const stripComments = (plan) => JSON.parse(JSON.stringify(plan, (k, v) => (k ===
 export function revisionMessage(entry, note) {
   const list = planComments(entry.plan).map((c) => `- ${c.label}: ${c.comment}`);
   return [
-    "Přepracuj plán podle mých komentářů a pošli ho celý znovu.",
+    "Přepracuj plán podle mých komentářů a pošli ho celý znovu, vždy s úplným blokem ```course-plan (všechny bloky, témata a lekce s položkami, i když se mění jen názvy).",
     list.length ? `Komentáře:\n${list.join("\n")}` : "",
     str(note) ? `Obecně: ${str(note)}` : "",
     entry.plan ? `Aktuální struktura (včetně mých úprav):\n${planBlock(stripComments(entry.plan))}` : "",
   ].filter(Boolean).join("\n\n");
+}
+
+/**
+ * A revised plan without the course-plan block (the agent sent only a table of the changes): the previous structure is taken over and
+ * the renames of a table "| … | current name | new name |" are applied to it, so the plan can still be drawn and edited.
+ */
+export function inheritStructure(text, prevPlan) {
+  if (!prevPlan) return null;
+  const plan = JSON.parse(JSON.stringify(prevPlan));
+  const renames = new Map();
+  for (const line of String(text ?? "").split("\n")) {
+    const cells = line.split("|").map((c) => c.replace(/\*\*|`/g, "").trim()).filter((c, i, a) => !(i === 0 && c === "") && !(i === a.length - 1 && c === ""));
+    const to = cells[cells.length - 1]?.replace(/\s*\((beze změny|bez změny|unchanged|no change)\)\s*$/i, "").trim();
+    if (cells.length >= 2 && to && !/^[-–—]+$/.test(to) && !/^-+$/.test(cells[0]) && !/^(#|současný|current)/i.test(cells[0])) renames.set(cells[cells.length - 2].toLowerCase(), to);
+  }
+  const walk = (list) => list.forEach((n) => { const to = renames.get(String(n.name).toLowerCase()); if (to && to !== n.name) { n.name = to; n.change = n.change ?? "modify"; } (n.topics ?? n.lessons ?? []).length && walk(n.topics ?? n.lessons); });
+  walk(plan.blocks);
+  return plan;
 }

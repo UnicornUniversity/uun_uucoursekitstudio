@@ -4,7 +4,7 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { Ico } from "./ui.jsx";
-import { markdown } from "./markdown.js";
+import { markdownDoc as markdown } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 import { planCounts } from "./ChatPanel.jsx";
 import { ITEM_TYPES, updateNode, removeNode, moveNode, addChild, moveTo, planComments } from "./coursePlan.js";

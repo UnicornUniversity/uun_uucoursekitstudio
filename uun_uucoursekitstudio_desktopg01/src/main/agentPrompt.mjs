@@ -38,7 +38,7 @@ const COURSE_PLAN = `THE PLAN (the app turns the blocks below into an editable p
 \`\`\`course-questions
 { "questions": [ { "id": "q1", "header": "≤20 chars", "question": "…", "multiSelect": false, "options": [ { "label": "… (Doporučeno)", "description": "…" }, { "label": "…" } ] } ] }
 \`\`\`
-4. One last line asking whether to carry the plan out. When the author asks for changes or answers your questions, send the whole updated plan again.`;
+4. One last line asking whether to carry the plan out. When the author asks for changes, comments on the plan or answers your questions, send the WHOLE updated plan again, ALWAYS with the complete course-plan block (all blocks, topics and lessons of the plan with their items, also when only names change) — never only a table or a list of the changes: the app draws the plan from the block.`;
 
 export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false }) {
   const r = String(rules ?? "").trim(), g = String(globalRules ?? "").trim();

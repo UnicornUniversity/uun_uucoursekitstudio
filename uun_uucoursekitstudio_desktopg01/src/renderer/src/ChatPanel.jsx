@@ -7,7 +7,8 @@ import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/l
 import { call, on, useMenuAction } from "./api.js";
 import { markdown } from "./markdown.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
-import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, revisionMessage, plansFromHistory } from "./coursePlan.js";
+import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, revisionMessage, plansFromHistory, inheritStructure } from "./coursePlan.js";
+import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 
 const TOOL = {
@@ -115,6 +116,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           const at = list.length - 1 - [...list].reverse().findIndex((e) => e.kind === "ai");
           if (userE?.plan && !ev.isError && list[at]?.kind === "ai" && isPlanAnswer(list[at].text)) {
             const r = extractPlan(list[at].text);
+            if (!r.plan) { const prev = [...list].reverse().find((e) => e.kind === "plan" && e.plan); if (prev) r.plan = inheritStructure(r.text, prev.plan); }
             for (let i = 0; i < list.length; i++) if (list[i].kind === "plan" && list[i].state === "proposed") list[i] = { ...list[i], state: "superseded" };
             list[at] = { kind: "plan", title: r.title, text: r.text, plan: r.plan, questions: r.questions, answers: {}, original: { text: r.text, plan: r.plan }, state: "proposed" };
             setTimeout(() => setPlanIdx(at));
@@ -308,7 +310,7 @@ function PlanCard({ e, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy })
     <div className={`msg plan ${e.state}`}>
       <div className="plan-head"><b>{e.title || "Plán"}</b><span className={`plan-state ${e.state}`}>{PLAN_STATE[e.state]}</span></div>
       {e.plan && <div className="plan-count mute">{planCounts(e.plan)}</div>}
-      {e.text && <div className="plan-peek md" role="button" tabIndex={0} title="Otevřít celý plán" onClick={onOpenPlan} dangerouslySetInnerHTML={{ __html: markdown(e.text) }} />}
+      {e.text && <div className="plan-peek md" role="button" tabIndex={0} title="Otevřít celý plán" onClick={onOpenPlan} dangerouslySetInnerHTML={{ __html: markdownDoc(e.text) }} />}
       {proposed && !open && e.questions?.length > 0 && <PlanQuestions questions={e.questions} answers={e.answers} onChange={onAnswers} onSend={onAnswer} busy={busy} compact />}
       <div className="plan-actions">
         <button type="button" className={`plan-open${open ? " ghost" : ""}`} onClick={onOpenPlan}><Ico name="open" />{open ? "Plán je otevřený" : "Otevřít celý plán"}</button>

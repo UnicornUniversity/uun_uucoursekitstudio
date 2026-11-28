@@ -85,3 +85,13 @@ test("revision collects the comments and leaves them out of the structure", asyn
   const orig = JSON.parse(JSON.stringify(plan, (k, v) => (k === "comment" ? undefined : v)));
   assert.match(approvalMessage({ plan, original: { plan: orig, text: "" }, text: "", questions: [] }), /^Plán schválen: proveď/, "comments alone are not an edit");
 });
+
+test("a revision sent only as a table of renames keeps the structure and renames it", async () => {
+  const { inheritStructure } = await import("../src/renderer/src/coursePlan.js");
+  const prev = { blocks: [{ name: "B", topics: [{ name: "T", lessons: [{ name: "LPWAN, LoRa and LoRaWAN", goal: "", items: [] }, { name: "Device classes A, B and C", goal: "", items: [] }] }] }] };
+  const md = "| # | Současný název | Nový název |\n|---|---|---|\n| L1 | LPWAN, LoRa and LoRaWAN | **What LoRaWAN Is and When to Use It** |";
+  const p = inheritStructure(md, prev);
+  assert.equal(p.blocks[0].topics[0].lessons[0].name, "What LoRaWAN Is and When to Use It");
+  assert.equal(p.blocks[0].topics[0].lessons[0].change, "modify");
+  assert.equal(p.blocks[0].topics[0].lessons[1].name, "Device classes A, B and C");
+});
