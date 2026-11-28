@@ -8,7 +8,7 @@
 #dash-brand img{width:22px;height:22px;border-radius:5px}
 #dash-top h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dash-top .crumb{color:var(--mute);font-weight:400}
-.dash-tools .icon .ico{width:17px;height:17px}
+.dash-tools .icon:not(.acctbtn) .ico{width:17px;height:17px} /* the account button keeps the size of uu5Mock Studio (26 px icon in 38 px) */
 
 /* course tree in the sidebar (as the dashboard navigation) */
 #course-tree{flex:1;min-height:0;overflow:auto;margin:6px -4px 10px;padding:0 4px}
@@ -162,3 +162,14 @@ body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-
 .cov th{font-weight:600;color:var(--mute)}
 .cov tr.uncovered td:first-child{color:#e0a030}
 body[data-glass] .cov th:first-child,body[data-glass] .cov td:first-child{background:transparent}
+
+/* publish */
+.pub-group{display:flex;flex-direction:column;gap:2px}
+.pub-group > b{margin-bottom:6px}
+.pub-group.conflict{border-color:color-mix(in srgb,#e0a030 55%,var(--line))}
+.pub-group.delete > b{color:#e5484d}
+.pub-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.pub-row .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pub-ops{margin:8px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.pub-ops code{font:11.5px ui-monospace,Menlo,monospace}
+.dash-tools button:not(.icon):not(.primary){display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px}

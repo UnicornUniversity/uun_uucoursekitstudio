@@ -1,0 +1,226 @@
+// Publish: the local changes of a course go to its branch in uuCourseKit.
+//  1. compare  — three ways per entity: the state of the last pull (base, .studio/remote.json), the working state (local) and the branch now
+//                (remote): create | update | delete | incoming | conflict.
+//  2. plan     — the uuCmd calls in an order that respects the references (parents before children, children before the lists that
+//                order them), with local ids (local:…) replaced by the oids uuCourseKit gives.
+//  3. execute  — one call after another; a failure stops the rest and keeps what was done.
+// See docs/coursekit-model.md for the commands and their dtoIn.
+import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
+import { fieldChanges } from "../snapshots.mjs";
+
+const isLocal = (oid) => /^local:/.test(String(oid ?? ""));
+const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
+
+/**
+ * Differences between the working state and the branch, seen from the last pull.
+ * base: { [key]: { hash, rev } } (remote.json entities) · local, remote: models · returns [{ key, kind, oid, status, fields }]
+ */
+export function compare({ base = {}, local, remote }) {
+  const L = entityMap(local), R = entityMap(remote), out = [];
+  const keys = [...new Set([...Object.keys(base), ...Object.keys(L), ...Object.keys(R)])].sort();
+  for (const key of keys) {
+    const [kind, oid = null] = key.split("/");
+    const b = base[key], l = L[key], r = R[key];
+    const hl = l && hashOf(l), hr = r && hashOf(r);
+    const push = (status, fields = []) => out.push({ key, kind, oid, status, fields, name: (l ?? r)?.name ?? null });
+    if (l && isLocal(oid)) { push("create"); continue; }
+    if (!b) {
+      if (l && r) { if (hl !== hr) push("update", fieldChanges(r, l)); }
+      else if (l) push("remoteDeleted");
+      else if (r) push("incoming", []);
+      continue;
+    }
+    const lc = l ? hl !== b.hash : true, rc = r ? hr !== b.hash : true;
+    if (!l && !r) continue;
+    if (!l) { push(rc ? "conflict" : "delete"); continue; } // deleted here (and changed there: a conflict)
+    if (!r) { push(lc ? "conflict" : "remoteDeleted"); continue; } // deleted there
+    if (!lc && !rc) continue;
+    if (lc && !rc) push("update", fieldChanges(r, l));
+    else if (!lc && rc) push("incoming", fieldChanges(l, r));
+    else if (hl !== hr) push("conflict", fieldChanges(r, l));
+  }
+  return out;
+}
+
+// ---- dtoIn of the commands -------------------------------------------------------------------------------
+const PICK = {
+  block: ["name", "desc", "testOid", "topicOidList", "responsiblePerson"],
+  topic: ["name", "desc", "blockOid", "lessonOidList", "responsiblePerson"],
+  lesson: ["name", "desc", "topicOid", "itemList", "minScoreToPass", "minScoreToFullStar", "startDesc", "studyMaterial", "responsiblePerson"],
+  knowledgeCard: ["name", "task", "solution", "taskLayout", "solutionLayout", "lessonOidList", "studyMaterial", "responsiblePerson"],
+  question: ["name", "instruction", "task", "usageList", "timeLimit", "successFeedback", "errorFeedback", "resultFeedback", "hiddenQuestion", "layout", "studyMaterial", "responsiblePerson", "isForCompetition",
+    "answerList", "answersInOneColumn", "correctAnswerIndexList", "answerIsMandatory", "fillImages", "groupAnswers", "horizontal", "labelAnswers", "correctAnswer", "answerType"],
+  test: ["name", "desc", "responsiblePerson", "blockOid", "category", "limitType", "displayActivityLog", "hideTest", "maxDuration", "wrongAnswersShare", "minScoreToPass", "minScoreToFullStar", "shuffleRanges", "maxQuestionNumber", "evaluateRanges", "priorityRanges"],
+  course: ["name", "desc", "title", "intro", "structureType", "blockOidList", "activityQuestionNumber", "activityMaxDuration", "activityMinScoreToPass", "activityMinScoreToFullStar", "activityMaxStars",
+    "lessonStartDescription", "testLimitStartDescription", "testQuestionLimitStartDescription", "certificate", "copyright", "finalTestOid", "fullBackgroundColorConfig", "dimmedBackgroundColorConfig",
+    "languages", "publishedLanguages", "primaryLanguage", "uuFlsBaseUri", "uuFlsProductKey", "leadingAuthorList", "otherAuthorList", "technologyAuthorList", "logoList", "trialTestOidList"],
+};
+/** Lists that order children: left out when the entity is created (the children do not exist yet), set by the update after. */
+const LISTS = { block: ["topicOidList"], topic: ["lessonOidList"], lesson: ["itemList"], course: ["blockOidList", "trialTestOidList"] };
+const LANG = /^[a-z]{2}(-[a-z]{2})?$/;
+
+/** No nulls (dtoIn validations refuse them), LSI maps without empty languages, empty maps out. */
+export function clean(v) {
+  if (Array.isArray(v)) return v.map(clean);
+  if (v && typeof v === "object") {
+    const keys = Object.keys(v), lsi = keys.length && keys.every((k) => LANG.test(k));
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+      if (x === null || x === undefined) continue;
+      if (lsi && typeof x === "string" && !x.trim()) continue;
+      const c = clean(x);
+      if (c && typeof c === "object" && !Array.isArray(c) && !Object.keys(c).length) continue;
+      out[k] = c;
+    }
+    return out;
+  }
+  return v;
+}
+
+/** Local ids → oids in the references of a dtoIn; an id that was not created yet is an error. */
+export function resolveRefs(v, idMap) {
+  if (typeof v === "string" && isLocal(v)) { if (!idMap[v]) throw new Error(`${v} has not been created in uuCourseKit yet.`); return idMap[v]; }
+  if (Array.isArray(v)) return v.map((x) => resolveRefs(x, idMap));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveRefs(x, idMap)]));
+  return v;
+}
+
+export function toDtoIn(kind, data, { bid, create = false, idMap = {}, configOid } = {}) {
+  const dto = {};
+  for (const k of PICK[kind]) if (data[k] !== undefined && !(create && LISTS[kind]?.includes(k))) dto[k] = data[k];
+  if (kind === "question") {
+    if (create) dto.type = data.type;
+    if (create && (data.type === "T04" || data.type === "T05")) delete dto.answerList; // the answers of image questions come with their images (addImage)
+  }
+  if (kind === "test" && create && !["checkpoint", "finalTest"].includes(dto.category)) delete dto.category;
+  if (kind === "course") {
+    if (dto.trialTestOidList) { dto.trialTestsOrder = dto.trialTestOidList; delete dto.trialTestOidList; }
+    if (!dto.blockOidList?.length) delete dto.blockOidList;
+    if (!dto.trialTestsOrder?.length) delete dto.trialTestsOrder;
+  }
+  const out = clean(resolveRefs(dto, idMap));
+  for (const [k, v] of Object.entries(out)) if (Array.isArray(v) && !v.length && (LISTS[kind]?.includes(k) || k === "lessonOidList" || k === "usageList")) delete out[k];
+  if (kind === "course") return { bid, oid: configOid, ...out };
+  return { bid, ...(create ? {} : { oid: data.oid }), ...out };
+}
+
+// ---- plan ----------------------------------------------------------------------------------------------------
+const CMD = { block: "block", topic: "topic", lesson: "lesson", knowledgeCard: "knowledgeCard", question: "question", test: "test" };
+const CREATE_ORDER = ["block", "topic", "lesson", "knowledgeCard", "question"];
+const DELETE_ORDER = ["question", "knowledgeCard", "test", "lesson", "topic", "block"];
+
+/**
+ * The calls for the changes. `resolutions`: { [key]: "mine" | "theirs" } decides the conflicts (an unresolved conflict stops the plan).
+ * Returns { ops: [{ id, label, kind, key, cmd, method, dto: (idMap) => dtoIn, creates? }], blocked: [keys] }.
+ */
+export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
+  const L = entityMap(local);
+  const blocked = changes.filter((c) => c.status === "conflict" && !resolutions[c.key]).map((c) => c.key);
+  const want = (c) => c.status === "create" || c.status === "update" || c.status === "delete" || (c.status === "conflict" && resolutions[c.key] === "mine") || (c.status === "remoteDeleted" && resolutions[c.key] === "mine");
+  const push = changes.filter(want).map((c) => ({ ...c, action: c.status === "conflict" ? (L[c.key] ? "update" : "delete") : c.status === "remoteDeleted" ? "recreate" : c.status }));
+  const ops = [];
+  const add = (op) => ops.push({ id: ops.length + 1, ...op });
+  const label = (verb, c) => `${verb} ${c.kind}${c.name ? ` „${Object.values(c.name).find(Boolean) ?? ""}“` : ""}`;
+
+  // 1–2. new entities, parents first; lists left out
+  const creates = push.filter((c) => c.action === "create" || c.action === "recreate");
+  for (const kind of CREATE_ORDER) for (const c of creates.filter((x) => x.kind === kind)) {
+    const data = L[c.key];
+    add({ label: label("Vytvořit", c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
+    if (data.state && data.state !== "initial") add({ label: label("Nastavit stav", c), kind, key: c.key, cmd: `${CMD[kind]}/setStateByBidAndOid`, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), state: data.state }) });
+  }
+  // 3. updates (with the lists): new parents get their ordered children here, changed entities their content
+  const updatedKeys = new Set(push.filter((c) => c.action === "update").map((c) => c.key));
+  const needsListUpdate = creates.filter((c) => LISTS[c.kind] && (L[c.key][LISTS[c.kind][0]] ?? []).length).map((c) => c.key);
+  for (const kind of ["knowledgeCard", "question", "lesson", "topic", "block"]) {
+    for (const key of [...new Set([...updatedKeys, ...needsListUpdate])].filter((k) => k.startsWith(`${kind}/`))) {
+      const c = changes.find((x) => x.key === key), data = L[key];
+      add({ label: label(updatedKeys.has(key) ? "Upravit" : "Seřadit obsah", c), kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
+    }
+  }
+  // tests reference lessons and questions: after them
+  for (const c of push.filter((x) => x.kind === "test" && (x.action === "create" || x.action === "update"))) {
+    const data = L[c.key];
+    add({ label: label(c.action === "create" ? "Vytvořit" : "Upravit", c), kind: "test", key: c.key, cmd: c.action === "create" ? "test/createToBid" : "test/updateByBidAndOid", creates: c.action === "create" ? c.oid : undefined, dto: (idMap) => toDtoIn("test", data, { bid, create: c.action === "create", idMap }) });
+  }
+  // the course settings last of the content: the order of the blocks
+  if (updatedKeys.has("course") || creates.some((c) => c.kind === "block")) {
+    add({ label: "Upravit nastavení kurzu", kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", L.course, { bid, idMap, configOid }) });
+  }
+  // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first
+  for (const kind of DELETE_ORDER) for (const c of push.filter((x) => x.action === "delete" && x.kind === kind)) {
+    add({ label: label("Uzavřít", c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
+    add({ label: label("Smazat", c), kind, key: c.key, cmd: `${CMD[kind]}/deleteByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
+  }
+  return { ops, blocked };
+}
+
+/** Runs the plan: { done: [op ids], idMap, failed: { op, error } | null }. */
+export async function execute(ops, client, { onProgress = () => {} } = {}) {
+  const idMap = {}, done = [];
+  for (const [i, op] of ops.entries()) {
+    onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
+    try {
+      const r = await client.post(op.cmd, op.dto(idMap));
+      if (op.creates) {
+        const oid = r?.data?.oid ?? r?.oid;
+        if (!oid) throw new Error(`${op.cmd} did not return the oid of the new entity.`);
+        idMap[op.creates] = oid;
+      }
+      done.push(op.id);
+    } catch (e) {
+      return { done, idMap, failed: { op: { id: op.id, label: op.label, cmd: op.cmd }, error: String(e?.message ?? e), code: e?.code ?? null } };
+    }
+  }
+  onProgress({ step: "publish", done: ops.length, total: ops.length });
+  return { done, idMap, failed: null };
+}
+
+/** Local ids replaced by oids in the whole model (files of new entities are renamed by writing the model again). */
+export function applyIdMap(model, idMap) {
+  if (!Object.keys(idMap).length) return model;
+  const swap = (v) => (typeof v === "string" && idMap[v] ? idMap[v] : Array.isArray(v) ? v.map(swap) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v);
+  const out = { course: swap(model.course) };
+  for (const kind of ENTITY_KINDS) out[kind] = Object.fromEntries(Object.values(model[kind] ?? {}).map((e) => { const s = swap(e); return [s.oid, s]; }));
+  return out;
+}
+
+export { keyOf, isLocal };
+
+// ---- the whole publish ------------------------------------------------------------------------------------
+import { readModel, writeModel, readProject, readRemote } from "../courseStore.mjs";
+import { createSnapshot } from "../snapshots.mjs";
+import { fetchRemote, pull } from "./pull.mjs";
+
+/**
+ * What a publish would do now: { changes, ops: [{ id, label, cmd }], blocked }. Reads the branch, writes nothing.
+ */
+export async function previewPublish({ dir, client, resolutions = {}, onProgress = () => {} }) {
+  const project = await readProject(dir), bid = project?.course?.bid;
+  if (!bid) throw new Error("The project is not linked to a course branch.");
+  const [local, remoteState] = await Promise.all([readModel(dir), readRemote(dir)]);
+  if (!remoteState) throw new Error("Download the course first: publishing compares with the last download.");
+  const remote = await fetchRemote(client, bid, onProgress);
+  const changes = compare({ base: remoteState.entities, local, remote: remote.model });
+  const { ops, blocked } = planOps({ changes, local, bid, configOid: local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid, resolutions });
+  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, plan: ops, local };
+}
+
+/**
+ * Publishes the working state. Conflicts must be resolved (resolutions). A snapshot is made first. After a full success the course is
+ * downloaded again (the working state = the branch); after a failure the new entities keep the oids they got, so a retry continues.
+ */
+export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date() }) {
+  const pre = await previewPublish({ dir, client, resolutions, onProgress });
+  if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
+  if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
+  const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
+  const result = await execute(pre.plan, client, { onProgress });
+  if (result.failed) {
+    await writeModel(dir, applyIdMap(pre.local, result.idMap));
+    return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap };
+  }
+  onProgress({ step: "refresh" });
+  const pulled = await pull({ dir, client, onProgress, now });
+  return { ok: true, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues };
+}

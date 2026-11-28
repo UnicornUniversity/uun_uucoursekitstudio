@@ -10,6 +10,7 @@ import { CourseEditor, RulesEditor, StructureEditor, LessonEditor, CardEditor, Q
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
 import ChatPanel from "./ChatPanel.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
+import PublishPanel from "./PublishPanel.jsx";
 
 const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám strukturu", lessons: "Načítám lekce", tests: "Načítám testy", write: "Ukládám", done: "Hotovo" };
 
@@ -49,7 +50,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const pulled = Boolean(course?.remote);
   const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
   const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
-  const tabs = [["overview", "Přehled"], ...(selected ? [["entity", tabLabel]] : []), ["sources", "Materiály"], ["versions", "Verze"]];
+  const tabs = [["overview", "Přehled"], ...(selected ? [["entity", tabLabel]] : []), ["sources", "Materiály"], ["versions", "Verze"], ["publish", "Publikace"]];
   // what the author has open, for the agent ("this lesson", "the selected question")
   const context = (() => {
     if (item) return `${KIND_LABEL[item.key.split("/")[0]]} ${item.key} in lesson/${item.lessonOid}`;
@@ -101,7 +102,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             {course?.project?.course?.url && <button type="button" className="icon" title="Otevřít v uuCourseKit" aria-label="Otevřít v uuCourseKit" onClick={() => window.open(course.project.course.url, "_blank")}><Ico name="open" /></button>}
             <button type="button" className="icon" title="Nastavení" aria-label="Nastavení" onClick={onSettings}><Ico name="settings" /></button>
             <button type="button" className={`icon${chatOpen ? " on" : ""}`} title={chatOpen ? "Skrýt agenta" : "Zobrazit agenta"} aria-label="Agent" aria-pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></button>
-            <button type="button" className="primary" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}>
+            {pulled && <button type="button" className={course?.localChanges?.length ? "primary" : ""} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit" onClick={() => setTab("publish")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg>Publikovat{course?.localChanges?.length ? ` (${course.localChanges.length})` : ""}</button>}
+            <button type="button" className={pulled ? "" : "primary"} disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}>
               <Ico name="sync" />{pulled ? "Stáhnout znovu" : "Stáhnout kurz"}
             </button>
             <AccountButton account={account} onChange={onAccountChange} />
@@ -125,7 +127,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <div className="cv-tabs" role="tablist">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
       </section>
       {chatOpen && pulled && <ChatPanel dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}

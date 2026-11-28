@@ -1,0 +1,111 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { compare, planOps, toDtoIn, clean, execute, applyIdMap, previewPublish, publishCourse } from "../src/main/sync/publish.mjs";
+import { normalizeCourse, entityMap, hashOf } from "../src/main/courseModel/normalize.mjs";
+import * as E from "../src/main/courseModel/edit.mjs";
+import { createProject } from "../src/main/projects.mjs";
+import { pull } from "../src/main/sync/pull.mjs";
+import { readModel, writeModel, readRemote } from "../src/main/courseStore.mjs";
+import { listSnapshots } from "../src/main/snapshots.mjs";
+import { remoteCourse, fakeClient, OID, BID, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
+
+const model = (r = remoteCourse()) => normalizeCourse({ branch: r.branch, structure: r.structure, lessonContents: Object.values(r.lessonContents), tests: r.tests }).model;
+const baseOf = (m) => Object.fromEntries(Object.entries(entityMap(m)).map(([k, e]) => [k, { hash: hashOf(e) }]));
+
+test("compare: create, update, delete, incoming, conflict, nothing", () => {
+  const base = model(), local = structuredClone(base), remote = structuredClone(base);
+  const q = E.addQuestion(local, OID.lesson3, "T08");                         // create (and lesson3 itemList: update)
+  local.question[OID.q1].task = { cs: "<uu5string/>Moje" };                  // update
+  delete local.knowledgeCard[OID.card1];                                      // delete
+  remote.topic[OID.topic2].name = { cs: "Jejich" };                          // incoming
+  local.lesson[OID.lesson2].name = { cs: "Moje" }; remote.lesson[OID.lesson2].name = { cs: "Jejich" }; // conflict
+  local.test[OID.test1].maxDuration = 900; remote.test[OID.test1].maxDuration = 900; // same change both sides: nothing
+  const by = Object.fromEntries(compare({ base: baseOf(base), local, remote }).map((c) => [c.key, c]));
+  assert.equal(by[`question/${q}`].status, "create");
+  assert.equal(by[`question/${OID.q1}`].status, "update");
+  assert.deepEqual(by[`question/${OID.q1}`].fields, ["task.cs"]);
+  assert.equal(by[`knowledgeCard/${OID.card1}`].status, "delete");
+  assert.equal(by[`topic/${OID.topic2}`].status, "incoming");
+  assert.equal(by[`lesson/${OID.lesson2}`].status, "conflict");
+  assert.equal(by[`test/${OID.test1}`], undefined);
+  assert.equal(by[`lesson/${OID.lesson3}`].status, "update");
+});
+
+test("plan: parents before children, lists after children, course order last; conflicts block until resolved", () => {
+  const base = model(), local = structuredClone(base);
+  const b = E.addBlock(local, { name: "Geometrie" }), t = E.addTopic(local, b, { name: "Úhly" }), l = E.addLesson(local, t, { name: "Pravý úhel" });
+  const c = E.addCard(local, l, { name: "Pravý úhel" }), q = E.addQuestion(local, l, "T02");
+  const remote = structuredClone(base); remote.question[OID.q1].name = { cs: "Jejich" }; local.question[OID.q1].name = { cs: "Moje" };
+  const changes = compare({ base: baseOf(base), local, remote });
+  const first = planOps({ changes, local, bid: BID, configOid: OID.config });
+  assert.deepEqual(first.blocked, [`question/${OID.q1}`]);
+  const { ops } = planOps({ changes, local, bid: BID, configOid: OID.config, resolutions: { [`question/${OID.q1}`]: "mine" } });
+  const idx = (cmd, key) => ops.findIndex((o) => o.cmd === cmd && o.key === key);
+  assert.ok(idx("block/createToBid", `block/${b}`) < idx("topic/createToBid", `topic/${t}`));
+  assert.ok(idx("topic/createToBid", `topic/${t}`) < idx("lesson/createToBid", `lesson/${l}`));
+  assert.ok(idx("lesson/createToBid", `lesson/${l}`) < idx("knowledgeCard/createToBid", `knowledgeCard/${c}`));
+  assert.ok(idx("question/createToBid", `question/${q}`) < idx("lesson/updateByBidAndOid", `lesson/${l}`), "the new lesson gets its item list after its items exist");
+  assert.ok(idx("question/updateByBidAndOid", `question/${OID.q1}`) >= 0, "the conflict resolved as mine is pushed");
+  assert.equal(ops.at(-1).cmd, "branch/updateConfig", "the order of blocks last");
+  assert.ok(ops.some((o) => o.cmd === "lesson/setStateByBidAndOid"), "new entities get the state of the draft");
+  const theirs = planOps({ changes, local, bid: BID, resolutions: { [`question/${OID.q1}`]: "theirs" } });
+  assert.equal(theirs.ops.some((o) => o.key === `question/${OID.q1}`), false);
+});
+
+test("dtoIn: no technical fields, no nulls, lists left out on create, references resolved, branch config shape", () => {
+  const m = model();
+  const q = toDtoIn("question", { ...m.question[OID.q1], hiddenQuestion: null, successFeedback: { cs: null, en: "" } }, { bid: BID });
+  assert.equal(q.bid, BID); assert.equal(q.oid, OID.q1);
+  assert.equal("type" in q, false, "the type is set only on create");
+  assert.equal("hiddenQuestion" in q, false); assert.equal("successFeedback" in q, false); assert.equal("state" in q, false);
+  const created = toDtoIn("lesson", { oid: "local:l1", name: { cs: "L" }, topicOid: "local:t1", itemList: [{ oid: "local:q1", type: "question" }] }, { bid: BID, create: true, idMap: { "local:t1": OID.topic1 } });
+  assert.deepEqual(created, { bid: BID, name: { cs: "L" }, topicOid: OID.topic1 });
+  assert.throws(() => toDtoIn("lesson", { oid: OID.lesson1, name: { cs: "L" }, itemList: [{ oid: "local:x", type: "question" }] }, { bid: BID }), /not been created/);
+  const cfg = toDtoIn("course", m.course, { bid: BID, configOid: OID.config });
+  assert.equal(cfg.oid, OID.config); assert.deepEqual(cfg.blockOidList, [OID.block]); assert.equal("trialTestOidList" in cfg, false);
+  const img = toDtoIn("question", { oid: "local:i", type: "T04", name: { cs: "Obr" }, answerList: [{ imageOid: null, desc: { cs: "a" } }] }, { bid: BID, create: true });
+  assert.equal(img.type, "T04"); assert.equal("answerList" in img, false);
+  assert.deepEqual(clean({ a: null, b: { cs: "x", en: null }, c: { cs: "" }, d: [1, null] }), { b: { cs: "x" }, d: [1, null] });
+});
+
+test("execute maps local ids to the oids uuCourseKit returns and stops at the first failure", async () => {
+  const local = model(); const l = E.addLesson(local, OID.topic1, { name: "Nová" }); const q = E.addQuestion(local, l, "T08");
+  const changes = compare({ base: baseOf(model()), local, remote: model() });
+  const { ops } = planOps({ changes, local, bid: BID });
+  let n = 0; const calls = [];
+  const client = { post: async (cmd, dto) => { calls.push([cmd, dto]); if (cmd.endsWith("createToBid")) return { data: { oid: (900 + ++n).toString(16).padStart(24, "0") } }; return { data: {} }; } };
+  const r = await execute(ops, client);
+  assert.equal(r.failed, null);
+  assert.equal(Object.keys(r.idMap).length, 2);
+  const qCreate = calls.find(([cmd]) => cmd === "question/createToBid")[1];
+  assert.deepEqual(qCreate.usageList, [{ oid: r.idMap[l], type: "lesson" }], "the question points to the oid of the new lesson");
+  const fixed = applyIdMap(local, r.idMap);
+  assert.ok(fixed.question[r.idMap[q]] && fixed.lesson[r.idMap[l]].itemList[0].oid === r.idMap[q]);
+  const broken = await execute(ops, { post: async (cmd) => { if (cmd === "question/createToBid") throw new Error("boom"); return { data: { oid: "a".repeat(24) } }; } });
+  assert.equal(broken.failed.error, "boom");
+  assert.ok(broken.done.length > 0 && broken.done.length < ops.length);
+});
+
+test("publish end to end with a fake branch: snapshot, calls, download again", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const remote = remoteCourse();
+  const posts = [];
+  const client = { ...fakeClient(remote), post: async (cmd, dto) => { posts.push([cmd, dto]); return cmd.endsWith("createToBid") ? { data: { oid: "b".repeat(24) } } : { data: {} }; } };
+  await pull({ dir: p.dir, client });
+  const m = await readModel(p.dir);
+  m.question[OID.q1].task = { cs: "<uu5string/>Upraveno" };
+  await writeModel(p.dir, m);
+  const pre = await previewPublish({ dir: p.dir, client });
+  assert.deepEqual(pre.ops.map((o) => o.cmd), ["question/updateByBidAndOid"]);
+  const r = await publishCourse({ dir: p.dir, client });
+  assert.equal(r.ok, true);
+  assert.equal(posts[0][1].task.cs, "<uu5string/>Upraveno");
+  assert.ok((await listSnapshots(p.dir)).some((s) => s.kind === "before-publish"));
+  assert.ok(await readRemote(p.dir));
+  const again = await publishCourse({ dir: p.dir, client: fakeClient(remote) });
+  assert.equal(again.ok, true); // the fake branch did not take the change, so the new download restored it: nothing to publish but the edit is in the snapshot
+});

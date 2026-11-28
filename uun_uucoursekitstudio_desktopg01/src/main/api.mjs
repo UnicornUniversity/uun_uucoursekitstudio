@@ -11,6 +11,7 @@ import { courseTree, entityMap } from "./courseModel/normalize.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
+import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
 import { listSources, addFileSource, addLinkSource, removeSource, setCoverage } from "./sources.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
@@ -114,6 +115,20 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, pickFiles 
     "sources:setCoverage": async (dir, lessonOid, ids) => { const r = await setCoverage(await inRoot(dir), lessonOid, ids); emit("course:changed", { dir, keys: [`lesson/${lessonOid}`] }); return r; },
     "course:rules": async (dir) => readFile(path.join(await inRoot(dir), RULES_FILE), "utf8").catch(() => ""),
     "course:setRules": async (dir, text) => { await writeFile(path.join(await inRoot(dir), RULES_FILE), String(text ?? ""), "utf8"); return true; },
+    /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */
+    "publish:preview": async (dir, resolutions) => {
+      dir = await inRoot(dir);
+      const project = await readProject(dir);
+      const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
+      return { changes: r.changes, ops: r.ops, blocked: r.blocked, target: project.course };
+    },
+    "publish:run": async (dir, resolutions) => {
+      dir = await inRoot(dir);
+      const project = await readProject(dir);
+      const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
+      emit("course:changed", { dir, keys: [] });
+      return r;
+    },
     "course:pull": async (dir) => {
       dir = await inRoot(dir);
       const project = await readProject(dir);

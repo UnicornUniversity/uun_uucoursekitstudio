@@ -24,17 +24,8 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-export async function pull({ dir, client, onProgress = () => {}, now = () => new Date() }) {
-  const project = await readProject(dir);
-  if (!project?.course?.bid) throw new Error("The project is not linked to a course branch.");
-  const { bid } = project.course;
-
-  const working = await readModel(dir);
-  const remoteBefore = await readRemote(dir);
-  const changed = remoteBefore ? localChanges(working, remoteBefore) : [];
-  let beforeSnapshot = null;
-  if (changed.length) beforeSnapshot = (await createSnapshot(dir, { kind: "before-pull", label: `local changes before pull (${changed.length})`, now: now() })).id;
-
+/** The current state of a course branch in uuCourseKit, normalized to the local model: { model, meta }. Writes nothing. */
+export async function fetchRemote(client, bid, onProgress = () => {}) {
   onProgress({ step: "branch" });
   const branch = await client.loadBranch(bid);
   onProgress({ step: "structure" });
@@ -48,8 +39,21 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   });
   onProgress({ step: "tests" });
   const tests = await client.listTests(bid);
+  return normalizeCourse({ branch, structure, lessonContents, tests });
+}
 
-  const { model, meta } = normalizeCourse({ branch, structure, lessonContents, tests });
+export async function pull({ dir, client, onProgress = () => {}, now = () => new Date() }) {
+  const project = await readProject(dir);
+  if (!project?.course?.bid) throw new Error("The project is not linked to a course branch.");
+  const { bid } = project.course;
+
+  const working = await readModel(dir);
+  const remoteBefore = await readRemote(dir);
+  const changed = remoteBefore ? localChanges(working, remoteBefore) : [];
+  let beforeSnapshot = null;
+  if (changed.length) beforeSnapshot = (await createSnapshot(dir, { kind: "before-pull", label: `local changes before pull (${changed.length})`, now: now() })).id;
+
+  const { model, meta } = await fetchRemote(client, bid, onProgress);
   const issues = [];
   for (const [key, e] of Object.entries(entityMap(model))) {
     const kind = key.split("/")[0];
