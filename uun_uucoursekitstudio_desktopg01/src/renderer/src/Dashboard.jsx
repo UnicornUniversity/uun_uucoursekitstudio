@@ -9,10 +9,11 @@ import CourseTile from "./CourseTile.jsx";
 
 const FILTERS = [["all", "Všechny"], ["pulled", "Stažené"], ["new", "Nestažené"]];
 
-export default function Dashboard({ account, onAccountChange, onSettings, onOpen }) {
+export default function Dashboard({ account, onAccountChange, onOpen, createRequest = 0 }) {
   const [projects, setProjects] = useState(null);
   const [root, setRoot] = useState("");
   const [creating, setCreating] = useState(false);
+  useEffect(() => { if (createRequest) setCreating(true); }, [createRequest]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [view, setView] = useState(() => { try { return localStorage.getItem("ckstudio.dashView") || "grid"; } catch { return "grid"; } });
@@ -51,7 +52,6 @@ export default function Dashboard({ account, onAccountChange, onSettings, onOpen
         <header id="dash-top" className="drag">
           <h1>Kurzy</h1>
           <div className="dash-tools">
-            <button type="button" className="icon" title="Nastavení" aria-label="Nastavení" onClick={onSettings}><Ico name="settings" /></button>
             <span id="dash-new" className="dash-split"><button id="dash-newbtn" type="button" className="primary" onClick={() => setCreating(true)}><Ico name="plus" />Propojit kurz</button></span>
             <AccountButton account={account} onChange={onAccountChange} />
           </div>

@@ -4,7 +4,7 @@ import React from "react";
 import { useState, useEffect, useRef, useCallback } from "uu5g05";
 import { usageDelta, usageLabel, usageTitle, isBigRequest } from "@uun/uustudio-core/usage";
 import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/limitsView";
-import { call, on } from "./api.js";
+import { call, on, useMenuAction } from "./api.js";
 import { markdown } from "./markdown.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
 
@@ -51,6 +51,7 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
 
   const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).catch(() => {}); }, [dir]);
   const show = (chat) => { setChatId(chat.id); setEntries(chat.entries ?? []); };
+  useMenuAction(async (id) => { if (id === "chat:new" && !busy) show(await call("agent:newChat", dir)); }, useRef, useEffect);
   useEffect(() => { call("agent:chats", dir).then((r) => show(r.current), (e) => toast(e.message, { err: true })); call("agent:models").then(setAgents, () => setAgents([])); }, [dir]);
   useEffect(() => { try { localStorage.setItem("ckstudio.eco", eco ? "1" : "0"); localStorage.setItem("ckstudio.model", model); } catch { /* per viewer */ } }, [eco, model]);
   useEffect(() => { log.current && (log.current.scrollTop = log.current.scrollHeight); }, [entries, work]);

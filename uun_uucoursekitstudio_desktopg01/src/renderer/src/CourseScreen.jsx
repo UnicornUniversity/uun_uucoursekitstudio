@@ -1,8 +1,8 @@
 // A course: the layout of the dashboard of uu5Mock Studio — the sidebar holds the course tree, the pane the header (pull, account)
 // and the content (overview, detail of the selected item, versions).
 import React from "react";
-import { useState, useEffect, useCallback } from "uu5g05";
-import { call, on, lsiText, formatTs, KIND_LABEL } from "./api.js";
+import { useState, useEffect, useCallback, useRef } from "uu5g05";
+import { call, on, lsiText, formatTs, KIND_LABEL, useMenuAction } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
 import CourseTree from "./CourseTree.jsx";
@@ -48,6 +48,17 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const editLang = lang && languages.includes(lang) ? lang : course?.course?.primaryLanguage ?? languages[0];
   const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
+  useMenuAction((id) => {
+    if (id === "course:settings") select("course");
+    else if (id === "course:rules") select("rules");
+    else if (id === "course:sources") setTab("sources");
+    else if (id === "course:versions") setTab("versions");
+    else if (id === "course:publish") setTab("publish");
+    else if (id === "course:pull") { if (!pulling && account?.signedIn) doPull(); }
+    else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
+    else if (id === "chat:toggle") setChatOpen((o) => !o);
+    else if (id === "chat:new") setChatOpen(true);
+  }, useRef, useEffect);
   const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "overview"); };
   const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
@@ -104,7 +115,6 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <h1>{name}</h1>
           <div className="dash-tools">
             {course?.project?.course?.url && <button type="button" className="icon" title="Otevřít v uuCourseKit" aria-label="Otevřít v uuCourseKit" onClick={() => window.open(course.project.course.url, "_blank")}><Ico name="open" /></button>}
-            <button type="button" className="icon" title="Nastavení" aria-label="Nastavení" onClick={onSettings}><Ico name="settings" /></button>
             <button type="button" className={`icon${chatOpen ? " on" : ""}`} title={chatOpen ? "Skrýt agenta" : "Zobrazit agenta"} aria-label="Agent" aria-pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></button>
             {pulled && <button type="button" className={course?.localChanges?.length ? "primary" : ""} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit" onClick={() => setTab("publish")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span className="tb-label">Publikovat</span>{course?.localChanges?.length ? <span className="tb-count">{course.localChanges.length}</span> : null}</button>}
             {pulled

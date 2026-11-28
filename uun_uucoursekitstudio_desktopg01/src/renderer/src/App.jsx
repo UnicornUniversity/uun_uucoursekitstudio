@@ -1,17 +1,44 @@
 import React from "react";
-import { useState, useEffect, useCallback, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
-import { call, on } from "./api.js";
+import { useState, useEffect, useCallback, useRef, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
+import { call, on, useMenuAction } from "./api.js";
 import { useTheme } from "./useTheme.js";
-import { ToastProvider } from "./ui.jsx";
+import { ToastProvider, useToast } from "./ui.jsx";
 import Dashboard from "./Dashboard.jsx";
 import CourseScreen from "./CourseScreen.jsx";
 import SettingsDialog from "./SettingsDialog.jsx";
+
+/** "Check for Updates…" of the menu: asks GitHub and tells the result (inside the toast provider). */
+function MenuUpdateCheck() {
+  const toast = useToast();
+  useMenuAction(async (id) => {
+    if (id !== "update:check") return;
+    try {
+      const r = await call("app:checkUpdate");
+      if (r?.status === "available") { toast(`Je k dispozici verze ${r.version}.`, { ms: 8000 }); call("app:openRelease", r.url); }
+      else if (r?.status === "off") toast("Aktualizace se kontrolují jen v nainstalované aplikaci.");
+      else toast("Máte nejnovější verzi.");
+    } catch (e) { toast(`Aktualizace se nepodařilo zjistit: ${e.message}`, { err: true }); }
+  }, useRef, useEffect);
+  return null;
+}
 
 export default function App() {
   const theme = useTheme();
   const [account, setAccount] = useState(null);
   const [project, setProject] = useState(null); // { dir, name }
   const [settings, setSettings] = useState(false);
+  const [createRequest, setCreateRequest] = useState(0); // "Link a course…" from the menu
+  useEffect(() => { call("app:menuContext", project?.dir ?? null).catch(() => {}); }, [project?.dir]);
+  useMenuAction(async (id) => {
+    if (id === "settings:open") setSettings(true);
+    else if (id === "project:close") setProject(null);
+    else if (id === "project:new") { setProject(null); setCreateRequest((n) => n + 1); }
+    else if (id.startsWith("project:open:")) {
+      const dir = id.slice("project:open:".length);
+      const p = (await call("projects:list").catch(() => [])).find((x) => x.dir === dir);
+      if (p) setProject(p);
+    }
+  }, useRef, useEffect);
 
   const loadAccount = useCallback(() => call("account:status").then(setAccount, () => setAccount({ signedIn: false })), []);
   useEffect(() => {
@@ -27,7 +54,8 @@ export default function App() {
     <AppBackgroundProvider background={theme.theme === "dark" ? "dark" : "light"}>
     <BackgroundProvider background={theme.theme === "dark" ? "dark" : "light"}>
       <ToastProvider>
-        {project ? <CourseScreen {...shared} project={project} onBack={() => setProject(null)} /> : <Dashboard {...shared} onOpen={setProject} />}
+        <MenuUpdateCheck />
+        {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
         {settings && <SettingsDialog theme={theme} onClose={() => setSettings(false)} />}
       </ToastProvider>
     </BackgroundProvider>

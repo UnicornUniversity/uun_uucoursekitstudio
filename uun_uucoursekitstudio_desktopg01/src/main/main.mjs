@@ -1,12 +1,13 @@
 // uuCourseKit Studio — Electron main process.
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { createPlus4uAuth, checkGithub, githubRepo } from "@uun/uustudio-core";
 import { configureCore, APP_NAME } from "./appConfig.mjs";
 import { createApi } from "./api.mjs";
-import { listProjects } from "./projects.mjs";
+import { listProjects, projectsRoot } from "./projects.mjs";
+import { buildMenuTemplate } from "./menu.mjs";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
 const ICON = path.resolve(import.meta.dirname, "../../build/icon.png");
@@ -17,6 +18,21 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 app.setName(APP_NAME);
 
 let win = null;
+let currentProject = null; // the dir of the course open in the window (for the menu)
+
+/** The application menu (as in uu5Mock Studio): built again when the open course or the list of courses changes. */
+async function rebuildMenu() {
+  const projects = await listProjects().catch(() => []);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({
+    platform: process.platform, appName: APP_NAME, projects: projects.map((p) => ({ dir: p.dir, name: p.name })), current: currentProject, isDev: !app.isPackaged,
+    send: (id) => {
+      if (id === "app:about") app.showAboutPanel();
+      else if (id === "project:reveal" && currentProject) shell.openPath(currentProject);
+      else if (id === "folder:reveal") shell.openPath(projectsRoot());
+      else win?.webContents.send("menu:action", id);
+    },
+  })));
+}
 
 function serveRenderer() {
   protocol.handle("app", (req) => {
@@ -76,6 +92,9 @@ app.whenReady().then(async () => {
       }
     });
   }
+  ipcMain.handle("app:menuContext", async (_e, dir) => { currentProject = typeof dir === "string" ? dir : null; await rebuildMenu(); return { ok: true, data: null }; });
+  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: "Unicorn", ...(process.platform !== "darwin" ? { iconPath: ICON } : {}) });
+  await rebuildMenu();
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
   createWindow();
   // debugging aid: STUDIO_SCRIPT=<file.mjs> runs `export default async ({ win, js, capture, wait }) => …` after the window has loaded
