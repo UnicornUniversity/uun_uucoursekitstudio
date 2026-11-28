@@ -1,0 +1,69 @@
+// Pull: loads the linked course branch from uuCourseKit into the working state of the project.
+// Local changes are not merged yet (that comes with publish, phase 5): when the working state differs from the last pull,
+// a "before-pull" snapshot keeps it, so nothing is lost and entities can be restored from it.
+import { normalizeCourse, entityMap, hashOf } from "../courseModel/normalize.mjs";
+import { validateEntity } from "../courseModel/schemas.mjs";
+import { readModel, writeModel, readProject, readRemote, writeRemote } from "../courseStore.mjs";
+import { createSnapshot } from "../snapshots.mjs";
+
+/** Entities whose working copy differs from the last pull: [key]. All of them when there was no pull. */
+export function localChanges(model, remote) {
+  const ents = entityMap(model), known = remote?.entities ?? {};
+  const changed = Object.entries(ents).filter(([k, e]) => known[k]?.hash !== hashOf(e)).map(([k]) => k);
+  const removed = Object.keys(known).filter((k) => !(k in ents));
+  return [...changed, ...removed].sort();
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); }
+  }));
+  return out;
+}
+
+export async function pull({ dir, client, onProgress = () => {}, now = () => new Date() }) {
+  const project = await readProject(dir);
+  if (!project?.course?.bid) throw new Error("The project is not linked to a course branch.");
+  const { bid } = project.course;
+
+  const working = await readModel(dir);
+  const remoteBefore = await readRemote(dir);
+  const changed = remoteBefore ? localChanges(working, remoteBefore) : [];
+  let beforeSnapshot = null;
+  if (changed.length) beforeSnapshot = (await createSnapshot(dir, { kind: "before-pull", label: `local changes before pull (${changed.length})`, now: now() })).id;
+
+  onProgress({ step: "branch" });
+  const branch = await client.loadBranch(bid);
+  onProgress({ step: "structure" });
+  const structure = await client.loadStructure(bid);
+  const lessonOids = [...new Set((structure.blockList ?? []).flatMap((b) => (b.topicList ?? []).flatMap((t) => (t.lessonList ?? []).map((l) => l.oid))))];
+  let done = 0;
+  const lessonContents = await mapLimit(lessonOids, 4, async (oid) => {
+    const c = await client.loadLessonContent(bid, oid);
+    onProgress({ step: "lessons", done: ++done, total: lessonOids.length });
+    return c;
+  });
+  onProgress({ step: "tests" });
+  const tests = await client.listTests(bid);
+
+  const { model, meta } = normalizeCourse({ branch, structure, lessonContents, tests });
+  const issues = [];
+  for (const [key, e] of Object.entries(entityMap(model))) {
+    const kind = key.split("/")[0];
+    const r = validateEntity(kind, e);
+    if (!r.ok) issues.push({ key, name: e?.name ?? null, issues: r.issues.slice(0, 5) });
+  }
+
+  onProgress({ step: "write" });
+  await writeModel(dir, model);
+  const pulledAt = now().toISOString();
+  const entities = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, { ...(meta[k] ?? {}), hash: hashOf(e) }]));
+  const courseName = model.course?.name ?? meta.course?.branch?.name ?? null;
+  await writeRemote(dir, { baseUri: project.course.baseUri, awid: project.course.awid, bid, pulledAt, courseName, branch: meta.course?.branch ?? null, entities });
+  const snapshot = await createSnapshot(dir, { kind: "pull", label: "pull", now: now() });
+  const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
+  onProgress({ step: "done" });
+  return { pulledAt, counts, issues, localChangesKept: changed.length, beforeSnapshot, snapshot: snapshot.id };
+}

@@ -97,7 +97,7 @@ Viz Před začátkem. Níže `studio-core` = `uun_uustudio/uun_uustudio_coreg01`
 ~/Documents/uuCourseKit Studio/<kurz>/
   course.json              # branchConfig (bez sys polí)
   rules.md / rules.json    # pravidla: cílovka (např. 10–11 let), jazyky, tón, obtížnost, preferované typy otázek
-  structure.json           # bloky → témata → lekce (oid|localId, pořadí, sourceLinks)
+  blocks/<oid>.json, topics/<oid>.json  # pořadí ve stromu nesou reference: course.blockOidList → block.topicOidList → topic.lessonOidList (samostatný structure.json by data zdvojoval)
   lessons/<oid>.json       # lekce vč. itemList (pořadí kartiček a otázek)
   cards/<oid>.json         # knowledgeCard (sdílené mezi lekcemi přes lessonOidList)
   questions/<oid>.json     # question (sdílené přes usageList)

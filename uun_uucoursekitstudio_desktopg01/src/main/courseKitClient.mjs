@@ -1,0 +1,60 @@
+// Calls of uuCourseKit g02 commands (see docs/coursekit-model.md). Reading is GET with query parameters, as the uuCourseKit UI does.
+// `token()` gives a Plus4U access token for the course's baseUri (plus4uAuth.tokenFor of the core).
+
+export class CourseKitError extends Error {
+  constructor(message, { cmd, status, code, errorMap } = {}) {
+    super(message);
+    Object.assign(this, { name: "CourseKitError", cmd, status, code, errorMap });
+  }
+}
+
+/** The first error of a uuAppErrorMap: { code, message } or null. */
+export function firstError(errorMap) {
+  for (const [code, e] of Object.entries(errorMap ?? {})) if (!e?.type || e.type === "error") return { code, message: e?.message ?? code };
+  return null;
+}
+
+export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch, timeout = 60000 }) {
+  if (!/^https:\/\/[^/]+\/uu-coursekit-maing02\/[0-9a-f]{32}$/i.test(baseUri)) throw new Error(`Not a uuCourseKit g02 base URI: ${baseUri}`);
+
+  async function call(method, cmd, dtoIn = {}) {
+    const access = await token();
+    const qs = method === "GET" ? `?${new URLSearchParams(Object.entries(dtoIn).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))}` : "";
+    const res = await fetch(`${baseUri}/${cmd}${qs}`, {
+      method,
+      headers: { Authorization: `Bearer ${access}`, Accept: "application/json", ...(method === "GET" ? {} : { "Content-Type": "application/json" }) },
+      ...(method === "GET" ? {} : { body: JSON.stringify(dtoIn) }),
+      signal: AbortSignal.timeout(timeout),
+    });
+    let body = {};
+    try { body = await res.json(); } catch { /* no JSON */ }
+    const err = firstError(body.uuAppErrorMap);
+    if (!res.ok || err) {
+      const msg = err?.message || `HTTP ${res.status}`;
+      throw new CourseKitError(`${cmd}: ${msg}`, { cmd, status: res.status, code: err?.code, errorMap: body.uuAppErrorMap });
+    }
+    return body;
+  }
+
+  const get = (cmd, params) => call("GET", cmd, params);
+  const post = (cmd, dtoIn) => call("POST", cmd, dtoIn);
+
+  /** All items of a paged list command. */
+  async function listAll(cmd, params, pageSize = 1000) {
+    const items = [];
+    for (let pageIndex = 0; ; pageIndex++) {
+      const r = await get(cmd, { ...params, pageIndex, pageSize });
+      items.push(...(r.itemList ?? []));
+      const total = r.pageInfo?.total ?? items.length;
+      if (items.length >= total || !(r.itemList ?? []).length) return items;
+    }
+  }
+
+  return {
+    baseUri, get, post, listAll,
+    loadBranch: (bid) => get("branch/load", { id: bid }),
+    loadStructure: (bid) => get("branch/loadStructure", { id: bid }),
+    loadLessonContent: (bid, oid) => get("lesson/loadContentByBidAndOid", { bid, oid, full: true }),
+    listTests: (bid) => listAll("test/listByBid", { bid }),
+  };
+}
