@@ -58,7 +58,7 @@ export default function App() {
     <BackgroundProvider background={theme.theme === "dark" ? "dark" : "light"}>
       <ToastProvider>
         <MenuUpdateCheck />
-        {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
+        {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} onOpenProject={setProject} onNewProject={() => { setProject(null); setCreateRequest((n) => n + 1); }} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
         {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
         {settings && <SettingsDialog theme={theme} onClose={() => setSettings(false)} />}
       </ToastProvider>
