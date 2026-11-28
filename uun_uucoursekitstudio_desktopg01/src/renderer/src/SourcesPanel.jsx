@@ -7,6 +7,11 @@ import { markdownDoc } from "./markdown.js";
 import { Ico, Confirm, Dialog, useToast } from "./ui.jsx";
 
 const KIND = { file: "Soubor", bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
+/** What a pasted address is (as sources.mjs linkKind decides it), for the badge of the link field. */
+const kindOfUrl = (u) => (/\/uu-bookkit-maing01\//.test(u) ? "bookkit" : /\/uu-managementkit-maing\d+\//.test(u) ? "managementkit" : /^https?:\/\/\S+\.\S+/.test(u) ? "web" : null);
+const LINK_HINT = { bookkit: "Kniha uuBookKit · stáhne se offline kopie textu", managementkit: "Dokument uuManagementKit · stáhne se offline kopie textu", web: "Webová stránka · stáhne se její text" };
+const UploadIco = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /></svg>;
+const LinkIco = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>;
 const ext = (s) => (/\.(\w+)$/.exec(s.file ?? "")?.[1] ?? "").toUpperCase();
 const kchars = (n) => (n >= 1000 ? `${Math.round(n / 1000)} tis. znaků` : `${n} znaků`);
 
@@ -100,12 +105,13 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
       load();
     } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); }
   }
-  async function addLink(e) {
-    e.preventDefault();
-    if (!url.trim()) return;
+  async function addLink(e, value = url) {
+    e?.preventDefault();
+    if (!String(value).trim() || !kindOfUrl(String(value).trim())) return;
+    const urlNow = String(value).trim();
     setBusy(true);
     try {
-      const s = await call("sources:addLink", dir, url.trim()); setUrl(""); toast(s.error ? s.error : `Přidáno: ${s.title}.`, { err: Boolean(s.error) }); await load();
+      const s = await call("sources:addLink", dir, urlNow); setUrl(""); toast(s.error ? s.error : `Přidáno: ${s.title}.`, { err: Boolean(s.error) }); await load();
       if (s.kind === "bookkit" || s.kind === "managementkit") download(s);
     }
     catch (err) { toast(err.message, { err: true }); }
@@ -122,15 +128,32 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
       onDragEnter={(e) => { if (hasFiles(e)) { e.preventDefault(); setDrag(true); } }}
       onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
-      onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); dropFiles(e.dataTransfer.files); }}>
-      {drag && <div className="src-drophint">Pusťte soubory md, docx, html nebo txt: přidají se ke studijním materiálům</div>}
-      <div className="ed-head"><h2 className="cv-h2">Studijní materiály</h2><span className="grow" /><button type="button" disabled={busy} onClick={addFiles}><Ico name="plus" />Přidat soubory</button></div>
-      <form className="cv-row" onSubmit={addLink}>
-        <input className="field grow" placeholder="Odkaz na knihu uuBookKit, dokument uuManagementKit nebo webovou stránku" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Odkaz na materiál" />
-        <button type="submit" className="primary" disabled={busy || !url.trim()}><Ico name="plus" />Přidat odkaz</button>
-      </form>
-      <p className="mute" style={{ margin: 0, fontSize: 12 }}>Soubory md, txt, html a docx (tlačítkem nebo přetažením sem) se zkopírují do projektu a agent čte jejich text. Knihy uuBookKit a dokumenty uuManagementKit se stáhnou jako offline kopie textu (s vaším přihlášením Plus4U).</p>
-      {!list ? <p className="mute">Načítám…</p> : list.length === 0 ? <div className="cv-card">Zatím žádné materiály. Přidejte soubory nebo odkazy, ze kterých má agent vycházet. Soubory sem můžete i přetáhnout (nebo do chatu).</div> : (
+      onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); dropFiles(e.dataTransfer.files); }}
+      onPaste={(e) => { // ⌘V of an address anywhere on the tab (not in a field): add it right away
+        if (e.target.closest?.("input,textarea,[contenteditable]")) return;
+        const t = e.clipboardData?.getData("text/plain")?.trim();
+        if (t && kindOfUrl(t)) { e.preventDefault(); setUrl(t); addLink(null, t); }
+      }} tabIndex={-1}>
+      <div className="ed-head"><h2 className="cv-h2">Studijní materiály</h2>{list?.length > 0 && <span className="src-total">{list.length}</span>}<span className="grow" /></div>
+      {/* adding: two tiles of the same kind — files (drop anywhere here, or click) and a link recognised as you paste it */}
+      <div className="src-add">
+        <button type="button" className={`src-tile src-drop${drag ? " hot" : ""}${busy ? " busy" : ""}`} disabled={busy} onClick={addFiles} aria-label="Přidat soubory: přetáhněte je sem, nebo klikněte a vyberte">
+          <span className="src-ico"><UploadIco /></span>
+          <span className="src-tt"><b>{busy ? "Přidávám…" : drag ? "Pusťte soubory" : "Přetáhněte soubory sem"}</b><span>nebo klikněte a vyberte z disku</span></span>
+          <span className="src-types">{["MD", "DOCX", "HTML", "TXT"].map((t) => <span key={t}>{t}</span>)}</span>
+        </button>
+        <form className={`src-tile src-link${kindOfUrl(url.trim()) ? ` ok ${kindOfUrl(url.trim())}` : ""}`} onSubmit={addLink}>
+          <span className="src-ico"><LinkIco /></span>
+          <span className="src-tt"><b>Vložte odkaz</b><span>{LINK_HINT[kindOfUrl(url.trim())] ?? "Kniha uuBookKit, dokument uuManagementKit nebo web"}</span></span>
+          <span className="src-field">
+            {kindOfUrl(url.trim()) && <span className={`src-kind ${kindOfUrl(url.trim())}`}>{KIND[kindOfUrl(url.trim())]}</span>}
+            <input placeholder="https://uuapp.plus4u.net/…" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Odkaz na materiál" spellCheck={false} />
+            <button type="submit" className="src-go" disabled={busy || !kindOfUrl(url.trim())} title="Přidat (Enter)" aria-label="Přidat odkaz">↵</button>
+          </span>
+        </form>
+      </div>
+      <p className="mute src-note">Soubory se zkopírují do projektu, odkazy na Plus4U se stáhnou jako offline kopie (s vaším přihlášením). Agent čte text všech materiálů. Odkaz můžete vložit i ⌘V kamkoli sem.</p>
+      {!list ? <p className="mute">Načítám…</p> : list.length === 0 ? <div className="src-empty mute">Zatím žádné materiály. Přidejte soubory nebo odkazy, ze kterých má agent vycházet.</div> : (
         [["offline", "V projektu (offline)", list.filter((s) => !s.url)], ["online", "Odkazy (online)", list.filter((s) => s.url)]].map(([key, title, items]) => items.length > 0 && (
           <div key={key} className="src-group">
             <h3 className="src-h3">{title} <span className="mute">{items.length}</span></h3>

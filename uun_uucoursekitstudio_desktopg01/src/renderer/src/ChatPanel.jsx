@@ -7,7 +7,7 @@ import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/l
 import { call, on, useMenuAction } from "./api.js";
 import { markdown } from "./markdown.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
-import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage } from "./coursePlan.js";
+import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, plansFromHistory } from "./coursePlan.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 
 const TOOL = {
@@ -43,7 +43,7 @@ export const planCounts = (plan) => {
  * `onPlan(handle | null)`: the plan open over the canvas — { entry, update(entry), approve(), answer(), discard(), close() } —
  * or null when none is open (CourseScreen shows it in place of the editors).
  */
-export default function ChatPanel({ dir, context, lang, onClose, onPlan }) {
+export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest }) {
   const [entries, setEntries] = useState([]);
   const [chatId, setChatId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +68,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan }) {
   ref.current.entries = entries; ref.current.chatId = chatId;
 
   const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).catch(() => {}); }, [dir]);
-  const show = (chat) => { setChatId(chat.id); setEntries(chat.entries ?? []); };
+  const show = (chat) => { setChatId(chat.id); setPlanIdx(null); const list = plansFromHistory(chat.entries ?? []); setEntries(list); if (list !== chat.entries && chat.id) call("agent:saveEntries", dir, chat.id, list).catch(() => {}); };
   useMenuAction(async (id) => { if (id === "chat:new" && !busy) show(await call("agent:newChat", dir)); }, useRef, useEffect);
   useEffect(() => { call("agent:chats", dir).then((r) => show(r.current), (e) => toast(e.message, { err: true })); call("agent:models").then(setAgents, () => setAgents([])); }, [dir]);
   useEffect(() => { try { localStorage.setItem("ckstudio.eco", eco ? "1" : "0"); localStorage.setItem("ckstudio.model", model); } catch { /* per viewer */ } }, [eco, model]);
@@ -169,6 +169,15 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan }) {
     });
   }, [entries, planIdx, busy]);
   useEffect(() => () => onPlan?.(null), []);
+  // a plan picked in the Plans menu: switch to its chat when needed, then open it
+  useEffect(() => {
+    const r = openPlanRequest;
+    if (!r) return;
+    (async () => {
+      if (r.chatId !== ref.current.chatId) show(await call("agent:switchChat", dir, r.chatId));
+      setTimeout(() => setPlanIdx(r.index));
+    })().catch((e) => toast(e.message, { err: true }));
+  }, [openPlanRequest]);
 
   const keyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }

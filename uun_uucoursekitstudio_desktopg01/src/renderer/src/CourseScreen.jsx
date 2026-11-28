@@ -25,6 +25,20 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [lang, setLang] = useState(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [planHandle, setPlanHandle] = useState(null); // the plan of the agent open over the canvas (ChatPanel owns it)
+  const [plansMenu, setPlansMenu] = useState(null); // the Plans menu: list of the plans of all chats
+  const [planReq, setPlanReq] = useState(null); // open this plan: { chatId, index }
+  async function togglePlans() {
+    if (plansMenu) return setPlansMenu(null);
+    try { setPlansMenu(await call("agent:plans", dir)); } catch (e) { toast(e.message, { err: true }); }
+  }
+  useEffect(() => {
+    if (!plansMenu) return;
+    const close = (e) => { if (!e.target.closest?.("#plansw")) setPlansMenu(null); };
+    const esc = (e) => { if (e.key === "Escape") setPlansMenu(null); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [plansMenu]);
+  const openPlan = (p) => { setPlansMenu(null); setChatOpen(true); setPlanReq({ chatId: p.chatId, index: p.index, n: Date.now() }); };
   const [rulesCount, setRulesCount] = useState(null);
   const [rulesRev, setRulesRev] = useState(0); // the agent recorded a rule: the dialog loads again
   const [revision, setRevision] = useState(0); // grows when the agent changes the course: the tree and the open editor load again
@@ -149,6 +163,38 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         <header id="dash-top" className="drag">
           <h1>{name}</h1>
           <div className="dash-tools">
+            {pulled && (
+              // Course | Plans ▾, as the view switch of uu5Mock Studio (Canvas | Sitemap | Plans)
+              <div id="viewsw" className="tbgroup" role="group" aria-label="Zobrazení">
+                <button type="button" aria-pressed={!planHandle} title="Obsah kurzu: struktura, editory, materiály" onClick={() => planHandle?.close()}>
+                  <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1.5" /><rect x="13" y="4" width="8" height="7" rx="1.5" /><rect x="3" y="13" width="8" height="7" rx="1.5" /><rect x="13" y="13" width="8" height="7" rx="1.5" /></svg><span>Kurz</span>
+                </button>
+                <div id="plansw">
+                  <button id="plansbtn" type="button" aria-haspopup="menu" aria-expanded={Boolean(plansMenu)} aria-pressed={Boolean(planHandle)} title="Plány agenta v tomto kurzu" onClick={togglePlans}>
+                    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>Plány</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+                  </button>
+                  {plansMenu && (
+                    <div id="plansmenu" role="menu">
+                      {plansMenu.length === 0 && <div className="pm-empty">Zatím žádné plány. Přepněte agenta do režimu Plán a popište, co navrhnout.</div>}
+                      {[["Návrhy", plansMenu.filter((p) => p.state === "proposed")], ["Starší", plansMenu.filter((p) => p.state !== "proposed")]].map(([sec, items]) => items.length > 0 && (
+                        <React.Fragment key={sec}>
+                          <div className="pm-sec">{sec}</div>
+                          {items.map((p) => (
+                            <div key={`${p.chatId}:${p.index}`} className={`pm-row${p.state === "proposed" ? "" : " off"}`}>
+                              <button type="button" role="menuitem" className="pm-main" onClick={() => openPlan(p)} title={`${p.title} · konverzace ${p.chatTitle}`}>
+                                <span className="pm-title">{p.title}</span>
+                                <span className="pm-meta">{p.lessons ? `${p.lessons} lekcí · ` : ""}{new Date(p.updatedAt).toLocaleDateString("cs")}</span>
+                              </button>
+                              <span className={`pm-chip plan-state ${p.state}`}>{{ proposed: "návrh", approved: "schválený", superseded: "nahrazený", discarded: "zahozený" }[p.state]}</span>
+                            </div>
+                          ))}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             <button type="button" id="rulesbtn" className="icon" title="Pravidla, která agent dodržuje (⌥⌘R)" aria-label="Pravidla" onClick={() => setRulesOpen(true)}><Ico name="book" />{rulesCount ? <span className="tb-badge">{rulesCount}</span> : null}</button>
             {course?.project?.course?.url && <button type="button" className="icon" title="Otevřít v uuCourseKit" aria-label="Otevřít v uuCourseKit" onClick={() => window.open(course.project.course.url, "_blank")}><Ico name="open" /></button>}
             <button type="button" className={`icon${chatOpen ? " on" : ""}`} title={chatOpen ? "Skrýt agenta" : "Zobrazit agenta"} aria-label="Agent" aria-pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></button>
@@ -182,7 +228,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div></div>
       </section>
       {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
-      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
+      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }

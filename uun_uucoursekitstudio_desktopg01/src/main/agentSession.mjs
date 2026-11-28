@@ -1,6 +1,7 @@
 // The agent of a course: one Claude or Codex conversation at a time per project, the course tools, the chats in .studio/state.json.
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { plansFromHistory } from "../renderer/src/coursePlan.js";
 import { ClaudeAgent, CodexAgent, chats as Chats, studioMcpHttp, accessPolicy } from "@uun/uustudio-core";
 import { readModel, readProject, writeJson, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
 import { listSources } from "./sources.mjs";
@@ -95,6 +96,18 @@ export function createAgentSessions({ emit = () => {}, makeClaude = (o) => new C
     newChat: (dir) => updateState(dir, (st) => Chats.newChat(st).chat),
     switchChat: (dir, id) => updateState(dir, (st) => { Chats.switchChat(st, id); return Chats.current(st); }),
     deleteChat: (dir, id) => updateState(dir, (st) => { Chats.deleteChat(st, id); return Chats.current(st); }),
+    /** All plans of the course, from every chat (the Plans menu): newest first. */
+    async plans(dir) {
+      const st = await readState(dir), out = [];
+      for (const c of st.chats) {
+        plansFromHistory(c.entries ?? []).forEach((e, index) => {
+          if (e.kind !== "plan") return;
+          const lessons = (e.plan?.blocks ?? []).reduce((n, b) => n + b.topics.reduce((m, t) => m + t.lessons.length, 0), 0);
+          out.push({ chatId: c.id, chatTitle: c.title, index, title: e.title || "Plán", state: e.state, lessons, questions: e.questions?.length ?? 0, updatedAt: c.updatedAt });
+        });
+      }
+      return out.sort((a, b) => b.updatedAt - a.updatedAt || b.index - a.index);
+    },
     saveEntries: (dir, id, entries) => updateState(dir, (st) => { Chats.saveEntries(st, id, entries); return true; }),
     async closeAll() { for (const s of sessions.values()) { s.agent?.stop?.(); await s.http?.close().catch(() => {}); } sessions.clear(); },
   };

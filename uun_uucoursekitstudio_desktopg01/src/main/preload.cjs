@@ -5,7 +5,7 @@ const CHANNELS = new Set([
   "app:info", "app:checkUpdate", "app:openRelease", "app:menuContext", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
   "projects:list", "projects:peek", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "rules:get", "rules:set", "rules:add", "course:pull", "course:undo", "course:redo", "course:history",
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
-  "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:saveEntries", "agent:send", "agent:stop",
+  "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:plans", "agent:saveEntries", "agent:send", "agent:stop",
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
   "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:remove", "sources:setCoverage",
 ]);

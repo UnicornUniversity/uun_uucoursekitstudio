@@ -166,6 +166,7 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
     "agent:chats": async (dir) => agents.chats(await inRoot(dir)),
     "agent:newChat": async (dir) => agents.newChat(await inRoot(dir)),
     "agent:switchChat": async (dir, id) => agents.switchChat(await inRoot(dir), id),
+    "agent:plans": async (dir) => agents.plans(await inRoot(dir)),
     "agent:deleteChat": async (dir, id) => agents.deleteChat(await inRoot(dir), id),
     "agent:saveEntries": async (dir, id, entries) => agents.saveEntries(await inRoot(dir), id, entries),
     /** Runs the request; the answer comes as agent:event events. Resolves when the agent has finished. */

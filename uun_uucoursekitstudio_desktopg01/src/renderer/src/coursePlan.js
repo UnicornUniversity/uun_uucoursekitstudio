@@ -42,12 +42,39 @@ export function normalizeQuestions(q) {
   })).filter((x) => x.question);
 }
 
+/**
+ * A structure from a Markdown outline (plans written before the course-plan block, or when the agent forgets it): lines
+ * "Block 5 – …" / "Blok", "Topic 5.1 – …" / "Téma", "L18 …" / "Lekce …", "Cíl: …" / "Goal: …", and bullets "K: …" (a card) and
+ * "Q T07: …" (a question); "name → note". Null when there is no lesson.
+ */
+export function parseOutline(md) {
+  const plan = { blocks: [] };
+  let block = null, topic = null, lesson = null;
+  const clean = (t) => t.replace(/\*\*|__|`/g, "").replace(/^\*|\*$/g, "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
+  const ensureTopic = () => { if (!block) { block = { name: "Blok", topics: [] }; plan.blocks.push(block); } if (!topic) { topic = { name: "Téma", lessons: [] }; block.topics.push(topic); } };
+  for (const raw of String(md ?? "").split("\n")) {
+    const bullet = /^\s*[-*•]\s+/.test(raw);
+    const line = clean(raw.replace(/^\s*(#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)/, ""));
+    if (!line) continue;
+    let m;
+    if (!bullet && (m = /^(?:Block|Blok)\s*[\d.]*\s*[–:.-]?\s*(.+)$/i.exec(line))) { block = { name: clean(m[1]), topics: [] }; plan.blocks.push(block); topic = null; lesson = null; }
+    else if (!bullet && (m = /^(?:Topic|Téma)\s*[\d.]*\s*[–:.-]?\s*(.+)$/i.exec(line))) { if (!block) { block = { name: "Blok", topics: [] }; plan.blocks.push(block); } topic = { name: clean(m[1]), lessons: [] }; block.topics.push(topic); lesson = null; }
+    else if (!bullet && (m = /^(?:L\d+|Lekce\s*\d*|Lesson\s*\d*)\s*[–:.-]?\s+(.+)$/i.exec(line))) { ensureTopic(); lesson = { name: clean(m[1]), goal: "", items: [] }; topic.lessons.push(lesson); }
+    else if (lesson && (m = /^(?:Cíl|Goal)\s*:\s*(.+)$/i.exec(line))) lesson.goal = clean(m[1]);
+    else if (lesson && (m = /^(K|Card|Kartička|Q|Otázka|Question)\s*(T0[1-9])?\s*:\s*(.+)$/i.exec(line))) {
+      const [name, ...rest] = m[3].split(/\s*→\s*/);
+      lesson.items.push({ type: /^(K|Card|Kartička)$/i.test(m[1]) ? "card" : m[2]?.toUpperCase() ?? "T02", name: clean(name), ...(rest.length ? { note: clean(rest.join(" → ")) } : {}) });
+    }
+  }
+  return plan.blocks.some((b) => b.topics.some((t) => t.lessons.length)) ? normalizePlan(plan) : null;
+}
+
 /** { title, text, plan, questions } of an answer; plan / questions null when the answer has none. */
 export function extractPlan(answer) {
   let { text, json: planJson } = cut(String(answer ?? ""), "course-plan");
   const q = cut(text, "course-questions"); text = q.text;
   const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim() ?? null;
-  const plan = planJson !== undefined ? normalizePlan(planJson) : null;
+  const plan = planJson !== undefined ? normalizePlan(planJson) : parseOutline(text);
   const questions = q.json !== undefined ? normalizeQuestions(q.json) : [];
   return { title, text: text.replace(/^#\s+.+\n?/m, "").trim(), plan, questions };
 }
@@ -107,14 +134,84 @@ export function answerMessage(entry) {
 
 /** Approval of the plan, sent in Agent mode: exactly as proposed, or the edited version to follow. */
 export function approvalMessage(entry) {
-  const edited = entry.plan && entry.original?.plan && !sameJson(entry.plan, entry.original.plan);
+  const edited = entry.plan && entry.original?.plan && !sameJson(stripComments(entry.plan), entry.original.plan);
   const textEdited = entry.original && entry.text !== entry.original.text;
   const unanswered = (entry.questions ?? []).filter((q) => !(entry.answers?.[q.id]?.choices?.length || str(entry.answers?.[q.id]?.other)));
   const answered = answersText(entry.questions ?? [], entry.answers);
   const parts = [edited || textEdited ? "Plán schválen. Autor plán upravil, proveď přesně tuto upravenou verzi, ne původní návrh." : "Plán schválen: proveď ho přesně tak, jak je navržený."];
   if (textEdited) parts.push(`Text plánu:\n${entry.text}`);
-  if (edited) parts.push(`Struktura (JSON):\n${planBlock(entry.plan)}`);
+  if (edited) parts.push(`Struktura (JSON):\n${planBlock(stripComments(entry.plan))}`);
   if (answered) parts.push(`Odpovědi autora na tvé otázky:\n${answered}`);
   if (unanswered.length) parts.push(`Nezodpovězeno (rozhodni sám a napiš, co jsi zvolil): ${unanswered.map((q) => q.header || q.question).join(", ")}`);
   return parts.join("\n\n");
+}
+
+/** Plans in older chats were plain answers: an answer to a Plan-mode message that looks like a plan becomes a plan entry. */
+export function plansFromHistory(entries) {
+  let lastUser = null, changed = false;
+  const list = entries.map((e) => {
+    if (e.kind === "user") { lastUser = e; return e; }
+    if (e.kind !== "ai" || !lastUser?.plan || !isPlanAnswer(e.text ?? "")) return e;
+    const body = String(e.text).replace(/\n?<next-step>[\s\S]*?<\/next-step>\s*$/, "");
+    const r = extractPlan(body);
+    if (!r.plan && !r.questions.length && !r.title) return e;
+    changed = true;
+    return { kind: "plan", title: r.title, text: r.text, plan: r.plan, questions: r.questions, answers: {}, original: { text: r.text, plan: r.plan }, state: "superseded" };
+  });
+  if (!changed) return entries;
+  // the newest plan stays a proposal unless a later message (Agent mode) carried something out after it
+  const last = list.map((e, i) => (e.kind === "plan" ? i : -1)).filter((i) => i >= 0).at(-1);
+  if (last != null && !list.slice(last + 1).some((e) => e.kind === "user" && !e.plan)) list[last] = { ...list[last], state: "proposed" };
+  return list.filter((e) => e.kind !== "planAction");
+}
+
+/**
+ * Moves the node at `from` to the place of the node at `to` (same level): `where` "before" | "after" it. With `where` "into", `to`
+ * is a node of the level above and the node goes to the end of its children (an empty topic or lesson). Returns the new plan.
+ */
+export function moveTo(plan, from, to, where = "before") {
+  const depth = from.length;
+  if (where === "into" ? to.length !== depth - 1 : to.length !== depth) return plan;
+  if (where !== "into" && from.join() === to.join()) return plan;
+  if (to.length >= from.length && from.every((x, i) => to[i] === x)) return plan; // into itself
+  const p = clone(plan);
+  const src = listAt(p, from), [node] = src.splice(from.at(-1), 1);
+  // the target path may shift when the source was before it in the same list
+  const t = [...to];
+  const sameParent = (a, b) => a.length === b.length && a.slice(0, -1).every((x, i) => x === b[i]);
+  if (where !== "into" && sameParent(from, t) && from.at(-1) < t.at(-1)) t[t.length - 1]--;
+  else for (let d = 0; d < Math.min(from.length, t.length); d++) { // an earlier sibling of an ancestor of the target was taken out
+    if (d === from.length - 1 && from.slice(0, d).every((x, i) => x === t[i]) && from[d] < t[d]) { t[d]--; break; }
+  }
+  if (where === "into") { (t.length ? nodeAt(p, t)[LEVELS[t.length]] : p.blocks).push(node); return p; }
+  const dst = listAt(p, t);
+  dst.splice(t.at(-1) + (where === "after" ? 1 : 0), 0, node);
+  return p;
+}
+
+// ---- revision: comments of the author on parts of the plan
+const LEVEL_CS = ["Blok", "Téma", "Lekce", "Položka"];
+/** [{ path, label, comment }] of every commented node. */
+export function planComments(plan) {
+  const out = [];
+  const walk = (list, path, ctx) => list.forEach((n, i) => {
+    const pth = [...path, i], label = `${LEVEL_CS[pth.length - 1]} „${n.name || "(bez názvu)"}“${ctx ? ` (${ctx})` : ""}`;
+    if (str(n.comment)) out.push({ path: pth, label, comment: str(n.comment) });
+    const kids = n.topics ?? n.lessons ?? n.items;
+    if (kids) walk(kids, pth, pth.length === 3 ? `lekce ${n.name}` : "");
+  });
+  walk(plan?.blocks ?? [], [], "");
+  return out;
+}
+const stripComments = (plan) => JSON.parse(JSON.stringify(plan, (k, v) => (k === "comment" ? undefined : v)));
+
+/** The revision sent in Plan mode: the comments and a general note; the agent sends the whole plan again. */
+export function revisionMessage(entry, note) {
+  const list = planComments(entry.plan).map((c) => `- ${c.label}: ${c.comment}`);
+  return [
+    "Přepracuj plán podle mých komentářů a pošli ho celý znovu.",
+    list.length ? `Komentáře:\n${list.join("\n")}` : "",
+    str(note) ? `Obecně: ${str(note)}` : "",
+    entry.plan ? `Aktuální struktura (včetně mých úprav):\n${planBlock(stripComments(entry.plan))}` : "",
+  ].filter(Boolean).join("\n\n");
 }
