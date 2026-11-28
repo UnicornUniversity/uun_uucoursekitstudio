@@ -8,6 +8,7 @@ import { configureCore, APP_NAME } from "./appConfig.mjs";
 import { createApi } from "./api.mjs";
 import { listProjects, projectsRoot } from "./projects.mjs";
 import { buildMenuTemplate } from "./menu.mjs";
+import { createSetup } from "./setup.mjs";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
 const ICON = path.resolve(import.meta.dirname, "../../build/icon.png");
@@ -71,7 +72,9 @@ app.whenReady().then(async () => {
     safeStorage, BrowserWindow, session, partition: "persist:plus4u",
     onChange: () => win?.webContents.send("account:changed"),
   });
+  const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({
+    setup,
     reveal: (p) => shell.showItemInFolder(p),
     appInfo: () => ({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform }),
     // the releases on GitHub (only in the packaged app, or with STUDIO_UPDATE_CHECK=1)

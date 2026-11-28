@@ -291,6 +291,13 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
   const [error, setError] = useState(null);
   const toast = useToast();
   const local = answer?.imageFile?.[lang], remote = answer?.imageOid?.[lang];
+  const [gen, setGen] = useState(null); // the description of a picture to generate (null = closed)
+  const [generating, setGenerating] = useState(false);
+  async function generate() {
+    setGenerating(true);
+    try { const r = await call("assets:generate", dir, gen); onChange({ ...answer, imageFile: { ...(answer?.imageFile ?? {}), [lang]: r.path } }); setGen(null); toast("Obrázek je vygenerovaný; nahraje se při publikaci."); }
+    catch (e) { toast(e.message, { err: true, ms: 9000 }); } finally { setGenerating(false); }
+  }
   useEffect(() => {
     let live = true;
     setUrl(null); setError(null);
@@ -310,8 +317,15 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
       </button>
       <div className="ans-tools">
         <button type="button" onClick={pick}>{local || remote ? "Změnit" : "Vybrat obrázek"}</button>
+        <button type="button" onClick={() => setGen(gen == null ? String(getLsi(answer?.desc, lang)).replace(/<[^>]+>/g, "").trim() : null)} title="Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)">Vygenerovat…</button>
         {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>Zrušit změnu</button>}
       </div>
+      {gen != null && (
+        <div className="ans-gen">
+          <input className="field" autoFocus value={gen} placeholder="Popis obrázku, nejlépe anglicky: co je na něm, styl, pozadí" onChange={(e) => setGen(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && gen.trim()) generate(); if (e.key === "Escape") setGen(null); }} />
+          <button type="button" className="primary" disabled={generating || !gen.trim()} onClick={generate}>{generating ? "Generuji…" : "Vytvořit"}</button>
+        </div>
+      )}
     </div>
   );
 }

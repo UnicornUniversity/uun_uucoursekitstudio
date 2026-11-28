@@ -2,14 +2,14 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CHANNELS = new Set([
-  "app:info", "app:checkUpdate", "app:openRelease", "app:menuContext", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
+  "app:info", "app:checkUpdate", "app:openRelease", "app:menuContext", "setup:claude", "setup:claudeInstallPlugins", "setup:claudeCheckUpdates", "setup:claudeUpdatePlugins", "setup:claudeLogin", "setup:codex", "setup:codexEnsurePlugins", "imagegen:status", "imagegen:save", "imagegen:clearKey", "assets:generate", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
   "projects:list", "projects:peek", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "rules:get", "rules:set", "rules:add", "course:pull", "course:undo", "course:redo", "course:history",
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
   "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:plans", "agent:saveEntries", "agent:send", "agent:stop",
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
   "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:remove", "sources:setCoverage",
 ]);
-const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed"]);
+const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed", "setup:progress"]);
 
 contextBridge.exposeInMainWorld("studio", {
   async call(channel, ...args) {

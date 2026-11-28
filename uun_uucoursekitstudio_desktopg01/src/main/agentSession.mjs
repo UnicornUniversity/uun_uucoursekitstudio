@@ -31,7 +31,7 @@ export function updateState(dir, fn) {
 /** "codex:<model>" runs Codex, anything else Claude (empty = the default model of Claude Code). */
 export const providerOfModel = (model) => (/^codex(:|$)/.test(String(model ?? "")) ? "codex" : "claude");
 
-export function createAgentSessions({ emit = () => {}, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
+export function createAgentSessions({ emit = () => {}, images = null, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
   const sessions = new Map(); // dir -> { agent, provider, chatId, busy, http }
 
   async function turnFor(dir, { context, lang }, provider) {
@@ -41,7 +41,7 @@ export function createAgentSessions({ emit = () => {}, makeClaude = (o) => new C
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
       const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan, economy });
-      const tools = createCourseTools({ dir, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
+      const tools = createCourseTools({ dir, images, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
         await s?.http?.close().catch(() => {});
@@ -67,6 +67,7 @@ export function createAgentSessions({ emit = () => {}, makeClaude = (o) => new C
     const provider = providerOfModel(model);
     let s = sessions.get(dir);
     if (s?.busy) throw new Error("The agent is still working on the previous request.");
+    images?.reset(); // at most a few pictures per request of the author
     const state = await readState(dir);
     const chat = state.chats.find((c) => c.id === chatId) ?? Chats.current(state);
     const sessionId = provider === "codex" ? chat.codexSessionId : chat.sessionId;

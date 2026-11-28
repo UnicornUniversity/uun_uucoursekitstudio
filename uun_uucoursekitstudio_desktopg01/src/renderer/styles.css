@@ -622,3 +622,4 @@ body[data-glass] #dash-top .tbgroup{background:var(--glass-thin);border-color:va
 @container (max-width:1100px){#dash-top #projbtn{max-width:220px}}
 @container (max-width:780px){#dash-top .tbgroup button > span:not(.rbadge):not(.pubcount):not(#projname){display:none}#dash-top #projbtn{max-width:170px}}
 #dash-top #projbtn .ico{width:15px;height:15px;flex:none}
+.ans-img{flex-wrap:wrap}.ans-gen{display:flex;gap:6px;flex-basis:100%;margin-top:6px}.ans-gen .field{flex:1;min-width:0}

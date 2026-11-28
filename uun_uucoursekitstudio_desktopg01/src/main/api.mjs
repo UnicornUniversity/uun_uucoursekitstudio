@@ -60,7 +60,7 @@ function uuAppGetter(auth) {
   };
 }
 
-export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth);
   const history = createHistory();
   /** Undo / redo: writes the entities of the change back, after checking nobody else changed them. */
@@ -181,6 +181,16 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
       const rel = await importImage(dir, file);
       return { path: rel, dataUrl: toDataUrl(await readAsset(dir, rel)) };
     },
+    /** A picture generated from a description (the "Vygenerovat" of an answer of T04 / T05): { path } or an error with the reason. */
+    "assets:generate": async (dir, prompt) => {
+      dir = await inRoot(dir);
+      if (!setup?.images) throw new Error("Generování obrázků není k dispozici.");
+      setup.images.reset();
+      const r = await setup.images.generate(dir, { prompt: String(prompt ?? ""), size: "1024x1024", quality: "medium" });
+      if (!r.file) throw new Error(r.message);
+      return { path: r.file, url: toDataUrl(await readAsset(dir, r.file)) };
+    },
+    ...(setup?.channels ?? {}),
     "assets:read": async (dir, rel) => toDataUrl(await readAsset(await inRoot(dir), rel)),
     /** A picture already in uuCourseKit (an answer of T04 / T05): downloaded once, then from the cache. */
     "assets:remote": async (dir, kind, oid, fileOid) => {
