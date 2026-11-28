@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "uuCourseKit Studio — desktop app for authoring uuCourseKit g02 course content with an AI model (Claude Code, Codex)",
+  "description": "uuCourseKit Studio \u2014 desktop app for authoring uuCourseKit g02 course content with an AI model (Claude Code, Codex)",
   "main": "src/main/main.mjs",
   "scripts": {
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "build:renderer": "vite build",
+    "start": "vite build && electron .",
+    "dev": "STUDIO_DEBUG=1 npm start"
   },
   "dependencies": {
     "@uun/uustudio-core": "file:../../uun_uustudio/uun_uustudio_coreg01",
@@ -15,5 +18,9 @@
   "engines": {
     "node": ">=22"
   },
-  "license": "GPL-3.0-only"
+  "license": "GPL-3.0-only",
+  "devDependencies": {
+    "electron": "^44.11.6",
+    "vite": "^6.4.6"
+  }
 }

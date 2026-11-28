@@ -1,0 +1,75 @@
+// Versions of the course: list, a new manual version, the differences against the current state, restore of chosen items.
+import React from "react";
+import { useState, useEffect, useCallback } from "uu5g05";
+import { call, formatTs, lsiText, KIND_LABEL } from "./api.js";
+import { Ico, Confirm, useToast } from "./ui.jsx";
+
+const KIND_TEXT = { manual: "Ruční verze", pull: "Stažení z uuCourseKit", "before-pull": "Před stažením", "before-restore": "Před obnovením", "before-publish": "Před publikací" };
+const CHANGE_TEXT = { added: "jen v aktuálním stavu", removed: "jen ve verzi", changed: "změněno" }; // seen from the version
+
+export default function SnapshotsPanel({ dir, onRestored }) {
+  const [list, setList] = useState(null);
+  const [label, setLabel] = useState("");
+  const [open, setOpen] = useState(null);
+  const toast = useToast();
+  const load = useCallback(() => call("snapshots:list", dir).then(setList, (e) => toast(e.message, { err: true })), [dir, toast]);
+  useEffect(() => { load(); }, [load]);
+
+  async function create(e) {
+    e.preventDefault();
+    try { await call("snapshots:create", dir, label.trim()); setLabel(""); toast("Verze uložena."); load(); } catch (err) { toast(err.message, { err: true }); }
+  }
+
+  return (
+    <>
+      <form className="cv-row" onSubmit={create}>
+        <input className="field grow" style={{ maxWidth: 460 }} placeholder="Popis verze, např. Před úpravou lekce 3" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Popis verze" />
+        <button type="submit" className="primary"><Ico name="plus" />Uložit verzi</button>
+      </form>
+      {!list ? <p className="mute">Načítám…</p> : list.length === 0 ? <p className="mute">Zatím žádné verze. Verze vzniká automaticky při každém stažení.</p> : (
+        <div className="cv-list">
+          {list.map((s) => (
+            <div key={s.id} className="cv-card">
+              <div className="cv-row">
+                <div className="grow">
+                  <b>{s.label && s.kind === "manual" ? s.label : KIND_TEXT[s.kind] ?? s.kind}</b>
+                  <div className="mute" style={{ fontSize: 12 }}>{formatTs(s.createdAt)} · {s.counts.lesson} lekcí, {s.counts.knowledgeCard} kartiček, {s.counts.question} otázek</div>
+                </div>
+                <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? "Skrýt rozdíly" : "Porovnat s aktuálním"}</button>
+              </div>
+              {open === s.id && <SnapshotDiff dir={dir} id={s.id} onRestored={() => { load(); onRestored?.(); }} />}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SnapshotDiff({ dir, id, onRestored }) {
+  const [diff, setDiff] = useState(null);
+  const [chosen, setChosen] = useState({});
+  const [confirm, setConfirm] = useState(false);
+  const toast = useToast();
+  useEffect(() => { call("snapshots:diff", dir, id, "working").then(setDiff, (e) => toast(e.message, { err: true })); }, [dir, id, toast]);
+  if (!diff) return <p className="mute">Porovnávám…</p>;
+  if (!diff.length) return <div className="cv-diff mute">Aktuální stav je stejný jako tato verze.</div>;
+  const keys = Object.keys(chosen).filter((k) => chosen[k]);
+  async function restore() {
+    setConfirm(false);
+    try { const r = await call("snapshots:restore", dir, id, keys); toast(`Obnoveno ${r.restored} položek. Předchozí stav je uložený jako verze „Před obnovením“.`); onRestored(); } catch (e) { toast(e.message, { err: true }); }
+  }
+  return (
+    <div className="cv-diff">
+      {diff.map((d) => (
+        <label key={d.key}>
+          <input type="checkbox" checked={Boolean(chosen[d.key])} onChange={(e) => setChosen((c) => ({ ...c, [d.key]: e.target.checked }))} />
+          <span className="grow">{KIND_LABEL[d.kind]}: {lsiText(d.name) || d.oid}</span>
+          <span className="mute" style={{ fontSize: 12 }}>{CHANGE_TEXT[d.change]}{d.fields.length ? ` (${d.fields.slice(0, 4).join(", ")}${d.fields.length > 4 ? "…" : ""})` : ""}</span>
+        </label>
+      ))}
+      <div style={{ marginTop: 8 }}><button type="button" disabled={!keys.length} onClick={() => setConfirm(true)}><Ico name="undo" /> Obnovit vybrané z této verze ({keys.length})</button></div>
+      {confirm && <Confirm title="Obnovit vybrané položky?" detail={`${keys.length} položek se nahradí stavem z verze. Položky, které ve verzi nejsou, se odeberou. Aktuální stav se předtím uloží jako verze, takže změnu jde vrátit.`} okText="Obnovit" onOk={restore} onCancel={() => setConfirm(false)} />}
+    </div>
+  );
+}

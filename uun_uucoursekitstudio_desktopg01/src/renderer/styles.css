@@ -1,0 +1,60 @@
+/*
+ * uuCourseKit Studio on top of the look of uu5Mock Studio (vendor/mockstudio-app.css, vendor/mockstudio-glass.css):
+ * only what the course screens add. Use the tokens of uu5Mock Studio (--bg, --panel, --line, --fg, --mute, --acc, --glass-*).
+ */
+#uu5{flex:1;min-width:0;display:flex}
+.boot{font:13px system-ui;color:var(--mute);padding:24px}
+#dash{position:static;flex:1}
+#dash-brand img{width:22px;height:22px;border-radius:5px}
+#dash-top h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dash-top .crumb{color:var(--mute);font-weight:400}
+.dash-tools .icon .ico{width:17px;height:17px}
+
+/* course tree in the sidebar (as the dashboard navigation) */
+#course-tree{flex:1;min-height:0;overflow:auto;margin:6px -4px 10px;padding:0 4px}
+.ct-row{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:9px;color:var(--fg);font:inherit}
+.ct-row:hover{background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.ct-row.on{background:color-mix(in srgb,var(--fg) 11%,transparent);font-weight:600}
+.ct-row .ct-tw{width:16px;flex:none;display:inline-grid;place-items:center;color:var(--mute)}
+.ct-row .ct-tw .ico{width:13px;height:13px}
+.ct-row .ct-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-row .ct-n{color:var(--mute);font-size:11.5px;font-variant-numeric:tabular-nums}
+.ct-row.l0 .ct-label{font-weight:600}
+.ct-head{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:10px 10px 4px}
+body[data-glass] .ct-row:hover{background:var(--glass-hover)}
+body[data-glass] .ct-row.on{background:var(--glass-thin);box-shadow:var(--glass-shadow-sm),inset 0 1px 0 var(--glass-hi)}
+
+/* content of the course pane */
+.cv-main{width:min(1080px,calc(100% - 64px));margin:0 auto;padding:26px 0 56px;display:flex;flex-direction:column;gap:18px}
+.cv-sub{color:var(--mute);font-size:12.5px;margin-top:-10px}
+.cv-tabs{display:inline-flex;padding:3px;gap:2px;background:var(--bg);border-radius:999px;align-self:flex-start}
+.cv-tabs button{border:0;background:none;padding:5px 14px;border-radius:999px;color:var(--mute)}
+.cv-tabs button:hover{color:var(--fg)}
+.cv-tabs button.on{background:var(--panel);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600}
+body[data-glass] .cv-tabs{background:var(--glass-thin);border:1px solid var(--glass-stroke);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-shadow-sm)}
+body[data-glass] .cv-tabs button.on{background:var(--glass-thick);box-shadow:var(--glass-shadow-sm),inset 0 1px 0 var(--glass-hi)}
+.cv-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+body[data-glass] .cv-card{background:var(--glass-thin);border-color:var(--glass-edge);border-radius:20px;box-shadow:var(--glass-shadow-sm),inset 0 1px 0 var(--glass-hi);-webkit-backdrop-filter:var(--glass-blur-thin);backdrop-filter:var(--glass-blur-thin)}
+.cv-kv{display:grid;grid-template-columns:170px 1fr;gap:9px 16px;align-items:start}
+.cv-kv > :nth-child(odd){color:var(--mute)}
+.cv-h2{margin:0;font-size:17px;font-weight:600}
+.cv-row{display:flex;align-items:center;gap:10px}
+.cv-row .grow{flex:1;min-width:0}
+.cv-list{display:flex;flex-direction:column;gap:10px}
+.cv-pre{background:var(--pre);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;overflow:auto;max-height:420px;margin:8px 0 0}
+.cv-warn{border-color:color-mix(in srgb,#e0a030 50%,var(--line))}
+.cv-warn b{color:#e0a030}
+.cv-progress{display:flex;align-items:center;gap:8px;color:var(--mute)}
+.cv-diff{display:flex;flex-direction:column;gap:2px;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.cv-diff label{display:flex;align-items:center;gap:8px;padding:4px 2px}
+.cv-diff label .grow{flex:1;min-width:0}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.primary:hover{opacity:.88}
+input.field{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.field-label{font-size:12px;color:var(--mute);margin-top:4px}
+.field-help{font-size:12px;color:var(--mute);margin:0}
+.uu5-content{line-height:1.5}
+/* a button with an icon and a label keeps them on one line (as .dash-tools buttons in uu5Mock Studio) */
+.cv-main button:has(> .ico){display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.cv-main button .ico{width:15px;height:15px}
+.cv-row button.primary{padding:7px 14px;border-radius:999px}

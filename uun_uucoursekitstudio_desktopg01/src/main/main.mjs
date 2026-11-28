@@ -1,0 +1,76 @@
+// uuCourseKit Studio — Electron main process.
+import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createPlus4uAuth } from "@uun/uustudio-core";
+import { configureCore, APP_NAME } from "./appConfig.mjs";
+import { createApi } from "./api.mjs";
+import { listProjects } from "./projects.mjs";
+
+const RENDERER = path.resolve(import.meta.dirname, "../renderer");
+const ORIGIN = "app://studio";
+
+// The window is served from app://studio/ (not localhost), so the uu5 loader config uses the production library registry.
+protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+app.setName(APP_NAME);
+
+let win = null;
+
+function serveRenderer() {
+  protocol.handle("app", (req) => {
+    const url = new URL(req.url);
+    const file = path.normalize(path.join(RENDERER, decodeURIComponent(url.pathname)));
+    if (!file.startsWith(RENDERER + path.sep)) return new Response("Not found", { status: 404 });
+    return net.fetch(pathToFileURL(file).toString());
+  });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400, height: 900, minWidth: 960, minHeight: 600, title: APP_NAME, show: false,
+    // as uu5Mock Studio: the page draws the title bar; the traffic lights sit centred in the 58 px header rows (as in uu5Mock Studio)
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 22 } } : {}),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#18181b" : "#f3f4f6",
+    webPreferences: { preload: path.join(import.meta.dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  win.once("ready-to-show", () => win.show());
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(ORIGIN)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  if (process.env.STUDIO_DEBUG) win.webContents.on("console-message", (e) => console.log(`[renderer] ${e.message}`));
+  win.loadURL(`${ORIGIN}/index.html`);
+  return win;
+}
+
+app.whenReady().then(async () => {
+  configureCore();
+  serveRenderer();
+  const auth = createPlus4uAuth({
+    appName: APP_NAME,
+    file: path.join(app.getPath("userData"), "plus4u-tokens.enc"),
+    safeStorage, BrowserWindow, session, partition: "persist:plus4u",
+    onChange: () => win?.webContents.send("account:changed"),
+  });
+  const api = createApi({ reveal: (p) => shell.showItemInFolder(p), auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+  for (const [channel, fn] of Object.entries(api)) {
+    ipcMain.handle(channel, async (_e, ...args) => {
+      try { return { ok: true, data: await fn(...args) }; } catch (e) {
+        if (process.env.STUDIO_DEBUG) console.error(`[ipc] ${channel}:`, e);
+        return { ok: false, error: { message: String(e?.message ?? e), code: e?.code ?? null } };
+      }
+    });
+  }
+  ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
+  createWindow();
+  // debugging aid: STUDIO_SCRIPT=<file.mjs> runs `export default async ({ win, js, capture, wait }) => …` after the window has loaded
+  // (js(code) evaluates in the window, capture(file) saves a picture of it); the app quits when it ends.
+  if (process.env.STUDIO_SCRIPT) win.webContents.once("did-finish-load", async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const js = (code) => win.webContents.executeJavaScript(code, true);
+    const capture = async (file) => (await import("node:fs/promises")).writeFile(file, (await win.webContents.capturePage()).toPNG());
+    try { await (await import(pathToFileURL(path.resolve(process.env.STUDIO_SCRIPT)).href)).default({ win, js, capture, wait }); } catch (e) { console.error("[script]", e); }
+    app.quit();
+  });
+  app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+});
+
+app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

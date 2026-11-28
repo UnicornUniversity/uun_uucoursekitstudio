@@ -1,0 +1,24 @@
+// The bridge of the window: window.studio.call(channel, ...args) → { ok, data } | { ok: false, error }, and events.
+const { contextBridge, ipcRenderer } = require("electron");
+
+const CHANNELS = new Set([
+  "app:info", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
+  "projects:list", "projects:create", "projects:reveal", "course:open", "course:entity", "course:pull",
+  "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
+]);
+const EVENTS = new Set(["pull:progress", "account:changed"]);
+
+contextBridge.exposeInMainWorld("studio", {
+  async call(channel, ...args) {
+    if (!CHANNELS.has(channel)) throw new Error(`Unknown channel: ${channel}`);
+    const r = await ipcRenderer.invoke(channel, ...args);
+    if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });
+    return r.data;
+  },
+  on(event, fn) {
+    if (!EVENTS.has(event)) throw new Error(`Unknown event: ${event}`);
+    const h = (_e, payload) => fn(payload);
+    ipcRenderer.on(event, h);
+    return () => ipcRenderer.removeListener(event, h);
+  },
+});

@@ -1,0 +1,75 @@
+// Building blocks in the look of uu5Mock Studio: its icons (stroke SVG, class "ico"), the toast, dialogs with the cross.
+import React, { createContext, useContext } from "react";
+import { useState, useEffect, useCallback } from "uu5g05";
+
+const P = {
+  plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  clock: <><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></>,
+  person: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3" /><path d="M6.2 18.4a6.5 6.5 0 0 1 11.6 0" /></>,
+  cross: <><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>,
+  back: <polyline points="15 18 9 12 15 6" />,
+  chevR: <polyline points="9 6 15 12 9 18" />,
+  chevD: <polyline points="6 9 12 15 18 9" />,
+  sync: <><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></>,
+  open: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+  list: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>,
+  undo: <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>,
+  book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></>,
+  history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><polyline points="3 3 3 8 8 8" /><polyline points="12 7 12 12 15 14" /></>,
+};
+
+export function Ico({ name }) {
+  return <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">{P[name]}</svg>;
+}
+
+// ---- toast (bottom centre, as in uu5Mock Studio) ----
+const ToastCtx = createContext(() => {});
+export const useToast = () => useContext(ToastCtx);
+export function ToastProvider({ children }) {
+  const [toast, setToast] = useState(null);
+  const show = useCallback((msg, { err = false, ms = 4200 } = {}) => setToast({ msg, err, id: Date.now(), ms }), []);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.ms); return () => clearTimeout(t); }, [toast]);
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      {toast && <div id="toast" className={toast.err ? "err" : ""} role="status"><span className="toast-msg">{toast.msg}</span></div>}
+    </ToastCtx.Provider>
+  );
+}
+
+/** A dialog of uu5Mock Studio: the scrim (`boxId` selects its CSS, e.g. "setbox", "dialog", "confirm"), the card, the title with the cross. */
+export function Dialog({ boxId, title, onClose, children, as = "div", onSubmit, role = "dialog" }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    document.addEventListener("keydown", k, true);
+    return () => document.removeEventListener("keydown", k, true);
+  }, [onClose]);
+  const Card = as;
+  return (
+    <div id={boxId} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <Card className="card" role={role} aria-modal="true" aria-label={title} onSubmit={onSubmit ? (e) => { e.preventDefault(); onSubmit(e); } : undefined}>
+        <div className="dlg-head">
+          <h2>{title}</h2>
+          <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><Ico name="cross" /></button>
+        </div>
+        {children}
+      </Card>
+    </div>
+  );
+}
+
+/** "Are you sure" in the look of uu5Mock Studio (#confirm). */
+export function Confirm({ title, detail, okText, danger = false, onOk, onCancel }) {
+  return (
+    <Dialog boxId="confirm" role="alertdialog" title={title} onClose={onCancel}>
+      <p className="mute">{detail}</p>
+      <div className="row">
+        <button type="button" onClick={onCancel}>Zrušit</button>
+        <button type="button" id="cf-ok" className={danger ? "danger" : ""} onClick={onOk} autoFocus>{okText}</button>
+      </div>
+    </Dialog>
+  );
+}
