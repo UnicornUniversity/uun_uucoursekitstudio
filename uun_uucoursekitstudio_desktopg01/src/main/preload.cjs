@@ -1,5 +1,5 @@
 // The bridge of the window: window.studio.call(channel, ...args) → { ok, data } | { ok: false, error }, and events.
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CHANNELS = new Set([
   "app:info", "app:checkUpdate", "app:openRelease", "theme:set", "account:status", "account:login", "account:logout", "account:photo",
@@ -7,7 +7,7 @@ const CHANNELS = new Set([
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
   "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:saveEntries", "agent:send", "agent:stop",
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
-  "sources:list", "sources:addFiles", "sources:addLink", "sources:remove", "sources:setCoverage",
+  "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:remove", "sources:setCoverage",
 ]);
 const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress"]);
 
@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld("studio", {
     if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });
     return r.data;
   },
+  /** The path of a file dropped into the window (Electron no longer puts it on File). */
+  pathOf(file) { try { return webUtils.getPathForFile(file) || null; } catch { return null; } },
   on(event, fn) {
     if (!EVENTS.has(event)) throw new Error(`Unknown event: ${event}`);
     const h = (_e, payload) => fn(payload);

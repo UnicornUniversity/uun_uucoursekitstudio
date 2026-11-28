@@ -42,6 +42,9 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
   const [limOpen, setLimOpen] = useState(false);
   const [hist, setHist] = useState(null); // { list, top, left }
   const [confirmDel, setConfirmDel] = useState(null);
+  const [atts, setAtts] = useState([]); // study materials attached to the next message: [{ id, title, kind }]
+  const [drag, setDrag] = useState(false);
+  const [adding, setAdding] = useState(false);
   const log = useRef(null), ref = useRef({ entries: [], chatId: null, ctx: 0 });
   const toast = useToast();
   ref.current.entries = entries; ref.current.chatId = chatId;
@@ -100,12 +103,26 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
     });
   }), [dir, persist, refreshLimits]);
 
+  function added(r) {
+    if (r?.added?.length) setAtts((a) => [...a, ...r.added.map((s) => ({ id: s.id, title: s.title, kind: s.kind }))]);
+    for (const f of r?.failed ?? []) toast(`${f.file.split(/[\\/]/).pop()}: ${f.error}`, { err: true, ms: 7000 });
+  }
+  async function attachPick() { setAdding(true); try { added(await call("sources:addFiles", dir)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); } }
+  async function attachDrop(files) {
+    const paths = [...files].map((f) => window.studio.pathOf?.(f)).filter(Boolean);
+    if (!paths.length) return;
+    setAdding(true);
+    try { added(await call("sources:addPaths", dir, paths)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); }
+  }
+
   async function send(text = prompt, { plan = mode === "plan" } = {}) {
     const t = String(text).trim();
-    if (!t || busy) return;
-    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: t, plan }];
-    setEntries(list); persist(list); setPrompt(""); setSuggestion(""); setBusy(true); setWork("Přemýšlím…");
-    try { await call("agent:send", dir, { chatId, prompt: t, model, plan, economy: eco, context, lang }); }
+    if ((!t && !atts.length) || busy) return;
+    const shown = t || "Přečti přiložené materiály.";
+    const forAgent = atts.length ? `${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${atts.map((a) => `„${a.title}“ [${a.id}]`).join(", ")}.` : shown;
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: atts }];
+    setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork("Přemýšlím…");
+    try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
   const keyDown = (e) => {
@@ -125,7 +142,12 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
   const top = ws.length ? ws.reduce((a, w) => (w.used > a.used ? w : a)) : null;
 
   return (
-    <aside id="chat">
+    <aside id="chat"
+      onDragEnter={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true); } }}
+      onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); attachDrop(e.dataTransfer.files); }}>
+      {drag && <div id="drophint">Pusťte soubory: přidají se ke studijním materiálům a ke zprávě</div>}
       <header>
         <span>Agent</span>
         {busy && <span id="chatbusy" className="dots" role="status" aria-label="Agent pracuje"><i /><i /><i /></span>}
@@ -145,11 +167,23 @@ export default function ChatPanel({ dir, context, lang, onClose }) {
       </div>
       {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || "Pracuji…"}</span></div>}
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {(atts.length > 0 || adding) && (
+          <div id="attachments">
+            {atts.map((a) => (
+              <div key={a.id} className="att doc ready" title={a.title}>
+                <span className="doc-k">Materiál</span><span className="doc-t">{a.title}</span>
+                <button type="button" aria-label={`Odebrat ze zprávy ${a.title}`} title="Odebrat ze zprávy (zůstane mezi materiály)" onClick={() => setAtts((x) => x.filter((y) => y.id !== a.id))}>✕</button>
+              </div>
+            ))}
+            {adding && <div className="att doc busy">Přidávám…</div>}
+          </div>
+        )}
         <div className="inputbox">
+          <button id="attach" type="button" className="icon" title="Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu" aria-label="Přiložit soubory" disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
           <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? "Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte." : "Co má agent udělat s kurzem…"} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} />
           {busy
             ? <button id="stop" type="button" title="Zastavit" onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg><span className="lbl">Zastavit</span></button>
-            : <button id="send" type="submit" title="Odeslat (Enter)" disabled={!prompt.trim()}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">Odeslat</span></button>}
+            : <button id="send" type="submit" title="Odeslat (Enter)" disabled={!prompt.trim() && !atts.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">Odeslat</span></button>}
         </div>
         <div className="row">
           <div id="modesw">
@@ -218,6 +252,6 @@ function Entry({ e, onRunPlan }) {
   if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext")}</div>;
   if (e.kind === "planAction") return <div className="plan-actions"><button type="button" className="primary" onClick={onRunPlan}>Provést plán</button><span className="mute">nebo napište, co v plánu změnit</span></div>;
   if (e.kind === "ai") return <div className="msg ai" dangerouslySetInnerHTML={{ __html: markdown(splitNext(e.text).body) }} />;
-  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title="Odesláno v režimu Plán">Plán</span>}{e.text}</div>;
+  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title="Odesláno v režimu Plán">Plán</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}</div>;
   return <div className={`msg ${e.kind}`}>{e.text}</div>;
 }

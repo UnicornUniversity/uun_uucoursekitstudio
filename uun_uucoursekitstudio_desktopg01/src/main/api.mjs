@@ -15,7 +15,7 @@ import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEn
 import { pull, localChanges } from "./sync/pull.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
-import { listSources, addFileSource, addLinkSource, removeSource, setCoverage } from "./sources.mjs";
+import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile } from "./sources.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
@@ -25,7 +25,7 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 
-export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   async function inRoot(dir) {
     if (typeof dir !== "string" || !dir) throw new Error("No project folder.");
     const [r, d] = await Promise.all([realpath(root).catch(() => path.resolve(root)), realpath(dir).catch(() => path.resolve(dir))]);
@@ -141,6 +141,35 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
       const added = [], failed = [];
       for (const f of files) { try { added.push(await addFileSource(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); } }
       return { added, failed };
+    },
+    /** Files dropped into the window (the chat): added as study materials like the picked ones. */
+    "sources:addPaths": async (dir, paths) => {
+      dir = await inRoot(dir);
+      const added = [], failed = [];
+      for (const f of (Array.isArray(paths) ? paths : []).filter((x) => typeof x === "string" && path.isAbsolute(x)).slice(0, 20)) {
+        try { added.push(await addFileSource(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); }
+      }
+      if (added.length) emit("course:changed", { dir, keys: [] });
+      return { added, failed };
+    },
+    /** The text of a material for the viewer (the whole extracted text, up to 2 MB). */
+    "sources:read": async (dir, id) => readSource(await inRoot(dir), id, { limit: 2_000_000 }),
+    "sources:refresh": async (dir, id) => refreshLinkSource(await inRoot(dir), id),
+    /** Opens the original: a file in its default app, a link in the browser. */
+    "sources:open": async (dir, id) => {
+      dir = await inRoot(dir);
+      const src = (await listSources(dir)).find((s) => s.id === id);
+      if (!src) throw new Error("The material does not exist.");
+      if (src.url) return openUrl(src.url);
+      const err = await openPath(sourceFile(dir, src));
+      if (err) throw new Error(err);
+      return true;
+    },
+    "sources:reveal": async (dir, id) => {
+      dir = await inRoot(dir);
+      const src = (await listSources(dir)).find((s) => s.id === id);
+      reveal(src?.file ? sourceFile(dir, src) : path.join(dir, "sources"));
+      return true;
     },
     "sources:addLink": async (dir, url, title) => addLinkSource(await inRoot(dir), String(url ?? "").trim(), { title }),
     "sources:remove": async (dir, id) => removeSource(await inRoot(dir), id),

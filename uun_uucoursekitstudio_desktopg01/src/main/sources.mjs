@@ -80,6 +80,29 @@ export async function addLinkSource(dir, url, { title, fetch = globalThis.fetch 
   return src;
 }
 
+/** Downloads a web page again (a link added offline, or a page that has changed). */
+export async function refreshLinkSource(dir, id, { fetch = globalThis.fetch } = {}) {
+  const list = await listSources(dir), src = list.find((s) => s.id === id);
+  if (!src) throw new Error(`Source ${id} does not exist.`);
+  if (src.kind !== "web") throw new Error("Only a web page can be downloaded again.");
+  const res = await fetch(src.url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`The page answered ${res.status}.`);
+  const text = htmlToText(await res.text());
+  await mkdir(path.join(dir, SOURCES_DIR, "text"), { recursive: true });
+  await writeFile(textFile(dir, id), text, "utf8");
+  const next = { ...src, text: `text/${id}.md`, chars: text.length, fetchedAt: new Date().toISOString() };
+  delete next.error;
+  await saveSources(dir, list.map((s) => (s.id === id ? next : s)));
+  return next;
+}
+
+/** Absolute path of the original file of a source (only inside sources/). */
+export function sourceFile(dir, src) {
+  const file = path.resolve(dir, SOURCES_DIR, String(src?.file ?? ""));
+  if (!src?.file || !file.startsWith(path.resolve(dir, SOURCES_DIR) + path.sep)) throw new Error("The material has no file.");
+  return file;
+}
+
 export async function removeSource(dir, id) {
   const list = await listSources(dir), src = list.find((s) => s.id === id);
   if (!src) return false;
