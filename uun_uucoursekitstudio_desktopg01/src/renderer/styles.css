@@ -592,3 +592,5 @@ body[data-glass] .src-tile{background:var(--glass-thin);-webkit-backdrop-filter:
 .pcv-rev p{margin:0;font-size:12.5px}
 .pcv-rev-row{display:flex;justify-content:flex-end;gap:8px}
 #plancanvas .pcv-bar button{display:inline-flex;align-items:center;gap:6px}#plancanvas .pcv-bar .ico{width:15px;height:15px}
+/* uu5g05 injects body{font-size:15px|16px} (by the screen size); the app keeps the 13 px of uu5Mock Studio */
+html body{font-size:13px}
