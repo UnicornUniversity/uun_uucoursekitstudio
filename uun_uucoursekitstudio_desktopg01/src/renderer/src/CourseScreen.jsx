@@ -37,6 +37,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   }, [projMenu, courseMenu]);
   const toggleProj = async () => { if (projMenu) return setProjMenu(null); setProjMenu(await call("projects:list").catch(() => [])); };
   const menuDo = (fn) => () => { setCourseMenu(false); fn(); };
+  const narrow = () => (document.getElementById("dash-pane")?.offsetWidth ?? 9999) < 820; // the tree floats over the content there
   const [planReq, setPlanReq] = useState(null); // open this plan: { chatId, index }
   async function togglePlans() {
     if (plansMenu) return setPlansMenu(null);
@@ -54,6 +55,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [rulesRev, setRulesRev] = useState(0); // the agent recorded a rule: the dialog loads again
   const [revision, setRevision] = useState(0); // grows when the agent changes the course: the tree and the open editor load again
   const [chatOpen, setChatOpen] = useState(() => { try { return localStorage.getItem("ckstudio.chat") !== "0"; } catch { return true; } });
+  const [treeOpen, setTreeOpen] = useState(() => { try { return localStorage.getItem("ckstudio.tree") !== "0"; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem("ckstudio.tree", treeOpen ? "1" : "0"); } catch { /* per viewer */ } }, [treeOpen]);
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
   const toast = useToast();
@@ -156,20 +159,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   }
 
   return (
-    <div id="dash">
-      <aside id="dash-side">
-        <div id="dash-brand" className="drag"><img src="assets/icon.svg" alt="" /><b>uuCourseKit Studio</b></div>
-        <nav id="dash-nav"><button type="button" onClick={onBack}><Ico name="back" />Všechny kurzy</button></nav>
-        <div className="ct-head">Struktura kurzu</div>
-        <div id="course-tree">
-          {course && pulled ? <CourseTree tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={select} onSelectItem={openItem} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
-        </div>
-        <div id="dash-where">
-          <span className="mute">Projekt</span>
-          <b id="dash-path" title={dir}>{project.name}</b>
-          <div className="dw-row"><button type="button" onClick={() => call("projects:reveal", dir).catch((e) => toast(e.message, { err: true }))}>Zobrazit</button></div>
-        </div>
-      </aside>
+    <div id="dash" className={`cs${chatOpen && pulled ? " with-chat" : ""}${treeOpen ? " with-tree" : ""}`}>
+      {/* as uu5Mock Studio: the agent docked on the left, the work on the right */}
+      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
       <section id="dash-pane">
         <header id="dash-top" className="drag">
           <span className="grow" />
@@ -221,6 +213,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </div>
             )}
             <div id="projsw" className="tbgroup" role="group" aria-label="Kurz a agent">
+              <button type="button" className={treeOpen ? "on" : ""} aria-pressed={treeOpen} title={treeOpen ? "Skrýt strukturu kurzu" : "Zobrazit strukturu kurzu"} onClick={() => setTreeOpen(!treeOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="9" y1="4" x2="9" y2="20" /></svg><span>Struktura</span></button>
               <div id="projinfow">
                 <button id="projinfo" type="button" aria-haspopup="menu" aria-expanded={courseMenu} className={courseMenu ? "open" : ""} title="Kurz: nastavení, pravidla, materiály, verze, uuCourseKit" onClick={() => setCourseMenu(!courseMenu)}>
                   {rulesCount ? <span className="rbadge" title={`${rulesCount} pravidel`}>{rulesCount}</span> : null}<Ico name="book" /><span>Kurz</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
@@ -248,6 +241,21 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           </div>
         </header>
         {planHandle && <PlanCanvas handle={planHandle} />}
+        <div className="cs-body">
+        {treeOpen && (
+          // the structure of the course: a panel on the left edge of the work area (folds away with Struktura in the header)
+          <aside className="cs-tree" aria-label="Struktura kurzu">
+            <div className="ct-head">Struktura kurzu</div>
+            <div id="course-tree">
+              {course && pulled ? <CourseTree tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
+            </div>
+            <div id="dash-where">
+              <span className="mute">Projekt</span>
+              <b id="dash-path" title={dir}>{project.name}</b>
+              <div className="dw-row"><button type="button" onClick={() => call("projects:reveal", dir).catch((e) => toast(e.message, { err: true }))}>Zobrazit</button></div>
+            </div>
+          </aside>
+        )}
         <div id="dash-scroll"><div className="cv-main">
           {course && (
             <div className="cv-sub cv-row">
@@ -268,9 +276,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           </div>
           {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
+        </div>
       </section>
       {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
-      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }
