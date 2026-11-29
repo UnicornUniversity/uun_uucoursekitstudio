@@ -154,7 +154,7 @@ function isCorrect(q, a) {
 }
 const answered = (q, a) => (q.type === "T07" ? true : Array.isArray(a) ? a.some((x) => x != null) : a != null && (typeof a !== "object" || Object.keys(a).length > 0));
 
-function QuestionPreview({ q, dir, lang }) {
+export function QuestionPreview({ q, dir, lang }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000) + 1);
   const [answer, setAnswer] = useState(null);
   const [checked, setChecked] = useState(false);
@@ -194,6 +194,24 @@ function CardPreview({ card, lang }) {
         {side !== "task" && <div className="ip-face sol"><span className="ip-face-k">Řešení</span><U v={card.solution} lang={lang} /></div>}
       </div>
       {side === "task" && <div className="ip-actions"><span className="grow" /><button type="button" className="primary" onClick={() => setSide("solution")}>Zobrazit řešení</button></div>}
+    </div>
+  );
+}
+
+/** A knowledge card as uuCourseKit shows it to a student: the task, "click to flip", then the solution and Continue. */
+export function StudentCard({ card, lang, onContinue }) {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <div className={`sc-card${flipped ? " flipped" : ""}`}>
+      <div className="sc-face uu5-content">{flipped
+        ? <U v={plainText(card.solution, lang) ? card.solution : card.task} lang={lang} />
+        : <><h2 className="sc-name">{getLsi(card.name, lang)}</h2>{plainText(card.solution, lang) && plainText(card.task, lang) && <U v={card.task} lang={lang} />}</>}</div>
+      <div className="ip-actions">
+        {flipped ? <button type="button" onClick={() => setFlipped(false)}>Zpět na zadání</button> : <span className="mute">Přeskočit</span>}
+        <span className="grow" />
+        {flipped ? <button type="button" className="primary" onClick={onContinue}>Pokračovat</button>
+          : <button type="button" className="sc-flip" onClick={() => setFlipped(true)}><Ico name="sync" />Klikněte pro otočení kartičky</button>}
+      </div>
     </div>
   );
 }

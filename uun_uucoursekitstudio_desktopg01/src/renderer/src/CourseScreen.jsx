@@ -14,6 +14,7 @@ import ChatPanel from "./ChatPanel.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
 import PublishPanel from "./PublishPanel.jsx";
 import StructureView from "./StructureView.jsx";
+import CoursePreview from "./CoursePreview.jsx";
 import { useNotes } from "./structureNotes.js";
 
 const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám strukturu", lessons: "Načítám lekce", tests: "Načítám testy", write: "Ukládám", done: "Hotovo" };
@@ -44,6 +45,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const refreshPlans = useCallback(() => call("agent:plans", dir).then((l) => setWaiting(l.find((p) => p.state === "proposed") ?? null), () => {}), [dir]);
   useEffect(() => { refreshPlans(); }, [refreshPlans]);
   const openPlan = (p) => { setChatOpen(true); setPlanReq({ chatId: p.chatId, index: p.index, n: Date.now() }); };
+  const [previewOpen, setPreviewOpen] = useState(false); // the preview and review of the course over the window
   const [plansReq, setPlansReq] = useState(null); // open the list of plans in the chat (menu Agent ▸ Plány)
   const [sendReq, setSendReq] = useState(null); // send the comments on the structure: { plan, n }
   const notes = useNotes(dir);
@@ -129,6 +131,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
     else if (id === "chat:toggle") setChatOpen((o) => !o);
     else if (id === "chat:new") setChatOpen(true);
+    else if (id === "course:preview") { if (pulled) setPreviewOpen((o) => !o); }
     else if (id === "agent:plans") { setChatOpen(true); setPlansReq(Date.now()); }
   }, useRef, useEffect);
   useEffect(() => {
@@ -199,6 +202,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                 <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>Návrh plánu</span><i className="pw-dot" />
               </button>
             )}
+            {pulled && (
+              <div className="tbgroup">
+                <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => setPreviewOpen(!previewOpen)}><Ico name="eye" /><span>Náhled</span></button>
+              </div>
+            )}
             <div id="projsw" className="tbgroup" role="group" aria-label="Kurz a agent">
               <button type="button" className={treePinned ? "on" : ""} aria-pressed={treePinned} title={treePinned ? "Odepnout strukturu: schová se k okraji a vyjede po najetí myší" : "Připnout strukturu vedle obsahu"} onClick={() => { setTreePinned(!treePinned); setPeek(false); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="9" y1="4" x2="9" y2="20" /></svg><span>Struktura</span></button>
               <div id="projinfow">
@@ -228,6 +236,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           </div>
         </header>
         {planHandle && <PlanCanvas handle={planHandle} />}
+        {previewOpen && course && pulled && <CoursePreview dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
         <div className="cs-body">
         {!docked && (
           // folded: a rail on the left edge; hovering or clicking it slides the panel out over the content

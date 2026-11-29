@@ -1,5 +1,7 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
+import { reviewState, setReviewed } from "./review.mjs";
+import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
 import { listProjects, createProject, projectsRoot } from "./projects.mjs";
 import { parseCourseUri } from "./courseUri.mjs";
@@ -117,6 +119,16 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
     },
     "projects:create": ({ name, courseUrl }) => createProject({ root, name, courseUrl }),
     "course:open": (dir) => openCourse(dir),
+    /** The review: { [key]: "ok" | "changed" } of what the author marked as reviewed. */
+    "review:get": async (dir) => { dir = await inRoot(dir); return reviewState(dir, entityMap(await readModel(dir))); },
+    "review:set": async (dir, key, ok) => {
+      dir = await inRoot(dir);
+      const e = entityMap(await readModel(dir))[key];
+      if (!e) throw new Error(`Not found: ${key}`);
+      await setReviewed(dir, key, e, Boolean(ok));
+      return reviewState(dir, entityMap(await readModel(dir)));
+    },
+    "course:logo": async (dir) => readLogo(await inRoot(dir)).catch(() => null),
     "course:entity": async (dir, key) => {
       dir = await inRoot(dir);
       const model = await readModel(dir);
