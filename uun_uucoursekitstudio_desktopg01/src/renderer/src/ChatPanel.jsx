@@ -11,22 +11,23 @@ import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, r
 import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
+import { t, plural, locale } from "./i18n.js";
 
 const TOOL = {
-  course_outline: "Čtu strukturu kurzu", rules_get: "Čtu pravidla kurzu", entity_get: "Čtu položku kurzu", lesson_get: "Čtu lekci",
-  structure_add: "Přidávám do struktury", structure_move: "Přesouvám ve struktuře", structure_remove: "Mažu ze struktury", entity_update: "Upravuji",
-  card_add: "Přidávám kartičku", question_add: "Přidávám otázku", item_move: "Přesouvám v lekci", item_remove: "Odebírám z lekce",
-  rules_add: "Zapisuji pravidlo", rules_update: "Upravuji pravidlo",
-  source_add_link: "Stahuji materiál z odkazu", sources_list: "Čtu seznam materiálů", source_read: "Čtu studijní materiál", sources_search: "Hledám v materiálech", coverage_set: "Zapisuji pokrytí lekce", uu5string_check: "Kontroluji uu5string",
+  course_outline: t("Čtu strukturu kurzu", "Reading the course structure"), rules_get: t("Čtu pravidla kurzu", "Reading the course rules"), entity_get: t("Čtu položku kurzu", "Reading a course item"), lesson_get: t("Čtu lekci", "Reading a lesson"),
+  structure_add: t("Přidávám do struktury", "Adding to the structure"), structure_move: t("Přesouvám ve struktuře", "Moving in the structure"), structure_remove: t("Mažu ze struktury", "Removing from the structure"), entity_update: t("Upravuji", "Updating"),
+  card_add: t("Přidávám kartičku", "Adding a card"), question_add: t("Přidávám otázku", "Adding a question"), item_move: t("Přesouvám v lekci", "Moving in the lesson"), item_remove: t("Odebírám z lekce", "Removing from the lesson"),
+  rules_add: t("Zapisuji pravidlo", "Writing a rule"), rules_update: t("Upravuji pravidlo", "Updating a rule"),
+  source_add_link: t("Stahuji materiál z odkazu", "Downloading material from a link"), sources_list: t("Čtu seznam materiálů", "Reading the list of materials"), source_read: t("Čtu studijní materiál", "Reading study material"), sources_search: t("Hledám v materiálech", "Searching the materials"), coverage_set: t("Zapisuji pokrytí lekce", "Writing lesson coverage"), uu5string_check: t("Kontroluji uu5string", "Checking uu5string"),
 };
-const labelOf = (t) => {
-  const short = String(t.name).replace(/^mcp__course-studio__/, "");
-  if (TOOL[short]) return TOOL[short] + (t.input?.name ? `: ${t.input.name}` : t.input?.key ? `: ${t.input.key}` : t.input?.type ? ` ${t.input.type}` : "");
-  if (/^mcp__.*bookkit/i.test(t.name)) return "Čtu knihu uuBookKit";
-  if (/^mcp__.*managementkit/i.test(t.name)) return "Čtu dokument uuManagementKit";
-  if (t.name === "Skill") return `Čtu skill ${t.input?.skill ?? ""}`;
-  if (t.name === "Read") return `Čtu ${String(t.input?.file_path ?? "").split("/").pop()}`;
-  return t.name;
+const labelOf = (tool) => {
+  const short = String(tool.name).replace(/^mcp__course-studio__/, "");
+  if (TOOL[short]) return TOOL[short] + (tool.input?.name ? `: ${tool.input.name}` : tool.input?.key ? `: ${tool.input.key}` : tool.input?.type ? ` ${tool.input.type}` : "");
+  if (/^mcp__.*bookkit/i.test(tool.name)) return t("Čtu knihu uuBookKit", "Reading a uuBookKit book");
+  if (/^mcp__.*managementkit/i.test(tool.name)) return t("Čtu dokument uuManagementKit", "Reading a uuManagementKit document");
+  if (tool.name === "Skill") return t(`Čtu skill ${tool.input?.skill ?? ""}`, `Reading skill ${tool.input?.skill ?? ""}`);
+  if (tool.name === "Read") { const f = String(tool.input?.file_path ?? "").split("/").pop(); return t(`Čtu ${f}`, `Reading ${f}`); }
+  return tool.name;
 };
 const splitNext = (text) => { const m = /\n?<next-step>([\s\S]*?)<\/next-step>\s*$/.exec(text ?? ""); return m ? { body: text.slice(0, m.index).trimEnd(), next: m[1].trim() } : { body: text ?? "", next: null }; };
 const sameDir = (a, b) => a && b && a.split(/[\\/]/).pop() === b.split(/[\\/]/).pop();
@@ -34,11 +35,11 @@ const sameDir = (a, b) => a && b && a.split(/[\\/]/).pop() === b.split(/[\\/]/).
 /** "Default (recommended)" → "Default": the footer of the chat is narrow. */
 const shortModel = (label) => String(label ?? "").replace(/\s*\([^)]*\)\s*$/, "") || label;
 
-const PLAN_STATE = { proposed: "návrh", approved: "schválený", superseded: "nahrazený novějším", discarded: "zahozený" };
+const PLAN_STATE = { proposed: t("návrh", "proposal"), approved: t("schválený", "approved"), superseded: t("nahrazený novějším", "superseded"), discarded: t("zahozený", "discarded") };
 export const planCounts = (plan) => {
   if (!plan) return "";
-  const c = countPlan(plan), n = (k, one, few, many) => (c[k] ? `${c[k]} ${c[k] === 1 ? one : c[k] < 5 ? few : many}` : null);
-  return [n("blocks", "blok", "bloky", "bloků"), n("topics", "téma", "témata", "témat"), n("lessons", "lekce", "lekce", "lekcí"), n("cards", "kartička", "kartičky", "kartiček"), n("questions", "otázka", "otázky", "otázek")].filter(Boolean).join(" · ");
+  const c = countPlan(plan), n = (k, cs, en) => (c[k] ? plural(c[k], cs, en) : null);
+  return [n("blocks", ["blok", "bloky", "bloků"], ["block", "blocks"]), n("topics", ["téma", "témata", "témat"], ["topic", "topics"]), n("lessons", ["lekce", "lekce", "lekcí"], ["lesson", "lessons"]), n("cards", ["kartička", "kartičky", "kartiček"], ["card", "cards"]), n("questions", ["otázka", "otázky", "otázek"], ["question", "questions"])].filter(Boolean).join(" · ");
 };
 
 /**
@@ -49,7 +50,7 @@ export const planCounts = (plan) => {
 const DOCK_KEY = "ckstudio.chatdock";
 const HANDLED = new Set(); // requests to send (sendRequest.n) already sent: a chat opened again does not send them twice
 const readDock = () => { try { const d = JSON.parse(localStorage.getItem(DOCK_KEY)); if (d && typeof d === "object") return d; } catch { /* per viewer */ } return { mode: "dock" }; };
-const KIND_LABEL_SRC = { file: "Soubor", bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
+const KIND_LABEL_SRC = { file: t("Soubor", "File"), bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 
 export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
   const notes = useNotes(dir);
@@ -126,7 +127,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   useEffect(() => { log.current && (log.current.scrollTop = log.current.scrollHeight); }, [entries, work]);
 
   const refreshLimits = useCallback((force) => call("agent:limits", providerOf(model), force).then(setLimits, () => setLimits(null)), [model]);
-  useEffect(() => { refreshLimits(false); const t = setInterval(() => !document.hidden && refreshLimits(true), 5 * 60000); return () => clearInterval(t); }, [refreshLimits]);
+  useEffect(() => { refreshLimits(false); const iv = setInterval(() => !document.hidden && refreshLimits(true), 5 * 60000); return () => clearInterval(iv); }, [refreshLimits]);
 
   // the events of the agent (see events.mjs of the core)
   useEffect(() => on("agent:event", ({ dir: d, chatId: c, ev }) => {
@@ -134,28 +135,28 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
     setEntries((prev) => {
       const list = [...prev];
       const last = () => list[list.length - 1];
-      if (ev.type === "status") setWork(ev.kind === "tool" ? "Pracuji…" : ev.kind === "thinking" ? "Přemýšlím…" : "Píšu odpověď…");
+      if (ev.type === "status") setWork(ev.kind === "tool" ? t("Pracuji…", "Working…") : ev.kind === "thinking" ? t("Přemýšlím…", "Thinking…") : t("Píšu odpověď…", "Writing the answer…"));
       else if (ev.type === "text_delta") {
-        setWork("Píšu odpověď…");
+        setWork(t("Píšu odpověď…", "Writing the answer…"));
         let e = last(); if (e?.kind !== "ai" || e.done) { e = { kind: "ai", text: "" }; list.push(e); } else list[list.length - 1] = e = { ...e };
         e.text += ev.text;
       } else if (ev.type === "turn") {
         if (ev.ctx) ref.current.ctx = ev.ctx;
         const e = last(); if (e?.kind === "ai") list[list.length - 1] = { ...e, done: true };
-        for (const t of ev.tools ?? []) {
+        for (const tool of ev.tools ?? []) {
           let g = last(); if (g?.kind !== "steps") { g = { kind: "steps", steps: [] }; list.push(g); } else list[list.length - 1] = g = { ...g, steps: [...g.steps] };
-          g.steps.push({ id: t.id, label: labelOf(t), status: "run" });
-          setWork(labelOf(t));
+          g.steps.push({ id: tool.id, label: labelOf(tool), status: "run" });
+          setWork(labelOf(tool));
         }
       } else if (ev.type === "tool_result") {
         for (let i = 0; i < list.length; i++) if (list[i].kind === "steps" && list[i].steps.some((s) => s.id === ev.id)) list[i] = { ...list[i], steps: list[i].steps.map((s) => (s.id === ev.id ? { ...s, status: ev.isError ? "bad" : "ok" } : s)) };
-        setWork("Přemýšlím…");
+        setWork(t("Přemýšlím…", "Thinking…"));
       } else if (ev.type === "result" || ev.type === "stopped" || ev.type === "app_error") {
         for (let i = 0; i < list.length; i++) if (list[i].kind === "steps") list[i] = { ...list[i], steps: list[i].steps.map((s) => (s.status === "run" ? { ...s, status: ev.type === "result" ? "ok" : "bad" } : s)) };
         if (ev.type === "result") {
           const ai = last()?.kind === "ai" ? last() : null;
           if (ai) { const { body, next } = splitNext(ai.text); list[list.length - 1] = { ...ai, text: body, done: true }; setSuggestion(ev.isError ? "" : next ?? ""); }
-          if (ev.isError) list.push({ kind: "err", text: `Chyba: ${ev.text}` });
+          if (ev.isError) list.push({ kind: "err", text: t(`Chyba: ${ev.text}`, `Error: ${ev.text}`) });
           if (ev.usage) {
             const prevE = [...list].reverse().find((e) => e.kind === "usage" && !e.perRequest);
             const u = ev.usage.perRequest ? { ...ev.usage, cum: ev.usage } : (() => { const d = usageDelta(ev.usage, prevE?.cum ?? null); return d ? { ...d, cum: ev.usage, ctx: ref.current.ctx || undefined } : null; })();
@@ -172,7 +173,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
             setTimeout(() => setPlanIdx(at));
           }
           setTimeout(() => refreshLimits(true), 1500);
-        } else if (ev.type === "stopped") list.push({ kind: "note", text: "Zastaveno" });
+        } else if (ev.type === "stopped") list.push({ kind: "note", text: t("Zastaveno", "Stopped") });
         else list.push({ kind: "err", text: ev.message });
         setBusy(false); setWork("");
         persist(list);
@@ -194,22 +195,23 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   }
 
   async function send(text = prompt, { plan = mode === "plan", display } = {}) {
-    const t = String(text).trim();
+    const txt = String(text).trim();
     const withNotes = !display && noteList.length > 0; // the comments on the structure go with the next message written by the author
-    if ((!t && !atts.length && !withNotes) || busy) return;
-    const shown = display ?? (t || (withNotes ? (plan ? "Naplánuj změny podle mých komentářů ke struktuře." : "Uprav kurz podle mých komentářů ke struktuře.") : "Přečti přiložené materiály."));
-    let forAgent = display ? t : atts.length ? `${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${atts.map((a) => `„${a.title}“ [${a.id}]`).join(", ")}.` : shown;
+    if ((!txt && !atts.length && !withNotes) || busy) return;
+    const shown = display ?? (txt || (withNotes ? (plan ? t("Naplánuj změny podle mých komentářů ke struktuře.", "Plan changes based on my comments on the structure.") : t("Uprav kurz podle mých komentářů ke struktuře.", "Update the course based on my comments on the structure.")) : t("Přečti přiložené materiály.", "Read the attached materials.")));
+    const attList = atts.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
+    let forAgent = display ? txt : atts.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
     if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
     const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: atts, ...(withNotes ? { notes: noteList } : {}) }];
-    setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork("Přemýšlím…");
+    setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir);
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
   // the plan over the canvas: its entry and what can be done with it
   const updateEntry = (i, fn) => setEntries((prev) => { const list = prev.map((e, n) => (n === i ? fn(e) : e)); persist(list); return list; });
-  const approvePlan = (i) => { const e = ref.current.entries[i]; updateEntry(i, (x) => ({ ...x, state: "approved" })); setPlanIdx(null); setMode("agent"); send(approvalMessage(e), { plan: false, display: "Provést plán." }); };
-  const answerPlan = (i) => { const e = ref.current.entries[i]; setMode("plan"); send(answerMessage(e), { plan: true, display: "Tady jsou moje odpovědi, uprav plán." }); };
+  const approvePlan = (i) => { const e = ref.current.entries[i]; updateEntry(i, (x) => ({ ...x, state: "approved" })); setPlanIdx(null); setMode("agent"); send(approvalMessage(e), { plan: false, display: t("Provést plán.", "Carry out the plan.") }); };
+  const answerPlan = (i) => { const e = ref.current.entries[i]; setMode("plan"); send(answerMessage(e), { plan: true, display: t("Tady jsou moje odpovědi, uprav plán.", "Here are my answers, update the plan.") }); };
   useEffect(() => {
     const e = planIdx != null ? entries[planIdx] : null;
     if (!onPlan) return;
@@ -219,7 +221,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       update: (next) => updateEntry(planIdx, () => next),
       approve: () => approvePlan(planIdx),
       answer: () => answerPlan(planIdx),
-      revise: (note) => { const x = ref.current.entries[planIdx]; setMode("plan"); send(revisionMessage(x, note), { plan: true, display: `Přepracuj plán podle mých komentářů.${note?.trim() ? ` ${note.trim()}` : ""}` }); },
+      revise: (note) => { const x = ref.current.entries[planIdx]; setMode("plan"); send(revisionMessage(x, note), { plan: true, display: t(`Přepracuj plán podle mých komentářů.${note?.trim() ? ` ${note.trim()}` : ""}`, `Revise the plan based on my comments.${note?.trim() ? ` ${note.trim()}` : ""}`) }); },
       discard: () => { updateEntry(planIdx, (x) => ({ ...x, state: "discarded" })); setPlanIdx(null); },
       close: () => setPlanIdx(null),
     });
@@ -272,100 +274,100 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); attachDrop(e.dataTransfer.files); }}>
-      {drag && <div id="drophint">Pusťte soubory: přidají se ke studijním materiálům a ke zprávě</div>}
+      {drag && <div id="drophint">{t("Pusťte soubory: přidají se ke studijním materiálům a ke zprávě", "Drop files: they are added to the study materials and to the message")}</div>}
       {floating && dock.collapsed && (
         // minimized: a round bubble; a click opens the window again
-        <button id="chatbubble" type="button" aria-label="Otevřít chat" title="Otevřít chat" onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>{busy && <i className="bub-busy" />}</button>
+        <button id="chatbubble" type="button" aria-label={t("Otevřít chat", "Open chat")} title={t("Otevřít chat", "Open chat")} onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>{busy && <i className="bub-busy" />}</button>
       )}
       {floating && !dock.collapsed && ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((d) => <div key={d} className={`crs crs-${d}`} onPointerDown={(e) => startResize(e, d)} />)}
       <header onPointerDown={startMove} onDoubleClick={(e) => { if (floating && !e.target.closest("button")) toggleMin(); }}>
-        {busy && <span id="chatbusy" className="dots" role="status" aria-label="Agent pracuje"><i /><i /><i /></span>}
+        {busy && <span id="chatbusy" className="dots" role="status" aria-label={t("Agent pracuje", "Agent is working")}><i /><i /><i /></span>}
         <div className="tools">
-          <button id="newchat" type="button" title="Nová konverzace (předchozí zůstane v historii)" aria-label="Nová konverzace" disabled={busy} onClick={async () => show(await call("agent:newChat", dir))}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" /></svg></button>
-          <button id="chathist" type="button" title="Historie konverzací" aria-label="Historie konverzací" disabled={busy} onClick={openHist}><Ico name="history" /></button>
-          <button id="chatplans" type="button" className={plansMenu ? "on" : ""} title="Plány agenta: návrhy a starší plány všech konverzací (⌥⌘P)" aria-label="Plány agenta" aria-haspopup="menu" aria-expanded={Boolean(plansMenu)} onClick={togglePlans}>
+          <button id="newchat" type="button" title={t("Nová konverzace (předchozí zůstane v historii)", "New conversation (the previous one stays in history)")} aria-label={t("Nová konverzace", "New conversation")} disabled={busy} onClick={async () => show(await call("agent:newChat", dir))}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" /></svg></button>
+          <button id="chathist" type="button" title={t("Historie konverzací", "Conversation history")} aria-label={t("Historie konverzací", "Conversation history")} disabled={busy} onClick={openHist}><Ico name="history" /></button>
+          <button id="chatplans" type="button" className={plansMenu ? "on" : ""} title={t("Plány agenta: návrhy a starší plány všech konverzací (⌥⌘P)", "Agent plans: proposals and older plans of all conversations (⌥⌘P)")} aria-label={t("Plány agenta", "Agent plans")} aria-haspopup="menu" aria-expanded={Boolean(plansMenu)} onClick={togglePlans}>
             <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg>
           </button>
           <span className="wsep" aria-hidden="true" />
-          <button id="chatmode" type="button" title={floating ? "Ukotvit chat jako panel" : "Přepnout chat na plovoucí okno"} aria-label="Plovoucí okno / ukotvený panel" aria-pressed={floating} onClick={toggleMode}>
+          <button id="chatmode" type="button" title={floating ? t("Ukotvit chat jako panel", "Dock chat as a panel") : t("Přepnout chat na plovoucí okno", "Switch chat to a floating window")} aria-label={t("Plovoucí okno / ukotvený panel", "Floating window / docked panel")} aria-pressed={floating} onClick={toggleMode}>
             {floating
               ? <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="9" y1="3" x2="9" y2="21" /></svg>
               : <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 9V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" /><rect x="12" y="13" width="10" height="7" rx="2" /></svg>}
           </button>
-          {floating && <button id="chatmin" type="button" title="Minimalizovat chat" aria-label="Minimalizovat chat" onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="18" x2="19" y2="18" /></svg></button>}
+          {floating && <button id="chatmin" type="button" title={t("Minimalizovat chat", "Minimize chat")} aria-label={t("Minimalizovat chat", "Minimize chat")} onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="18" x2="19" y2="18" /></svg></button>}
         </div>
       </header>
       <nav id="ptabs" role="tablist" aria-label="Panel">
         <button type="button" role="tab" aria-selected={tab === "agent"} className={tab === "agent" ? "on" : ""} onClick={() => setTab("agent")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>Agent</button>
-        <button type="button" role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}><Ico name="book" />Materiály{atts.length ? <span className="pt-n">{atts.length}</span> : null}</button>
+        <button type="button" role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}><Ico name="book" />{t("Materiály", "Materials")}{atts.length ? <span className="pt-n">{atts.length}</span> : null}</button>
       </nav>
       {tab === "sources" && (
         // the study materials at hand: attach one to the next message (as Components in uu5Mock Studio)
         <div id="srcpane">
-          {!srcList ? <p className="mute">Načítám…</p> : srcList.length === 0 ? <p className="mute">Zatím žádné materiály. Přetáhněte soubory do chatu nebo je přidejte v záložce Materiály kurzu.</p> : srcList.map((sr) => {
+          {!srcList ? <p className="mute">{t("Načítám…", "Loading…")}</p> : srcList.length === 0 ? <p className="mute">{t("Zatím žádné materiály. Přetáhněte soubory do chatu nebo je přidejte v záložce Materiály kurzu.", "No materials yet. Drag files into the chat or add them in the course Materials tab.")}</p> : srcList.map((sr) => {
             const on = atts.some((a) => a.id === sr.id);
             return (
               <div key={sr.id} className={`sp-row${on ? " on" : ""}`}>
                 <span className="sp-k">{sr.file ? (/\.(\w+)$/.exec(sr.file)?.[1] ?? "").toUpperCase() : KIND_LABEL_SRC[sr.kind] ?? sr.kind}</span>
                 <span className="sp-t" title={sr.title}>{sr.title}</span>
-                <button type="button" onClick={() => setAtts((a) => (on ? a.filter((x) => x.id !== sr.id) : [...a, { id: sr.id, title: sr.title, kind: sr.kind }]))}>{on ? "Odebrat" : "Přiložit"}</button>
+                <button type="button" onClick={() => setAtts((a) => (on ? a.filter((x) => x.id !== sr.id) : [...a, { id: sr.id, title: sr.title, kind: sr.kind }]))}>{on ? t("Odebrat", "Remove") : t("Přiložit", "Attach")}</button>
               </div>
             );
           })}
-          {onOpenSources && <button type="button" className="sp-manage" onClick={onOpenSources}>Spravovat materiály…</button>}
+          {onOpenSources && <button type="button" className="sp-manage" onClick={onOpenSources}>{t("Spravovat materiály…", "Manage materials…")}</button>}
         </div>
       )}
       <div id="log" ref={log}>
         {entries.length === 0 && (
           <div className="msg note chat-hello">
-            Popište, co má agent udělat. Například:<br />„Navrhni strukturu kurzu podle studijních materiálů.“<br />„Vytvoř obsah lekce: 3 kartičky a 6 otázek různých typů.“<br />„Přelož vybranou lekci do angličtiny.“
+            {t("Popište, co má agent udělat. Například:", "Describe what the agent should do. For example:")}<br />{t("„Navrhni strukturu kurzu podle studijních materiálů.“", "“Propose a course structure based on the study materials.”")}<br />{t("„Vytvoř obsah lekce: 3 kartičky a 6 otázek různých typů.“", "“Create lesson content: 3 cards and 6 questions of different types.”")}<br />{t("„Přelož vybranou lekci do angličtiny.“", "“Translate the selected lesson into Czech.”")}
           </div>
         )}
-        {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { setMode("agent"); send("Proveď tento plán.", { plan: false }); }}
+        {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { setMode("agent"); send(t("Proveď tento plán.", "Carry out this plan."), { plan: false }); }}
           onOpenPlan={() => setPlanIdx(i)} onApprove={() => approvePlan(i)} onAnswers={(answers) => updateEntry(i, (x) => ({ ...x, answers }))} onAnswer={() => answerPlan(i)} busy={busy} />)}
       </div>
-      {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || "Pracuji…"}</span></div>}
+      {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || t("Pracuji…", "Working…")}</span></div>}
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         {noteList.length > 0 && (
           <div id="notechip" title={noteList.map((n) => `${n.label}: ${n.note}`).join("\n")}>
-            <span className="nc-i">💬</span><span className="nc-t"><b>{noteList.length} {noteList.length === 1 ? "komentář" : noteList.length < 5 ? "komentáře" : "komentářů"} ke struktuře</b><small>{noteList.map((n) => n.note).join(" · ")}</small></span>
-            <span className="nc-h mute">pošle se se zprávou</span>
+            <span className="nc-i">💬</span><span className="nc-t"><b>{plural(noteList.length, ["komentář", "komentáře", "komentářů"], ["comment", "comments"])} {t("ke struktuře", "on the structure")}</b><small>{noteList.map((n) => n.note).join(" · ")}</small></span>
+            <span className="nc-h mute">{t("pošle se se zprávou", "sent with the message")}</span>
           </div>
         )}
         {(atts.length > 0 || adding) && (
           <div id="attachments">
             {atts.map((a) => (
               <div key={a.id} className="att doc ready" title={a.title}>
-                <span className="doc-k">Materiál</span><span className="doc-t">{a.title}</span>
-                <button type="button" aria-label={`Odebrat ze zprávy ${a.title}`} title="Odebrat ze zprávy (zůstane mezi materiály)" onClick={() => setAtts((x) => x.filter((y) => y.id !== a.id))}>✕</button>
+                <span className="doc-k">{t("Materiál", "Material")}</span><span className="doc-t">{a.title}</span>
+                <button type="button" aria-label={t(`Odebrat ze zprávy ${a.title}`, `Remove from message ${a.title}`)} title={t("Odebrat ze zprávy (zůstane mezi materiály)", "Remove from the message (stays among the materials)")} onClick={() => setAtts((x) => x.filter((y) => y.id !== a.id))}>✕</button>
               </div>
             ))}
-            {adding && <div className="att doc busy">Přidávám…</div>}
+            {adding && <div className="att doc busy">{t("Přidávám…", "Adding…")}</div>}
           </div>
         )}
         <div className="inputbox">
-          <button id="attach" type="button" className="icon" title="Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu" aria-label="Přiložit soubory" disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
-          <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? "Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte." : "Co má agent udělat s kurzem…"} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} />
+          <button id="attach" type="button" className="icon" title={t("Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu", "Attach files (md, docx, html, txt) – or drag them into the chat")} aria-label={t("Přiložit soubory", "Attach files")} disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
+          <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} />
           {busy
-            ? <button id="stop" type="button" title="Zastavit" onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg><span className="lbl">Zastavit</span></button>
-            : <button id="send" type="submit" title="Odeslat (Enter)" disabled={!prompt.trim() && !atts.length && !noteList.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">Odeslat</span></button>}
+            ? <button id="stop" type="button" title={t("Zastavit", "Stop")} onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg><span className="lbl">{t("Zastavit", "Stop")}</span></button>
+            : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !noteList.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}
         </div>
         <div className="row">
           <div id="modesw">
-            <button id="modebtn" type="button" aria-haspopup="menu" aria-expanded={modeMenu} title="Co agent se zprávou udělá" onClick={(e) => { e.stopPropagation(); setModeMenu(!modeMenu); }}>
-              <span id="mode-label">{mode === "plan" ? "Plán" : "Agent"}</span><svg className="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+            <button id="modebtn" type="button" aria-haspopup="menu" aria-expanded={modeMenu} title={t("Co agent se zprávou udělá", "What the agent does with the message")} onClick={(e) => { e.stopPropagation(); setModeMenu(!modeMenu); }}>
+              <span id="mode-label">{mode === "plan" ? t("Plán", "Plan") : "Agent"}</span><svg className="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
             </button>
             {modeMenu && (
               <div id="modemenu" role="menu" onClick={(e) => e.stopPropagation()}>
-                <button type="button" role="menuitemradio" aria-checked={mode === "agent"} className={`mm-item${mode === "agent" ? " on" : ""}`} onClick={() => { setMode("agent"); setModeMenu(false); }}><b>Agent</b><small>Rovnou vytváří a upravuje obsah kurzu</small></button>
-                <button type="button" role="menuitemradio" aria-checked={mode === "plan"} className={`mm-item${mode === "plan" ? " on" : ""}`} onClick={() => { setMode("plan"); setModeMenu(false); }}><b>Plán</b><small>Nejdřív navrhne strukturu a obsah; nic nezmění, dokud plán neschválíte</small></button>
+                <button type="button" role="menuitemradio" aria-checked={mode === "agent"} className={`mm-item${mode === "agent" ? " on" : ""}`} onClick={() => { setMode("agent"); setModeMenu(false); }}><b>Agent</b><small>{t("Rovnou vytváří a upravuje obsah kurzu", "Creates and edits the course content directly")}</small></button>
+                <button type="button" role="menuitemradio" aria-checked={mode === "plan"} className={`mm-item${mode === "plan" ? " on" : ""}`} onClick={() => { setMode("plan"); setModeMenu(false); }}><b>{t("Plán", "Plan")}</b><small>{t("Nejdřív navrhne strukturu a obsah; nic nezmění, dokud plán neschválíte", "Proposes the structure and content first; changes nothing until you approve the plan")}</small></button>
               </div>
             )}
           </div>
-          <span id="ecosw"><button id="ecobtn" type="button" aria-pressed={eco} title="Eco: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny)" onClick={() => setEco(!eco)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" /><path d="M2 21c0-3 1.9-5.3 6-7" /></svg>Eco</button></span>
+          <span id="ecosw"><button id="ecobtn" type="button" aria-pressed={eco} title={t("Eco: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny)", "Eco: the agent thinks less, changes only what you ask for and answers briefly (saves tokens)")} onClick={() => setEco(!eco)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" /><path d="M2 21c0-3 1.9-5.3 6-7" /></svg>Eco</button></span>
           <span className="grow" style={{ flex: 1 }} />
           {/* short labels ("Default", not "Claude · Default (recommended)"); the provider is the group, as in uu5Mock Studio */}
-          <select id="model" title={`Model pro tento požadavek: ${modelTitle}`} value={model} onChange={(e) => setModel(e.target.value)}>
+          <select id="model" title={t(`Model pro tento požadavek: ${modelTitle}`, `Model for this request: ${modelTitle}`)} value={model} onChange={(e) => setModel(e.target.value)}>
             {codex ? (
               <>
                 <optgroup label="Claude">{claudeModels.map((m) => <option key={`c${m.id}`} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}</optgroup>
@@ -375,18 +377,18 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           </select>
           {top && (
             <span id="limsw" onClick={(e) => e.stopPropagation()}>
-              <button id="limbtn" type="button" className={`lvl-${levelOf(top.used)}`} aria-haspopup="dialog" aria-expanded={limOpen} title={`Limit předplatného: ${top.label} ${Math.round(top.used)} %`} onClick={() => setLimOpen(!limOpen)}>
+              <button id="limbtn" type="button" className={`lvl-${levelOf(top.used)}`} aria-haspopup="dialog" aria-expanded={limOpen} title={t(`Limit předplatného: ${top.label} ${Math.round(top.used)} %`, `Subscription limit: ${top.label} ${Math.round(top.used)}%`)} onClick={() => setLimOpen(!limOpen)}>
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle className="lim-track" cx="10" cy="10" r="7.5" /><circle className="lim-fill" cx="10" cy="10" r="7.5" pathLength="100" strokeDasharray={`${Math.max(top.used > 0 ? 2 : 0, top.used)} 100`} /></svg>
               </button>
               {limOpen && (
-                <div id="limtip" role="dialog" aria-label="Limity předplatného">
+                <div id="limtip" role="dialog" aria-label={t("Limity předplatného", "Subscription limits")}>
                   <b>{limits?.provider === "codex" ? "Codex" : "Claude"}{limits?.plan ? ` · ${limits.plan}` : ""}</b>
                   {ws.map((w) => (
                     <div key={w.label} className={`lim-row lvl-${levelOf(w.used)}`}>
-                      <span>{w.label}</span><span className="lim-p">{Math.round(w.used)} %</span><i style={{ "--u": `${w.used}%` }} /><small>{resetText(w.resetsAt) ? `Obnoví se ${resetText(w.resetsAt)}` : ""}</small>
+                      <span>{w.label}</span><span className="lim-p">{Math.round(w.used)} %</span><i style={{ "--u": `${w.used}%` }} /><small>{resetText(w.resetsAt) ? t(`Obnoví se ${resetText(w.resetsAt)}`, `Resets ${resetText(w.resetsAt)}`) : ""}</small>
                     </div>
                   ))}
-                  <p>Využití vašeho předplatného, jako /usage v Claude Code. Aktualizuje se po každém požadavku.</p>
+                  <p>{t("Využití vašeho předplatného, jako /usage v Claude Code. Aktualizuje se po každém požadavku.", "Usage of your subscription, like /usage in Claude Code. Updated after every request.")}</p>
                 </div>
               )}
             </span>
@@ -395,14 +397,14 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       </form>
       {plansMenu && (
         <div id="plansmenu" className="chat-plans" role="menu" onClick={(e) => e.stopPropagation()}>
-          {plansMenu.length === 0 && <div className="pm-empty">Zatím žádné plány. Přepněte agenta do režimu Plán a popište, co navrhnout.</div>}
-          {[["Čeká na vás", plansMenu.filter((p) => p.state === "proposed")], ["Historie plánů", plansMenu.filter((p) => p.state !== "proposed")]].map(([sec, items]) => items.length > 0 && (
+          {plansMenu.length === 0 && <div className="pm-empty">{t("Zatím žádné plány. Přepněte agenta do režimu Plán a popište, co navrhnout.", "No plans yet. Switch the agent to Plan mode and describe what to propose.")}</div>}
+          {[[t("Čeká na vás", "Waiting for you"), plansMenu.filter((p) => p.state === "proposed")], [t("Historie plánů", "Plan history"), plansMenu.filter((p) => p.state !== "proposed")]].map(([sec, items]) => items.length > 0 && (
             <React.Fragment key={sec}>
               <div className="pm-sec">{sec}</div>
               {items.map((p) => (
-                <button key={`${p.chatId}:${p.index}`} type="button" role="menuitem" className={`pm-item${p.state === "proposed" ? " wait" : ""}${p.chatId === chatId && p.index === planIdx ? " cur" : ""}`} onClick={() => pickPlan(p)} title={`${p.title} · konverzace ${p.chatTitle}`}>
+                <button key={`${p.chatId}:${p.index}`} type="button" role="menuitem" className={`pm-item${p.state === "proposed" ? " wait" : ""}${p.chatId === chatId && p.index === planIdx ? " cur" : ""}`} onClick={() => pickPlan(p)} title={t(`${p.title} · konverzace ${p.chatTitle}`, `${p.title} · conversation ${p.chatTitle}`)}>
                   <span className="pm-title">{p.title}</span>
-                  <span className="pm-meta"><span className={`plan-state ${p.state}`}>{{ proposed: "návrh", approved: "schválený", superseded: "nahrazený", discarded: "zahozený" }[p.state]}</span>{p.lessons ? `${p.lessons} lekcí · ` : ""}{new Date(p.updatedAt).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" })}{p.chatId !== chatId ? ` · ${p.chatTitle === "New chat" ? "jiná konverzace" : p.chatTitle}` : ""}</span>
+                  <span className="pm-meta"><span className={`plan-state ${p.state}`}>{{ proposed: t("návrh", "proposal"), approved: t("schválený", "approved"), superseded: t("nahrazený", "superseded"), discarded: t("zahozený", "discarded") }[p.state]}</span>{p.lessons ? `${plural(p.lessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])} · ` : ""}{new Date(p.updatedAt).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" })}{p.chatId !== chatId ? ` · ${p.chatTitle === "New chat" ? t("jiná konverzace", "another conversation") : p.chatTitle}` : ""}</span>
                 </button>
               ))}
             </React.Fragment>
@@ -411,16 +413,16 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       )}
       {hist && (
         <div id="histmenu" style={{ top: hist.top, left: hist.left }} onClick={(e) => e.stopPropagation()}>
-          <h4>Historie konverzací</h4>
+          <h4>{t("Historie konverzací", "Conversation history")}</h4>
           {hist.list.map((c) => (
             <div key={c.id} className={`row${c.id === chatId ? " cur" : ""}`}>
-              <button type="button" className="open" onClick={async () => { setHist(null); show(await call("agent:switchChat", dir, c.id)); }}><b>{c.title === "New chat" ? "Nová konverzace" : c.title}</b><small>{new Date(c.updatedAt).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" })} · {c.messages} zpráv</small></button>
-              <button type="button" className="del" title="Smazat konverzaci" aria-label="Smazat konverzaci" onClick={() => { setHist(null); setConfirmDel(c); }}><Ico name="cross" /></button>
+              <button type="button" className="open" onClick={async () => { setHist(null); show(await call("agent:switchChat", dir, c.id)); }}><b>{c.title === "New chat" ? t("Nová konverzace", "New conversation") : c.title}</b><small>{new Date(c.updatedAt).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" })} · {plural(c.messages, ["zpráva", "zprávy", "zpráv"], ["message", "messages"])}</small></button>
+              <button type="button" className="del" title={t("Smazat konverzaci", "Delete conversation")} aria-label={t("Smazat konverzaci", "Delete conversation")} onClick={() => { setHist(null); setConfirmDel(c); }}><Ico name="cross" /></button>
             </div>
           ))}
         </div>
       )}
-      {confirmDel && <Confirm danger title={`Smazat konverzaci „${confirmDel.title}“?`} detail="Konverzace se odstraní. Obsah kurzu zůstane beze změny." okText="Smazat" onCancel={() => setConfirmDel(null)} onOk={async () => { const c = confirmDel; setConfirmDel(null); show(await call("agent:deleteChat", dir, c.id)); }} />}
+      {confirmDel && <Confirm danger title={t(`Smazat konverzaci „${confirmDel.title}“?`, `Delete conversation “${confirmDel.title}”?`)} detail={t("Konverzace se odstraní. Obsah kurzu zůstane beze změny.", "The conversation will be removed. The course content stays unchanged.")} okText={t("Smazat", "Delete")} onCancel={() => setConfirmDel(null)} onOk={async () => { const c = confirmDel; setConfirmDel(null); show(await call("agent:deleteChat", dir, c.id)); }} />}
     </aside>
   );
 }
@@ -429,13 +431,13 @@ function PlanCard({ e, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy })
   const proposed = e.state === "proposed";
   return (
     <div className={`msg plan ${e.state}`}>
-      <div className="plan-head"><b>{e.title || "Plán"}</b><span className={`plan-state ${e.state}`}>{PLAN_STATE[e.state]}</span></div>
+      <div className="plan-head"><b>{e.title || t("Plán", "Plan")}</b><span className={`plan-state ${e.state}`}>{PLAN_STATE[e.state]}</span></div>
       {e.plan && <div className="plan-count mute">{planCounts(e.plan)}</div>}
-      {e.text && <div className="plan-peek md" role="button" tabIndex={0} title="Otevřít celý plán" onClick={onOpenPlan} dangerouslySetInnerHTML={{ __html: markdownDoc(e.text) }} />}
+      {e.text && <div className="plan-peek md" role="button" tabIndex={0} title={t("Otevřít celý plán", "Open the full plan")} onClick={onOpenPlan} dangerouslySetInnerHTML={{ __html: markdownDoc(e.text) }} />}
       {proposed && !open && e.questions?.length > 0 && <PlanQuestions questions={e.questions} answers={e.answers} onChange={onAnswers} onSend={onAnswer} busy={busy} compact />}
       <div className="plan-actions">
-        <button type="button" className={`plan-open${open ? " ghost" : ""}`} onClick={onOpenPlan}><Ico name="open" />{open ? "Plán je otevřený" : "Otevřít celý plán"}</button>
-        {proposed && <button type="button" className="primary" disabled={busy} onClick={onApprove}>Provést plán</button>}
+        <button type="button" className={`plan-open${open ? " ghost" : ""}`} onClick={onOpenPlan}><Ico name="open" />{open ? t("Plán je otevřený", "Plan is open") : t("Otevřít celý plán", "Open the full plan")}</button>
+        {proposed && <button type="button" className="primary" disabled={busy} onClick={onApprove}>{t("Provést plán", "Carry out plan")}</button>}
       </div>
     </div>
   );
@@ -447,14 +449,14 @@ function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer,
     const running = e.steps.find((s) => s.status === "run");
     return (
       <details className="steps">
-        <summary><span className={`st ${running ? "run" : "ok"}`} />{running ? running.label : `${e.steps.length} ${e.steps.length === 1 ? "krok" : e.steps.length < 5 ? "kroky" : "kroků"}`}</summary>
+        <summary><span className={`st ${running ? "run" : "ok"}`} />{running ? running.label : plural(e.steps.length, ["krok", "kroky", "kroků"], ["step", "steps"])}</summary>
         <ul>{e.steps.map((s, i) => <li key={i}><span className={`st ${s.status}`} /> {s.label}</li>)}</ul>
       </details>
     );
   }
-  if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext")}</div>;
-  if (e.kind === "planAction") return <div className="plan-actions"><button type="button" className="primary" onClick={onRunPlan}>Provést plán</button><span className="mute">nebo napište, co v plánu změnit</span></div>;
+  if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{t(usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext"), usageLabel(e))}</div>;
+  if (e.kind === "planAction") return <div className="plan-actions"><button type="button" className="primary" onClick={onRunPlan}>{t("Provést plán", "Carry out plan")}</button><span className="mute">{t("nebo napište, co v plánu změnit", "or write what to change in the plan")}</span></div>;
   if (e.kind === "ai") return <div className="msg ai" dangerouslySetInnerHTML={{ __html: markdown(splitNext(e.text).body) }} />;
-  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title="Odesláno v režimu Plán">Plán</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
+  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title={t("Odesláno v režimu Plán", "Sent in Plan mode")}>{t("Plán", "Plan")}</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
   return <div className={`msg ${e.kind}`}>{e.text}</div>;
 }

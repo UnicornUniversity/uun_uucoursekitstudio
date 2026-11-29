@@ -9,21 +9,24 @@ import PlanQuestions from "./PlanQuestions.jsx";
 import { planCounts } from "./ChatPanel.jsx";
 import { ITEM_TYPES, updateNode, removeNode, moveNode, addChild, moveTo, planComments } from "./coursePlan.js";
 import { QUESTION_LABEL } from "./editors.jsx";
+import { t, plural } from "./i18n.js";
 
-const CHANGE_LABEL = { keep: "ponechat", add: "nové", modify: "upravit", remove: "smazat" };
-const LEVEL = ["Blok", "Téma", "Lekce"];
-const CHILD = ["téma", "lekci", "položku"];
-const typeLabel = (t) => (t === "card" ? "Kartička" : `${t} · ${QUESTION_LABEL[t] ?? ""}`);
+const CHANGE_LABEL = { keep: t("ponechat", "keep"), add: t("nové", "new"), modify: t("upravit", "modify"), remove: t("smazat", "delete") };
+const LEVEL = [t("Blok", "Block"), t("Téma", "Topic"), t("Lekce", "Lesson")];
+const CHILD = [t("téma", "topic"), t("lekci", "lesson"), t("položku", "item")];
+const CARD = t("Kartička", "Card");
+const UNTITLED = t("(bez názvu)", "(untitled)");
+const typeLabel = (ty) => (ty === "card" ? CARD : `${ty} · ${QUESTION_LABEL[ty] ?? ""}`);
 
 function Tools({ path, len, edit, onChange, plan, childLabel }) {
   if (!edit) return null;
   const i = path.at(-1);
   return (
     <span className="pl-tools">
-      {childLabel && <button type="button" className="pl-add" title={`Přidat ${childLabel}`} onClick={() => onChange(addChild(plan, path))}><Ico name="plus" />{childLabel}</button>}
-      <button type="button" className="icon" title="Nahoru" aria-label="Nahoru" disabled={i === 0} onClick={() => onChange(moveNode(plan, path, -1))}>↑</button>
-      <button type="button" className="icon" title="Dolů" aria-label="Dolů" disabled={i >= len - 1} onClick={() => onChange(moveNode(plan, path, 1))}>↓</button>
-      <button type="button" className="icon" title="Odebrat" aria-label="Odebrat" onClick={() => onChange(removeNode(plan, path))}><Ico name="cross" /></button>
+      {childLabel && <button type="button" className="pl-add" title={t(`Přidat ${childLabel}`, `Add ${childLabel}`)} onClick={() => onChange(addChild(plan, path))}><Ico name="plus" />{childLabel}</button>}
+      <button type="button" className="icon" title={t("Nahoru", "Move up")} aria-label={t("Nahoru", "Move up")} disabled={i === 0} onClick={() => onChange(moveNode(plan, path, -1))}>↑</button>
+      <button type="button" className="icon" title={t("Dolů", "Move down")} aria-label={t("Dolů", "Move down")} disabled={i >= len - 1} onClick={() => onChange(moveNode(plan, path, 1))}>↓</button>
+      <button type="button" className="icon" title={t("Odebrat", "Remove")} aria-label={t("Odebrat", "Remove")} onClick={() => onChange(removeNode(plan, path))}><Ico name="cross" /></button>
     </span>
   );
 }
@@ -36,17 +39,17 @@ function Node({ node, path, len, plan, edit, onChange }) {
     <div className={`pl-node l${level}${node.change ? ` c-${node.change}` : ""}`}>
       <div className="pl-row">
         <span className="pl-kind">{LEVEL[level]}</span>
-        {edit ? <input className="pl-name" value={node.name} onChange={(e) => set({ name: e.target.value })} aria-label={`Název: ${LEVEL[level]}`} /> : <span className="pl-name">{node.name}</span>}
+        {edit ? <input className="pl-name" value={node.name} onChange={(e) => set({ name: e.target.value })} aria-label={t(`Název: ${LEVEL[level]}`, `Name: ${LEVEL[level]}`)} /> : <span className="pl-name">{node.name}</span>}
         {edit ? (
           // what the plan does with this part of the course; none given = it stays as it is
-          <select className={`pl-change c-${node.change ?? "keep"}`} value={node.change ?? "keep"} onChange={(e) => set({ change: e.target.value === "keep" ? undefined : e.target.value })} aria-label="Co plán udělá" title="Co plán s touto částí kurzu udělá">
+          <select className={`pl-change c-${node.change ?? "keep"}`} value={node.change ?? "keep"} onChange={(e) => set({ change: e.target.value === "keep" ? undefined : e.target.value })} aria-label={t("Co plán udělá", "What the plan does")} title={t("Co plán s touto částí kurzu udělá", "What the plan does with this part of the course")}>
             {Object.entries(CHANGE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         ) : node.change ? <span className={`pl-chip c-${node.change}`}>{CHANGE_LABEL[node.change]}</span> : null}
         <Tools path={path} len={len} edit={edit} onChange={onChange} plan={plan} childLabel={CHILD[level]} />
       </div>
       {level === 2 && (edit
-        ? <input className="pl-goal" value={node.goal ?? ""} placeholder="Cíl lekce: co student zvládne" onChange={(e) => set({ goal: e.target.value })} aria-label="Cíl lekce" />
+        ? <input className="pl-goal" value={node.goal ?? ""} placeholder={t("Cíl lekce: co student zvládne", "Lesson goal: what the student will master")} onChange={(e) => set({ goal: e.target.value })} aria-label={t("Cíl lekce", "Lesson goal")} />
         : node.goal ? <div className="pl-goal mute">{node.goal}</div> : null)}
       {level < 2 ? (
         <div className="pl-kids">{kids.map((k, i) => <Node key={i} node={k} path={[...path, i]} len={kids.length} plan={plan} edit={edit} onChange={onChange} />)}</div>
@@ -57,11 +60,11 @@ function Node({ node, path, len, plan, edit, onChange }) {
             return (
               <div key={i} className={`pl-item ${it.type === "card" ? "card" : "q"}`}>
                 {edit ? (
-                  <select className="pl-type" value={it.type} onChange={(e) => setIt({ type: e.target.value })} aria-label="Typ položky">{ITEM_TYPES.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select>
-                ) : <span className={`li-kind ${it.type === "card" ? "knowledgeCard" : ""}`} title={typeLabel(it.type)}>{it.type === "card" ? "Kartička" : it.type}</span>}
+                  <select className="pl-type" value={it.type} onChange={(e) => setIt({ type: e.target.value })} aria-label={t("Typ položky", "Item type")}>{ITEM_TYPES.map((ty) => <option key={ty} value={ty}>{typeLabel(ty)}</option>)}</select>
+                ) : <span className={`li-kind ${it.type === "card" ? "knowledgeCard" : ""}`} title={typeLabel(it.type)}>{it.type === "card" ? CARD : it.type}</span>}
                 <div className="pl-item-b">
-                  {edit ? <input className="pl-iname" value={it.name} onChange={(e) => setIt({ name: e.target.value })} aria-label="Název položky" /> : <span>{it.name}</span>}
-                  {edit ? <input className="pl-note" value={it.note ?? ""} placeholder="Poznámka: co se ptá / vysvětluje" onChange={(e) => setIt({ note: e.target.value || undefined })} aria-label="Poznámka" /> : it.note ? <small className="mute">{it.note}</small> : null}
+                  {edit ? <input className="pl-iname" value={it.name} onChange={(e) => setIt({ name: e.target.value })} aria-label={t("Název položky", "Item name")} /> : <span>{it.name}</span>}
+                  {edit ? <input className="pl-note" value={it.note ?? ""} placeholder={t("Poznámka: co se ptá / vysvětluje", "Note: what it asks / explains")} onChange={(e) => setIt({ note: e.target.value || undefined })} aria-label={t("Poznámka", "Note")} /> : it.note ? <small className="mute">{it.note}</small> : null}
                 </div>
                 <Tools path={ip} len={kids.length} edit={edit} onChange={onChange} plan={plan} />
               </div>
@@ -73,8 +76,7 @@ function Node({ node, path, len, plan, edit, onChange }) {
   );
 }
 
-const ITEM_SHORT = (t) => (t === "card" ? "K" : t);
-const plural = (n, one, few, many) => `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
+const ITEM_SHORT = (ty) => (ty === "card" ? t("K", "C") : ty);
 const anchor = (path) => `pl-${path.join("-")}`;
 
 /**
@@ -122,13 +124,13 @@ function Comment({ node, path, plan, onChange, open, setOpen, can }) {
   if (!can) return node.comment ? <p className="pv-comment ro">{node.comment}</p> : null;
   if (!open && !node.comment) return null;
   return open
-    ? <textarea className="pv-comment-in" autoFocus rows={2} placeholder="Komentář pro agenta: co změnit, proč…" defaultValue={node.comment ?? ""}
+    ? <textarea className="pv-comment-in" autoFocus rows={2} placeholder={t("Komentář pro agenta: co změnit, proč…", "Comment for the agent: what to change, why…")} defaultValue={node.comment ?? ""}
         onBlur={(e) => { set(e.target.value.trim()); setOpen(false); }}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
-    : <p className="pv-comment" role="button" tabIndex={0} title="Upravit komentář" onClick={() => setOpen(true)}>{node.comment}</p>;
+    : <p className="pv-comment" role="button" tabIndex={0} title={t("Upravit komentář", "Edit comment")} onClick={() => setOpen(true)}>{node.comment}</p>;
 }
 const CommentBtn = ({ on, onClick }) => (
-  <button type="button" className={`pv-cbtn${on ? " on" : ""}`} title="Okomentovat" aria-label="Okomentovat" onClick={(e) => { e.stopPropagation(); onClick(); }}>
+  <button type="button" className={`pv-cbtn${on ? " on" : ""}`} title={t("Okomentovat", "Comment")} aria-label={t("Okomentovat", "Comment")} onClick={(e) => { e.stopPropagation(); onClick(); }}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H6l-3 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z" /></svg>
   </button>
 );
@@ -152,7 +154,7 @@ function LessonCard({ l, path, plan, onChange, dnd, can }) {
     <article className={`pv-lesson${l.change ? ` c-${l.change}` : ""}${dnd.cls(path)}`} id={anchor(path)} {...dnd.props(path, "x")}>
       <header>
         <span className="pv-num">{path[2] + 1}</span>
-        <h4>{l.name || "(bez názvu)"}</h4>
+        <h4>{l.name || UNTITLED}</h4>
         {l.change && l.change !== "keep" && <span className={`pl-chip c-${l.change}`}>{CHANGE_LABEL[l.change]}</span>}
         {can && <CommentBtn on={Boolean(l.comment)} onClick={() => setOpen("lesson")} />}
       </header>
@@ -171,9 +173,9 @@ function LessonCard({ l, path, plan, onChange, dnd, can }) {
             </li>
           );
         })}
-        {!l.items.length && <li className="pv-empty mute">Přetáhněte sem kartičky a otázky</li>}
+        {!l.items.length && <li className="pv-empty mute">{t("Přetáhněte sem kartičky a otázky", "Drag cards and questions here")}</li>}
       </ul>
-      <footer className="mute">{[cards && plural(cards, "kartička", "kartičky", "kartiček"), qs && plural(qs, "otázka", "otázky", "otázek")].filter(Boolean).join(" · ") || "zatím bez obsahu"}</footer>
+      <footer className="mute">{[cards && plural(cards, ["kartička", "kartičky", "kartiček"], ["card", "cards"]), qs && plural(qs, ["otázka", "otázky", "otázek"], ["question", "questions"])].filter(Boolean).join(" · ") || t("zatím bez obsahu", "no content yet")}</footer>
     </article>
   );
 }
@@ -184,25 +186,25 @@ function Structure({ plan, edit, onChange, can }) {
   if (edit) return (
     <div className="pl-tree">
       {plan.blocks.map((b, i) => <Node key={i} node={b} path={[i]} len={plan.blocks.length} plan={plan} edit onChange={onChange} />)}
-      <button type="button" className="pl-add-block" onClick={() => onChange(addChild(plan, []))}><Ico name="plus" />Blok</button>
+      <button type="button" className="pl-add-block" onClick={() => onChange(addChild(plan, []))}><Ico name="plus" />{t("Blok", "Block")}</button>
     </div>
   );
   return (
     <div className={`pvw${dnd.drag ? " dnd-on" : ""}`}>
-      {can && <p className="pv-tip mute">Tip: lekce, kartičky, otázky, témata i bloky přesunete myší. Bublinou u bloku, tématu, lekce nebo položky přidáte komentář pro agenta.</p>}
+      {can && <p className="pv-tip mute">{t("Tip: lekce, kartičky, otázky, témata i bloky přesunete myší. Bublinou u bloku, tématu, lekce nebo položky přidáte komentář pro agenta.", "Tip: drag lessons, cards, questions, topics and blocks with the mouse. Use the bubble next to a block, topic, lesson or item to add a comment for the agent.")}</p>}
       {plan.blocks.map((b, bi) => (
         <section key={bi} className={`pv-block${b.change ? ` c-${b.change}` : ""}${dnd.cls([bi])}`} id={anchor([bi])} {...dnd.into([bi])}>
           <HeadComment node={b} path={[bi]} plan={plan} onChange={onChange} can={can}>
-            <h3 className="pv-bh" {...dnd.props([bi], "y")}><span className="pv-bk">Blok {bi + 1}</span>{b.name || "(bez názvu)"}{b.change && b.change !== "keep" && <span className={`pl-chip c-${b.change}`}>{CHANGE_LABEL[b.change]}</span>}</h3>
+            <h3 className="pv-bh" {...dnd.props([bi], "y")}><span className="pv-bk">{t("Blok", "Block")} {bi + 1}</span>{b.name || UNTITLED}{b.change && b.change !== "keep" && <span className={`pl-chip c-${b.change}`}>{CHANGE_LABEL[b.change]}</span>}</h3>
           </HeadComment>
-          {b.topics.map((t, ti) => (
+          {b.topics.map((tp, ti) => (
             <div key={ti} className={`pv-topic${dnd.cls([bi, ti])}`} id={anchor([bi, ti])}>
-              <HeadComment node={t} path={[bi, ti]} plan={plan} onChange={onChange} can={can}>
-                <h4 className="pv-th" {...dnd.props([bi, ti], "y")}>{t.name || "(bez názvu)"}<span className="mute">{plural(t.lessons.length, "lekce", "lekce", "lekcí")}</span>{t.change && t.change !== "keep" && <span className={`pl-chip c-${t.change}`}>{CHANGE_LABEL[t.change]}</span>}</h4>
+              <HeadComment node={tp} path={[bi, ti]} plan={plan} onChange={onChange} can={can}>
+                <h4 className="pv-th" {...dnd.props([bi, ti], "y")}>{tp.name || UNTITLED}<span className="mute">{plural(tp.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>{tp.change && tp.change !== "keep" && <span className={`pl-chip c-${tp.change}`}>{CHANGE_LABEL[tp.change]}</span>}</h4>
               </HeadComment>
               <div className={`pv-grid${dnd.cls([bi, ti]).includes("drop-into") ? " drop-into" : ""}`} {...dnd.into([bi, ti])}>
-                {t.lessons.map((l, li) => <LessonCard key={li} l={l} path={[bi, ti, li]} plan={plan} onChange={onChange} dnd={dnd} can={can} />)}
-                {!t.lessons.length && <div className="pv-empty mute">Přetáhněte sem lekci</div>}
+                {tp.lessons.map((l, li) => <LessonCard key={li} l={l} path={[bi, ti, li]} plan={plan} onChange={onChange} dnd={dnd} can={can} />)}
+                {!tp.lessons.length && <div className="pv-empty mute">{t("Přetáhněte sem lekci", "Drag a lesson here")}</div>}
               </div>
             </div>
           ))}
@@ -239,48 +241,48 @@ export default function PlanCanvas({ handle }) {
   const jump = (path) => main.current?.querySelector(`#${anchor(path)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <section id="plancanvas" className={`${full ? "full" : ""}${side ? " with-side" : ""}${editing ? " editing" : ""}`} aria-label="Plán">
+    <section id="plancanvas" className={`${full ? "full" : ""}${side ? " with-side" : ""}${editing ? " editing" : ""}`} aria-label={t("Plán", "Plan")}>
       <header className="pcv-head">
         <div className="pcv-titles">
-          <span className="pcv-k">Plán agenta<span className={`plan-state ${e.state}`}>{{ proposed: edited ? "návrh · upravený" : "návrh", approved: "schválený", superseded: "nahrazený novějším", discarded: "zahozený" }[e.state]}</span></span>
-          <h2 className="pcv-name" title={e.title || "Plán"}>{e.title || "Plán"}</h2>
+          <span className="pcv-k">{t("Plán agenta", "Agent's plan")}<span className={`plan-state ${e.state}`}>{{ proposed: edited ? t("návrh · upravený", "proposal · edited") : t("návrh", "proposal"), approved: t("schválený", "approved"), superseded: t("nahrazený novějším", "superseded"), discarded: t("zahozený", "discarded") }[e.state]}</span></span>
+          <h2 className="pcv-name" title={e.title || t("Plán", "Plan")}>{e.title || t("Plán", "Plan")}</h2>
           {e.plan && <span className="pcv-count">{planCounts(e.plan)}</span>}
         </div>
         <div className="pcv-ctl">
           {proposed && e.plan && (
             // the toolbar groups of uu5Mock Studio (.tbgroup), like Course | Plans in the header
-            <div className="tbgroup" role="radiogroup" aria-label="Režim">
-              <button type="button" role="radio" aria-checked={!edit} className={!edit ? "on" : ""} onClick={() => setEdit(false)}><Ico name="eye" /><span>Číst</span></button>
-              <button type="button" role="radio" aria-checked={edit} className={edit ? "on" : ""} onClick={() => setEdit(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span>Upravit</span></button>
+            <div className="tbgroup" role="radiogroup" aria-label={t("Režim", "Mode")}>
+              <button type="button" role="radio" aria-checked={!edit} className={!edit ? "on" : ""} onClick={() => setEdit(false)}><Ico name="eye" /><span>{t("Číst", "Read")}</span></button>
+              <button type="button" role="radio" aria-checked={edit} className={edit ? "on" : ""} onClick={() => setEdit(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span>{t("Upravit", "Edit")}</span></button>
             </div>
           )}
           <div className="tbgroup">
-            <button type="button" className={side ? "on" : ""} aria-pressed={side} onClick={() => setSide(!side)} title="Shrnutí agenta a jeho otázky">
-              <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="15" y1="4" x2="15" y2="20" /></svg><span>Shrnutí{e.questions?.length ? " a otázky" : ""}</span>{unanswered > 0 && proposed && <span className="pcv-badge">{unanswered}</span>}
+            <button type="button" className={side ? "on" : ""} aria-pressed={side} onClick={() => setSide(!side)} title={t("Shrnutí agenta a jeho otázky", "The agent's summary and questions")}>
+              <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="15" y1="4" x2="15" y2="20" /></svg><span>{e.questions?.length ? t("Shrnutí a otázky", "Summary and questions") : t("Shrnutí", "Summary")}</span>{unanswered > 0 && proposed && <span className="pcv-badge">{unanswered}</span>}
             </button>
           </div>
-          <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={handle.close}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
+          <button type="button" className="dlg-x icon" title={t("Zavřít (Esc)", "Close (Esc)")} aria-label={t("Zavřít", "Close")} onClick={handle.close}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
         </div>
       </header>
 
       <div className="pcv-body">
         {full && e.plan && (
-          <nav className="pcv-toc" aria-label="Obsah plánu">
+          <nav className="pcv-toc" aria-label={t("Obsah plánu", "Plan contents")}>
             {e.plan.blocks.map((b, bi) => (
               <div key={bi}>
                 <button type="button" className="toc-b" onClick={() => jump([bi])}><span>{bi + 1}</span>{b.name}</button>
-                {b.topics.map((t, ti) => <button key={ti} type="button" className="toc-t" onClick={() => jump([bi, ti])}>{t.name}<small>{t.lessons.length}</small></button>)}
+                {b.topics.map((tp, ti) => <button key={ti} type="button" className="toc-t" onClick={() => jump([bi, ti])}>{tp.name}<small>{tp.lessons.length}</small></button>)}
               </div>
             ))}
           </nav>
         )}
         <div className="pcv-main" ref={main}>
-          {editing && <p className="pcv-hint">Upravujete plán: názvy, cíle lekcí, typy otázek, pořadí, přidávání a mazání. Změny se pošlou agentovi se schválením.</p>}
+          {editing && <p className="pcv-hint">{t("Upravujete plán: názvy, cíle lekcí, typy otázek, pořadí, přidávání a mazání. Změny se pošlou agentovi se schválením.", "You are editing the plan: names, lesson goals, question types, order, adding and removing. The changes go to the agent with the approval.")}</p>}
           {e.plan ? <Structure plan={e.plan} edit={editing} onChange={setPlan} can={proposed} /> : <div className="md pcv-text solo" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
         </div>
         {side && (
           <aside className="pcv-side">
-            <div className="pcv-sec-h"><b>Shrnutí</b>{proposed && <button type="button" className="pcv-mini" onClick={() => setTextEdit(!textEdit)}>{textEdit ? "Hotovo" : "Upravit"}</button>}<button type="button" className="icon pcv-sidex" aria-label="Skrýt panel" title="Skrýt" onClick={() => setSide(false)}><Ico name="cross" /></button></div>
+            <div className="pcv-sec-h"><b>{t("Shrnutí", "Summary")}</b>{proposed && <button type="button" className="pcv-mini" onClick={() => setTextEdit(!textEdit)}>{textEdit ? t("Hotovo", "Done") : t("Upravit", "Edit")}</button>}<button type="button" className="icon pcv-sidex" aria-label={t("Skrýt panel", "Hide panel")} title={t("Skrýt", "Hide")} onClick={() => setSide(false)}><Ico name="cross" /></button></div>
             {textEdit ? <textarea className="field pcv-edit" value={e.text} onChange={(ev) => handle.update({ ...e, text: ev.target.value })} />
               : <div className="md pcv-text" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
             {e.questions?.length > 0 && <PlanQuestions questions={e.questions} answers={e.answers} onChange={(answers) => handle.update({ ...e, answers })} onSend={handle.answer} busy={busy} readOnly={!proposed} />}
@@ -290,24 +292,24 @@ export default function PlanCanvas({ handle }) {
 
       {proposed && (
         <footer className="pcv-bar">
-          <span className="mute">{edited ? "Plán jste upravili: agent provede upravenou verzi." : "Zkontrolujte plán; můžete ho upravit, odpovědět na otázky nebo ho rovnou provést."}</span>
+          <span className="mute">{edited ? t("Plán jste upravili: agent provede upravenou verzi.", "You edited the plan: the agent will carry out the edited version.") : t("Zkontrolujte plán; můžete ho upravit, odpovědět na otázky nebo ho rovnou provést.", "Review the plan; you can edit it, answer the questions or carry it out right away.")}</span>
           <span className="grow" />
-          {edited && <button type="button" onClick={() => handle.update({ ...e, plan: e.original.plan, text: e.original.text })} title="Zahodit úpravy a vrátit se k návrhu agenta"><Ico name="undo" />Návrh agenta</button>}
+          {edited && <button type="button" onClick={() => handle.update({ ...e, plan: e.original.plan, text: e.original.text })} title={t("Zahodit úpravy a vrátit se k návrhu agenta", "Discard edits and return to the agent's proposal")}><Ico name="undo" />{t("Návrh agenta", "Agent's proposal")}</button>}
           <span className="pcv-revw">
-            <button type="button" className={revOpen ? "on" : ""} onClick={() => setRevOpen(!revOpen)} title="Poslat plán agentovi k přepracování s vašimi komentáři">Revize{comments.length ? ` (${comments.length})` : ""}</button>
+            <button type="button" className={revOpen ? "on" : ""} onClick={() => setRevOpen(!revOpen)} title={t("Poslat plán agentovi k přepracování s vašimi komentáři", "Send the plan back to the agent for revision with your comments")}>{t("Revize", "Revise")}{comments.length ? ` (${comments.length})` : ""}</button>
             {revOpen && (
-              <div className="pcv-rev" role="dialog" aria-label="Revize plánu">
-                <b>Revize plánu</b>
+              <div className="pcv-rev" role="dialog" aria-label={t("Revize plánu", "Plan revision")}>
+                <b>{t("Revize plánu", "Plan revision")}</b>
                 {comments.length ? (
                   <ul>{comments.map((c, i) => <li key={i}><span className="mute">{c.label}</span>{c.comment}</li>)}</ul>
-                ) : <p className="mute">Komentáře přidáte bublinou u bloku, tématu, lekce nebo položky. Nebo napište obecnou poznámku.</p>}
-                <textarea className="field" rows={3} autoFocus placeholder="Obecná poznámka k plánu: co zkrátit, přidat, změnit…" value={note} onChange={(ev) => setNote(ev.target.value)} />
-                <div className="pcv-rev-row"><button type="button" onClick={() => setRevOpen(false)}>Zrušit</button><button type="button" className="primary" disabled={busy || (!comments.length && !note.trim())} onClick={() => { handle.revise(note); setRevOpen(false); setNote(""); }}>Poslat k přepracování</button></div>
+                ) : <p className="mute">{t("Komentáře přidáte bublinou u bloku, tématu, lekce nebo položky. Nebo napište obecnou poznámku.", "Add comments with the bubble next to a block, topic, lesson or item. Or write a general note.")}</p>}
+                <textarea className="field" rows={3} autoFocus placeholder={t("Obecná poznámka k plánu: co zkrátit, přidat, změnit…", "General note on the plan: what to shorten, add, change…")} value={note} onChange={(ev) => setNote(ev.target.value)} />
+                <div className="pcv-rev-row"><button type="button" onClick={() => setRevOpen(false)}>{t("Zrušit", "Cancel")}</button><button type="button" className="primary" disabled={busy || (!comments.length && !note.trim())} onClick={() => { handle.revise(note); setRevOpen(false); setNote(""); }}>{t("Poslat k přepracování", "Send for revision")}</button></div>
               </div>
             )}
           </span>
-          <button type="button" className="danger" onClick={handle.discard}>Zahodit plán</button>
-          <button type="button" className="primary" disabled={busy} onClick={handle.approve}>{edited ? "Provést upravený plán" : "Provést plán"}</button>
+          <button type="button" className="danger" onClick={handle.discard}>{t("Zahodit plán", "Discard plan")}</button>
+          <button type="button" className="primary" disabled={busy} onClick={handle.approve}>{edited ? t("Provést upravený plán", "Carry out edited plan") : t("Provést plán", "Carry out plan")}</button>
         </footer>
       )}
     </section>

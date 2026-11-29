@@ -2,6 +2,7 @@
 // written in the overview of the structure (like the comments of a plan) and go to the agent with the next message, then they are
 // cleared. Kept per course in this computer (localStorage), so they survive a restart until they are sent.
 import { useState, useEffect } from "uu5g05";
+import { t as tr } from "./i18n.js";
 
 const keyOf = (dir) => `ckstudio.notes:${String(dir ?? "").split(/[\\/]/).pop()}`;
 const subs = new Set();
@@ -34,15 +35,19 @@ export function useNotes(dir) {
   return notes;
 }
 
-const KIND_CS = { block: "Blok", topic: "Téma", lesson: "Lekce", knowledgeCard: "Kartička", question: "Otázka" };
+const KIND_CS = { block: tr("Blok", "Block"), topic: tr("Téma", "Topic"), lesson: tr("Lekce", "Lesson"), knowledgeCard: tr("Kartička", "Card"), question: tr("Otázka", "Question") };
 
 /** The list for the agent and for the chat: [{ key, label, note }] in the order of the course. */
 export function notesList(notes) {
-  return Object.entries(notes ?? {}).map(([key, v]) => ({ key, label: `${KIND_CS[key.split("/")[0]] ?? "Položka"} „${v.label || "(bez názvu)"}“${v.where ? ` (${v.where})` : ""}`, note: v.note }));
+  return Object.entries(notes ?? {}).map(([key, v]) => ({ key, label: `${KIND_CS[key.split("/")[0]] ?? tr("Položka", "Item")} ${tr("„", "“")}${v.label || tr("(bez názvu)", "(untitled)")}“${v.where ? ` (${v.where})` : ""}`, note: v.note }));
 }
 
 /** What the agent reads: each part of the course with its key (for entity_get / lesson_get) and the comment on it. */
 export function notesMessage(list) {
   if (!list?.length) return "";
-  return `Moje komentáře ke stávající struktuře kurzu (co se kde má změnit; klíč v hranatých závorkách najdeš nástroji course_outline / entity_get / lesson_get):\n${list.map((n) => `- ${n.label} [${n.key}]: ${n.note}`).join("\n")}`;
+  const lines = list.map((n) => `- ${n.label} [${n.key}]: ${n.note}`).join("\n");
+  return tr(
+    `Moje komentáře ke stávající struktuře kurzu (co se kde má změnit; klíč v hranatých závorkách najdeš nástroji course_outline / entity_get / lesson_get):\n${lines}`,
+    `My comments on the current structure of the course (what should change where; find the key in square brackets with the tools course_outline / entity_get / lesson_get):\n${lines}`,
+  );
 }

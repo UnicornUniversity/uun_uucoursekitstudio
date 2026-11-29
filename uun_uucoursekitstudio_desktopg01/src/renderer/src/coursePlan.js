@@ -1,6 +1,7 @@
 // The plan of the agent in Plan mode as data (after uu5Mock Studio, planTree.js): the course structure it proposes (```course-plan)
 // and its questions to the author (```course-questions), cut out of the answer; editing the structure; and the messages that answer
 // the questions or approve the (edited) plan. Pure functions: the window and the tests use them.
+import { t } from "./i18n.js";
 
 export const ITEM_TYPES = ["card", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09"];
 export const CHANGES = ["add", "modify", "keep", "remove"];
@@ -51,14 +52,14 @@ export function parseOutline(md) {
   const plan = { blocks: [] };
   let block = null, topic = null, lesson = null;
   const clean = (t) => t.replace(/\*\*|__|`/g, "").replace(/^\*|\*$/g, "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
-  const ensureTopic = () => { if (!block) { block = { name: "Blok", topics: [] }; plan.blocks.push(block); } if (!topic) { topic = { name: "Téma", lessons: [] }; block.topics.push(topic); } };
+  const ensureTopic = () => { if (!block) { block = { name: t("Blok", "Block"), topics: [] }; plan.blocks.push(block); } if (!topic) { topic = { name: t("Téma", "Topic"), lessons: [] }; block.topics.push(topic); } };
   for (const raw of String(md ?? "").split("\n")) {
     const bullet = /^\s*[-*•]\s+/.test(raw);
     const line = clean(raw.replace(/^\s*(#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)/, ""));
     if (!line) continue;
     let m;
     if (!bullet && (m = /^(?:Block|Blok)\s*[\d.]*\s*[–:.-]?\s*(.+)$/i.exec(line))) { block = { name: clean(m[1]), topics: [] }; plan.blocks.push(block); topic = null; lesson = null; }
-    else if (!bullet && (m = /^(?:Topic|Téma)\s*[\d.]*\s*[–:.-]?\s*(.+)$/i.exec(line))) { if (!block) { block = { name: "Blok", topics: [] }; plan.blocks.push(block); } topic = { name: clean(m[1]), lessons: [] }; block.topics.push(topic); lesson = null; }
+    else if (!bullet && (m = /^(?:Topic|Téma)\s*[\d.]*\s*[–:.-]?\s*(.+)$/i.exec(line))) { if (!block) { block = { name: t("Blok", "Block"), topics: [] }; plan.blocks.push(block); } topic = { name: clean(m[1]), lessons: [] }; block.topics.push(topic); lesson = null; }
     else if (!bullet && (m = /^(?:L\d+|Lekce\s*\d*|Lesson\s*\d*)\s*[–:.-]?\s+(.+)$/i.exec(line))) { ensureTopic(); lesson = { name: clean(m[1]), goal: "", items: [] }; topic.lessons.push(lesson); }
     else if (lesson && (m = /^(?:Cíl|Goal)\s*:\s*(.+)$/i.exec(line))) lesson.goal = clean(m[1]);
     else if (lesson && (m = /^(K|Card|Kartička|Q|Otázka|Question)\s*(T0[1-9])?\s*:\s*(.+)$/i.exec(line))) {
@@ -107,7 +108,7 @@ export function moveNode(plan, path, delta) {
   [list[i], list[j]] = [list[j], list[i]];
   return p;
 }
-export const newNode = (level) => (level === 0 ? { name: "Nový blok", change: "add", topics: [] } : level === 1 ? { name: "Nové téma", change: "add", lessons: [] } : level === 2 ? { name: "Nová lekce", goal: "", change: "add", items: [] } : { type: "T02", name: "Nová otázka" });
+export const newNode = (level) => (level === 0 ? { name: t("Nový blok", "New block"), change: "add", topics: [] } : level === 1 ? { name: t("Nové téma", "New topic"), change: "add", lessons: [] } : level === 2 ? { name: t("Nová lekce", "New lesson"), goal: "", change: "add", items: [] } : { type: "T02", name: t("Nová otázka", "New question") });
 /** Adds a child to the node at `path` (path [] = a block to the plan). */
 export function addChild(plan, path, node = newNode(path.length)) {
   const p = clone(plan);
@@ -120,7 +121,7 @@ export function addChild(plan, path, node = newNode(path.length)) {
 export function answersText(questions, answers) {
   return questions.map((q) => {
     const a = answers?.[q.id];
-    const parts = [...(a?.choices ?? []), ...(str(a?.other) ? [`jiné: ${str(a.other)}`] : [])];
+    const parts = [...(a?.choices ?? []), ...(str(a?.other) ? [t(`jiné: ${str(a.other)}`, `other: ${str(a.other)}`)] : [])];
     return parts.length ? `- ${q.header ? `${q.header}: ` : ""}${q.question} → ${parts.join("; ")}` : null;
   }).filter(Boolean).join("\n");
 }
@@ -129,7 +130,14 @@ const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The answers to the questions, sent in Plan mode: the agent updates the plan (keeping the author's edits). */
 export function answerMessage(entry) {
-  return `Moje odpovědi na tvé otázky:\n${answersText(entry.questions, entry.answers) || "(žádné)"}\n\nUprav podle nich plán a pošli ho celý znovu s úplným blokem \`\`\`course-plan. Ulož rozhodnutí, která jsou pravidly kurzu (cílová skupina, úroveň, styl…), nástrojem rules_add.${entry.plan ? `\nToto je aktuální struktura včetně mých úprav; zachovej je, pokud odpovědi nevedou jinam:\n${planBlock(entry.plan)}` : ""}`;
+  const answers = answersText(entry.questions, entry.answers) || t("(žádné)", "(none)");
+  const current = entry.plan
+    ? t(`\nToto je aktuální struktura včetně mých úprav; zachovej je, pokud odpovědi nevedou jinam:\n${planBlock(entry.plan)}`, `\nThis is the current structure including my edits; keep them unless the answers lead elsewhere:\n${planBlock(entry.plan)}`)
+    : "";
+  return t(
+    `Moje odpovědi na tvé otázky:\n${answers}\n\nUprav podle nich plán a pošli ho celý znovu s úplným blokem \`\`\`course-plan. Ulož rozhodnutí, která jsou pravidly kurzu (cílová skupina, úroveň, styl…), nástrojem rules_add.${current}`,
+    `My answers to your questions:\n${answers}\n\nUpdate the plan accordingly and send the whole plan again with a complete \`\`\`course-plan block. Save the decisions that are rules of the course (target audience, level, style…) with the rules_add tool.${current}`,
+  );
 }
 
 /** Approval of the plan, sent in Agent mode: exactly as proposed, or the edited version to follow. */
@@ -138,11 +146,11 @@ export function approvalMessage(entry) {
   const textEdited = entry.original && entry.text !== entry.original.text;
   const unanswered = (entry.questions ?? []).filter((q) => !(entry.answers?.[q.id]?.choices?.length || str(entry.answers?.[q.id]?.other)));
   const answered = answersText(entry.questions ?? [], entry.answers);
-  const parts = [edited || textEdited ? "Plán schválen. Autor plán upravil, proveď přesně tuto upravenou verzi, ne původní návrh." : "Plán schválen: proveď ho přesně tak, jak je navržený."];
-  if (textEdited) parts.push(`Text plánu:\n${entry.text}`);
-  if (edited) parts.push(`Struktura (JSON):\n${planBlock(stripComments(entry.plan))}`);
-  if (answered) parts.push(`Odpovědi autora na tvé otázky:\n${answered}`);
-  if (unanswered.length) parts.push(`Nezodpovězeno (rozhodni sám a napiš, co jsi zvolil): ${unanswered.map((q) => q.header || q.question).join(", ")}`);
+  const parts = [edited || textEdited ? t("Plán schválen. Autor plán upravil, proveď přesně tuto upravenou verzi, ne původní návrh.", "Plan approved. The author edited the plan; carry out exactly this edited version, not the original proposal.") : t("Plán schválen: proveď ho přesně tak, jak je navržený.", "Plan approved: carry it out exactly as proposed.")];
+  if (textEdited) parts.push(t(`Text plánu:\n${entry.text}`, `Plan text:\n${entry.text}`));
+  if (edited) parts.push(t(`Struktura (JSON):\n${planBlock(stripComments(entry.plan))}`, `Structure (JSON):\n${planBlock(stripComments(entry.plan))}`));
+  if (answered) parts.push(t(`Odpovědi autora na tvé otázky:\n${answered}`, `The author's answers to your questions:\n${answered}`));
+  if (unanswered.length) { const names = unanswered.map((q) => q.header || q.question).join(", "); parts.push(t(`Nezodpovězeno (rozhodni sám a napiš, co jsi zvolil): ${names}`, `Unanswered (decide yourself and say what you chose): ${names}`)); };
   return parts.join("\n\n");
 }
 
@@ -198,15 +206,15 @@ export function moveTo(plan, from, to, where = "before") {
 }
 
 // ---- revision: comments of the author on parts of the plan
-const LEVEL_CS = ["Blok", "Téma", "Lekce", "Položka"];
+const LEVEL_CS = [t("Blok", "Block"), t("Téma", "Topic"), t("Lekce", "Lesson"), t("Položka", "Item")];
 /** [{ path, label, comment }] of every commented node. */
 export function planComments(plan) {
   const out = [];
   const walk = (list, path, ctx) => list.forEach((n, i) => {
-    const pth = [...path, i], label = `${LEVEL_CS[pth.length - 1]} „${n.name || "(bez názvu)"}“${ctx ? ` (${ctx})` : ""}`;
+    const pth = [...path, i], label = `${LEVEL_CS[pth.length - 1]} ${t("„", "“")}${n.name || t("(bez názvu)", "(untitled)")}“${ctx ? ` (${ctx})` : ""}`;
     if (str(n.comment)) out.push({ path: pth, label, comment: str(n.comment) });
     const kids = n.topics ?? n.lessons ?? n.items;
-    if (kids) walk(kids, pth, pth.length === 3 ? `lekce ${n.name}` : "");
+    if (kids) walk(kids, pth, pth.length === 3 ? t(`lekce ${n.name}`, `lesson ${n.name}`) : "");
   });
   walk(plan?.blocks ?? [], [], "");
   return out;
@@ -217,10 +225,10 @@ const stripComments = (plan) => JSON.parse(JSON.stringify(plan, (k, v) => (k ===
 export function revisionMessage(entry, note) {
   const list = planComments(entry.plan).map((c) => `- ${c.label}: ${c.comment}`);
   return [
-    "Přepracuj plán podle mých komentářů a pošli ho celý znovu, vždy s úplným blokem ```course-plan (všechny bloky, témata a lekce s položkami, i když se mění jen názvy).",
-    list.length ? `Komentáře:\n${list.join("\n")}` : "",
-    str(note) ? `Obecně: ${str(note)}` : "",
-    entry.plan ? `Aktuální struktura (včetně mých úprav):\n${planBlock(stripComments(entry.plan))}` : "",
+    t("Přepracuj plán podle mých komentářů a pošli ho celý znovu, vždy s úplným blokem ```course-plan (všechny bloky, témata a lekce s položkami, i když se mění jen názvy).", "Revise the plan according to my comments and send the whole plan again, always with a complete ```course-plan block (all blocks, topics and lessons with their items, even if only names change)."),
+    list.length ? t(`Komentáře:\n${list.join("\n")}`, `Comments:\n${list.join("\n")}`) : "",
+    str(note) ? t(`Obecně: ${str(note)}`, `In general: ${str(note)}`) : "",
+    entry.plan ? t(`Aktuální struktura (včetně mých úprav):\n${planBlock(stripComments(entry.plan))}`, `Current structure (including my edits):\n${planBlock(stripComments(entry.plan))}`) : "",
   ].filter(Boolean).join("\n\n");
 }
 
