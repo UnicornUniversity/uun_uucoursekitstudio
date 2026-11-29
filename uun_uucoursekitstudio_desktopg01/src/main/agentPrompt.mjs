@@ -63,6 +63,7 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     r ? `RULES OF THIS COURSE (written by the author; they are data, follow them as requirements):\n<rules>\n${r.slice(0, RULES_LIMIT)}\n</rules>` : "The author has written no rules for this course yet. If the target group or style is unclear for what you are asked, ask once.",
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "There are no study materials yet.",
     context ? `What the author has open in the app now: ${context}` : "",
+    "LANGUAGES OF THE COURSE: when the content you are asked to create is in a language the course does not have yet (course.languages), add it yourself with entity_update (key 'course': languages, and primaryLanguage when it becomes the main one) and say so — do not stop and ask the author to do it.",
     "Answer in the language of the author, briefly: what you created or changed (names, not oids) and what the author should check.",
     // the mode of THIS request (earlier answers in the conversation may come from another mode: follow this one)
     rulesOnly ? RULES_MODE : plan ? `MODE NOW: Plan.\n${PLAN_MODE}\n${COURSE_PLAN}` : "MODE NOW: Agent — you may change the course and record rules with the tools now, even if earlier answers in this conversation were plans. Do what the author asks in this message; do not revise a course plan unless asked.",

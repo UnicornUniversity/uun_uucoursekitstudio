@@ -85,6 +85,12 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     const opts = { cwd: dir, onEvent, sessionId: sessionId ?? undefined, turn };
     s.agent = provider === "codex" ? makeCodex(opts) : makeClaude(opts);
     s.busy = true;
+    // the mode stands at the head of the message itself: in a long conversation of plans the instructions alone did not stop the agent
+    // from answering "in this mode I cannot change the course" when the author approved a plan
+    const tagged = rulesOnly ? `[Mode: Rules — only read the guide and propose rules; change nothing.]\n\n${prompt}`
+      : plan ? `[Mode: Plan — do not change the course now; answer with a plan.]\n\n${prompt}`
+      : `[Mode: Agent — change the course now with the course-studio tools (find them with ToolSearch if needed); they are available for this message, whatever earlier messages said.]\n\n${prompt}`;
+    prompt = tagged;
     try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan: plan || rulesOnly, economy }); }
     finally { s.busy = false; }
     return { chatId: chat.id };
