@@ -6,8 +6,9 @@ import { call, lsiText, formatTs } from "./api.js";
 import { Ico, Dialog, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
 import CourseTile from "./CourseTile.jsx";
+import { t } from "./i18n.js";
 
-const FILTERS = [["all", "Všechny"], ["pulled", "Stažené"], ["new", "Nestažené"]];
+const FILTERS = [["all", t("Všechny", "All")], ["pulled", t("Stažené", "Downloaded")], ["new", t("Nestažené", "Not downloaded")]];
 
 export default function Dashboard({ account, onAccountChange, onOpen, createRequest = 0 }) {
   const [projects, setProjects] = useState(null);
@@ -40,55 +41,55 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
       <aside id="dash-side">
         <div id="dash-brand" className="drag"><img src="assets/icon.svg" alt="" /><b>uuCourseKit Studio</b></div>
         <nav id="dash-nav">
-          <button type="button" className="on"><Ico name="folder" />Všechny kurzy</button>
+          <button type="button" className="on"><Ico name="folder" />{t("Všechny kurzy", "All courses")}</button>
         </nav>
         <div id="dash-where">
-          <span className="mute">Složka projektů</span>
+          <span className="mute">{t("Složka projektů", "Projects folder")}</span>
           <b id="dash-path" title={root}>{folderName}</b>
-          <div className="dw-row"><button type="button" onClick={() => call("projects:reveal").catch((e) => toast(e.message, { err: true }))}>Zobrazit</button></div>
+          <div className="dw-row"><button type="button" onClick={() => call("projects:reveal").catch((e) => toast(e.message, { err: true }))}>{t("Zobrazit", "Show")}</button></div>
         </div>
       </aside>
       <section id="dash-pane">
         <header id="dash-top" className="drag">
-          <h1>Kurzy</h1>
+          <h1>{t("Kurzy", "Courses")}</h1>
           <div className="dash-tools">
-            <span id="dash-new" className="dash-split"><button id="dash-newbtn" type="button" className="primary" onClick={() => setCreating(true)}><Ico name="plus" />Propojit kurz</button></span>
+            <span id="dash-new" className="dash-split"><button id="dash-newbtn" type="button" className="primary" onClick={() => setCreating(true)}><Ico name="plus" />{t("Propojit kurz", "Link course")}</button></span>
             <AccountButton account={account} onChange={onAccountChange} />
           </div>
         </header>
         {update && (
           <div id="updates"><div id="appupdate">
-            <span id="au-text">Je k dispozici verze {update.version}</span>
-            <button id="au-download" type="button" onClick={() => call("app:openRelease", update.asset?.url ?? update.url)}>Stáhnout</button>
-            <button type="button" onClick={() => call("app:openRelease", update.url)}>Poznámky</button>
-            <button type="button" onClick={() => { try { localStorage.setItem("ckstudio.updateLater", update.version); } catch { /* per viewer */ } setUpdate(null); }}>Později</button>
+            <span id="au-text">{t(`Je k dispozici verze ${update.version}`, `Version ${update.version} is available`)}</span>
+            <button id="au-download" type="button" onClick={() => call("app:openRelease", update.asset?.url ?? update.url)}>{t("Stáhnout", "Download")}</button>
+            <button type="button" onClick={() => call("app:openRelease", update.url)}>{t("Poznámky", "Release notes")}</button>
+            <button type="button" onClick={() => { try { localStorage.setItem("ckstudio.updateLater", update.version); } catch { /* per viewer */ } setUpdate(null); }}>{t("Později", "Later")}</button>
           </div></div>
         )}
         <div id="dash-scroll"><main id="dash-main">
           <section id="dash-recent" style={{ marginTop: 8 }}>
             <div className="dash-head">
-              <h2>Vaše kurzy</h2>
-              <input id="dash-search" type="search" placeholder="Hledat kurzy…" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} />
-              <div id="dash-views" role="group" aria-label="Zobrazení">
-                <button type="button" className={view === "grid" ? "on" : ""} title="Mřížka" aria-label="Mřížka" onClick={() => setView("grid")}><Ico name="grid" /></button>
-                <button type="button" className={view === "list" ? "on" : ""} title="Seznam" aria-label="Seznam" onClick={() => setView("list")}><Ico name="list" /></button>
+              <h2>{t("Vaše kurzy", "Your courses")}</h2>
+              <input id="dash-search" type="search" placeholder={t("Hledat kurzy…", "Search courses…")} autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <div id="dash-views" role="group" aria-label={t("Zobrazení", "View")}>
+                <button type="button" className={view === "grid" ? "on" : ""} title={t("Mřížka", "Grid")} aria-label={t("Mřížka", "Grid")} onClick={() => setView("grid")}><Ico name="grid" /></button>
+                <button type="button" className={view === "list" ? "on" : ""} title={t("Seznam", "List")} aria-label={t("Seznam", "List")} onClick={() => setView("list")}><Ico name="list" /></button>
               </div>
             </div>
-            <div id="dash-filters" role="group" aria-label="Filtr kurzů">
+            <div id="dash-filters" role="group" aria-label={t("Filtr kurzů", "Course filter")}>
               {FILTERS.map(([id, label]) => <button key={id} type="button" className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{label}</button>)}
             </div>
             <div id="dash-grid" className={view === "list" ? "list" : ""}>
-              {projects == null ? <p className="dc-none mute">Načítám…</p> : shown.length === 0 ? (
-                <p className="dc-none mute">{projects.length ? "Žádný kurz neodpovídá filtru." : "Zatím tu není žádný kurz. Propojte kurz z uuCourseKit: vložte jeho adresu s parametrem ?bid= (větev kurzu). Kurz se stáhne do počítače a můžete s ním pracovat i offline."}</p>
+              {projects == null ? <p className="dc-none mute">{t("Načítám…", "Loading…")}</p> : shown.length === 0 ? (
+                <p className="dc-none mute">{projects.length ? t("Žádný kurz neodpovídá filtru.", "No course matches the filter.") : t("Zatím tu není žádný kurz. Propojte kurz z uuCourseKit: vložte jeho adresu s parametrem ?bid= (větev kurzu). Kurz se stáhne do počítače a můžete s ním pracovat i offline.", "No courses yet. Link a course from uuCourseKit: paste its address with the ?bid= parameter (the course branch). The course is downloaded to your computer and you can work with it offline too.")}</p>
               ) : shown.map((p) => (
                 <div key={p.dir} className="dcw">
                   <button type="button" className="dc" onClick={() => open(p)} title={p.dir}>
                     <div className="dc-pic">{p.logo ? <CourseTile logo={p.logo} fallbackTitle={lsiText(p.courseName) || p.name} /> : <span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span>}</div>
                     <div className="dc-meta">
                       <b>{p.name}</b>
-                      <span className="mute">{lsiText(p.courseName) || `větev ${p.course?.bid}`}</span>
+                      <span className="mute">{lsiText(p.courseName) || t(`větev ${p.course?.bid}`, `branch ${p.course?.bid}`)}</span>
                       <div className="dc-tags">
-                        {p.pulledAt ? <span className="dc-tag">staženo {formatTs(p.pulledAt)}</span> : <span className="dc-tag plan">zatím nestaženo</span>}
+                        {p.pulledAt ? <span className="dc-tag">{t("staženo", "downloaded")} {formatTs(p.pulledAt)}</span> : <span className="dc-tag plan">{t("zatím nestaženo", "not downloaded yet")}</span>}
                       </div>
                     </div>
                   </button>
@@ -118,28 +119,32 @@ function CreateProjectDialog({ onClose, onCreated }) {
     if (!URL_RE.test(u)) { setPeek(null); return; }
     let live = true;
     setPeek("loading");
-    const t = setTimeout(() => call("projects:peek", u).then((p) => {
+    const timer = setTimeout(() => call("projects:peek", u).then((p) => {
       if (!live) return;
       setPeek(p);
       if (!touched && p.courseName) setName(p.branchCode && p.branchCode !== "master" && p.branchName ? `${p.courseName} (${p.branchName})` : p.courseName);
     }, (e) => live && setPeek({ error: e.message })), 400);
-    return () => { live = false; clearTimeout(t); };
+    return () => { live = false; clearTimeout(timer); };
   }, [url]);
   async function submit() {
-    if (!URL_RE.test(url.trim())) return setErr("Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= (větev).");
+    if (!URL_RE.test(url.trim())) return setErr(t("Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= (větev).", "The address must be a uuCourseKit g02 course with the ?bid= parameter (branch)."));
     setBusy(true); setErr("");
     try { onCreated(await call("projects:create", { courseUrl: url.trim(), name: name.trim() || (peek && peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
   }
-  const info = peek === "loading" ? "Načítám název kurzu z uuCourseKit…" : peek?.error ? `Název kurzu se nepodařilo načíst (${/sign in|login|Sign in/i.test(peek.error) ? "přihlaste se do Plus4U" : peek.error}). Zadejte ho ručně.` : peek?.courseName ? `Kurz „${peek.courseName}“, větev ${peek.branchName || peek.branchCode || ""}.` : "Otevřete kurz v uuCourseKit a zkopírujte adresu z prohlížeče. Parametr bid určuje větev kurzu.";
+  const signIn = peek?.error && /sign in|login|Sign in/i.test(peek.error);
+  const info = peek === "loading" ? t("Načítám název kurzu z uuCourseKit…", "Loading the course name from uuCourseKit…")
+    : peek?.error ? t(`Název kurzu se nepodařilo načíst (${signIn ? "přihlaste se do Plus4U" : peek.error}). Zadejte ho ručně.`, `Could not load the course name (${signIn ? "sign in to Plus4U" : peek.error}). Enter it manually.`)
+    : peek?.courseName ? t(`Kurz „${peek.courseName}“, větev ${peek.branchName || peek.branchCode || ""}.`, `Course “${peek.courseName}”, branch ${peek.branchName || peek.branchCode || ""}.`)
+    : t("Otevřete kurz v uuCourseKit a zkopírujte adresu z prohlížeče. Parametr bid určuje větev kurzu.", "Open the course in uuCourseKit and copy the address from the browser. The bid parameter selects the course branch.");
   return (
-    <Dialog boxId="dialog" as="form" title="Propojit kurz z uuCourseKit" onClose={onClose} onSubmit={submit}>
-      <label className="field-label" htmlFor="dlg-input">Adresa kurzu</label>
+    <Dialog boxId="dialog" as="form" title={t("Propojit kurz z uuCourseKit", "Link a course from uuCourseKit")} onClose={onClose} onSubmit={submit}>
+      <label className="field-label" htmlFor="dlg-input">{t("Adresa kurzu", "Course address")}</label>
       <input id="dlg-input" name="courseUrl" autoFocus autoComplete="off" spellCheck={false} placeholder="https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…" value={url} onChange={(e) => setUrl(e.target.value)} />
       <p className="field-help">{info}</p>
-      <label className="field-label" htmlFor="ck-name">Název projektu</label>
-      <input id="ck-name" className="field" autoComplete="off" placeholder={peek?.courseName || "Název kurzu se načte z uuCourseKit"} value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} />
+      <label className="field-label" htmlFor="ck-name">{t("Název projektu", "Project name")}</label>
+      <input id="ck-name" className="field" autoComplete="off" placeholder={peek?.courseName || t("Název kurzu se načte z uuCourseKit", "The course name is loaded from uuCourseKit")} value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} />
       <p id="dlg-err" className="mute">{err}</p>
-      <div className="row"><button type="button" onClick={onClose}>Zrušit</button><button id="dlg-ok" type="submit" disabled={busy || peek === "loading"}>{busy ? "Propojuji…" : "Propojit"}</button></div>
+      <div className="row"><button type="button" onClick={onClose}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" disabled={busy || peek === "loading"}>{busy ? t("Propojuji…", "Linking…") : t("Propojit", "Link")}</button></div>
     </Dialog>
   );
 }

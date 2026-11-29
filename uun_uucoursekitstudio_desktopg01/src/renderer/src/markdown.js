@@ -1,4 +1,5 @@
 // Copied from uu5Mock Studio (src/renderer/markdown.js): the same tiny safe Markdown of chat messages.
+import { t } from "./i18n.js";
 /** Tiny safe markdown subset for chat messages: everything is HTML-escaped first. */
 export const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const inline = (s) => esc(s)
@@ -49,7 +50,7 @@ export function markdownDoc(src, { known = () => true, docLinks = false } = {}) 
         if (top && top.indent === indent && top.tag === tag) out.push("</li>"); // the next item of the same list
         else { if (top && top.indent === indent) out.push(`</li></${stack.pop().tag}>`); out.push(`<${tag}>`); stack.push({ tag, indent }); } // a new (nested or other kind of) list
         const task = m[3].match(/^\[([ xX])\]\s+(.*)/);
-        out.push(task ? `<li class="task"><input type="checkbox" disabled${task[1] === " " ? "" : " checked"} aria-label="${task[1] === " " ? "open" : "done"}"> ${inl(task[2])}` : `<li>${inl(m[3])}`);
+        out.push(task ? `<li class="task"><input type="checkbox" disabled${task[1] === " " ? "" : " checked"} aria-label="${task[1] === " " ? t("nesplněno", "open") : t("splněno", "done")}"> ${inl(task[2])}` : `<li>${inl(m[3])}`);
         continue;
       }
       closeTo(0);
