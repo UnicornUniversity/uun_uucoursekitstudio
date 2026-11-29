@@ -11,7 +11,6 @@ import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
 import { setNote, notesList } from "./structureNotes.js";
 
-const POS_KEY = (dir) => `ckstudio.preview:${String(dir).split(/[\\/]/).pop()}`;
 const plural = (n, one, few, many) => `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
 const plain = (v, lang) => lsiText(v, lang).replace(/<uu5string\s*\/>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const itemKey = (it) => `${it.type}/${it.oid}`;
@@ -62,17 +61,17 @@ function CommentBox({ dir, k, meta, note, placeholder = "Co tu upravit?", withTa
   );
 }
 
-/** `start` = the view to open; `onEdit(lessonOid, key)` opens an editor (the preview remembers where it was). */
-export default function CoursePreview({ dir, course, lang, languages, onLang, notes, onClose, onEdit }) {
+/** `start` = where to open ({ view: home | topic | lesson, topicOid, lessonOid, index }); `onEdit(lessonOid, key)` opens an editor (the preview remembers where it was). */
+export default function CoursePreview({ start, dir, course, lang, languages, onLang, notes, onClose, onEdit }) {
   const tree = course.tree;
   const toast = useToast();
-  const [at, setAt] = useState(() => { try { return JSON.parse(localStorage.getItem(POS_KEY(dir))) ?? { view: "home" }; } catch { return { view: "home" }; } });
+  const [at, setAt] = useState(() => start ?? { view: "home" }); // opens at what is selected in the editors (CourseScreen previewStart)
   const [mode, setMode] = useState(() => { try { return localStorage.getItem("ckstudio.previewMode") ?? "view"; } catch { return "view"; } });
   const [review, setReview] = useState({});
   const [logo, setLogo] = useState(null);
   const [lesson, setLesson] = useState(null); // { oid, items: [{ type, oid, data }] }
   const body = useRef(null);
-  useEffect(() => { try { localStorage.setItem(POS_KEY(dir), JSON.stringify(at)); localStorage.setItem("ckstudio.previewMode", mode); } catch { /* per viewer */ } }, [at, mode, dir]);
+  useEffect(() => { try { localStorage.setItem("ckstudio.previewMode", mode); } catch { /* per viewer */ } }, [mode]);
   useEffect(() => { call("review:get", dir).then(setReview, () => {}); call("course:logo", dir).then(setLogo, () => {}); }, [dir, course]);
 
   const topics = tree.blocks.flatMap((b) => b.topics.map((t) => ({ ...t, block: b })));

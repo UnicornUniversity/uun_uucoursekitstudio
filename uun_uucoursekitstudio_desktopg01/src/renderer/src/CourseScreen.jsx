@@ -131,7 +131,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
     else if (id === "chat:toggle") setChatOpen((o) => !o);
     else if (id === "chat:new") setChatOpen(true);
-    else if (id === "course:preview") { if (pulled) setPreviewOpen((o) => !o); }
+    else if (id === "course:preview") { if (pulled) { if (previewOpen) setPreviewOpen(false); else openPreview(); } }
     else if (id === "agent:plans") { setChatOpen(true); setPlansReq(Date.now()); }
   }, useRef, useEffect);
   useEffect(() => {
@@ -153,6 +153,22 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     const l = kind === "lesson" ? course?.lessons?.find((x) => x.oid === oid) : null;
     return `${KIND_LABEL[kind]} ${selected}${l ? ` „${lsiText(l.name, editLang)}“` : ""}`;
   })();
+  /** Where the preview opens: at what the author has selected (a card or question, a lesson, a topic), else on the course page. */
+  const previewStart = () => {
+    const topics = course?.tree?.blocks.flatMap((b) => b.topics) ?? [];
+    const [kind, oid] = (selected ?? "").split("/");
+    const topicOfLesson = (l) => topics.find((t) => t.lessons.some((x) => x.oid === l));
+    if (item) {
+      const t = topicOfLesson(item.lessonOid), l = t?.lessons.find((x) => x.oid === item.lessonOid);
+      const index = Math.max(0, (l?.items ?? []).findIndex((it) => `${it.type}/${it.oid}` === item.key));
+      if (t) return { view: "lesson", topicOid: t.oid, lessonOid: item.lessonOid, index };
+    }
+    if (tab === "entity" && kind === "lesson") { const t = topicOfLesson(oid); if (t) return { view: "lesson", topicOid: t.oid, lessonOid: oid, index: 0 }; }
+    if (tab === "entity" && kind === "topic" && topics.some((t) => t.oid === oid)) return { view: "topic", topicOid: oid };
+    return { view: "home" };
+  };
+  const [previewAt, setPreviewAt] = useState(null);
+  const openPreview = () => { setPreviewAt(previewStart()); setPreviewOpen(true); };
   const changed = () => load();
   async function addBlock() {
     try { const r = await call("course:mutate", dir, "addBlock", { lang: editLang }); await load(); select(`block/${r.result}`); } catch (e) { toast(e.message, { err: true }); }
@@ -214,7 +230,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             {/* the two things done with the course as a whole: look at it as a student, send it to uuCourseKit */}
             <div id="projsw" className="tbgroup" role="group" aria-label="Kurz">
               {!chatOpen && <button type="button" title="Zobrazit agenta (⇧⌘L)" onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
-              {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => setPreviewOpen(!previewOpen)}><Ico name="eye" /><span>Náhled</span></button>}
+              {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>Náhled</span></button>}
               {pulled
                 ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)" onClick={() => setTab("publish")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>Publikovat</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
                 : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}><Ico name="sync" /><span>Stáhnout kurz</span></button>}
@@ -274,7 +290,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div></div>
         </div>
       </section>
-      {previewOpen && course && pulled && <CoursePreview dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
+      {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
       {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
     </div>
   );
