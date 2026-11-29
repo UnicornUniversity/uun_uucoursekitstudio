@@ -11,6 +11,7 @@ import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, r
 import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 import LinkPreview from "./LinkPreview.jsx";
+import { extractRulesProposal, bySection } from "./rulesProposal.js";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
 import { t, plural, locale } from "./i18n.js";
 
@@ -49,11 +50,12 @@ export const planCounts = (plan) => {
  */
 // the chat as a docked panel or a floating window (as chatdock.js of uu5Mock Studio): position, size and minimized state remembered
 const DOCK_KEY = "ckstudio.chatdock";
-const HANDLED = new Set(); // requests to send (sendRequest.n) already sent: a chat opened again does not send them twice
+const HANDLED = new Set();
+const NEWCHAT = new Set(); // requests that asked for a new conversation and got it // requests to send (sendRequest.n) already sent: a chat opened again does not send them twice
 const readDock = () => { try { const d = JSON.parse(localStorage.getItem(DOCK_KEY)); if (d && typeof d === "object") return d; } catch { /* per viewer */ } return { mode: "dock" }; };
 const KIND_LABEL_SRC = { file: t("Soubor", "File"), bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 
-export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
+export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
   const notes = useNotes(dir);
   const noteList = notesList(notes);
   const [plansMenu, setPlansMenu] = useState(null); // the plans of all chats of the course: [{ chatId, index, title, state, … }]
@@ -167,7 +169,9 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           // an answer of Plan mode becomes a plan: the structure and the questions as data, opened over the canvas
           const userE = [...list].reverse().find((e) => e.kind === "user");
           const at = list.length - 1 - [...list].reverse().findIndex((e) => e.kind === "ai");
-          if (userE?.plan && !ev.isError && list[at]?.kind === "ai" && isPlanAnswer(list[at].text)) {
+          const rp = userE?.rulesOnly && !ev.isError && list[at]?.kind === "ai" ? extractRulesProposal(list[at].text) : null;
+          if (rp) list[at] = { kind: "rules", text: rp.text, scope: rp.scope, rules: rp.rules.map((r) => ({ ...r, on: true })), state: "proposed" };
+          else if (userE?.plan && !ev.isError && list[at]?.kind === "ai" && isPlanAnswer(list[at].text)) {
             const r = extractPlan(list[at].text);
             if (!r.plan) { const prev = [...list].reverse().find((e) => e.kind === "plan" && e.plan); if (prev) r.plan = inheritStructure(r.text, prev.plan); }
             for (let i = 0; i < list.length; i++) if (list[i].kind === "plan" && list[i].state === "proposed") list[i] = { ...list[i], state: "superseded" };
@@ -196,7 +200,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
     try { added(await call("sources:addPaths", dir, paths)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); }
   }
 
-  async function send(text = prompt, { plan = mode === "plan", display, linksDone = false, extra = [] } = {}) {
+  async function send(text = prompt, { plan = mode === "plan", display, linksDone = false, extra = [], rulesOnly = false } = {}) {
     const txt = String(text).trim();
     const withNotes = !display && noteList.length > 0; // the comments on the structure go with the next message written by the author
     if ((!txt && !atts.length && !withNotes) || busy) return;
@@ -216,10 +220,10 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
     const attList = all.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
     let forAgent = display ? txt : all.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
     if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
-    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: all, ...(withNotes ? { notes: noteList } : {}) }];
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir);
-    try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang }); }
+    try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
   async function linkPicked(picked) {
@@ -232,6 +236,20 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       setAdding(false);
       await send(ask.text, { plan: ask.plan, linksDone: true, extra: [{ id: s.id, title: picked.title || s.title, kind: s.kind }] });
     } catch (e) { setAdding(false); toast(t(`Odkaz se nepodařilo stáhnout: ${e.message}`, `Could not download the link: ${e.message}`), { err: true, ms: 8000 }); }
+  }
+  /** The rules the author accepted from a proposal: written by the app (new ones added to their section, changed ones updated). */
+  async function applyRules(i) {
+    const e = ref.current.entries[i], picked = e.rules.filter((r) => r.on);
+    let added = 0, changed = 0;
+    try {
+      for (const r of picked) {
+        if (r.replaces) { await call("rules:update", dir, r.replaces, r.text); changed++; }
+        else { await call("rules:add", dir, e.scope, r.text, r.section || null); added++; }
+      }
+      updateEntry(i, (x) => ({ ...x, state: "applied", added, changed }));
+      toast(t(`Zapsáno ${added} nových a ${changed} upravených pravidel.`, `Recorded ${added} new and ${changed} changed rules.`));
+      onRulesWritten?.();
+    } catch (err) { toast(err.message, { err: true, ms: 8000 }); updateEntry(i, (x) => ({ ...x, state: added + changed ? "applied" : x.state, added, changed })); }
   }
   // the plan over the canvas: its entry and what can be done with it
   const updateEntry = (i, fn) => setEntries((prev) => { const list = prev.map((e, n) => (n === i ? fn(e) : e)); persist(list); return list; });
@@ -263,7 +281,15 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   }, [openPlanRequest]);
 
   // the comments on the structure sent from its view: "Upravit podle komentářů" (Agent) or "Naplánovat změny" (Plan)
-  useEffect(() => { if (!sendRequest || busy || !chatId || HANDLED.has(sendRequest.n)) return; HANDLED.add(sendRequest.n); setMode(sendRequest.plan ? "plan" : "agent"); if (sendRequest.text) send(sendRequest.text, { plan: sendRequest.plan, display: sendRequest.display }); else send(prompt, { plan: sendRequest.plan }); }, [sendRequest, chatId]);
+  useEffect(() => {
+    if (!sendRequest || busy || !chatId || HANDLED.has(sendRequest.n)) return;
+    // rules from a guide go to a conversation of their own, away from the plans and work of this one
+    if (sendRequest.newChat && !NEWCHAT.has(sendRequest.n)) { NEWCHAT.add(sendRequest.n); call("agent:newChat", dir).then(show, (e) => toast(e.message, { err: true })); return; }
+    HANDLED.add(sendRequest.n);
+    if (!sendRequest.rulesOnly) setMode(sendRequest.plan ? "plan" : "agent");
+    if (sendRequest.text) send(sendRequest.text, { plan: sendRequest.plan, display: sendRequest.display, rulesOnly: sendRequest.rulesOnly });
+    else send(prompt, { plan: sendRequest.plan });
+  }, [sendRequest, chatId]);
   async function togglePlans(e) {
     e?.stopPropagation();
     if (plansMenu) return setPlansMenu(null);
@@ -349,7 +375,8 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           </div>
         )}
         {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { setMode("agent"); send(t("Proveď tento plán.", "Carry out this plan."), { plan: false }); }}
-          onOpenPlan={() => setPlanIdx(i)} onApprove={() => approvePlan(i)} onAnswers={(answers) => updateEntry(i, (x) => ({ ...x, answers }))} onAnswer={() => answerPlan(i)} busy={busy} />)}
+          onOpenPlan={() => setPlanIdx(i)} onApprove={() => approvePlan(i)} onAnswers={(answers) => updateEntry(i, (x) => ({ ...x, answers }))} onAnswer={() => answerPlan(i)} busy={busy}
+          onRules={(rules) => updateEntry(i, (x) => ({ ...x, rules }))} onApplyRules={() => applyRules(i)} onDropRules={() => updateEntry(i, (x) => ({ ...x, state: "discarded" }))} />)}
       </div>
       {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || t("Pracuji…", "Working…")}</span></div>}
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -469,7 +496,41 @@ function PlanCard({ e, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy })
   );
 }
 
-function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy }) {
+/** Rules the agent proposed from a guide: tick the ones to record; the app writes them into the rules. */
+function RulesCard({ e, onRules, onApply, onDrop }) {
+  const on = e.rules.filter((r) => r.on).length, proposed = e.state === "proposed";
+  const set = (i, v) => onRules(e.rules.map((r, n) => (n === i ? { ...r, on: v } : r)));
+  return (
+    <div className={`msg plan rulescard ${e.state}`}>
+      <div className="plan-head"><b>{t("Návrh pravidel", "Proposed rules")} · {e.scope === "global" ? t("všechny kurzy", "all courses") : t("tento kurz", "this course")}</b>
+        <span className={`plan-state ${proposed ? "proposed" : e.state === "applied" ? "approved" : "discarded"}`}>{proposed ? t("návrh", "proposal") : e.state === "applied" ? t(`zapsáno ${e.added ?? 0} + ${e.changed ?? 0}`, `recorded ${e.added ?? 0} + ${e.changed ?? 0}`) : t("zahozený", "discarded")}</span></div>
+      {e.text && <div className="md rc-sum" dangerouslySetInnerHTML={{ __html: markdown(e.text) }} />}
+      <div className="rc-list">
+        {bySection(e.rules).map(([sec, list]) => (
+          <div key={sec} className="rc-sec">
+            <div className="rc-sh">{sec || t("Obecné", "General")}</div>
+            {list.map((r) => (
+              <label key={r.i} className={`rc-rule${r.on ? " on" : ""}`}>
+                <input type="checkbox" checked={r.on} disabled={!proposed} onChange={(ev) => set(r.i, ev.target.checked)} />
+                <span>{r.replaces && <b className="rc-rep">{t(`mění ${r.replaces}`, `changes ${r.replaces}`)}</b>}{r.text}</span>
+              </label>
+            ))}
+          </div>
+        ))}
+      </div>
+      {proposed && (
+        <div className="plan-actions">
+          <button type="button" className="primary" disabled={!on} onClick={onApply}>{t(`Zapsat pravidla (${on})`, `Record rules (${on})`)}</button>
+          <button type="button" onClick={() => onRules(e.rules.map((r) => ({ ...r, on: on !== e.rules.length })))}>{on === e.rules.length ? t("Odznačit vše", "Select none") : t("Vybrat vše", "Select all")}</button>
+          <button type="button" className="ghost" onClick={onDrop}>{t("Zahodit", "Discard")}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy, onRules, onApplyRules, onDropRules }) {
+  if (e.kind === "rules") return <RulesCard e={e} onRules={onRules} onApply={onApplyRules} onDrop={onDropRules} />;
   if (e.kind === "plan") return <PlanCard e={e} open={open} onOpenPlan={onOpenPlan} onApprove={onApprove} onAnswers={onAnswers} onAnswer={onAnswer} busy={busy} />;
   if (e.kind === "steps") {
     const running = e.steps.find((s) => s.status === "run");

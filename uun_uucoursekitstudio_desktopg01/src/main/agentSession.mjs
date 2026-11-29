@@ -35,13 +35,13 @@ export const providerOfModel = (model) => (/^codex(:|$)/.test(String(model ?? ""
 export function createAgentSessions({ emit = () => {}, images = null, fetchLink = null, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
   const sessions = new Map(); // dir -> { agent, provider, chatId, busy, http }
 
-  async function turnFor(dir, { context, lang }, provider) {
+  async function turnFor(dir, { context, lang, rulesOnly = false }, provider) {
     return async ({ plan, economy }) => {
       // the rules of the course, and those of all courses (GLOBAL_RULES.md in the folder that holds the courses)
       const [model, rules, globalRules, sources, project] = await Promise.all([readModel(dir), readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), readFile(path.join(path.dirname(dir), "GLOBAL_RULES.md"), "utf8").catch(() => ""), listSources(dir), readProject(dir)]);
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
-      const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan, economy });
+      const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan: plan && !rulesOnly, economy, rulesOnly });
       const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
@@ -53,7 +53,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       return {
         instructions,
         mcpServers: { [SERVER]: tools.server() },
-        planDenied: writeToolNames(),
+        planDenied: rulesOnly ? [...writeToolNames(), `mcp__${SERVER}__rules_add`, `mcp__${SERVER}__rules_update`, `mcp__${SERVER}__source_add_link`] : writeToolNames(),
         // the project files are changed only through the tools; reading the sources folder is allowed
         disallowed: ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"],
         verdict: (tool, input) => {
@@ -64,7 +64,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     };
   }
 
-  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null }) {
+  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false }) {
     const provider = providerOfModel(model);
     let s = sessions.get(dir);
     if (s?.busy) throw new Error("The agent is still working on the previous request.");
@@ -81,11 +81,11 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       emit("agent:event", { dir, chatId: chat.id, ev });
       if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
     };
-    const turn = await turnFor(dir, { context, lang }, provider);
+    const turn = await turnFor(dir, { context, lang, rulesOnly }, provider);
     const opts = { cwd: dir, onEvent, sessionId: sessionId ?? undefined, turn };
     s.agent = provider === "codex" ? makeCodex(opts) : makeClaude(opts);
     s.busy = true;
-    try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan, economy }); }
+    try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan: plan || rulesOnly, economy }); }
     finally { s.busy = false; }
     return { chatId: chat.id };
   }

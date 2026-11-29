@@ -892,3 +892,12 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 #linkprev{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:46}
 #linkprev .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 #linkprev .dlg-head{display:flex;align-items:flex-start;gap:12px}
+/* rules proposed from a guide (ChatPanel RulesCard) */
+.rulescard .rc-sum{font-size:12.5px;margin:4px 0 8px}
+.rulescard .rc-list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding-right:2px}
+.rulescard .rc-sh{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:2px 0 4px}
+.rulescard .rc-rule{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4;padding:4px 6px;border-radius:7px;cursor:pointer}
+.rulescard .rc-rule:hover{background:var(--bg)}
+.rulescard .rc-rule:not(.on) span{color:var(--mute);text-decoration:line-through}
+.rulescard .rc-rule input{margin-top:2px;flex:none}
+.rulescard .rc-rep{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:color-mix(in srgb,#e0a030 18%,transparent);color:#c98a17;font-size:10.5px}

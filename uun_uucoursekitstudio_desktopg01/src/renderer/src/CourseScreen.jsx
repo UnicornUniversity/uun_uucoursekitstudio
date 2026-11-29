@@ -19,16 +19,10 @@ import { useNotes } from "./structureNotes.js";
 import { t } from "./i18n.js";
 
 /** What the agent is asked to do with a guide the author gave for the rules. */
-const guideMessage = (id, title, scope) => [
-  t(`Přečti celou příručku „${title}“ (studijní materiál ${id}; nástrojem source_read po částech, dokud nepřečteš vše) a udělej z ní pravidla pro tvorbu kurzů.`,
-    `Read the whole guide “${title}” (study material ${id}; with the source_read tool, part by part, until you have read all of it) and turn it into rules for creating courses.`),
-  t(`Nejdřív si nástrojem rules_get (scope '${scope}') přečti pravidla, která už jsou, a nezapisuj je znovu; když příručka některé mění, uprav je nástrojem rules_update.`,
-    `First read the existing rules with the rules_get tool (scope '${scope}') and do not record them again; where the guide changes one, update it with the rules_update tool.`),
-  t(`Každé pravidlo zapiš nástrojem rules_add se scope '${scope}' do vhodného oddílu (Obecné, Struktura kurzu, Kartičky, Otázky, Jazyk a styl). Jedno pravidlo = jedna krátká, ověřitelná věta v jazyce příručky; vynech vysvětlování a příklady, které nejsou pravidlem.`,
-    `Record each rule with the rules_add tool with scope '${scope}' in a suitable section (General, Course structure, Cards, Questions, Language and style). One rule = one short, verifiable sentence in the language of the guide; leave out explanations and examples that are not rules.`),
-  t("Nic jiného v kurzu neměň. Na konci stručně shrň, kolik pravidel jsi zapsal a v jakých oddílech.",
-    "Do not change anything else in the course. At the end, briefly summarize how many rules you recorded and in which sections."),
-].join("\n");
+const guideMessage = (id, title, scope) => t(
+  `Přečti celou příručku „${title}“ (studijní materiál ${id}; nástrojem source_read po částech, dokud nepřečteš vše) a navrhni z ní pravidla pro tvorbu kurzů se scope '${scope}' (blok course-rules). Nic nezapisuj ani neměň; pravidla zapíše aplikace podle mého výběru.`,
+  `Read the whole guide “${title}” (study material ${id}; with source_read, part by part, until you have read all of it) and propose rules for creating courses from it with scope '${scope}' (a course-rules block). Do not record or change anything; the app records the rules I pick.`,
+);
 
 const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
 
@@ -206,7 +200,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     }
     if (selected === "rules") return <RulesDialog embedded key={`rules#${rulesRev}`} onImport={pulled ? ({ id, title, scope }) => {
         setChatOpen(true);
-        setSendReq({ n: Date.now(), plan: false, display: scope === "global" ? t(`Vytvoř pravidla pro všechny kurzy z příručky „${title}“.`, `Create rules for all courses from the guide “${title}”.`) : t(`Vytvoř pravidla kurzu z příručky „${title}“.`, `Create course rules from the guide “${title}”.`), text: guideMessage(id, title, scope) });
+        setSendReq({ n: Date.now(), plan: false, rulesOnly: true, newChat: true, display: scope === "global" ? t(`Vytvoř pravidla pro všechny kurzy z příručky „${title}“.`, `Create rules for all courses from the guide “${title}”.`) : t(`Vytvoř pravidla kurzu z příručky „${title}“.`, `Create course rules from the guide “${title}”.`), text: guideMessage(id, title, scope) });
       } : undefined} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => select(null)} />;
     if (selected === "course") return <CourseEditor key={`course#${revision}`} {...common} />;
     const [kind, oid] = selected.split("/");
@@ -219,7 +213,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   return (
     <div id="dash" className={`cs${chatOpen && pulled ? " with-chat" : ""}${docked ? " with-tree" : ""}`}>
       {/* as uu5Mock Studio: the agent docked on the left, the work on the right */}
-      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => { planHandle?.close(); setTab("sources"); }} />}
+      {chatOpen && pulled && <ChatPanel onRulesWritten={() => { setRulesRev((n) => n + 1); call("rules:get", dir, "course").then((x) => setRulesCount((x.match(/^\s*[-*]\s+R-\d+/gm) ?? []).length), () => {}); }} onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => { planHandle?.close(); setTab("sources"); }} />}
       <section id="dash-pane">
         <header id="dash-top" className="drag">
           <span className="grow" />

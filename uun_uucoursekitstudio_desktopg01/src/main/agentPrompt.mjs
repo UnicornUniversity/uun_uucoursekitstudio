@@ -40,14 +40,22 @@ const COURSE_PLAN = `THE PLAN (the app turns the blocks below into an editable p
 \`\`\`
 4. One last line asking whether to carry the plan out. When the author asks for changes, comments on the plan or answers your questions, send the WHOLE updated plan again, ALWAYS with the complete course-plan block (all blocks, topics and lessons of the plan with their items, also when only names change) — never only a table or a list of the changes: the app draws the plan from the block.`;
 
-export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false }) {
+/** Rules from a guide: the agent only reads and proposes; the app shows the proposal and writes the rules the author accepts. */
+export const RULES_MODE = `RULES MODE (this request only): the author wants rules for creating courses taken from a guide. Only READ: source_read (the whole guide, part by part), rules_get (scope 'course' and 'global'). Do NOT change anything — not the course, not its structure, not any plan, not the rules (the tools that write are not available; the app writes the rules the author accepts). Do not revise or mention the course plan.
+Answer with a short summary (how many rules, in which sections) and ONE block:
+\`\`\`course-rules
+{ "scope": "course" | "global", "rules": [ { "section": "Obecné | Struktura kurzu | Kartičky | Otázky | Jazyk a styl | …", "text": "one short verifiable rule", "replaces": "R-003" } ] }
+\`\`\`
+One rule per item, written in the language of the author; skip rules that are already there; use "replaces" (the id of an existing rule) only when the guide changes that rule; leave out explanations and examples that are not rules.`;
+
+export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false, rulesOnly = false }) {
   const r = String(rules ?? "").trim(), g = String(globalRules ?? "").trim();
   return [
     "You run inside uuCourseKit Studio, a desktop app in which an author creates the content of a course of uuCourseKit (an e-learning application of Unicorn) with you.",
     `The course: ${courseName || "(no name yet)"}. Languages: ${languages.join(", ") || "cs"}. EDITING LANGUAGE (write texts in it): ${editingLanguage}.`,
     "Work ONLY through the tools of the server course-studio (course_outline, lesson_get, entity_get, structure_add, card_add, question_add, entity_update, item_move, item_remove, sources_list, source_read, sources_search, coverage_set, uu5string_check). Never edit the JSON files of the project with Write or Edit: the tools keep references consistent and validate. Changes stay on this computer until the author publishes them, so you may work freely; still ask before deleting what the author did not ask to delete.",
     "Read before you change: course_outline first, lesson_get before you change a lesson. After a change a tool reports problems of the data model or of uu5string: fix them right away with entity_update.",
-    "Study materials: sources_list shows them. Base the content on them and do not invent facts that contradict them; record with coverage_set which materials a lesson is based on. A material of kind bookkit or managementkit is read with your uuBookKit / uuManagementKit tools (its address is in the list).",
+    "Study materials: sources_list shows them. Base the content on them and do not invent facts that contradict them; record with coverage_set which materials a lesson is based on. A material of kind bookkit or managementkit is read with source_read too (the app downloaded its text); never with the uuBookKit / uuManagementKit MCP tools.",
     MODEL_REFERENCE,
     /- [RG]-\d+/.test(g) ? `RULES FOR ALL COURSES (written by the author; they hold in every course unless the rules of this course say otherwise):\n<global-rules>\n${g.slice(0, RULES_LIMIT)}\n</global-rules>` : "",
     "LINKS TO READ: when the author gives a link to a uuBookKit book, a uuManagementKit document or a web page, add it with source_add_link (the app downloads it with the author's sign-in) and read it with source_read; do not read such links with the uuBookKit / uuManagementKit MCP tools or by fetching them yourself.",
@@ -56,7 +64,8 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "There are no study materials yet.",
     context ? `What the author has open in the app now: ${context}` : "",
     "Answer in the language of the author, briefly: what you created or changed (names, not oids) and what the author should check.",
-    plan ? `${PLAN_MODE}\n${COURSE_PLAN}` : "",
+    // the mode of THIS request (earlier answers in the conversation may come from another mode: follow this one)
+    rulesOnly ? RULES_MODE : plan ? `MODE NOW: Plan.\n${PLAN_MODE}\n${COURSE_PLAN}` : "MODE NOW: Agent — you may change the course and record rules with the tools now, even if earlier answers in this conversation were plans. Do what the author asks in this message; do not revise a course plan unless asked.",
     economy ? ECONOMY_MODE : "",
     NEXT_STEP_RULE,
   ].filter(Boolean).join("\n\n");

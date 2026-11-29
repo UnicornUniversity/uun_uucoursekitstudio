@@ -23,6 +23,7 @@ import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, prev
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
+import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
 /**
@@ -333,6 +334,16 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** Rules of the course (scope "course", rules.md) or of all courses (scope "global", GLOBAL_RULES.md in the folder of the courses). */
     "rules:get": async (dir, scope) => (scope === "global" ? (await readGlobalRules(root)) || GLOBAL_TEMPLATE : (await readRules(await inRoot(dir))) || RULES_TEMPLATE),
     "rules:set": async (dir, scope, text) => { if (scope === "global") await writeGlobalRules(root, text); else await writeRules(await inRoot(dir), text); return true; },
+    /** Changes (or, with empty text, deletes) a rule by its id: R-… of the course, G-… of all courses. */
+    "rules:update": async (dir, id, text) => {
+      const global = String(id).startsWith("G"), d = global ? null : await inRoot(dir);
+      const md = global ? await readGlobalRules(root) : await readRules(d);
+      const line = parseRules(md).find((l) => l.kind === "item" && l.id === id);
+      if (!line) throw new Error(L(`Pravidlo ${id} neexistuje.`, `Rule ${id} does not exist.`));
+      const next = editItem(md, line.i, String(text ?? ""));
+      if (global) await writeGlobalRules(root, next); else await writeRules(d, next);
+      return { id, content: next };
+    },
     "rules:add": async (dir, scope, text, section) => (scope === "global" ? appendGlobalRule(root, text, section) : appendRule(await inRoot(dir), text, section)),
     /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */
     "publish:preview": async (dir, resolutions) => {
