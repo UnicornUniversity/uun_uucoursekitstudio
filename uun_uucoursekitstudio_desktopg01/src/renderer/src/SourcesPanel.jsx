@@ -191,7 +191,7 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
           <b>{t("Pokrytí lekcí materiály", "Lesson coverage by materials")}</b>
           <div className="cov-wrap">
             <table className="cov">
-              <thead><tr><th>{t("Lekce", "Lesson")}</th>{list.map((s) => <th key={s.id} title={s.title}>{s.title.length > 18 ? `${s.title.slice(0, 17)}…` : s.title}</th>)}</tr></thead>
+              <thead><tr><th>{t("Lekce", "Lesson")}</th>{list.map((s) => <th key={s.id} title={s.title}><span>{s.title}</span></th>)}</tr></thead>
               <tbody>
                 {lessons.map((l) => {
                   const covered = list.some((s) => (s.lessonOids ?? []).includes(l.oid));

@@ -155,14 +155,18 @@ body[data-glass] .ef-seg,body[data-glass] .ef-lang{background:var(--glass-thin);
 #chat #limtip{position:absolute;right:0;bottom:calc(100% + 8px)}
 .dash-tools .icon.on{color:var(--acc)}
 body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-right:1px solid var(--glass-sep)!important;border-left:0!important}
-/* coverage matrix */
-.cov-wrap{overflow:auto;margin-top:10px}
-.cov{border-collapse:collapse;font-size:12.5px;min-width:100%}
-.cov th,.cov td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
-.cov th:first-child,.cov td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);max-width:280px;overflow:hidden;text-overflow:ellipsis}
-.cov th{font-weight:600;color:var(--mute)}
+/* coverage matrix: the lesson column and the header row stay put while the materials scroll; both opaque (in glass too),
+   so the checkboxes scrolled under them do not show through */
+.cov-wrap{overflow:auto;margin-top:10px;max-height:70vh;border:1px solid var(--line);border-radius:10px}
+.cov{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.cov th,.cov td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;background:var(--panel)}
+.cov thead th{position:sticky;top:0;z-index:2;font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal;width:110px;min-width:110px;max-width:130px;line-height:1.25}
+.cov thead th span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.cov th:first-child,.cov td:first-child{text-align:left;position:sticky;left:0;z-index:1;max-width:280px;min-width:200px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+.cov thead th:first-child{z-index:3}
 .cov tr.uncovered td:first-child{color:#e0a030}
-body[data-glass] .cov th:first-child,body[data-glass] .cov td:first-child{background:transparent}
+.cov tbody tr:hover td{background:color-mix(in srgb,var(--acc) 6%,var(--panel))}
+.cov td input{margin:0;cursor:pointer}
 
 /* publish */
 .pub-group{display:flex;flex-direction:column;gap:2px}
