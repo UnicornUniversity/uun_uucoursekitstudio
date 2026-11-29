@@ -23,7 +23,7 @@ import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, prev
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { topicPrompt, styleRules } from "./imagePrompt.mjs";
-import { saveChatImages } from "./attachments.mjs";
+import { saveChatImages, readChatImage } from "./attachments.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
@@ -249,6 +249,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     // ---- the agent ----
     /** Screenshots pasted into the chat: saved for the agent, which opens them with Read. */
     "chat:saveImages": async (dir, items) => saveChatImages(await inRoot(dir), items),
+    "chat:readImage": async (dir, rel) => readChatImage(await inRoot(dir), rel),
     "agent:models": (refresh) => agentList({ refresh: Boolean(refresh) }),
     "agent:limits": (provider, refresh) => limits(provider === "codex" ? "codex" : "claude", { refresh: Boolean(refresh) }),
     "agent:chats": async (dir) => agents.chats(await inRoot(dir)),

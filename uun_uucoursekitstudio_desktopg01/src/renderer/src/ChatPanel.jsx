@@ -116,6 +116,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   const [hist, setHist] = useState(null); // { list, top, left }
   const [confirmDel, setConfirmDel] = useState(null);
   const [atts, setAtts] = useState([]);
+  picDir = dir;
   const [shots, setShots] = useState([]); // pictures pasted or dropped into the message (screenshots): [{ id, url, mime, data }]
   const [linkAsk, setLinkAsk] = useState(null); // a link in the message waiting for its pages to be picked: { url, text, plan } // study materials attached to the next message: [{ id, title, kind }]
   const [drag, setDrag] = useState(false);
@@ -255,7 +256,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
       forAgent += t(`\n\nPřiložené obrázky (snímky obrazovky od autora) – otevři je nástrojem Read: ${pics.join(", ")}`, `\n\nAttached pictures (screenshots from the author) – open them with the Read tool: ${pics.join(", ")}`);
     }
     const shownText = !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
-    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length } : {}), ...(withNotes ? { notes: noteList } : {}) }];
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length, pictureFiles: pics } : {}), ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir);
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly }); }
@@ -601,6 +602,21 @@ function hideDataBlocks(text) {
   return { body, blocks };
 }
 
+let picDir = null; // the course of the chat, for the thumbnails of the pictures sent in it
+/** A picture sent with a message: its thumbnail; a click shows it large. */
+function SentPicture({ file }) {
+  const [url, setUrl] = useState(null);
+  const [big, setBig] = useState(false);
+  useEffect(() => { let live = true; call("chat:readImage", picDir, file).then((u) => live && setUrl(u), () => {}); return () => { live = false; }; }, [file]);
+  if (!url) return <span className="sent-pic none">🖼</span>;
+  return (
+    <>
+      <button type="button" className="sent-pic" title={t("Zobrazit obrázek", "Show the picture")} onClick={() => setBig(true)}><img src={url} alt="" /></button>
+      {big && <div className="pic-zoom" role="dialog" aria-label={t("Obrázek", "Picture")} onClick={() => setBig(false)} onKeyDown={(ev) => ev.key === "Escape" && setBig(false)} tabIndex={-1} ref={(el) => el?.focus()}><img src={url} alt="" /></div>}
+    </>
+  );
+}
+
 function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy, onRules, onApplyRules, onDropRules }) {
   if (e.kind === "rules") return <RulesCard e={e} onRules={onRules} onApply={onApplyRules} onDrop={onDropRules} />;
   if (e.kind === "plan") return <PlanCard e={e} open={open} onOpenPlan={onOpenPlan} onApprove={onApprove} onAnswers={onAnswers} onAnswer={onAnswer} busy={busy} />;
@@ -625,6 +641,6 @@ function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer,
       </div>
     );
   }
-  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title={t("Odesláno v režimu Plán", "Sent in Plan mode")}>{t("Plán", "Plan")}</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.pictures > 0 && <div className="atts docs"><span className="docchip">🖼 {plural(e.pictures, ["obrázek", "obrázky", "obrázků"], ["picture", "pictures"])}</span></div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
+  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title={t("Odesláno v režimu Plán", "Sent in Plan mode")}>{t("Plán", "Plan")}</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.pictureFiles?.length > 0 ? <div className="sent-pics">{e.pictureFiles.map((f) => <SentPicture key={f} file={f} />)}</div> : e.pictures > 0 && <div className="atts docs"><span className="docchip">🖼 {plural(e.pictures, ["obrázek", "obrázky", "obrázků"], ["picture", "pictures"])}</span></div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
   return <div className={`msg ${e.kind}`}>{e.text}</div>;
 }

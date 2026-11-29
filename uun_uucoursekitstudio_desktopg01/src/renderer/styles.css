@@ -1055,3 +1055,9 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .gv-wish .gv-acts button{flex:1 1 auto;padding:5px 8px;font-size:12.5px;white-space:nowrap}
 #attachments .att.shot img{width:100%;height:100%;object-fit:cover;display:block}
 .tp-note textarea,.gv-wish textarea{resize:vertical;min-height:58px}
+.sent-pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sent-pic{display:block;width:120px;max-height:90px;padding:0;border:1px solid rgba(255,255,255,.45);border-radius:8px;overflow:hidden;background:rgba(255,255,255,.15);cursor:zoom-in}
+.sent-pic img{display:block;width:100%;height:90px;object-fit:cover}
+.sent-pic.none{display:grid;place-items:center;height:60px;width:80px;font-size:20px}
+.pic-zoom{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:30px;cursor:zoom-out;-webkit-app-region:no-drag}
+.pic-zoom img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}

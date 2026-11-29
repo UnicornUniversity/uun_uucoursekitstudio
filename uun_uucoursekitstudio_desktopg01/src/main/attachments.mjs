@@ -1,6 +1,6 @@
 // Pictures pasted or dropped into the chat (screenshots): saved into <course>/.studio/attachments under names made here, so the
 // agent opens them with its Read tool (as in uu5Mock Studio, src/main/attachments.mjs). The bytes must match the declared type.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -37,4 +37,12 @@ export async function saveChatImages(dir, items) {
     out.push(`.studio/attachments/${name}`);
   }
   return out;
+}
+
+/** A picture sent in the chat, as a data URL for its thumbnail: only files of .studio/attachments. */
+export async function readChatImage(dir, rel) {
+  const name = String(rel ?? "").replace(/^\.studio\/attachments\//, "");
+  if (!/^[\w-]+\.(png|jpg|webp|gif)$/.test(name)) throw new Error("Not a chat picture.");
+  const buf = await readFile(path.join(dir, ".studio", "attachments", name));
+  return `data:${sniff(buf) ?? "image/png"};base64,${buf.toString("base64")}`;
 }
