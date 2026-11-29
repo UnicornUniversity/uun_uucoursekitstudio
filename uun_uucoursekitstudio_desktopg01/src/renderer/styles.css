@@ -849,3 +849,4 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 #dash-top #projmenu{width:320px}
 #dash-top #projmenu button > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dash-top #projmenu button > small{flex:none}
+#dash-top #projmenu .pm-n{flex:none;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;font-weight:600;line-height:20px;text-align:center}

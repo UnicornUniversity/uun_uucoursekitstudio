@@ -37,7 +37,14 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, [projMenu, courseMenu]);
-  const toggleProj = async () => { if (projMenu) return setProjMenu(null); setProjMenu(await call("projects:list").catch(() => [])); };
+  const [srcCount, setSrcCount] = useState(null);
+  const toggleProj = async () => {
+    if (projMenu) return setProjMenu(null);
+    call("sources:list", dir).then((l) => setSrcCount(l.length), () => {});
+    setProjMenu(await call("projects:list").catch(() => []));
+  };
+  /** An item of the course menu: the plan and the preview over the canvas step aside so what it opens is seen. */
+  const courseDo = (fn) => () => { setProjMenu(null); planHandle?.close(); setPreviewOpen(false); fn(); };
   const menuDo = (fn) => () => { setCourseMenu(false); fn(); };
   const narrow = () => (document.getElementById("dash-pane")?.offsetWidth ?? 9999) < 820; // the tree floats over the content there
   const [planReq, setPlanReq] = useState(null); // open this plan: { chatId, index }
@@ -122,11 +129,12 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       else travel(id === "edit:undo" ? "undo" : "redo");
       return;
     }
-    if (id === "course:settings") select("course");
+    const aside = () => { planHandle?.close(); setPreviewOpen(false); };
+    if (id === "course:settings") { aside(); select("course"); }
     else if (id === "course:rules" || id === "rules:global") setRulesOpen(true);
-    else if (id === "course:sources") setTab("sources");
-    else if (id === "course:versions") setTab("versions");
-    else if (id === "course:publish") setTab("publish");
+    else if (id === "course:sources") { aside(); setTab("sources"); }
+    else if (id === "course:versions") { aside(); setTab("versions"); }
+    else if (id === "course:publish") { aside(); setTab("publish"); }
     else if (id === "course:pull") { if (!pulling && account?.signedIn) doPull(); }
     else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
     else if (id === "chat:toggle") setChatOpen((o) => !o);
@@ -193,7 +201,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   return (
     <div id="dash" className={`cs${chatOpen && pulled ? " with-chat" : ""}${docked ? " with-tree" : ""}`}>
       {/* as uu5Mock Studio: the agent docked on the left, the work on the right */}
-      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => setTab("sources")} />}
+      {chatOpen && pulled && <ChatPanel onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => { planHandle?.close(); setTab("sources"); }} />}
       <section id="dash-pane">
         <header id="dash-top" className="drag">
           <span className="grow" />
@@ -207,10 +215,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                 // one menu for the course: what to do with this course, then the other courses
                 <div id="projmenu" role="menu">
                   <div className="pm-h">Tento kurz</div>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); select("course"); }}><span>Nastavení kurzu…</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setRulesOpen(true); }}><span>Pravidla…</span><small>{rulesCount ? `${rulesCount}` : "žádná"}</small></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setTab("sources"); }}><span>Studijní materiály</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setTab("versions"); }}><span>Verze</span></button>
+                  <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><span>Nastavení kurzu…</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setRulesOpen(true); }}><span>Pravidla…</span>{rulesCount ? <b className="pm-n" title={`${rulesCount} pravidel`}>{rulesCount}</b> : <small>žádná</small>}</button>
+                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><span>Studijní materiály</span>{srcCount ? <b className="pm-n" title={`${srcCount} materiálů`}>{srcCount}</b> : srcCount === 0 ? <small>žádné</small> : null}</button>
+                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><span>Verze</span></button>
                   <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><span>{pulled ? "Stáhnout znovu z uuCourseKit" : "Stáhnout kurz z uuCourseKit"}</span><small>⇧⌘R</small></button>
                   {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><span>Otevřít v uuCourseKit</span></button>}
                   <hr />
@@ -232,7 +240,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               {!chatOpen && <button type="button" title="Zobrazit agenta (⇧⌘L)" onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
               {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>Náhled</span></button>}
               {pulled
-                ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)" onClick={() => setTab("publish")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>Publikovat</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
+                ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)" onClick={() => { planHandle?.close(); setTab("publish"); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>Publikovat</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
                 : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}><Ico name="sync" /><span>Stáhnout kurz</span></button>}
             </div>
             <div id="acctgrp">
