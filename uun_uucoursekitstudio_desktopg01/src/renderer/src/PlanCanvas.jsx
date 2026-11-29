@@ -76,7 +76,7 @@ function Node({ node, path, len, plan, edit, onChange }) {
   );
 }
 
-const ITEM_SHORT = (ty) => (ty === "card" ? t("K", "C") : ty);
+const ITEM_SHORT = (ty) => (ty === "card" ? t("ZK", "KC") : ty);
 const anchor = (path) => `pl-${path.join("-")}`;
 
 /**

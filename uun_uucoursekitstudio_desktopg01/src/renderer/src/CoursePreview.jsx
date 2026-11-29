@@ -215,7 +215,7 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
               <div className="cp-dots" role="tablist" aria-label={tr("Položky lekce", "Lesson items")}>
                 {items.map((it, i) => {
                   const k = itemKey(it);
-                  return <button key={k} type="button" role="tab" aria-selected={i === index} className={`${i === index ? "on" : ""} ${review[k] ?? ""}${notes[k] ? " noted" : ""} ${it.type === "knowledgeCard" ? "card" : "q"}`} title={`${i + 1}. ${lsiText(it.data?.name, lang)}${review[k] === "ok" ? tr(" · zrevidováno", " · reviewed") : review[k] === "changed" ? tr(" · změněno po revizi", " · changed after review") : ""}${notes[k] ? ` · 💬 ${notes[k].note}` : ""}`} onClick={() => setAt({ ...at, index: i })}>{it.type === "knowledgeCard" ? "K" : i + 1}</button>;
+                  return <button key={k} type="button" role="tab" aria-selected={i === index} className={`${i === index ? "on" : ""} ${review[k] ?? ""}${notes[k] ? " noted" : ""} ${it.type === "knowledgeCard" ? "card" : "q"}`} title={`${i + 1}. ${lsiText(it.data?.name, lang)}${review[k] === "ok" ? tr(" · zrevidováno", " · reviewed") : review[k] === "changed" ? tr(" · změněno po revizi", " · changed after review") : ""}${notes[k] ? ` · 💬 ${notes[k].note}` : ""}`} onClick={() => setAt({ ...at, index: i })}>{it.type === "knowledgeCard" ? tr("ZK", "KC") : i + 1}</button>;
                 })}
               </div>
             </div>

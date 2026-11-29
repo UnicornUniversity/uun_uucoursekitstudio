@@ -26,7 +26,7 @@ function Row({ depth, label, meta, open, onToggle, active, onClick, icon, noted 
   );
 }
 
-const ITEM_KIND = (it) => (it.type === "knowledgeCard" ? "K" : it.qtype ?? "?");
+const ITEM_KIND = (it) => (it.type === "knowledgeCard" ? tr("ZK", "KC") : it.qtype ?? "?");
 
 export default function CourseTree({ notes = {}, tree, tests = [], selected, item, onSelect, onSelectItem, lang, onAddBlock }) {
   const [closed, setClosed] = useState({});
