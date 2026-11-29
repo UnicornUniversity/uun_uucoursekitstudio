@@ -153,7 +153,7 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
             <button type="button" role="radio" aria-checked={mode === "view"} className={mode === "view" ? "on" : ""} onClick={() => setMode("view")}><Ico name="eye" /><span>Prohlížet</span></button>
             <button type="button" role="radio" aria-checked={mode === "review"} className={mode === "review" ? "on" : ""} onClick={() => setMode("review")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg><span>Revidovat</span></button>
           </div>
-          {mode === "review" && <div className="tbgroup"><button type="button" onClick={nextUnreviewed} title="Přejít na další nezrevidovanou položku"><span>Další nezrevidovaná</span><span aria-hidden="true">→</span></button></div>}
+          {mode === "review" && <div className="tbgroup"><button type="button" onClick={nextUnreviewed} title="Další nezrevidovaná položka" aria-label="Další nezrevidovaná položka"><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12" /><path d="M13 6l6 6-6 6" /></svg><span>Další nezrevidovaná</span></button></div>}
           <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
         </div>
       </header>
