@@ -549,7 +549,7 @@ body[data-glass] .src-tile{background:var(--glass-thin);-webkit-backdrop-filter:
 /* lessons fill the width: as many columns as fit, empty tracks collapse */
 .pv-grid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 /* plan: drag and drop and comments in the reading view */
-.pv-tip{margin:-8px 0 0;font-size:12px}
+.pv-tip{margin:0;padding-top:2px;font-size:12px;line-height:1.45}
 .pvw [draggable=true]{cursor:grab}
 .pvw .dragging{opacity:.35}
 .pv-lesson.drop-before{box-shadow:-4px 0 0 0 var(--acc)}
