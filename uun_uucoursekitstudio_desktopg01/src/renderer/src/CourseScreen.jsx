@@ -237,7 +237,6 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </header>
         <div className="cs-body">
         {planHandle && <PlanCanvas handle={planHandle} />}
-        {previewOpen && course && pulled && <CoursePreview dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
         {!docked && (
           // folded: a rail on the left edge; hovering or clicking it slides the panel out over the content
           <nav className={`cs-rail${peek ? " on" : ""}`} aria-label="Kurz">
@@ -286,6 +285,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div></div>
         </div>
       </section>
+      {previewOpen && course && pulled && <CoursePreview dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
       {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
     </div>
   );

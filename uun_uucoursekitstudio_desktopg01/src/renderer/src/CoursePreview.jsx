@@ -109,7 +109,7 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("[aria-modal=true]")) return;
-      if (e.key === "Escape") { e.stopPropagation(); if (at.view === "lesson") setAt({ view: "topic", topicOid: at.topicOid }); else if (at.view === "topic") setAt({ view: "home" }); else onClose(); }
+      if (e.key === "Escape") { e.stopPropagation(); onClose(); }
       else if (at.view === "lesson" && e.key === "ArrowRight") go(index + 1);
       else if (at.view === "lesson" && e.key === "ArrowLeft") go(index - 1);
       else if (at.view === "lesson" && mode === "review" && e.key.toLowerCase() === "r" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); okAndNext(); }
@@ -132,22 +132,16 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
   );
 
   return (
-    <section id="coursepreview" className={`mode-${mode}`} aria-label="Náhled kurzu">
-      <header className="pcv-head cp-head">
-        <div className="pcv-titles">
-          <span className="pcv-k">{mode === "review" ? "Revize kurzu" : "Náhled kurzu"} · tak ho uvidí student</span>
-          <h2 className="pcv-name">{courseName}</h2>
-        </div>
-        <div className="pcv-ctl">
-          <span className="cp-total"><Progress p={total} /><small className="mute">zrevidováno</small></span>
-          {languages.length > 1 && <div className="tbgroup" role="radiogroup" aria-label="Jazyk">{languages.map((l) => <button key={l} type="button" role="radio" aria-checked={lang === l} className={lang === l ? "on" : ""} onClick={() => onLang(l)}><span>{l}</span></button>)}</div>}
-          <div className="tbgroup" role="radiogroup" aria-label="Režim">
-            <button type="button" role="radio" aria-checked={mode === "view"} className={mode === "view" ? "on" : ""} onClick={() => setMode("view")}><Ico name="eye" /><span>Prohlížet</span></button>
-            <button type="button" role="radio" aria-checked={mode === "review"} className={mode === "review" ? "on" : ""} onClick={() => setMode("review")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg><span>Revidovat</span></button>
-          </div>
-          <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
-        </div>
-      </header>
+    <section id="coursepreview" className={`mode-${mode}`} aria-label={mode === "review" ? "Revize kurzu" : "Náhled kurzu"}>
+      {/* as the presenting mode of uu5Mock Studio: the whole window, the controls float in the top right corner */}
+      <div id="fsctl">
+        <span className="cp-total" title="Zrevidované kartičky a otázky kurzu"><Progress p={total} /></span>
+        {languages.length > 1 && <select className="cp-lang" value={lang} onChange={(e) => onLang(e.target.value)} aria-label="Jazyk">{languages.map((l) => <option key={l} value={l}>{l}</option>)}</select>}
+        <button id="fsmode" type="button" className={mode === "review" ? "on" : ""} aria-pressed={mode === "review"} aria-label={mode === "review" ? "Jen prohlížet" : "Revidovat"} data-tip={mode === "review" ? "Jen prohlížet" : "Revidovat"} data-key="" onClick={() => setMode(mode === "review" ? "view" : "review")}>
+          {mode === "review" ? <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg> : <Ico name="eye" />}
+        </button>
+        <button id="fsclose" type="button" aria-label="Ukončit náhled" data-tip="Ukončit náhled" data-key="Esc" onClick={onClose}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" y1="10" x2="21" y2="3" /><line x1="3" y1="21" x2="10" y2="14" /></svg></button>
+      </div>
 
       <div className="cp-body" ref={body}>
         {at.view === "home" && (

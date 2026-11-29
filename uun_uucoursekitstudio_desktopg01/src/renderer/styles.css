@@ -724,7 +724,7 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 .ct-note{flex:none;font-size:10px;margin-left:4px}
 
 /* ---- preview and review of the course (CoursePreview.jsx): as uuCourseKit shows it to a student */
-#coursepreview{position:absolute;inset:0;z-index:31;display:flex;flex-direction:column;gap:14px;background:var(--canvas);padding:14px 26px 0;container-type:inline-size;overflow:hidden}
+#coursepreview{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;gap:14px;background:var(--canvas);padding:22px 28px 0;container-type:inline-size;overflow:hidden}
 #coursepreview .pcv-name{font-size:22px}
 .cp-head .pcv-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .cp-total{display:inline-flex;align-items:center;gap:6px;font-size:12px}
@@ -821,3 +821,22 @@ kbd{font:600 10px ui-monospace,Menlo,monospace;padding:1px 5px;border-radius:4px
 .pv-hrow:hover .pv-cbtn,.pv-hrow .pv-cbtn.on{opacity:1}
 .pv-hcom:empty{display:none}
 .pv-hcom{margin:-4px 0 12px;max-width:720px}
+
+/* the preview is the one exception: over the whole window (chat hidden), controls of the presenting mode of uu5Mock Studio */
+:root[data-platform=darwin] #coursepreview{padding-top:46px}
+#coursepreview #fsctl{position:absolute;top:14px;right:14px;z-index:20;display:flex;gap:8px;align-items:center}
+#fsmode{position:relative;z-index:5;width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:10px;border:0;background:rgba(20,20,24,.55);color:#fff;opacity:.55;transition:opacity .15s,background .15s;-webkit-app-region:no-drag}
+#coursepreview:hover #fsmode,#coursepreview:hover #fsclose{opacity:.85}
+#fsmode:hover,#coursepreview #fsclose:hover{opacity:1;background:rgba(20,20,24,.85)}
+#fsmode.on{background:var(--acc);opacity:1}
+#fsmode::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);right:0;white-space:nowrap;padding:8px 14px;border-radius:10px;background:#18181b;color:#fff;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transform:translateY(-3px);transition:opacity .12s,transform .12s;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#fsmode:hover::after{opacity:1;transform:none}
+body[data-glass] #fsmode{background:var(--glass-regular);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);color:var(--fg);border:1px solid var(--glass-edge);border-radius:999px;box-shadow:var(--glass-shadow-md),inset 0 1px 0 var(--glass-hi)}
+body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
+#fsmode .ico,#coursepreview #fsclose .ico{width:18px;height:18px}
+#coursepreview #fsclose{opacity:.55}
+#coursepreview .cp-total{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px}
+#coursepreview .cp-lang{height:36px;border-radius:999px;padding:0 10px}
+#coursepreview .cp-crumbs{padding-right:230px}
+#coursepreview .cp-review{margin-top:48px}
+#coursepreview .cp-home{padding-top:48px}
