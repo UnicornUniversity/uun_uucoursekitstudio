@@ -1,6 +1,6 @@
 // uuCourseKit Studio — Electron main process.
 import { L, setUiLang } from "./uiLang.mjs";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, nativeImage, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -75,7 +75,7 @@ app.whenReady().then(async () => {
     safeStorage, BrowserWindow, session, partition: "persist:plus4u",
     onChange: () => win?.webContents.send("account:changed"),
   });
-  const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+  const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({
     photoDir: path.join(app.getPath("userData"), "photos"),
     setup,

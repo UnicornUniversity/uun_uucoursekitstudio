@@ -6,7 +6,8 @@ import { parseRules } from "../renderer/src/rulesDoc.js";
 
 const GRAPHIC = /grafik|obráz|ilustr|vizuál|graphic|image|picture|illustr|visual/i;
 const plain = (v, lang) => String((v && typeof v === "object" ? v[lang] ?? Object.values(v).find(Boolean) : v) ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-export const DEFAULT_STYLE = "clean modern flat illustration, soft harmonious colours, simple shapes, plain light background, centred subject, friendly and professional";
+// the look of the topic pictures of uuCourseKit: a small wide tile (176 × 96) with a simple flat icon on a transparent background
+export const DEFAULT_STYLE = "simple flat icon composition like the topic tiles of an e-learning app: a few clean shapes with even outlines, one or two harmonious colours, lots of empty space, no shading, no photo realism";
 
 /** The rules about pictures of this course and of all courses (lines of their graphics sections, and rules that speak of pictures). */
 export async function styleRules(dir) {
@@ -34,6 +35,6 @@ export function topicPrompt(model, oid, { style = [], extra = "", lang } = {}) {
     extra && `Author's wish: ${extra}.`,
     `Style: ${DEFAULT_STYLE}.`,
     style.length && `Follow the course rules for pictures (they may be in another language): ${style.join(" ")}`,
-    "Show the idea with a clear visual metaphor. No text, letters, numbers or logos in the picture. Square composition with some space around the subject.",
+    "Show the idea with one clear visual metaphor that reads well even when small (the picture is shown at about 176 × 96 pixels). Transparent background, wide 16:9 composition with the subject centred and space around it. No text, letters, numbers or logos in the picture.",
   ].filter(Boolean).join(" ");
 }

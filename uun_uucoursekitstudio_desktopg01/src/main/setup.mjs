@@ -17,8 +17,37 @@ export async function saveCourseImage(dir, { buf, mime, name }) {
   return file;
 }
 
-/** `userDataDir` (settings.json, openai-key.bin), `safeStorage` of Electron, `emit(event, payload)`. */
-export function createSetup({ userDataDir, safeStorage, emit = () => {} }) {
+/** The picture of a topic as uuCourseKit shows it on the tile: 176 × 96 (here twice that, sharp on Retina), transparent PNG. */
+export const TOPIC_PICTURE = { width: 352, height: 192 };
+
+/**
+ * Fits a picture of a topic in assets/ to the tile (in place): `cover` crops the middle to the 11:6 shape first (a generated picture),
+ * else it is only made smaller to fit (a picture the author chose keeps all of itself). `nativeImage` of Electron; without it nothing changes.
+ */
+export async function fitTopicPicture(nativeImage, dir, rel, { cover = true } = {}) {
+  if (!nativeImage) return rel;
+  const file = path.join(dir, rel);
+  let img = nativeImage.createFromBuffer(await readFile(file));
+  const s = img.getSize();
+  if (!s.width || !s.height) return rel;
+  const { width: W, height: H } = TOPIC_PICTURE;
+  let width = W, height = H;
+  if (cover) {
+    const r = W / H;
+    let w = s.width, h = Math.round(w / r);
+    if (h > s.height) { h = s.height; w = Math.round(h * r); }
+    img = img.crop({ x: Math.round((s.width - w) / 2), y: Math.round((s.height - h) / 2), width: w, height: h });
+  } else {
+    const k = Math.min(W / s.width, H / s.height, 1);
+    width = Math.round(s.width * k); height = Math.round(s.height * k);
+  }
+  const out = path.join(dir, rel.replace(/\.(jpe?g|webp|gif)$/i, ".png"));
+  await writeFile(out, img.resize({ width, height, quality: "best" }).toPNG());
+  return path.relative(dir, out).split(path.sep).join("/");
+}
+
+/** `userDataDir` (settings.json, openai-key.bin), `safeStorage` and `nativeImage` of Electron, `emit(event, payload)`. */
+export function createSetup({ userDataDir, safeStorage, nativeImage = null, emit = () => {} }) {
   claudeEnv.configure({ userDataDir });
   const settingsFile = path.join(userDataDir, "settings.json");
   const readSettings = async () => { try { return JSON.parse(await readFile(settingsFile, "utf8")); } catch { return {}; } };
@@ -36,6 +65,15 @@ export function createSetup({ userDataDir, safeStorage, emit = () => {} }) {
   };
   const progress = (kind) => (s) => emit("setup:progress", { kind, ...s });
 
+  /** A picture for a topic: wide (1536 × 1024), transparent, then cropped and scaled to the tile. { file } | { message }. */
+  images.topicPicture = async (dir, { prompt, name }) => {
+    let r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium", transparent: true });
+    // a model without transparent backgrounds: the same picture on a plain background
+    if (!r.file && /transparen|background/i.test(r.message ?? "")) { images.reset?.(); r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium" }); }
+    if (!r.file) return r;
+    return { ...r, file: await fitTopicPicture(nativeImage, dir, r.file) };
+  };
+  images.fitTopic = (dir, rel, opts) => fitTopicPicture(nativeImage, dir, rel, opts);
   return {
     images,
     channels: {

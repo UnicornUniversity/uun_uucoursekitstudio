@@ -110,7 +110,7 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       if (!images) return text({ ok: false, message: "Picture generation is not available in this app." });
       const model = await readModel(dir);
       const prompt = topicPrompt(model, topicOid, { style: await styleRules(dir), extra, lang: langOf() });
-      const r = await images.generate(dir, { prompt, name: lsi(model.topic[topicOid].name, langOf()) || "tema", size: "1024x1024", quality: "medium" });
+      const r = images.topicPicture ? await images.topicPicture(dir, { prompt, name: lsi(model.topic[topicOid].name, langOf()) || "tema" }) : await images.generate(dir, { prompt, name: "tema", size: "1536x1024", quality: "medium", transparent: true });
       if (!r.file) return text({ ok: false, message: r.message });
       const cur = entityMap(await readModel(dir))[`topic/${topicOid}`];
       await change("updateEntity", `topic/${topicOid}`, { ...cur, image: r.file });

@@ -286,6 +286,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** Sets a new picture of a topic (a file in assets/) without touching anything else of it; null drops the new picture. */
     "assets:topicSet": async (dir, oid, file) => {
       dir = await inRoot(dir);
+      if (file && setup?.images?.fitTopic && !/^assets\/[^/]+$/.test(String(file))) throw new Error("Not a picture of the course.");
       const model = await readModel(dir), cur = model.topic?.[oid];
       if (!cur) throw new Error(`topic ${oid} does not exist.`);
       const { image, ...rest } = cur; // eslint-disable-line no-unused-vars
@@ -297,9 +298,18 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (!setup?.images) throw new Error(L("Generování obrázků není k dispozici.", "Picture generation is not available."));
       setup.images.reset();
       const model = await readModel(dir), name = Object.values(model.topic?.[oid]?.name ?? {}).find(Boolean) || "tema";
-      const r = await setup.images.generate(dir, { prompt: String(prompt ?? ""), name, size: "1024x1024", quality: "medium" });
+      const r = await setup.images.topicPicture(dir, { prompt: String(prompt ?? ""), name });
       if (!r.file) throw new Error(r.message);
       return { path: r.file, url: toDataUrl(await readAsset(dir, r.file)) };
+    },
+    /** A picture the author chose for a topic: made smaller to fit the tile (176 × 96, twice for sharpness), nothing cut off. */
+    "assets:pickTopicImage": async (dir) => {
+      dir = await inRoot(dir);
+      const file = await pickImage();
+      if (!file) return null;
+      let rel = await importImage(dir, file);
+      if (setup?.images?.fitTopic && !/\.svg$/i.test(rel)) rel = await setup.images.fitTopic(dir, rel, { cover: false });
+      return { path: rel, dataUrl: toDataUrl(await readAsset(dir, rel)) };
     },
     "assets:read": async (dir, rel) => toDataUrl(await readAsset(await inRoot(dir), rel)),
     /** A picture already in uuCourseKit (an answer of T04 / T05): downloaded once, then from the cache. */

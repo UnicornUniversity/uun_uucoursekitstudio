@@ -68,7 +68,7 @@ export default function TopicImageField({ dir, topic, lang, onChange }) {
     catch (e) { toast(e.message, { err: true, ms: 9000 }); } finally { setBusy(false); }
   }
   async function pick() {
-    try { const r = await call("assets:pickImage", dir); if (r) onChange(r.path); } catch (e) { toast(e.message, { err: true }); }
+    try { const r = await call("assets:pickTopicImage", dir); if (r) onChange(r.path); } catch (e) { toast(e.message, { err: true }); }
   }
   return (
     <div className="ef wide tp-field">
