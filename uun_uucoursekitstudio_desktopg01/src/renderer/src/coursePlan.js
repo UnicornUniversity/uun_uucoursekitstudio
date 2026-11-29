@@ -155,7 +155,22 @@ export function approvalMessage(entry) {
 }
 
 /** Plans in older chats were plain answers: an answer to a Plan-mode message that looks like a plan becomes a plan entry. */
+/** A proposed plan the author then had carried out by a message in Agent mode (the agent worked after it) is approved, not waiting. */
+function settlePlans(list) {
+  let out = list;
+  list.forEach((e, i) => {
+    if (e.kind !== "plan" || e.state !== "proposed") return;
+    const after = list.slice(i + 1), u = after.findIndex((x) => x.kind === "user" && !x.plan && !x.rulesOnly);
+    if (u >= 0 && after.slice(u + 1).some((x) => x.kind === "steps")) { if (out === list) out = [...list]; out[i] = { ...e, state: "approved" }; }
+  });
+  return out;
+}
+
 export function plansFromHistory(entries) {
+  return settlePlans(plansFromRaw(entries));
+}
+
+function plansFromRaw(entries) {
   let lastUser = null, changed = false;
   const list = entries.map((e) => {
     if (e.kind === "user") { lastUser = e; return e; }

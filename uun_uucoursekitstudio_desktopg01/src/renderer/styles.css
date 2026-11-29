@@ -995,3 +995,6 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 #rules .rc-import .ri-hint{margin:0;font-size:12px}
 #rules .row button{white-space:nowrap}
 #rules button.danger{background:#d64545;border-color:#d64545;color:#fff}
+#rules .ru-acts{display:flex;gap:6px;flex-wrap:wrap}
+#rules .ru-acts button{white-space:nowrap;padding:5px 11px;font-size:13px}
+#rules .ru-head{flex-wrap:wrap}

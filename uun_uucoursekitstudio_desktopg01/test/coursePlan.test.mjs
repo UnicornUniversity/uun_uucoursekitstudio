@@ -95,3 +95,12 @@ test("a revision sent only as a table of renames keeps the structure and renames
   assert.equal(p.blocks[0].topics[0].lessons[0].change, "modify");
   assert.equal(p.blocks[0].topics[0].lessons[1].name, "Device classes A, B and C");
 });
+
+test("a proposed plan carried out by a message in Agent mode is approved", async () => {
+  const { plansFromHistory } = await import("../src/renderer/src/coursePlan.js");
+  const plan = { kind: "plan", title: "P", text: "", plan: null, questions: [], state: "proposed" };
+  const waiting = [{ kind: "user", plan: true, text: "navrhni" }, plan, { kind: "user", plan: true, text: "uprav" }];
+  assert.equal(plansFromHistory(waiting), waiting, "nothing carried out: unchanged");
+  const done = plansFromHistory([...waiting.slice(0, 2), { kind: "user", plan: false, text: "Carry out the plan." }, { kind: "steps", steps: [] }]);
+  assert.equal(done[1].state, "approved");
+});

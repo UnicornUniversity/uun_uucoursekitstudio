@@ -382,7 +382,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
             {t("Popište, co má agent udělat. Například:", "Describe what the agent should do. For example:")}<br />{t("„Navrhni strukturu kurzu podle studijních materiálů.“", "“Propose a course structure based on the study materials.”")}<br />{t("„Vytvoř obsah lekce: 3 kartičky a 6 otázek různých typů.“", "“Create lesson content: 3 cards and 6 questions of different types.”")}<br />{t("„Přelož vybranou lekci do angličtiny.“", "“Translate the selected lesson into Czech.”")}
           </div>
         )}
-        {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { setMode("agent"); send(t("Proveď tento plán.", "Carry out this plan."), { plan: false }); }}
+        {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { const at = entries.map((x, n) => (x.kind === "plan" && x.state === "proposed" ? n : -1)).filter((n) => n >= 0).at(-1); if (at != null) return approvePlan(at); setMode("agent"); send(t("Proveď tento plán.", "Carry out this plan."), { plan: false }); }}
           onOpenPlan={() => setPlanIdx(i)} onApprove={() => approvePlan(i)} onAnswers={(answers) => updateEntry(i, (x) => ({ ...x, answers }))} onAnswer={() => answerPlan(i)} busy={busy}
           onRules={(rules) => updateEntry(i, (x) => ({ ...x, rules }))} onApplyRules={() => applyRules(i)} onDropRules={() => updateEntry(i, (x) => ({ ...x, state: "discarded" }))} />)}
       </div>
