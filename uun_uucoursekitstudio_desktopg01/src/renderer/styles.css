@@ -697,7 +697,7 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 #plansmenu .pm-item .plan-state{flex:none}
 #plansmenu .pm-item:not(.wait) .pm-title{color:var(--mute)}
 #plansmenu .pm-item.cur .pm-title{color:var(--acc);font-weight:600}
-#planwait{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 12%,var(--panel));color:var(--acc);font:inherit;font-size:13px;font-weight:500;cursor:pointer;position:relative}
+#planwait{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--acc) 55%,transparent);background:var(--panel);color:var(--acc);font:inherit;font-size:13px;font-weight:500;cursor:pointer;position:relative}
 #planwait:hover{background:color-mix(in srgb,var(--acc) 20%,var(--panel))}
 #planwait .pw-dot{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:pwpulse 1.6s ease-in-out infinite}
 @keyframes pwpulse{50%{opacity:.35}}

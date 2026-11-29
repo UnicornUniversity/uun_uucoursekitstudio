@@ -196,10 +196,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                 </div>
               )}
             </div>
-            {waiting && !planHandle && (
+            {waiting && !planHandle && !previewOpen && (
               // a plan of the agent waits for the author: one click opens it (all plans are in the chat, button Plány)
-              <button id="planwait" type="button" title={`Plán čeká na schválení: ${waiting.title}`} onClick={() => openPlan(waiting)}>
-                <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>Návrh plánu</span><i className="pw-dot" />
+              <button id="planwait" type="button" title={`Agent navrhl plán a čeká na vaše schválení: ${waiting.title}`} onClick={() => openPlan(waiting)}>
+                <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>Plán ke schválení</span>
               </button>
             )}
             {pulled && (
