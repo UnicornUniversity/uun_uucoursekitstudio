@@ -7,6 +7,7 @@ import { call, lsiText } from "./api.js";
 import { Ico } from "./ui.jsx";
 import { markdown } from "./markdown.js";
 import { parseRules, editItem, deleteItem, countRules } from "./rulesDoc.js";
+import LinkPreview from "./LinkPreview.jsx";
 import { t } from "./i18n.js";
 
 const SCOPE_KEY = "ckstudio.rulesScope", MODE_KEY = "ckstudio.rulesMode";
@@ -24,13 +25,15 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
   const [err, setErr] = useState("");
   const [drag, setDrag] = useState(false);
   async function done(src) { if (!src) return; onImport({ id: src.id, title: src.title, scope }); }
-  async function fromUrl(e) {
+  const [preview, setPreview] = useState(null); // a book / document: its pages to pick first (LinkPreview)
+  async function fromUrl(e, picked = null) {
     e?.preventDefault();
     const u = url.trim();
     if (!/^https?:\/\//i.test(u)) return setErr(t("Vložte odkaz začínající https://", "Paste a link starting with https://"));
+    if (!picked && /\/uu-(bookkit|managementkit)-maing\d+\//.test(u)) { setErr(""); setPreview(u); return; }
     setErr(""); setBusy(t("Stahuji příručku…", "Downloading the guide…"));
     try {
-      const s = await call("sources:addLink", dir, u);
+      const s = await call("sources:addLink", dir, u, picked?.title, picked?.pages ?? undefined);
       if (s.error) throw new Error(s.error);
       await call("sources:refresh", dir, s.id).catch((x) => { throw new Error(t(`Příručku se nepodařilo stáhnout: ${x.message}`, `Could not download the guide: ${x.message}`)); });
       await done(s);
@@ -50,6 +53,8 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
     try { await fromFiles(await call("sources:addPaths", dir, paths)); } catch (x) { setErr(x.message); setBusy(""); }
   };
   return (
+    <>
+    {preview && <LinkPreview url={preview} onCancel={() => setPreview(null)} onAdd={(picked) => { setPreview(null); fromUrl(null, picked); }} />}
     <div className={`rc-guide${drag ? " drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={drop}>
       <b>{t("Pravidla z příručky", "Rules from a guide")}</b>
       <p className="mute">{scope === "global"
@@ -64,6 +69,7 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
       {err && <p className="err">{err}</p>}
       <div className="rc-guide-row end"><button type="button" onClick={onCancel} disabled={Boolean(busy)}>{t("Zrušit", "Cancel")}</button></div>
     </div>
+    </>
   );
 }
 

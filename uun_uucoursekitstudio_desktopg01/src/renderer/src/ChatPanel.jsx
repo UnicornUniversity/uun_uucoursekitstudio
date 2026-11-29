@@ -10,6 +10,7 @@ import { Ico, Confirm, useToast } from "./ui.jsx";
 import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, revisionMessage, plansFromHistory, inheritStructure } from "./coursePlan.js";
 import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
+import LinkPreview from "./LinkPreview.jsx";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
 import { t, plural, locale } from "./i18n.js";
 
@@ -111,7 +112,8 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   const [limOpen, setLimOpen] = useState(false);
   const [hist, setHist] = useState(null); // { list, top, left }
   const [confirmDel, setConfirmDel] = useState(null);
-  const [atts, setAtts] = useState([]); // study materials attached to the next message: [{ id, title, kind }]
+  const [atts, setAtts] = useState([]);
+  const [linkAsk, setLinkAsk] = useState(null); // a link in the message waiting for its pages to be picked: { url, text, plan } // study materials attached to the next message: [{ id, title, kind }]
   const [drag, setDrag] = useState(false);
   const [adding, setAdding] = useState(false);
   const [planIdx, setPlanIdx] = useState(null); // the plan entry open over the canvas
@@ -194,19 +196,42 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
     try { added(await call("sources:addPaths", dir, paths)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); }
   }
 
-  async function send(text = prompt, { plan = mode === "plan", display } = {}) {
+  async function send(text = prompt, { plan = mode === "plan", display, linksDone = false, extra = [] } = {}) {
     const txt = String(text).trim();
     const withNotes = !display && noteList.length > 0; // the comments on the structure go with the next message written by the author
     if ((!txt && !atts.length && !withNotes) || busy) return;
+    // a link to a uuBookKit book / uuManagementKit document in the message: pick its pages, the app downloads them (with the author's
+    // sign-in) and attaches the material, then the message goes — the agent reads the downloaded text instead of fetching the link
+    if (!display && !linksDone) {
+      const link = /https:\/\/\S+\/uu-(?:bookkit|managementkit)-maing\d+\/[0-9a-f]{32}\S*/i.exec(txt)?.[0]?.replace(/[).,;]+$/, "");
+      if (link) {
+        const known = await call("sources:list", dir).then((l) => l.find((x) => x.url === link && x.text), () => null);
+        if (known) return send(text, { plan, linksDone: true, extra: [{ id: known.id, title: known.title, kind: known.kind }] });
+        setLinkAsk({ url: link, text, plan });
+        return;
+      }
+    }
+    const all = [...atts, ...extra.filter((x) => !atts.some((a) => a.id === x.id))];
     const shown = display ?? (txt || (withNotes ? (plan ? t("Naplánuj změny podle mých komentářů ke struktuře.", "Plan changes based on my comments on the structure.") : t("Uprav kurz podle mých komentářů ke struktuře.", "Update the course based on my comments on the structure.")) : t("Přečti přiložené materiály.", "Read the attached materials.")));
-    const attList = atts.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
-    let forAgent = display ? txt : atts.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
+    const attList = all.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
+    let forAgent = display ? txt : all.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
     if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
-    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: atts, ...(withNotes ? { notes: noteList } : {}) }];
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: all, ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir);
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
+  }
+  async function linkPicked(picked) {
+    const ask = linkAsk; setLinkAsk(null);
+    setAdding(true);
+    try {
+      const s = await call("sources:addLink", dir, ask.url, picked.title, picked.pages ?? undefined);
+      if (s.error) throw new Error(s.error);
+      await call("sources:refresh", dir, s.id);
+      setAdding(false);
+      await send(ask.text, { plan: ask.plan, linksDone: true, extra: [{ id: s.id, title: picked.title || s.title, kind: s.kind }] });
+    } catch (e) { setAdding(false); toast(t(`Odkaz se nepodařilo stáhnout: ${e.message}`, `Could not download the link: ${e.message}`), { err: true, ms: 8000 }); }
   }
   // the plan over the canvas: its entry and what can be done with it
   const updateEntry = (i, fn) => setEntries((prev) => { const list = prev.map((e, n) => (n === i ? fn(e) : e)); persist(list); return list; });
@@ -422,6 +447,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           ))}
         </div>
       )}
+      {linkAsk && <LinkPreview url={linkAsk.url} onCancel={() => setLinkAsk(null)} onAdd={linkPicked} />}
       {confirmDel && <Confirm danger title={t(`Smazat konverzaci „${confirmDel.title}“?`, `Delete conversation “${confirmDel.title}”?`)} detail={t("Konverzace se odstraní. Obsah kurzu zůstane beze změny.", "The conversation will be removed. The course content stays unchanged.")} okText={t("Smazat", "Delete")} onCancel={() => setConfirmDel(null)} onOk={async () => { const c = confirmDel; setConfirmDel(null); show(await call("agent:deleteChat", dir, c.id)); }} />}
     </aside>
   );

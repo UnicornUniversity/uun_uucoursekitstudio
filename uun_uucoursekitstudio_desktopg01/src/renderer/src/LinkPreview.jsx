@@ -46,7 +46,7 @@ export default function LinkPreview({ url, onCancel, onAdd }) {
   const what = data?.kind === "managementkit" ? t("dokument uuManagementKit", "uuManagementKit document") : t("kniha uuBookKit", "uuBookKit book");
   return (
     <Dialog boxId="linkprev" title={data?.title ? data.title : t("Načítám obsah odkazu…", "Loading the link…")} onClose={onCancel}>
-      {!data ? <p className="mute">{t("Načítám strukturu…", "Loading the structure…")}</p>
+      {!data ? <p className="mute">{t("Načítám strukturu stránek z uuApp… (může to trvat několik sekund)", "Loading the pages from the uuApp… (this can take a few seconds)")}</p>
         : data.error ? <p className="err">{data.error}</p>
         : (
           <>
