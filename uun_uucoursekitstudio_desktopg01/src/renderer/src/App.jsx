@@ -1,5 +1,6 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
+import { announceUiLang } from "./i18n.js";
 import { call, on, useMenuAction } from "./api.js";
 import { useTheme } from "./useTheme.js";
 import { ToastProvider, useToast } from "./ui.jsx";
@@ -30,6 +31,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [createRequest, setCreateRequest] = useState(0); // "Link a course…" from the menu
   const [globalRules, setGlobalRules] = useState(false); // rules of all courses opened from the menu with no course open
+  useEffect(() => { announceUiLang(); }, []); // the menu in the language of the app
   useEffect(() => { call("app:menuContext", project?.dir ?? null).catch(() => {}); }, [project?.dir]);
   useMenuAction(async (id) => {
     if (id === "settings:open") setSettings(true);

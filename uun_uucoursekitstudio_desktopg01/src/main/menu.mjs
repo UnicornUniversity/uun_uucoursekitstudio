@@ -2,90 +2,92 @@
 // can be tested without Electron. Custom items only send an action id to the window, which owns the dialogs and the state; Edit and
 // Window are standard roles (the text editing shortcuts of the editors and the chat depend on them).
 
-/** `projects` [{ dir, name }], `current` the dir of the open course or null, `send(actionId)`. */
-export function buildMenuTemplate({ platform = process.platform, appName = "uuCourseKit Studio", projects = [], current = null, isDev = false, send = () => {} }) {
+/** `lang` "cs" | "en"; `projects` [{ dir, name }], `current` the dir of the open course or null, `send(actionId)`. */
+export function buildMenuTemplate({ platform = process.platform, appName = "uuCourseKit Studio", projects = [], current = null, isDev = false, lang = "cs", send = () => {} }) {
+  const L = (cs, en) => (lang === "en" ? en : cs); // the language of the app (Settings)
   const mac = platform === "darwin";
   const has = Boolean(current);
   const item = (label, id, extra = {}) => ({ label, click: () => send(id), ...extra });
   const sep = { type: "separator" };
   const fileManager = mac ? "Finderu" : platform === "win32" ? "Průzkumníku" : "správci souborů";
+  const fileManagerEn = mac ? "Finder" : platform === "win32" ? "Explorer" : "File Manager";
 
   const appMenu = {
     label: appName,
     submenu: [
-      item(`O aplikaci ${appName}`, "app:about"), item("Zkontrolovat aktualizace…", "update:check"), sep,
-      item("Nastavení…", "settings:open", { accelerator: "CmdOrCtrl+," }), sep,
-      { role: "services", label: "Služby" }, sep, { role: "hide", label: `Skrýt ${appName}` }, { role: "hideOthers", label: "Skrýt ostatní" }, { role: "unhide", label: "Zobrazit vše" }, sep,
-      { role: "quit", label: `Ukončit ${appName}` },
+      item(L(`O aplikaci ${appName}`, `About ${appName}`), "app:about"), item(L("Zkontrolovat aktualizace…", "Check for Updates…"), "update:check"), sep,
+      item(L("Nastavení…", "Settings…"), "settings:open", { accelerator: "CmdOrCtrl+," }), sep,
+      { role: "services", label: L("Služby", "Services") }, sep, { role: "hide", label: L(`Skrýt ${appName}`, `Hide ${appName}`) }, { role: "hideOthers", label: L("Skrýt ostatní", "Hide Others") }, { role: "unhide", label: L("Zobrazit vše", "Show All") }, sep,
+      { role: "quit", label: L(`Ukončit ${appName}`, `Quit ${appName}`) },
     ],
   };
 
   // File: courses (projects) — linking a course, opening one, back to all of them, where it lives
   const file = {
-    label: "Soubor",
+    label: L("Soubor", "File"),
     submenu: [
-      item("Propojit kurz…", "project:new", { accelerator: "CmdOrCtrl+N" }),
+      item(L("Propojit kurz…", "Link a Course…"), "project:new", { accelerator: "CmdOrCtrl+N" }),
       {
-        label: "Otevřít kurz",
+        label: L("Otevřít kurz", "Open Course"),
         submenu: projects.length
           ? projects.map((p) => ({ label: p.name, type: "radio", checked: p.dir === current, click: () => send(`project:open:${p.dir}`) }))
-          : [{ label: "(zatím žádné kurzy)", enabled: false }],
+          : [{ label: L("(zatím žádné kurzy)", "(no courses yet)"), enabled: false }],
       },
-      item("Všechny kurzy", "project:close", { accelerator: "Shift+CmdOrCtrl+D", enabled: has }),
+      item(L("Všechny kurzy", "All Courses"), "project:close", { accelerator: "Shift+CmdOrCtrl+D", enabled: has }),
       sep,
-      item("Pravidla pro všechny kurzy…", "rules:global"),
+      item(L("Pravidla pro všechny kurzy…", "Rules for All Courses…"), "rules:global"),
       sep,
-      item(`Zobrazit kurz ve ${fileManager}`, "project:reveal", { enabled: has }),
-      item(`Zobrazit složku kurzů ve ${fileManager}`, "folder:reveal"),
+      item(L(`Zobrazit kurz ve ${fileManager}`, `Show the Course in ${fileManagerEn}`), "project:reveal", { enabled: has }),
+      item(L(`Zobrazit složku kurzů ve ${fileManager}`, `Show the Courses Folder in ${fileManagerEn}`), "folder:reveal"),
       sep,
-      ...(mac ? [] : [item("Nastavení…", "settings:open", { accelerator: "CmdOrCtrl+," }), sep]),
-      mac ? { role: "close", label: "Zavřít okno" } : { role: "quit", label: "Konec" },
+      ...(mac ? [] : [item(L("Nastavení…", "Settings…"), "settings:open", { accelerator: "CmdOrCtrl+," }), sep]),
+      mac ? { role: "close", label: L("Zavřít okno", "Close Window") } : { role: "quit", label: L("Konec", "Quit") },
     ],
   };
 
   const edit = {
-    label: "Úpravy",
+    label: L("Úpravy", "Edit"),
     // Undo / Redo: in a text field they undo the typing, elsewhere the last change of the course (the window decides, as in
     // uu5Mock Studio); the shortcuts are shown but not registered, so the editors still get ⌘Z themselves
-    submenu: [item("Zpět", "edit:undo", { accelerator: "CmdOrCtrl+Z", registerAccelerator: false }), item("Znovu", "edit:redo", { accelerator: "Shift+CmdOrCtrl+Z", registerAccelerator: false }), sep, { role: "cut", label: "Vyjmout" }, { role: "copy", label: "Kopírovat" }, { role: "paste", label: "Vložit" }, { role: "pasteAndMatchStyle", label: "Vložit bez formátování" }, { role: "selectAll", label: "Vybrat vše" }],
+    submenu: [item(L("Zpět", "Undo"), "edit:undo", { accelerator: "CmdOrCtrl+Z", registerAccelerator: false }), item(L("Znovu", "Redo"), "edit:redo", { accelerator: "Shift+CmdOrCtrl+Z", registerAccelerator: false }), sep, { role: "cut", label: L("Vyjmout", "Cut") }, { role: "copy", label: L("Kopírovat", "Copy") }, { role: "paste", label: L("Vložit", "Paste") }, { role: "pasteAndMatchStyle", label: L("Vložit bez formátování", "Paste and Match Style") }, { role: "selectAll", label: L("Vybrat vše", "Select All") }],
   };
 
   // Course: what the open course is made of and its exchange with uuCourseKit
   const course = {
-    label: "Kurz",
+    label: L("Kurz", "Course"),
     submenu: [
-      item("Nastavení kurzu", "course:settings", { enabled: has }),
-      item("Pravidla…", "course:rules", { accelerator: "Alt+CmdOrCtrl+R", enabled: has }),
-      item("Studijní materiály", "course:sources", { enabled: has }),
-      item("Náhled a revize", "course:preview", { accelerator: "Alt+CmdOrCtrl+V", enabled: has }),
-      item("Verze", "course:versions", { enabled: has }),
+      item(L("Nastavení kurzu", "Course Settings"), "course:settings", { enabled: has }),
+      item(L("Pravidla…", "Rules…"), "course:rules", { accelerator: "Alt+CmdOrCtrl+R", enabled: has }),
+      item(L("Studijní materiály", "Study Materials"), "course:sources", { enabled: has }),
+      item(L("Náhled a revize", "Preview and Review"), "course:preview", { accelerator: "Alt+CmdOrCtrl+V", enabled: has }),
+      item(L("Verze", "Versions"), "course:versions", { enabled: has }),
       sep,
-      item("Stáhnout z uuCourseKit", "course:pull", { accelerator: "Shift+CmdOrCtrl+R", enabled: has }),
-      item("Publikovat do uuCourseKit…", "course:publish", { accelerator: "Shift+CmdOrCtrl+P", enabled: has }),
-      item("Otevřít v uuCourseKit", "course:openRemote", { enabled: has }),
+      item(L("Stáhnout z uuCourseKit", "Pull from uuCourseKit"), "course:pull", { accelerator: "Shift+CmdOrCtrl+R", enabled: has }),
+      item(L("Publikovat do uuCourseKit…", "Publish to uuCourseKit…"), "course:publish", { accelerator: "Shift+CmdOrCtrl+P", enabled: has }),
+      item(L("Otevřít v uuCourseKit", "Open in uuCourseKit"), "course:openRemote", { enabled: has }),
     ],
   };
 
   const chat = {
     label: "Agent",
     submenu: [
-      item("Nová konverzace", "chat:new", { accelerator: "Shift+CmdOrCtrl+N", enabled: has }),
-      item("Zobrazit / skrýt agenta", "chat:toggle", { accelerator: "Shift+CmdOrCtrl+L", enabled: has }),
-      item("Plány agenta…", "agent:plans", { accelerator: "Alt+CmdOrCtrl+P", enabled: has }),
+      item(L("Nová konverzace", "New Chat"), "chat:new", { accelerator: "Shift+CmdOrCtrl+N", enabled: has }),
+      item(L("Zobrazit / skrýt agenta", "Show / Hide Agent"), "chat:toggle", { accelerator: "Shift+CmdOrCtrl+L", enabled: has }),
+      item(L("Plány agenta…", "Agent Plans…"), "agent:plans", { accelerator: "Alt+CmdOrCtrl+P", enabled: has }),
     ],
   };
 
   const view = {
-    label: "Zobrazení",
+    label: L("Zobrazení", "View"),
     submenu: [
-      { role: "resetZoom", label: "Skutečná velikost" }, { role: "zoomIn", label: "Zvětšit" }, { role: "zoomOut", label: "Zmenšit" },
-      ...(mac ? [] : [sep, { role: "togglefullscreen", label: "Celá obrazovka" }]), // macOS adds its own Full Screen item
+      { role: "resetZoom", label: L("Skutečná velikost", "Actual Size") }, { role: "zoomIn", label: L("Zvětšit", "Zoom In") }, { role: "zoomOut", label: L("Zmenšit", "Zoom Out") },
+      ...(mac ? [] : [sep, { role: "togglefullscreen", label: L("Celá obrazovka", "Full Screen") }]), // macOS adds its own Full Screen item
       ...(isDev ? [sep, { role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }] : []),
     ],
   };
 
-  const windowMenu = { label: "Okno", submenu: [{ role: "minimize", label: "Minimalizovat" }, ...(mac ? [{ role: "zoom", label: "Zvětšit okno" }, sep, { role: "front", label: "Vše do popředí" }] : [{ role: "close", label: "Zavřít" }])] };
-  const help = { label: "Nápověda", role: "help", submenu: [item("Zkontrolovat aktualizace…", "update:check"), ...(mac ? [] : [sep, item(`O aplikaci ${appName}`, "app:about")])] };
+  const windowMenu = { label: L("Okno", "Window"), submenu: [{ role: "minimize", label: L("Minimalizovat", "Minimize") }, ...(mac ? [{ role: "zoom", label: L("Zvětšit okno", "Zoom") }, sep, { role: "front", label: L("Vše do popředí", "Bring All to Front") }] : [{ role: "close", label: L("Zavřít", "Close") }])] };
+  const help = { label: L("Nápověda", "Help"), role: "help", submenu: [item(L("Zkontrolovat aktualizace…", "Check for Updates…"), "update:check"), ...(mac ? [] : [sep, item(L(`O aplikaci ${appName}`, `About ${appName}`), "app:about")])] };
 
   return [...(mac ? [appMenu] : []), file, edit, course, chat, view, windowMenu, help];
 }

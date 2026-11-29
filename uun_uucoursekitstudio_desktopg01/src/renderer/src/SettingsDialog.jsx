@@ -4,9 +4,10 @@ import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { Dialog } from "./ui.jsx";
 import { call } from "./api.js";
+import { t, uiLang, setUiLang, UI_LANGS } from "./i18n.js";
 import { ClaudeSetupDialog, CodexSetupDialog, ImageGenDialog } from "./SetupDialogs.jsx";
 
-const THEMES = [["auto", "Podle systému"], ["light", "Světlý"], ["dark", "Tmavý"]];
+const THEMES = () => [["auto", t("Podle systému", "System")], ["light", t("Světlý", "Light")], ["dark", t("Tmavý", "Dark")]];
 
 function Row({ title, value, desc, children }) {
   return (
@@ -27,32 +28,37 @@ export default function SettingsDialog({ theme, onClose }) {
   const close = () => { setSub(null); refresh(); };
   return (
     <>
-      <Dialog boxId="setbox" title="Nastavení" onClose={sub ? () => {} : onClose}>
+      <Dialog boxId="setbox" title={t("Nastavení", "Settings")} onClose={sub ? () => {} : onClose}>
         <div className="st-body">
           <section>
-            <h3>Vzhled</h3>
-            <Row title="Motiv" desc="Světlý, tmavý, nebo podle nastavení systému.">
-              <span className="st-seg" role="radiogroup" aria-label="Motiv">
-                {THEMES.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={theme.pref === v} onClick={() => theme.setTheme(v)}>{l}</button>)}
+            <h3>{t("Vzhled", "Appearance")}</h3>
+            <Row title={t("Jazyk aplikace", "Language")} desc={t("Jazyk nabídek, dialogů a textů aplikace. Obsah kurzu se nemění. Okno se načte znovu.", "The language of the menus, dialogs and texts of the app. The content of the course does not change. The window reloads.")}>
+              <span className="st-seg" role="radiogroup" aria-label={t("Jazyk aplikace", "Language")}>
+                {UI_LANGS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={uiLang === v} onClick={() => { if (v !== uiLang) setUiLang(v); }}>{l}</button>)}
               </span>
             </Row>
-            <Row title="Efekt skla" desc={theme.glassAvailable ? "Průsvitné rozmazané plochy jako v macOS. Vypne se, když je v systému zapnuté Omezit průhlednost." : "Efekt skla je dostupný jen v macOS."}>
-              <input type="checkbox" className="st-tog" aria-label="Efekt skla" checked={theme.glass} disabled={!theme.glassAvailable} onChange={(e) => theme.setGlass(e.target.checked)} />
+            <Row title={t("Motiv", "Theme")} desc={t("Světlý, tmavý, nebo podle nastavení systému.", "Light, dark, or as the system is set.")}>
+              <span className="st-seg" role="radiogroup" aria-label={t("Motiv", "Theme")}>
+                {THEMES().map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={theme.pref === v} onClick={() => theme.setTheme(v)}>{l}</button>)}
+              </span>
+            </Row>
+            <Row title={t("Efekt skla", "Glass effect")} desc={theme.glassAvailable ? t("Průsvitné rozmazané plochy jako v macOS. Vypne se, když je v systému zapnuté Omezit průhlednost.", "Translucent blurred surfaces as in macOS. Off when Reduce transparency is on in the system.") : t("Efekt skla je dostupný jen v macOS.", "The glass effect is available on macOS only.")}>
+              <input type="checkbox" className="st-tog" aria-label={t("Efekt skla", "Glass effect")} checked={theme.glass} disabled={!theme.glassAvailable} onChange={(e) => theme.setGlass(e.target.checked)} />
             </Row>
           </section>
           <section>
-            <h3>AI agenti</h3>
-            <Row title="Claude Code a pluginy" value={has("claude") ? "" : agents ? "nenalezen" : ""} desc="Co je nainstalované a přihlášené, pluginy aplikace (uu5 Bricks, uuBml, uuBookKit…), jejich instalace a aktualizace.">
-              <button type="button" onClick={() => setSub("claude")}>Otevřít…</button>
+            <h3>{t("AI agenti", "AI agents")}</h3>
+            <Row title={t("Claude Code a pluginy", "Claude Code and plugins")} value={has("claude") ? "" : agents ? t("nenalezen", "not found") : ""} desc={t("Co je nainstalované a přihlášené, pluginy aplikace (uu5 Bricks, uuBml, uuBookKit…), jejich instalace a aktualizace.", "What is installed and signed in, the plugins of the app (uu5 Bricks, uuBml, uuBookKit…), installing and updating them.")}>
+              <button type="button" onClick={() => setSub("claude")}>{t("Otevřít…", "Open…")}</button>
             </Row>
-            <Row title="Codex a pluginy" value={has("codex") ? "" : agents ? "nenalezen" : ""} desc="Totéž pro Codex: stejné pluginy nainstalované do Codexu.">
-              <button type="button" onClick={() => setSub("codex")}>Otevřít…</button>
+            <Row title={t("Codex a pluginy", "Codex and plugins")} value={has("codex") ? "" : agents ? t("nenalezen", "not found") : ""} desc={t("Totéž pro Codex: stejné pluginy nainstalované do Codexu.", "The same for Codex: the same plugins installed into Codex.")}>
+              <button type="button" onClick={() => setSub("codex")}>{t("Otevřít…", "Open…")}</button>
             </Row>
           </section>
           <section>
-            <h3>Integrace</h3>
-            <Row title="Generování obrázků (OpenAI)" value={images ? (images.enabled && images.hasKey ? "zapnuto" : images.enabled ? "bez klíče" : "vypnuto") : ""} desc="Obrázky do odpovědí T04 / T05 a ilustrace kartiček. Potřebuje OpenAI API klíč; popisy obrázků jdou do OpenAI.">
-              <button type="button" onClick={() => setSub("images")}>Nastavit…</button>
+            <h3>{t("Integrace", "Integrations")}</h3>
+            <Row title={t("Generování obrázků (OpenAI)", "Picture generation (OpenAI)")} value={images ? (images.enabled && images.hasKey ? t("zapnuto", "on") : images.enabled ? t("bez klíče", "no key") : t("vypnuto", "off")) : ""} desc={t("Obrázky do odpovědí T04 / T05 a ilustrace kartiček. Potřebuje OpenAI API klíč; popisy obrázků jdou do OpenAI.", "Pictures for the answers of T04 / T05 and illustrations of cards. Needs an OpenAI API key; the descriptions of the pictures go to OpenAI.")}>
+              <button type="button" onClick={() => setSub("images")}>{t("Nastavit…", "Set up…")}</button>
             </Row>
           </section>
         </div>

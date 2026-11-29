@@ -20,12 +20,13 @@ app.setName(APP_NAME);
 
 let win = null;
 let currentProject = null; // the dir of the course open in the window (for the menu)
+let uiLang = "cs"; // the language of the app, as the window chose it in Settings (the menu follows it)
 
 /** The application menu (as in uu5Mock Studio): built again when the open course or the list of courses changes. */
 async function rebuildMenu() {
   const projects = await listProjects().catch(() => []);
   Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({
-    platform: process.platform, appName: APP_NAME, projects: projects.map((p) => ({ dir: p.dir, name: p.name })), current: currentProject, isDev: !app.isPackaged,
+    platform: process.platform, appName: APP_NAME, projects: projects.map((p) => ({ dir: p.dir, name: p.name })), current: currentProject, isDev: !app.isPackaged, lang: uiLang,
     send: (id) => {
       if (id === "app:about") app.showAboutPanel();
       else if (id === "project:reveal" && currentProject) shell.openPath(currentProject);
@@ -99,6 +100,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("app:menuContext", async (_e, dir) => { currentProject = typeof dir === "string" ? dir : null; await rebuildMenu(); return { ok: true, data: null }; });
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: "Unicorn", ...(process.platform !== "darwin" ? { iconPath: ICON } : {}) });
   await rebuildMenu();
+  ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; await rebuildMenu(); return { ok: true, data: null }; });
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
   createWindow();
   // debugging aid: STUDIO_SCRIPT=<file.mjs> runs `export default async ({ win, js, capture, wait }) => …` after the window has loaded
