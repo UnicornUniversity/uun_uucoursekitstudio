@@ -186,7 +186,7 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
           </div>
         )}
         {err && <p className="rc-err err">{err}</p>}
-        {guide && dir && onImport && <GuideImport dir={dir} scope={scope} onCancel={() => setGuide(false)} onImport={(g) => { setGuide(false); setMeta(t(`Příručka „${g.title}“ je stažená. Pravidla z ní teď zapisuje agent v chatu; objeví se tu, jak je zapíše.`, `The guide “${g.title}” is downloaded. The agent is now writing its rules in the chat; they appear here as it records them.`)); onImport(g); }} />}
+        {guide && dir && onImport && <GuideImport dir={dir} scope={scope} onCancel={() => setGuide(false)} onImport={(g) => { setGuide(false); setMeta(t(`Příručka „${g.title}“ je stažená. Agent teď v chatu připravuje návrh pravidel; v kartě „Návrh pravidel“ vyberete, která zapsat.`, `The guide “${g.title}” is downloaded. The agent is preparing the proposed rules in the chat; pick the ones to record in the “Proposed rules” card.`)); onImport(g); }} />}
         <div className="row"><span className="rc-meta mute grow">{meta}</span>{dir && onImport && !guide && <button type="button" className="rc-guidebtn" onClick={() => setGuide(true)} title={t("Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor", "Create rules from a guide: a uuBookKit book, uuManagementKit document, web page or file")}>{t("Z příručky…", "From a guide…")}</button>}{mode === "code" && <button type="button" className="rc-save primary" disabled={code === md} onClick={saveCode}>{t("Uložit", "Save")}</button>}</div>
       </div>
     </div>

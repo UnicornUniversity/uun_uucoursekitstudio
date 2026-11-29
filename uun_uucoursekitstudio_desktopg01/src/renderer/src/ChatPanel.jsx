@@ -124,7 +124,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   ref.current.entries = entries; ref.current.chatId = chatId;
 
   const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).then(() => onPlansChanged?.(), () => {}); }, [dir, onPlansChanged]);
-  const show = (chat) => { setChatId(chat.id); setPlanIdx(null); const list = plansFromHistory(chat.entries ?? []); setEntries(list); if (list !== chat.entries && chat.id) call("agent:saveEntries", dir, chat.id, list).catch(() => {}); };
+  const show = (chat) => { setChatId(chat.id); setPlanIdx(null); const list = rulesFromHistory(plansFromHistory(chat.entries ?? [])); setEntries(list); if (list !== chat.entries && chat.id) call("agent:saveEntries", dir, chat.id, list).catch(() => {}); };
   useMenuAction(async (id) => { if (id === "chat:new" && !busy) show(await call("agent:newChat", dir)); }, useRef, useEffect);
   useEffect(() => { call("agent:chats", dir).then((r) => show(r.current), (e) => toast(e.message, { err: true })); call("agent:models").then(setAgents, () => setAgents([])); }, [dir]);
   useEffect(() => { try { localStorage.setItem("ckstudio.eco", eco ? "1" : "0"); localStorage.setItem("ckstudio.model", model); } catch { /* per viewer */ } }, [eco, model]);
@@ -169,8 +169,12 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
           // an answer of Plan mode becomes a plan: the structure and the questions as data, opened over the canvas
           const userE = [...list].reverse().find((e) => e.kind === "user");
           const at = list.length - 1 - [...list].reverse().findIndex((e) => e.kind === "ai");
-          const rp = userE?.rulesOnly && !ev.isError && list[at]?.kind === "ai" ? extractRulesProposal(list[at].text) : null;
-          if (rp) list[at] = { kind: "rules", text: rp.text, scope: rp.scope, rules: rp.rules.map((r) => ({ ...r, on: true })), state: "proposed" };
+          // any answer with proposed rules becomes the card to pick them (a newer proposal replaces the one still waiting)
+          const rp = !ev.isError && list[at]?.kind === "ai" ? extractRulesProposal(list[at].text) : null;
+          if (rp) {
+            for (let i = 0; i < list.length; i++) if (list[i].kind === "rules" && list[i].state === "proposed") list[i] = { ...list[i], state: "superseded" };
+            list[at] = { kind: "rules", text: rp.text, scope: rp.scope, rules: rp.rules.map((r) => ({ ...r, on: true })), state: "proposed" };
+          }
           else if (userE?.plan && !ev.isError && list[at]?.kind === "ai" && isPlanAnswer(list[at].text)) {
             const r = extractPlan(list[at].text);
             if (!r.plan) { const prev = [...list].reverse().find((e) => e.kind === "plan" && e.plan); if (prev) r.plan = inheritStructure(r.text, prev.plan); }
@@ -215,6 +219,8 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
         return;
       }
     }
+    // while proposed rules wait in this conversation, what the author writes changes the proposal (rules mode), it does not touch the course
+    if (!rulesOnly && !display && !plan) { const last = [...ref.current.entries].reverse().find((e) => e.kind === "rules" || e.kind === "plan"); if (last?.kind === "rules" && last.state === "proposed") rulesOnly = true; }
     const all = [...atts, ...extra.filter((x) => !atts.some((a) => a.id === x.id))];
     const shown = display ?? (txt || (withNotes ? (plan ? t("Naplánuj změny podle mých komentářů ke struktuře.", "Plan changes based on my comments on the structure.") : t("Uprav kurz podle mých komentářů ke struktuře.", "Update the course based on my comments on the structure.")) : t("Přečti přiložené materiály.", "Read the attached materials.")));
     const attList = all.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
@@ -503,7 +509,8 @@ function RulesCard({ e, onRules, onApply, onDrop }) {
   return (
     <div className={`msg plan rulescard ${e.state}`}>
       <div className="plan-head"><b>{t("Návrh pravidel", "Proposed rules")} · {e.scope === "global" ? t("všechny kurzy", "all courses") : t("tento kurz", "this course")}</b>
-        <span className={`plan-state ${proposed ? "proposed" : e.state === "applied" ? "approved" : "discarded"}`}>{proposed ? t("návrh", "proposal") : e.state === "applied" ? t(`zapsáno ${e.added ?? 0} + ${e.changed ?? 0}`, `recorded ${e.added ?? 0} + ${e.changed ?? 0}`) : t("zahozený", "discarded")}</span></div>
+        <span className={`plan-state ${proposed ? "proposed" : e.state === "applied" ? "approved" : e.state === "superseded" ? "superseded" : "discarded"}`}>{proposed ? t("čeká na potvrzení", "waiting for you") : e.state === "applied" ? t(`zapsáno ${e.added ?? 0} + ${e.changed ?? 0}`, `recorded ${e.added ?? 0} + ${e.changed ?? 0}`) : e.state === "superseded" ? t("nahrazený novějším", "replaced by a newer one") : t("zahozený", "discarded")}</span></div>
+      {proposed && <p className="rc-wait">{t(`Zatím nic není zapsané. Odškrtněte, co nechcete, a klikněte na „Zapsat pravidla“. Změny návrhu můžete napsat do chatu.`, `Nothing is recorded yet. Untick what you do not want and click “Record rules”. Ask for changes to the proposal in the chat.`)}</p>}
       {e.text && <div className="md rc-sum" dangerouslySetInnerHTML={{ __html: markdown(e.text) }} />}
       <div className="rc-list">
         {bySection(e.rules).map(([sec, list]) => (
@@ -529,6 +536,35 @@ function RulesCard({ e, onRules, onApply, onDrop }) {
   );
 }
 
+/** The text without ```course-plan / course-questions / course-rules blocks (also the one still being written) and a label for each. */
+/** Answers of older versions with proposed rules in their text become the cards to pick them (the last one waits, older ones are replaced). */
+function rulesFromHistory(entries) {
+  let changed = false;
+  const out = entries.map((e) => {
+    if (e.kind !== "ai") return e;
+    const rp = extractRulesProposal(e.text);
+    if (!rp) return e;
+    changed = true;
+    return { kind: "rules", text: rp.text, scope: rp.scope, rules: rp.rules.map((r) => ({ ...r, on: true })), state: "proposed" };
+  });
+  if (!changed) return entries;
+  let seen = false;
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "rules" && out[i].state === "proposed") { if (seen) out[i] = { ...out[i], state: "superseded" }; seen = true; }
+  return out;
+}
+
+function hideDataBlocks(text) {
+  const blocks = [];
+  const label = (kind, inner) => {
+    const n = (inner.match(/"text"\s*:/g) ?? []).length, l = (inner.match(/"name"\s*:/g) ?? []).length;
+    if (kind === "rules") return t(`Připravuji návrh pravidel… ${n ? `(${n})` : ""}`, `Preparing the proposed rules… ${n ? `(${n})` : ""}`).trim();
+    if (kind === "questions") return t("Připravuji otázky k plánu…", "Preparing questions about the plan…");
+    return t(`Připravuji plán… ${l ? `(${l} položek)` : ""}`, `Preparing the plan… ${l ? `(${l} items)` : ""}`).trim();
+  };
+  const body = String(text ?? "").replace(/```course-(plan|questions|rules)\s*\n?([\s\S]*?)(```|$)/g, (_, kind, inner) => { blocks.push(label(kind, inner)); return ""; }).replace(/\n{3,}/g, "\n\n").trim();
+  return { body, blocks };
+}
+
 function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy, onRules, onApplyRules, onDropRules }) {
   if (e.kind === "rules") return <RulesCard e={e} onRules={onRules} onApply={onApplyRules} onDrop={onDropRules} />;
   if (e.kind === "plan") return <PlanCard e={e} open={open} onOpenPlan={onOpenPlan} onApprove={onApprove} onAnswers={onAnswers} onAnswer={onAnswer} busy={busy} />;
@@ -543,7 +579,16 @@ function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer,
   }
   if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{t(usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext"), usageLabel(e))}</div>;
   if (e.kind === "planAction") return <div className="plan-actions"><button type="button" className="primary" onClick={onRunPlan}>{t("Provést plán", "Carry out plan")}</button><span className="mute">{t("nebo napište, co v plánu změnit", "or write what to change in the plan")}</span></div>;
-  if (e.kind === "ai") return <div className="msg ai" dangerouslySetInnerHTML={{ __html: markdown(splitNext(e.text).body) }} />;
+  if (e.kind === "ai") {
+    // the data blocks for the app (a plan, its questions, proposed rules) are never shown as JSON: a short line says what is being prepared
+    const { body, blocks } = hideDataBlocks(splitNext(e.text).body);
+    return (
+      <div className="msg ai">
+        {body && <div dangerouslySetInnerHTML={{ __html: markdown(body) }} />}
+        {blocks.map((b, i) => <div key={i} className="data-chip"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{b}</div>)}
+      </div>
+    );
+  }
   if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title={t("Odesláno v režimu Plán", "Sent in Plan mode")}>{t("Plán", "Plan")}</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
   return <div className={`msg ${e.kind}`}>{e.text}</div>;
 }
