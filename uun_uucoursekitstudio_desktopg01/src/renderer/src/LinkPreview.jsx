@@ -2,7 +2,7 @@
 // structure of its pages (nested as in the book), pick which pages and subpages to download; a parent ticks its subpages with it.
 import React from "react";
 import { useState, useEffect, useMemo } from "uu5g05";
-import { call } from "./api.js";
+import { call, on } from "./api.js";
 import { Dialog } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 
@@ -18,6 +18,8 @@ export default function LinkPreview({ url, onCancel, onAdd }) {
   const [data, setData] = useState(null); // { kind, title, pages } | { error }
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
+  const [signing, setSigning] = useState(false); // the app is signing in to Plus4U for this uuApp
+  useEffect(() => on("auth:signing", (p) => setSigning(Boolean(p?.on))), []);
   useEffect(() => {
     let live = true;
     call("sources:preview", url).then((r) => {
@@ -46,7 +48,7 @@ export default function LinkPreview({ url, onCancel, onAdd }) {
   const what = data?.kind === "managementkit" ? t("dokument uuManagementKit", "uuManagementKit document") : t("kniha uuBookKit", "uuBookKit book");
   return (
     <Dialog boxId="linkprev" title={data?.title ? data.title : t("Načítám obsah odkazu…", "Loading the link…")} onClose={onCancel}>
-      {!data ? <p className="mute">{t("Načítám strukturu stránek z uuApp… (může to trvat několik sekund)", "Loading the pages from the uuApp… (this can take a few seconds)")}</p>
+      {!data ? <p className="mute">{signing ? t("Přihlašuji se do Plus4U… Pokud se otevře přihlášení, dokončete ho (máte-li zapnuté MFA, potvrďte ho).", "Signing in to Plus4U… If a sign-in opens, complete it (confirm MFA if you have it on).") : t("Načítám strukturu stránek…", "Loading the pages…")}</p>
         : data.error ? <p className="err">{data.error}</p>
         : (
           <>

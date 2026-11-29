@@ -59,9 +59,13 @@ let linkFetcher = null;
 /** Plus4U People: the search of people for the authors of a course. */
 const PEOPLE_BASE = "https://uuapp.plus4u.net/uu-plus4upeople-maing01/56ac93ddb0034de8b8e4f4b829ff7d0f";
 
-function uuAppGetter(auth) {
+function uuAppGetter(auth, emit = () => {}) {
   return (base) => async (cmd, params = {}) => {
-    const t = await auth.tokenFor(base, { interactive: true });
+    // no token for this uuApp yet: the sign-in may show a window (and MFA, when the user has it on) — the window says so meanwhile
+    const signing = !(await auth.peekToken?.(base).catch(() => null));
+    if (signing) emit("auth:signing", { base, on: true });
+    let t;
+    try { t = await auth.tokenFor(base, { interactive: true }); } finally { if (signing) emit("auth:signing", { base, on: false }); }
     const res = await fetch(`${base}/${cmd}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`, { headers: { Authorization: `Bearer ${typeof t === "string" ? t : t.access}`, Accept: "application/json" }, signal: AbortSignal.timeout(30000) });
     let body = {};
     try { body = await res.json(); } catch { /* no JSON */ }
@@ -72,7 +76,7 @@ function uuAppGetter(auth) {
 }
 
 export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
-  const uuAppGet = uuAppGetter(auth);
+  const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
     const src = (await listSources(dir)).find((s) => s.id === id);
