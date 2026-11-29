@@ -282,7 +282,7 @@ export default function PlanCanvas({ handle }) {
         </div>
         {side && (
           <aside className="pcv-side">
-            <div className="pcv-sec-h"><b>{t("Shrnutí", "Summary")}</b>{proposed && <button type="button" className="pcv-mini" onClick={() => setTextEdit(!textEdit)}>{textEdit ? t("Hotovo", "Done") : t("Upravit", "Edit")}</button>}<button type="button" className="icon pcv-sidex" aria-label={t("Skrýt panel", "Hide panel")} title={t("Skrýt", "Hide")} onClick={() => setSide(false)}><Ico name="cross" /></button></div>
+            <div className="pcv-sec-h"><h3>{t("Shrnutí agenta", "Agent's summary")}</h3>{proposed && <button type="button" className="pcv-mini" onClick={() => setTextEdit(!textEdit)}>{textEdit ? t("Hotovo", "Done") : t("Upravit text", "Edit text")}</button>}<button type="button" className="dlg-x icon" aria-label={t("Skrýt panel", "Hide panel")} title={t("Skrýt", "Hide")} onClick={() => setSide(false)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button></div>
             {textEdit ? <textarea className="field pcv-edit" value={e.text} onChange={(ev) => handle.update({ ...e, text: ev.target.value })} />
               : <div className="md pcv-text" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
             {e.questions?.length > 0 && <PlanQuestions questions={e.questions} answers={e.answers} onChange={(answers) => handle.update({ ...e, answers })} onSend={handle.answer} busy={busy} readOnly={!proposed} />}
