@@ -24,7 +24,7 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [drag, setDrag] = useState(false);
-  async function done(src) { if (!src) return; onImport({ id: src.id, title: src.title, scope }); }
+  async function done(src) { if (!src) return; setBusy(""); onImport({ id: src.id, title: src.title, scope }); }
   const [preview, setPreview] = useState(null); // a book / document: its pages to pick first (LinkPreview)
   async function fromUrl(e, picked = null) {
     e?.preventDefault();
@@ -186,7 +186,7 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
           </div>
         )}
         {err && <p className="rc-err err">{err}</p>}
-        {guide && dir && onImport && <GuideImport dir={dir} scope={scope} onCancel={() => setGuide(false)} onImport={onImport} />}
+        {guide && dir && onImport && <GuideImport dir={dir} scope={scope} onCancel={() => setGuide(false)} onImport={(g) => { setGuide(false); setMeta(t(`Příručka „${g.title}“ je stažená. Pravidla z ní teď zapisuje agent v chatu; objeví se tu, jak je zapíše.`, `The guide “${g.title}” is downloaded. The agent is now writing its rules in the chat; they appear here as it records them.`)); onImport(g); }} />}
         <div className="row"><span className="rc-meta mute grow">{meta}</span>{dir && onImport && !guide && <button type="button" className="rc-guidebtn" onClick={() => setGuide(true)} title={t("Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor", "Create rules from a guide: a uuBookKit book, uuManagementKit document, web page or file")}>{t("Z příručky…", "From a guide…")}</button>}{mode === "code" && <button type="button" className="rc-save primary" disabled={code === md} onClick={saveCode}>{t("Uložit", "Save")}</button>}</div>
       </div>
     </div>
