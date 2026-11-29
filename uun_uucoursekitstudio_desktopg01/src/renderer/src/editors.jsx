@@ -1,5 +1,6 @@
 // Editors of the course entities. Each edits a draft and saves it as a whole (⌘S); the shape follows docs/coursekit-model.md.
 import React from "react";
+import TopicImageField from "./TopicImage.jsx";
 import PersonPicker from "./PersonPicker.jsx";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText, KIND_LABEL } from "./api.js";
@@ -139,6 +140,7 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect }) {
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <Uu5Field label={t("Popis", "Description")} value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
+        {kind === "topic" && <TopicImageField dir={dir} topic={{ ...d.data, oid }} lang={lang} onChange={(image) => d.set({ image: image ?? undefined })} />}
         <Select label={t("Stav", "State")} value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
       </div>
       {confirm && <Confirm danger title={t(`Smazat ${KIND_LABEL[kind].toLowerCase()}?`, `Delete ${KIND_LABEL[kind].toLowerCase()}?`)} detail={t("Smaže se i vše pod ním. Kartičky a otázky, které nepoužívá jiná lekce, se smažou také. Změnu jde vrátit z verze (Verze → Obnovit).", "Everything under it is deleted too, as are cards and questions no other lesson uses. You can undo it from a version (Versions → Restore).")} okText={t("Smazat", "Delete")} onCancel={() => setConfirm(false)} onOk={async () => { setConfirm(false); await mutate("removeStructure", kind, oid); onSelect(null); }} />}

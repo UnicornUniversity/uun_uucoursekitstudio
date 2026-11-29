@@ -9,6 +9,7 @@ import { readModel, writeEntity, deleteEntity, RULES_FILE } from "./courseStore.
 import { courseTree, entityMap, hashOf } from "./courseModel/normalize.mjs";
 import { validateEntity, QUESTION_TYPES } from "./courseModel/schemas.mjs";
 import * as Edit from "./courseModel/edit.mjs";
+import { topicPrompt, styleRules } from "./imagePrompt.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 
 export const SERVER = "course-studio";
@@ -20,7 +21,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -96,12 +97,24 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     // allowed in Plan mode too: rules are what the author decided, not course content (the plan is still built only after approval)
     tool("rules_add", "Record a rule the author stated or confirmed (an answer to your question, a decision, a requirement: e.g. 'Cílová skupina: studenti VŠ, základy sítí a Linuxu'). scope 'course' = this course (default), 'global' = all courses (only when the author says it holds always). section e.g. 'Obecné' (default), 'Struktura kurzu', 'Kartičky', 'Otázky', 'Jazyk a styl', 'Lekce: <name>'. Write it in the language of the author, one rule per call. Returns its id (R-001 / G-001).", { text: z.string(), scope: z.enum(["course", "global"]).optional(), section: z.string().optional() },
       guard(async ({ text: t, scope, section }) => { const r = scope === "global" ? await appendGlobalRule(path.dirname(dir), t, section) : await appendRule(dir, t, section); onRules(); return text({ ok: true, id: r.id }); })),
-    tool("image_generate", "Generate a picture with the OpenAI image model (only when the author has it on in Settings) and save it into assets/ of the course. Returns its path (\"assets/…\"), to put into an answer of a T04 / T05 question as imageFile: { <lang>: path } with entity_update (it is uploaded on publish). Write the prompt in English, concrete (subject, style, background); for answers of one question keep the same style. At most 4 per request; the same prompt is never paid twice.", {
+    tool("image_generate", "Generate a picture with the OpenAI image model (only when the author has it on in Settings) and save it into assets/ of the course. Returns its path (\"assets/…\"), to put into an answer of a T04 / T05 question as imageFile: { <lang>: path } with entity_update (it is uploaded on publish). For the picture of a topic use topic_image_generate instead. Write the prompt in English, concrete (subject, style, background); for answers of one question keep the same style. At most 4 per request; the same prompt is never paid twice.", {
       prompt: z.string(), name: z.string().optional(), size: z.enum(["1024x1024", "1536x1024", "1024x1536"]).optional(), quality: z.enum(["low", "medium", "high"]).optional(), transparent: z.boolean().optional(),
     }, guard(async (a) => {
       if (!images) return text({ ok: false, message: "Picture generation is not available in this app." });
       const r = await images.generate(dir, a);
       return text(r.file ? { ok: true, path: r.file, reused: Boolean(r.reused) } : { ok: false, message: r.message });
+    })),
+    tool("topic_image_generate", "Generate the picture of a topic (shown on its tile in the course) in the style of the course: the prompt is built from the rules about pictures and from the topic (name, description, lessons); `extra` adds a wish of the author (in English). The picture is set as the topic's new image and uploaded when the author publishes. For many topics call it once per topic. Only when the author has picture generation on in Settings.", {
+      topicOid: ref, extra: z.string().optional(),
+    }, guard(async ({ topicOid, extra }) => {
+      if (!images) return text({ ok: false, message: "Picture generation is not available in this app." });
+      const model = await readModel(dir);
+      const prompt = topicPrompt(model, topicOid, { style: await styleRules(dir), extra, lang: langOf() });
+      const r = await images.generate(dir, { prompt, name: lsi(model.topic[topicOid].name, langOf()) || "tema", size: "1024x1024", quality: "medium" });
+      if (!r.file) return text({ ok: false, message: r.message });
+      const cur = entityMap(await readModel(dir))[`topic/${topicOid}`];
+      await change("updateEntity", `topic/${topicOid}`, { ...cur, image: r.file });
+      return text({ ok: true, topicOid, path: r.file, reused: Boolean(r.reused) });
     })),
     tool("rules_update", "Change or delete a rule by its id (R-001 / G-001): new text, or empty text to delete it. Use when the author changes a decision.", { id: z.string().regex(/^[RG]-\d+$/), text: z.string() },
       guard(async ({ id, text: t }) => {

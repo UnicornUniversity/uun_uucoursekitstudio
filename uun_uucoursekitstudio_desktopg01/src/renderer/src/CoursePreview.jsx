@@ -8,6 +8,7 @@ import { call, lsiText } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
 import CourseTile from "./CourseTile.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
+import { useTopicPicture } from "./TopicImage.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
 import { setNote, notesList } from "./structureNotes.js";
 import { t as tr, plural } from "./i18n.js";
@@ -21,12 +22,7 @@ const TAGS = [
 ];
 
 function TopicPicture({ dir, t, lang }) {
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    let live = true;
-    if (t.imageOid) call("assets:remote", dir, "topic", t.oid, t.imageOid).then((u) => live && setUrl(u), () => {});
-    return () => { live = false; };
-  }, [dir, t.oid, t.imageOid]);
+  const url = useTopicPicture(dir, t); // a new picture (assets/) first, else the one in uuCourseKit
   const name = lsiText(t.name, lang) || "?";
   if (url) return <img className="cp-pic" src={url} alt="" />;
   // no picture yet: a calm placeholder with the initials (uuCourseKit shows the topic picture here)

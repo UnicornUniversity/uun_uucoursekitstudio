@@ -22,6 +22,7 @@ import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setC
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
+import { topicPrompt, styleRules } from "./imagePrompt.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
@@ -275,6 +276,19 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       return { path: r.file, url: toDataUrl(await readAsset(dir, r.file)) };
     },
     ...(setup?.channels ?? {}),
+    /** The prompt of the picture of a topic, in the style of the course (shown to the author before generating). */
+    "assets:styleRules": async (dir) => styleRules(await inRoot(dir)),
+    "assets:topicPrompt": async (dir, oid, lang) => { dir = await inRoot(dir); return topicPrompt(await readModel(dir), oid, { style: await styleRules(dir), lang }); },
+    /** Generates the picture of a topic from the prompt and sets it as the topic's new image (uploaded on publish). */
+    "assets:topicGenerate": async (dir, oid, prompt) => {
+      dir = await inRoot(dir);
+      if (!setup?.images) throw new Error(L("Generování obrázků není k dispozici.", "Picture generation is not available."));
+      setup.images.reset();
+      const model = await readModel(dir), name = Object.values(model.topic?.[oid]?.name ?? {}).find(Boolean) || "tema";
+      const r = await setup.images.generate(dir, { prompt: String(prompt ?? ""), name, size: "1024x1024", quality: "medium" });
+      if (!r.file) throw new Error(r.message);
+      return { path: r.file, url: toDataUrl(await readAsset(dir, r.file)) };
+    },
     "assets:read": async (dir, rel) => toDataUrl(await readAsset(await inRoot(dir), rel)),
     /** A picture already in uuCourseKit (an answer of T04 / T05): downloaded once, then from the cache. */
     "assets:remote": async (dir, kind, oid, fileOid) => {

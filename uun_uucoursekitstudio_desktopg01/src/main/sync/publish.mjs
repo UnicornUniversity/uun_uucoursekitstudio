@@ -129,7 +129,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   const creates = push.filter((c) => c.action === "create" || c.action === "recreate");
   for (const kind of CREATE_ORDER) for (const c of creates.filter((x) => x.kind === kind)) {
     const data = L[c.key];
-    add({ label: label(tr("Vytvořit", "Create"), c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
+    add({ label: label(tr("Vytvořit", "Create"), c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, ...(kind === "topic" && data.image ? { file: data.image } : {}), dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
     if (data.state && data.state !== "initial") add({ label: label(tr("Nastavit stav", "Set state"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateByBidAndOid`, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), state: data.state }) });
   }
   // 3. updates (with the lists): new parents get their ordered children here, changed entities their content
@@ -140,7 +140,9 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       const c = changes.find((x) => x.key === key), data = L[key];
       // only the state changed: setState below is enough (updateByBidAndOid does not take the state)
       if (updatedKeys.has(key) && c.fields?.length && c.fields.every((f) => f === "state")) continue;
-      add({ label: label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c), kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
+      // a new picture of a topic goes with its update (the binary field image); created topics sent theirs with the create
+      const file = kind === "topic" && data.image && updatedKeys.has(key) && c.fields?.includes("image") ? data.image : null;
+      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${file ? tr(" + obrázek", " + picture") : ""}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
   // states of the entities that were there before (a new one got its state right after it was created)
@@ -188,6 +190,7 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
       const dto = op.dto(idMap);
       const r = op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
+        : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: "image" })
         : await client.post(op.cmd, dto);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;

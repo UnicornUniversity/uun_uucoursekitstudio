@@ -619,7 +619,9 @@ body[data-glass] #dash-top .tbgroup{background:var(--glass-thin);border-color:va
 #dash-top #projinfomenu button:disabled{opacity:.45}
 #dash-top #projinfomenu small{color:var(--mute);font-size:12px}
 #dash-top #projinfomenu .pi-sep{height:1px;background:var(--line);margin:4px 2px}
-#dash-top .pubbtn.has:not(:disabled){background:var(--acc)!important;color:#fff!important}
+/* :not(#x1):not(#x2) outweighs the transparent buttons of the group (an id inside :is) */
+#dash-top .tbgroup .pubbtn.has:not(:disabled):not(#x1):not(#x2){background:var(--acc)!important;color:#fff!important}
+#dash-top .tbgroup .pubbtn.has:not(:disabled):not(#x1):not(#x2):hover{background:color-mix(in srgb,var(--acc) 88%,#000)!important}
 #dash-top .pubcount{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.25);font-size:11px;font-weight:600;display:inline-grid;place-items:center}
 #dash-top .pubbtn:not(.has) .pubcount{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc)}
 #acctgrp{display:inline-flex;align-items:center}
@@ -741,7 +743,11 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 .cp-nc{font-weight:500;color:#c98a17}
 .cp-home{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
 .cp-hero{display:flex;align-items:center;gap:24px;padding:26px 28px;border-radius:20px;background:linear-gradient(120deg,var(--hero,#2a6f86),var(--hero2,#4bb0c2));color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.18)}
-.cp-logo{flex:none;width:280px;border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.cp-logo{flex:none;width:300px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+/* the logo of uuCourseKit is 16:9: the whole tile fits (title in up to 3 lines beside the picture), nothing cut off */
+.cp-logo .ctile{display:flex;flex-direction:column}
+.cp-logo .ctile-title{font-size:17px;line-height:1.22;padding:10px 14px 0;max-width:62%;-webkit-line-clamp:4}
+.cp-logo .ctile-img{width:28%;max-height:44%;right:14px;bottom:14px}
 .cp-hero-t span{font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.8}
 .cp-hero-t h1{margin:4px 0 6px;font-size:28px;line-height:1.2}
 .cp-hero-t p{margin:0;opacity:.85;max-width:640px;font-size:13.5px}
@@ -998,3 +1004,39 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 #rules .ru-acts{display:flex;gap:6px;flex-wrap:wrap}
 #rules .ru-acts button{white-space:nowrap;padding:5px 11px;font-size:13px}
 #rules .ru-head{flex-wrap:wrap}
+
+/* ---- pictures: topic editor field, tab Graphics ---- */
+.tp-thumb{width:100%;height:100%;object-fit:contain;border-radius:12px;background:var(--bg);display:block}
+.tp-thumb.none{display:grid;place-items:center;background:linear-gradient(135deg,hsl(var(--h) 55% 62%),hsl(calc(var(--h) + 40) 55% 48%));color:#fff;font-size:26px;font-weight:700;letter-spacing:.04em}
+.tp-row{display:flex;gap:16px;align-items:flex-start}
+.tp-box{position:relative;width:150px;height:150px;flex:none;border:1px solid var(--line);border-radius:14px;padding:4px;background:var(--panel)}
+.tp-box .ans-badge,.gv-pic .ans-badge{position:absolute;top:8px;left:8px}
+.tp-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.tp-side p{margin:0;font-size:13px}
+.tp-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tp-gen{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--bg)}
+.tp-gen textarea{font-size:13px;line-height:1.45}
+.tp-gen .tp-tools .mute{font-size:12px}
+.graphics-view{display:flex;flex-direction:column;gap:14px}
+.gv-style ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.gv-style li{margin:2px 0}
+.gv-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gv-nostyle{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.gv-nostyle p{margin:6px 0 0;font-size:13px}
+.gv-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px}
+.gv-bar .mute{font-size:13px}
+.gv-prog{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.gv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.gv-tile{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.gv-tile.missing{border-style:dashed}
+.gv-pic{position:relative;border:0;padding:0;background:none;height:130px;cursor:pointer;border-radius:10px;overflow:hidden}
+.gv-pic .tp-thumb{border-radius:10px}
+.gv-name{display:flex;flex-direction:column;min-width:0;font-size:13px}
+.gv-name b,.gv-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv-acts{display:flex;gap:6px}
+.gv-acts button:not(.icon){flex:1}
+.gv-qs{display:flex;flex-direction:column;gap:4px}
+.gv-q{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;font:inherit;font-size:13px;cursor:pointer}
+.gv-q:hover{border-color:var(--acc)}
+.gv-qn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv-miss{color:#c94a4a;font-size:12px;white-space:nowrap}

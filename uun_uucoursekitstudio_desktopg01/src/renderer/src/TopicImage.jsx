@@ -1,0 +1,85 @@
+// The picture of a topic (its tile in the course): the one in uuCourseKit (imageOid) or a new one (image: a file in assets/, uploaded
+// when the course is published). New pictures are chosen from a file or generated in the style of the course: the prompt is built from
+// the rules about pictures and the topic, and the author can change it before generating.
+import React from "react";
+import { useState, useEffect } from "uu5g05";
+import { call, lsiText } from "./api.js";
+import { useToast } from "./ui.jsx";
+import { t } from "./i18n.js";
+
+/** The data URL of the picture of a topic: the new one first, else the one in uuCourseKit; null while loading or without a picture. */
+export function useTopicPicture(dir, topic) {
+  const [url, setUrl] = useState(null);
+  const local = topic?.image, remote = topic?.imageOid;
+  useEffect(() => {
+    let live = true;
+    setUrl(null);
+    const p = local ? call("assets:read", dir, local) : remote ? call("assets:remote", dir, "topic", topic.oid, remote) : null;
+    p?.then((u) => live && setUrl(u), () => {});
+    return () => { live = false; };
+  }, [dir, topic?.oid, local, remote]);
+  return url;
+}
+
+/** The picture or a calm placeholder with initials (as the course preview shows a topic without a picture). */
+export function TopicThumb({ dir, topic, lang, className = "" }) {
+  const url = useTopicPicture(dir, topic);
+  const name = lsiText(topic?.name, lang) || "?";
+  if (url) return <img className={`tp-thumb ${className}`} src={url} alt="" />;
+  const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  return <div className={`tp-thumb none ${className}`} style={{ "--h": hue }}><span>{name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span></div>;
+}
+
+/** Generates the picture of a topic with the prompt (default: in the style of the course) and returns { path }. */
+export async function generateTopicPicture(dir, oid, prompt, lang) {
+  const p = prompt ?? (await call("assets:topicPrompt", dir, oid, lang));
+  return call("assets:topicGenerate", dir, oid, p);
+}
+
+/** The field of the topic editor. `topic` the draft, `onChange(image | null)`. */
+export default function TopicImageField({ dir, topic, lang, onChange }) {
+  const toast = useToast();
+  const [prompt, setPrompt] = useState(null); // the prompt being edited before generating (null = closed)
+  const [busy, setBusy] = useState(false);
+  async function openGenerate() {
+    try { setPrompt(await call("assets:topicPrompt", dir, topic.oid, lang)); } catch (e) { toast(e.message, { err: true }); }
+  }
+  async function generate() {
+    setBusy(true);
+    try { const r = await generateTopicPicture(dir, topic.oid, prompt, lang); onChange(r.path); setPrompt(null); toast(t("Obrázek je vygenerovaný. Uložte téma; do uuCourseKit se nahraje při publikaci.", "Picture generated. Save the topic; it is uploaded to uuCourseKit when you publish.")); }
+    catch (e) { toast(e.message, { err: true, ms: 9000 }); } finally { setBusy(false); }
+  }
+  async function pick() {
+    try { const r = await call("assets:pickImage", dir); if (r) onChange(r.path); } catch (e) { toast(e.message, { err: true }); }
+  }
+  return (
+    <div className="ef wide tp-field">
+      <span className="ef-label">{t("Obrázek tématu", "Topic picture")}</span>
+      <div className="tp-row">
+        <div className="tp-box">
+          <TopicThumb dir={dir} topic={topic} lang={lang} />
+          {topic.image && <span className="ans-badge">{t("nový", "new")}</span>}
+        </div>
+        <div className="tp-side">
+          <p className="mute">{topic.image ? t("Nový obrázek, nahraje se při publikaci.", "New picture, uploaded when you publish.") : topic.imageOid ? t("Obrázek, který je v uuCourseKit.", "The picture in uuCourseKit.") : t("Téma zatím nemá obrázek. Na dlaždici v kurzu se ukazuje obrázek tématu.", "The topic has no picture yet. The tile of the topic in the course shows it.")}</p>
+          <div className="tp-tools">
+            <button type="button" className="primary" disabled={busy} onClick={prompt == null ? openGenerate : () => setPrompt(null)}>{t("Vygenerovat…", "Generate…")}</button>
+            <button type="button" disabled={busy} onClick={pick}>{t("Vybrat soubor…", "Choose file…")}</button>
+            {topic.image && <button type="button" disabled={busy} onClick={() => onChange(null)}>{t("Zrušit nový obrázek", "Drop the new picture")}</button>}
+          </div>
+        </div>
+      </div>
+      {prompt != null && (
+        <div className="tp-gen">
+          <label className="ef-label" htmlFor="tp-prompt">{t("Zadání obrázku (ve stylu kurzu podle pravidel; můžete upravit)", "Picture prompt (in the course style from the rules; you can edit it)")}</label>
+          <textarea id="tp-prompt" className="field" rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) generate(); if (e.key === "Escape") setPrompt(null); }} />
+          <div className="tp-tools">
+            <span className="mute grow">{t("OpenAI, zapíná se v Nastavení → Generování obrázků. Stejné zadání se neplatí dvakrát.", "OpenAI, turned on in Settings → Picture generation. The same prompt is never paid twice.")}</span>
+            <button type="button" onClick={() => setPrompt(null)} disabled={busy}>{t("Zrušit", "Cancel")}</button>
+            <button type="button" className="primary" disabled={busy || !prompt.trim()} onClick={generate}>{busy ? t("Generuji…", "Generating…") : t("Vytvořit obrázek", "Create picture")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

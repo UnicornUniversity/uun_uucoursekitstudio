@@ -138,3 +138,14 @@ test("pictures of T04 / T05 answers are uploaded after the question exists, neve
   const upd = toDtoIn("question", { ...local.question[q], oid: OID.q1 }, { bid: BID });
   assert.ok(upd.answerList.every((a) => !("imageFile" in a)));
 });
+
+test("plan: a new picture of a topic goes with its update (multipart image) and with a create", () => {
+  const base = model(), local = structuredClone(base);
+  local.topic[OID.topic1].image = "assets/ab12cd-uhly.png";
+  const b = E.addBlock(local, { name: "Geometrie" }), t = E.addTopic(local, b, { name: "Úhly" }); local.topic[t].image = "assets/ef34gh-nove.png";
+  const { ops } = planOps({ changes: compare({ base: baseOf(base), local, remote: structuredClone(base) }), local, bid: BID, configOid: OID.config });
+  const upd = ops.find((o) => o.key === `topic/${OID.topic1}`);
+  assert.equal(upd.cmd, "topic/updateByBidAndOid"); assert.equal(upd.file, "assets/ab12cd-uhly.png");
+  assert.equal(upd.dto({}).image, undefined, "the path is never sent in the dtoIn");
+  assert.equal(ops.find((o) => o.key === `topic/${t}` && o.cmd === "topic/createToBid").file, "assets/ef34gh-nove.png");
+});
