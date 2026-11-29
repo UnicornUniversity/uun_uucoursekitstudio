@@ -1,5 +1,6 @@
 // Editors of the course entities. Each edits a draft and saves it as a whole (⌘S); the shape follows docs/coursekit-model.md.
 import React from "react";
+import PersonPicker from "./PersonPicker.jsx";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
@@ -48,7 +49,7 @@ export function CourseEditor({ dir, lang, onChanged }) {
     <div className="ef wide">
       <span className="ef-label">{title}</span>
       <ListEditor items={c[field] ?? []} onChange={(v) => d.set({ [field]: v })} make={() => ({ name: "", uuIdentity: "", role: { [lang]: "" } })} addLabel="Přidat autora"
-        render={(a, set) => <div className="ef-grid3"><input className="field" placeholder="Jméno" value={a.name ?? ""} onChange={(e) => set({ ...a, name: e.target.value })} /><input className="field" placeholder="uuIdentity" value={a.uuIdentity ?? ""} onChange={(e) => set({ ...a, uuIdentity: e.target.value || undefined })} /><input className="field" placeholder={`Role (${lang})`} value={getLsi(a.role, lang)} onChange={(e) => set({ ...a, role: setLsi(a.role, lang, e.target.value) })} /></div>} />
+        render={(a, set) => <div className="ef-author"><PersonPicker value={a} placeholder={a.name && !a.uuIdentity ? `${a.name} — vyhledat v Plus4U People…` : undefined} onPick={(p) => set({ ...a, ...p })} /><input className="field" placeholder={`Role (${lang})`} value={getLsi(a.role, lang)} onChange={(e) => set({ ...a, role: setLsi(a.role, lang, e.target.value) })} aria-label="Role" /></div>} />
     </div>
   );
   return (

@@ -858,3 +858,20 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 #rules .rc-guide-row .field{flex:1;min-width:0}
 #rules .rc-guide-row.end{justify-content:flex-end}
 #rules .rc-guide-busy{display:flex;align-items:center;gap:8px}
+/* authors from Plus4U People (PersonPicker) */
+.ef-author{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px;align-items:center}
+.pp{position:relative}
+.pp .field{width:100%}
+.pp-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:320px;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:1px}
+.pp-item{display:flex;align-items:center;gap:10px;height:auto;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--fg);text-align:left;font:inherit;box-shadow:none;cursor:pointer}
+.pp-item.on{background:var(--bg)}
+.pp-name{display:flex;flex-direction:column;min-width:0}
+.pp-name b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-name small{color:var(--mute);font-size:11px}
+.pp-note{padding:6px 8px;font-size:12px}
+.pp-photo{flex:none;border-radius:50%;object-fit:cover;background:var(--bg)}
+.pp-photo.none{display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 18%,var(--bg));color:var(--acc);font-weight:600}
+.pp-chosen{display:flex;align-items:center;gap:10px;min-height:38px;padding:3px 6px 3px 4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.pp-chosen .pp-name{flex:1}
+.pp-change{height:26px;padding:0 10px;border-radius:999px;font-size:12px}
+.cv-card:has(.pp-menu){position:relative;z-index:6}

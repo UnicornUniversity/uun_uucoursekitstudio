@@ -74,6 +74,7 @@ app.whenReady().then(async () => {
   });
   const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({
+    photoDir: path.join(app.getPath("userData"), "photos"),
     setup,
     reveal: (p) => shell.showItemInFolder(p),
     appInfo: () => ({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform }),

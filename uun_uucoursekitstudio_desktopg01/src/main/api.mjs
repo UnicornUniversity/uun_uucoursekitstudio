@@ -7,7 +7,7 @@ import { listProjects, createProject, projectsRoot } from "./projects.mjs";
 import { parseCourseUri } from "./courseUri.mjs";
 import { importImage, readAsset, toDataUrl, cachedImage } from "./assets.mjs";
 import path from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, stat, mkdir } from "node:fs/promises";
 import { readModel, readProject, readRemote, writeEntity, deleteEntity, RULES_FILE } from "./courseStore.mjs";
 import * as Edit from "./courseModel/edit.mjs";
 import { hashOf } from "./courseModel/normalize.mjs";
@@ -50,6 +50,9 @@ function changeLabel(op, args) {
 }
 
 /** GET of a uuCmd of any Plus4U application with the user's token. */
+/** Plus4U People: the search of people for the authors of a course. */
+const PEOPLE_BASE = "https://uuapp.plus4u.net/uu-plus4upeople-maing01/56ac93ddb0034de8b8e4f4b829ff7d0f";
+
 function uuAppGetter(auth) {
   return (base) => async (cmd, params = {}) => {
     const t = await auth.tokenFor(base, { interactive: true });
@@ -62,7 +65,7 @@ function uuAppGetter(auth) {
   };
 }
 
-export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth);
   const history = createHistory();
   /** Undo / redo: writes the entities of the change back, after checking nobody else changed them. */
@@ -106,6 +109,31 @@ export function createApi({ auth, emit = () => {}, reveal = () => {}, appInfo = 
     "account:login": () => auth.login(),
     "account:logout": () => auth.logout(),
     "account:photo": () => auth.photo?.() ?? null,
+    /** People of Plus4U by name (Plus4U People findPerson): [{ name, uuIdentity }] and whether there were more than shown. */
+    "people:find": async (name) => {
+      const q = String(name ?? "").trim();
+      if (q.length < 2) return { items: [], more: false };
+      const r = await uuAppGet(PEOPLE_BASE)("people/findPerson", { private: "false", name: q });
+      const items = (r.itemList ?? []).filter((p) => p?.uuIdentity).map((p) => ({ name: String(p.name ?? "").replace(/\s+/g, " ").trim(), uuIdentity: p.uuIdentity }));
+      const more = Boolean(r.uuAppErrorMap?.["uu-plus4upeople-main/people/findPerson/tooManyResults"]);
+      return { items: items.slice(0, 40), more: more || items.length > 40, total: r.uuAppErrorMap?.["uu-plus4upeople-main/people/findPerson/tooManyResults"]?.paramMap?.total ?? items.length };
+    },
+    /** The photo of a person (as Plus4U5Elements.PersonPhoto shows it) as a data URL, or null. */
+    "people:photo": async (uuIdentity) => {
+      const id = String(uuIdentity ?? "");
+      if (!/^[0-9]+(-[0-9]+)+$/.test(id)) return null;
+      // kept on disk (userData/photos), so the authors keep their photos offline; a person without a photo is remembered for a week
+      const file = photoDir ? path.join(photoDir, `${id}.txt`) : null;
+      if (file) {
+        try {
+          const [txt, st] = await Promise.all([readFile(file, "utf8"), stat(file)]);
+          if (txt || Date.now() - st.mtimeMs < 7 * 864e5) return txt || null;
+        } catch { /* not cached yet */ }
+      }
+      const url = await auth.photo?.(id).catch?.(() => null) ?? null;
+      if (file && (url || (await auth.status?.())?.signedIn)) { await mkdir(photoDir, { recursive: true }); await writeFile(file, url ?? "", "utf8"); }
+      return url;
+    },
     "projects:reveal": async (dir) => { reveal(dir ? await inRoot(dir) : root); return true; },
     "projects:list": () => listProjects(root),
     /** The name of a course and its branch from its address (for the name of a new project). */
