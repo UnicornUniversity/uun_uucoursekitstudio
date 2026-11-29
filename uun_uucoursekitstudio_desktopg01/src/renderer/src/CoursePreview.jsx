@@ -210,7 +210,7 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
               </div>
               <div className="cp-stage">
                 {!lesson ? <p className="mute">{tr("Načítám lekci…", "Loading lesson…")}</p> : !cur ? <p className="mute">{tr("Lekce zatím nemá kartičky ani otázky.", "This lesson has no cards or questions yet.")}</p> : !cur.data ? <p className="mute">{tr("Položka chybí.", "The item is missing.")}</p>
-                  : <div className="cp-sheet ip-body uu5-content" key={`${curKey}#${lang}`}>{cur.type === "knowledgeCard" ? <StudentCard card={cur.data} lang={lang} onContinue={() => go(index + 1)} /> : <QuestionPreview q={{ ...cur.data, oid: cur.oid }} dir={dir} lang={lang} />}</div>}
+                  : <div className="cp-sheet ip-body uu5-content" key={`${curKey}#${lang}`}>{cur.type === "knowledgeCard" ? <StudentCard card={cur.data} lang={lang} onContinue={() => go(index + 1)} /> : <QuestionPreview q={{ ...cur.data, oid: cur.oid }} dir={dir} lang={lang} reveal={mode === "review"} key={mode} />}</div>}
               </div>
               <div className="cp-dots" role="tablist" aria-label={tr("Položky lekce", "Lesson items")}>
                 {items.map((it, i) => {

@@ -30,7 +30,7 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  * auth: { status(), login(), logout(), tokenFor(uri, { interactive }) } (plus4uAuth of the core)
  * emit(channel, payload): sends an event to the window (pull progress)
  */
-const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
+const MUTATIONS = new Set(["setStates", "addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 const KIND_CS = { course: "kurzu", block: "bloku", topic: "tématu", lesson: "lekce", knowledgeCard: "kartičky", question: "otázky", test: "testu" };
 const KIND_EN = { course: "course", block: "block", topic: "topic", lesson: "lesson", knowledgeCard: "card", question: "question", test: "test" };
 const kindOf = (kind) => L(KIND_CS[kind] ?? "položky", KIND_EN[kind] ?? "item");
@@ -49,6 +49,7 @@ function changeLabel(op, args) {
     case "reparent": return L(`Přesun ${kindOf(kind)}`, `Move ${kindOf(kind)}`);
     case "removeStructure": return L(`Smazání ${kindOf(kind)}`, `Delete ${kindOf(kind)}`);
     case "updateEntity": return L(`Úprava ${kindOf(kind)}`, `Edit ${kindOf(kind)}`);
+    case "setStates": return L("Změna stavu", "Change of state");
     default: return L("Změna", "Change");
   }
 }
@@ -135,9 +136,10 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     const tree = courseTree(model);
     const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
     const invalid = Object.entries(entityMap(model)).filter(([k, e]) => !validateEntity(k.split("/")[0], e).ok).map(([k]) => k);
-    const tests = Object.values(model.test).map((t) => ({ oid: t.oid, name: t.name, category: t.category ?? null }));
+    const tests = Object.values(model.test).map((t) => ({ oid: t.oid, name: t.name, category: t.category ?? null, state: t.state ?? null }));
+    const states = Edit.stateSummary(model);
     const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons.map((l) => ({ oid: l.oid, name: l.name }))));
-    return { dir, project, course: model.course, tree, tests, lessons, counts, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid };
+    return { dir, project, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid };
   }
 
   return {

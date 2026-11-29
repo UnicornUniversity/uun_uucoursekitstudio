@@ -14,6 +14,8 @@ import ChatPanel from "./ChatPanel.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
 import PublishPanel from "./PublishPanel.jsx";
 import StructureView from "./StructureView.jsx";
+import StatesView from "./StatesView.jsx";
+import { stateLabel } from "./states.jsx";
 import CoursePreview from "./CoursePreview.jsx";
 import { useNotes } from "./structureNotes.js";
 import { t } from "./i18n.js";
@@ -159,7 +161,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
   const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? t("Pravidla", "Rules") : KIND_LABEL[selected?.split("/")[0]] ?? t("Detail", "Details");
-  const tabs = [["overview", t("Přehled", "Overview")], ...(pulled ? [["structure", `${t("Struktura", "Structure")}${Object.keys(notes).length ? ` (${Object.keys(notes).length})` : ""}`]] : []), ...(selected ? [["entity", tabLabel]] : []), ["sources", t("Materiály", "Materials")], ["versions", t("Verze", "Versions")], ["publish", t("Publikace", "Publishing")]];
+  const tabs = [["overview", t("Přehled", "Overview")], ...(pulled ? [["structure", `${t("Struktura", "Structure")}${Object.keys(notes).length ? ` (${Object.keys(notes).length})` : ""}`]] : []), ...(selected ? [["entity", tabLabel]] : []), ...(pulled ? [["states", t("Stavy", "States")]] : []), ["sources", t("Materiály", "Materials")], ["versions", t("Verze", "Versions")], ["publish", t("Publikace", "Publishing")]];
   // what the author has open, for the agent ("this lesson", "the selected question")
   const context = (() => {
     if (item) return `${KIND_LABEL[item.key.split("/")[0]]} ${item.key} in lesson/${item.lessonOid}`;
@@ -186,6 +188,16 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [previewAt, setPreviewAt] = useState(null);
   const openPreview = () => { setPreviewAt(previewStart()); setPreviewOpen(true); };
   const changed = () => load();
+  /** The state of many entities at once (the tree menu, the tab States): local, undone with ⌘Z. Returns true when it went through. */
+  async function setStates(keys, state, opts = {}) {
+    try {
+      const r = await call("course:mutate", dir, "setStates", keys, state, opts);
+      const n = r.result?.length ?? 0;
+      toast(n ? t(`${stateLabel(state)}: ${n} ${n === 1 ? "položka" : n < 5 ? "položky" : "položek"}. Vrátit lze ⌘Z, do uuCourseKit se dostane publikací.`, `${stateLabel(state)}: ${n} item${n === 1 ? "" : "s"}. Undo with ⌘Z; it reaches uuCourseKit when you publish.`) : t("Stav už všechny vybrané položky mají.", "The selected items already have this state."));
+      setRevision((x) => x + 1); await load();
+      return true;
+    } catch (e) { toast(e.message, { err: true }); return false; }
+  }
   async function addBlock() {
     try { const r = await call("course:mutate", dir, "addBlock", { lang: editLang }); await load(); select(`block/${r.result}`); } catch (e) { toast(e.message, { err: true }); }
   }
@@ -284,7 +296,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </button>
             </div>
             <div id="course-tree">
-              {course && pulled ? <CourseTree notes={notes} tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
+              {course && pulled ? <CourseTree notes={notes} tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
             </div>
           </aside>
         )}
@@ -306,7 +318,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <div className="cv-tabs" role="tablist">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
         </div>
       </section>

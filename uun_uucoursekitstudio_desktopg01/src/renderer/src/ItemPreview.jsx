@@ -128,7 +128,7 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
     }
     case "T08": {
       const look = q.answerType ?? "text";
-      const yesNo = [t("Pravda", "True"), t("Nepravda", "False")];
+      const yesNo = /^(cs|sk)/.test(lang ?? "") ? ["Pravda", "Nepravda"] : ["True", "False"]; // in the language of the course, as the student sees it
       const L = { text: yesNo, icon: ["✓", "✕"], emoticon: ["🙂", "🙁"] }[look] ?? yesNo;
       return (
         <div className="ip-yesno">
@@ -156,29 +156,55 @@ function isCorrect(q, a) {
 }
 const answered = (q, a) => (q.type === "T07" ? true : Array.isArray(a) ? a.some((x) => x != null) : a != null && (typeof a !== "object" || Object.keys(a).length > 0));
 
-export function QuestionPreview({ q, dir, lang }) {
+/** The right answer of a question in the shape of a student's answer (shown marked as checked). */
+function solutionOf(q) {
+  const al = q.answerList ?? [];
+  switch (q.type) {
+    case "T01": case "T02": case "T04": return 0;
+    case "T03": case "T05": return [...(q.correctAnswerIndexList ?? [])];
+    case "T09": return al.map(() => 0);
+    case "T06": return Object.fromEntries(al.flatMap((row, r) => row.slice(1).map((_, c) => [`${r}:${c + 1}`, r])));
+    case "T07": return al.map((_, i) => i);
+    case "T08": return q.correctAnswer;
+    default: return null;
+  }
+}
+
+/** `reveal`: open with the right answer marked (the review), the author can still try it. */
+export function QuestionPreview({ q, dir, lang, reveal = false }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000) + 1);
   const [answer, setAnswer] = useState(null);
   const [checked, setChecked] = useState(false);
+  const [showKey, setShowKey] = useState(reveal);
   const ok = checked && isCorrect(q, q.type === "T07" ? answer ?? shuffled((q.answerList ?? []).length, seed) : answer);
-  const again = () => { setAnswer(null); setChecked(false); setSeed((s) => s + 1); };
+  const again = () => { setAnswer(null); setChecked(false); setShowKey(false); setSeed((s) => s + 1); };
   const gaps = q.type === "T01" || q.type === "T09";
   return (
     <div className="ip-q">
       {plainText(q.instruction, lang) && <div className="ip-instr"><U v={q.instruction} lang={lang} /></div>}
       {!gaps && <div className="ip-task"><U v={q.task} lang={lang} /></div>}
-      <QuestionBody q={q} dir={dir} lang={lang} seed={seed} answer={answer} setAnswer={setAnswer} checked={checked} />
-      {checked && (
+      {showKey
+        ? <QuestionBody q={q} dir={dir} lang={lang} seed={seed} answer={solutionOf(q)} setAnswer={() => {}} checked />
+        : <QuestionBody q={q} dir={dir} lang={lang} seed={seed} answer={answer} setAnswer={setAnswer} checked={checked} />}
+      {showKey && (plainText(q.successFeedback, lang) || plainText(q.errorFeedback, lang)) && (
+        <div className="ip-fbs">
+          {plainText(q.successFeedback, lang) && <div className="ip-fb ok"><b>{t("Zpětná vazba – správně", "Feedback – correct")}</b><U v={q.successFeedback} lang={lang} /></div>}
+          {plainText(q.errorFeedback, lang) && <div className="ip-fb bad"><b>{t("Zpětná vazba – špatně", "Feedback – wrong")}</b><U v={q.errorFeedback} lang={lang} /></div>}
+        </div>
+      )}
+      {!showKey && checked && (
         <div className={`ip-fb ${ok ? "ok" : "bad"}`}>
           <b>{ok ? t("Správně", "Correct") : t("Špatně", "Wrong")}</b>
           {plainText(ok ? q.successFeedback : q.errorFeedback, lang) && <U v={ok ? q.successFeedback : q.errorFeedback} lang={lang} />}
         </div>
       )}
       <div className="ip-actions">
-        {q.timeLimit ? <span className="mute">{t(`Časový limit ${q.timeLimit} s`, `Time limit ${q.timeLimit} s`)}</span> : null}
+        {showKey ? <span className="ip-keynote">{t("Vyznačena správná odpověď", "The right answer is marked")}</span> : q.timeLimit ? <span className="mute">{t(`Časový limit ${q.timeLimit} s`, `Time limit ${q.timeLimit} s`)}</span> : null}
         <span className="grow" />
-        {checked ? <button type="button" onClick={again}><Ico name="undo" />{t("Znovu", "Again")}</button>
-          : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Zkontrolovat", "Check")}</button>}
+        {showKey ? <button type="button" onClick={again}>{t("Vyzkoušet jako student", "Try as a student")}</button>
+          : <button type="button" className="ip-show" onClick={() => setShowKey(true)}>{t("Ukázat řešení", "Show answer")}</button>}
+        {!showKey && (checked ? <button type="button" onClick={again}><Ico name="undo" />{t("Znovu", "Again")}</button>
+          : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Zkontrolovat", "Check")}</button>)}
       </div>
     </div>
   );

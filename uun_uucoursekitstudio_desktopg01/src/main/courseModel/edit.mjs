@@ -188,3 +188,54 @@ export function updateEntity(model, key, data) {
 
 /** Adds a language to texts: copies nothing, the author fills it in (or the agent translates, phase 2 of the product). */
 export const languagesOf = (model) => model.course?.languages?.length ? model.course.languages : ["cs"];
+
+// ---- states ---------------------------------------------------------------------------------------------------
+/** The states an author sets (uuCourseKit: initial is only the start, closed comes with deleting). */
+export const SETTABLE_STATES = ["underConstruction", "onReview", "published", "passive"];
+const STATE_KINDS = ["block", "topic", "lesson", "knowledgeCard", "question", "test"];
+
+/** The entity and everything under it in the structure: block → topics → lessons → cards and questions. 'course' = all of it. */
+export function subtreeKeys(model, key) {
+  const out = [];
+  const lesson = (oid) => { const l = model.lesson?.[oid]; if (!l) return; out.push(`lesson/${oid}`); for (const it of l.itemList ?? []) if (model[it.type]?.[it.oid]) out.push(`${it.type}/${it.oid}`); };
+  const topic = (oid) => { const t = model.topic?.[oid]; if (!t) return; out.push(`topic/${oid}`); (t.lessonOidList ?? []).forEach(lesson); };
+  const block = (oid) => { const b = model.block?.[oid]; if (!b) return; out.push(`block/${oid}`); (b.topicOidList ?? []).forEach(topic); };
+  if (key === "course") { (model.course?.blockOidList ?? Object.keys(model.block ?? {})).forEach(block); for (const oid of Object.keys(model.test ?? {})) out.push(`test/${oid}`); return [...new Set(out)]; }
+  const [kind, oid] = String(key).split("/");
+  if (kind === "block") block(oid); else if (kind === "topic") topic(oid); else if (kind === "lesson") lesson(oid); else if (model[kind]?.[oid]) out.push(key);
+  return [...new Set(out)];
+}
+
+/**
+ * Sets the state of entities at once. `keys`: 'course' or '<kind>/<oid>'; `withContent` adds what is under each of them;
+ * `kinds` keeps only these kinds (e.g. only lessons of a block); `from` changes only entities now in one of these states.
+ * Returns the keys whose state changed.
+ */
+export function setStates(model, keys, state, { withContent = false, kinds = null, from = null } = {}) {
+  if (!SETTABLE_STATES.includes(state)) throw new Error(`State ${state} cannot be set; use one of ${SETTABLE_STATES.join(", ")}.`);
+  const all = new Set();
+  for (const k of [].concat(keys ?? [])) {
+    if (k === "course" && !withContent) throw new Error("The course itself has no state to set here (it is the state of the branch); use withContent to set what is in it.");
+    for (const x of withContent ? subtreeKeys(model, k) : [k]) all.add(x);
+  }
+  const changed = [];
+  for (const k of all) {
+    const [kind, oid] = k.split("/");
+    if (!STATE_KINDS.includes(kind)) continue;
+    if (kinds?.length && !kinds.includes(kind)) continue;
+    const e = need(model, kind, oid);
+    const cur = e.state ?? "initial";
+    if (from?.length && !from.includes(cur)) continue;
+    if (cur === state) continue;
+    model[kind][oid] = { ...e, state };
+    changed.push(k);
+  }
+  return changed;
+}
+
+/** Counts of states: { [kind]: { [state]: n } } over the structure, the cards, questions and tests. */
+export function stateSummary(model) {
+  const out = {};
+  for (const kind of STATE_KINDS) for (const e of Object.values(model[kind] ?? {})) { const s = e.state ?? "initial"; ((out[kind] ??= {})[s] = (out[kind][s] ?? 0) + 1); }
+  return out;
+}

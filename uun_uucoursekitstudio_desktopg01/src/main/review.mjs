@@ -6,7 +6,10 @@ import path from "node:path";
 import { STUDIO_DIR } from "./courseStore.mjs";
 
 const FILE = "review.json";
-export const fingerprint = (e) => createHash("sha1").update(JSON.stringify(e ?? null)).digest("hex").slice(0, 16);
+const hash = (v) => createHash("sha1").update(JSON.stringify(v ?? null)).digest("hex").slice(0, 16);
+/** The content of an entity without its state: publishing what was reviewed must not undo the review. */
+export const fingerprint = (e) => hash(e && typeof e === "object" ? { ...e, state: undefined } : e);
+const holds = (fp, e) => fp === fingerprint(e) || fp === hash(e); // marks made before the state was left out
 
 async function readRaw(dir) {
   try { const v = JSON.parse(await readFile(path.join(dir, STUDIO_DIR, FILE), "utf8")); return v && typeof v.marks === "object" ? v : { marks: {} }; } catch { return { marks: {} }; }
@@ -15,7 +18,7 @@ async function readRaw(dir) {
 /** { [key]: "ok" | "changed" } of the marked entities of `entities` ({ key: data }); unmarked keys are left out. */
 export async function reviewState(dir, entities) {
   const { marks } = await readRaw(dir), out = {};
-  for (const [key, m] of Object.entries(marks)) if (entities[key]) out[key] = m.fp === fingerprint(entities[key]) ? "ok" : "changed";
+  for (const [key, m] of Object.entries(marks)) if (entities[key]) out[key] = holds(m.fp, entities[key]) ? "ok" : "changed";
   return out;
 }
 

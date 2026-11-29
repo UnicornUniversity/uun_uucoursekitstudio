@@ -20,7 +20,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set"];
+export const WRITE_TOOLS = ["image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -86,8 +86,9 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
         const items = (l) => (l.itemList ?? []).reduce((a, i) => ((a[i.type] = (a[i.type] ?? 0) + 1), a), {});
         return text({
           course: { name: model.course?.name, languages: model.course?.languages, primaryLanguage: model.course?.primaryLanguage, publishedLanguages: model.course?.publishedLanguages, structureType: model.course?.structureType, editingLanguage: lang },
-          blocks: tree.blocks.map((b) => ({ oid: b.oid, name: lsi(b.name, lang), topics: b.topics.map((t) => ({ oid: t.oid, name: lsi(t.name, lang), lessons: t.lessons.map((l) => ({ oid: l.oid, name: lsi(l.name, lang), cards: items(l).knowledgeCard ?? 0, questions: items(l).question ?? 0 })) })) })),
-          tests: Object.values(model.test).map((t) => ({ oid: t.oid, name: lsi(t.name, lang), category: t.category })),
+          states: Edit.stateSummary(model),
+          blocks: tree.blocks.map((b) => ({ oid: b.oid, name: lsi(b.name, lang), state: b.state ?? "initial", topics: b.topics.map((t) => ({ oid: t.oid, name: lsi(t.name, lang), state: t.state ?? "initial", lessons: t.lessons.map((l) => ({ oid: l.oid, name: lsi(l.name, lang), state: l.state ?? "initial", cards: items(l).knowledgeCard ?? 0, questions: items(l).question ?? 0 })) })) })),
+          tests: Object.values(model.test).map((t) => ({ oid: t.oid, name: lsi(t.name, lang), category: t.category, state: t.state ?? "initial" })),
         });
       })),
     tool("rules_get", "The rules the author keeps: of this course (scope 'course': target group, language, tone, length of lessons, preferred question types …) or of all courses (scope 'global'). Follow them.", { scope: z.enum(["course", "global"]).optional() },
@@ -140,6 +141,14 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       const cur = entityMap(await readModel(dir))[key];
       if (!cur) return fail(`Not found: ${key}`);
       return report(await change("updateEntity", key, { ...cur, ...patch }), { key });
+    })),
+    tool("state_set", "Set the state of many entities at once (the author's workflow: underConstruction = in preparation → onReview = in review → published; passive = hidden). keys: 'course' (everything in it) or '<kind>/<oid>' of blocks, topics, lessons, cards, questions, tests. withContent: also everything under each key (block → topics → lessons → their cards and questions). kinds: change only these kinds (e.g. ['lesson'] = only the lessons of a block). from: change only entities now in one of these states (e.g. from ['onReview'] to published = publish what passed the review). Returns the keys that changed. The states go to uuCourseKit when the author publishes.", {
+      keys: z.array(z.string()).min(1), state: z.enum(Edit.SETTABLE_STATES), withContent: z.boolean().optional(),
+      kinds: z.array(z.enum(["block", "topic", "lesson", "knowledgeCard", "question", "test"])).optional(),
+      from: z.array(z.enum(["initial", "underConstruction", "onReview", "published", "passive"])).optional(),
+    }, guard(async ({ keys, state, withContent, kinds, from }) => {
+      const r = await change("setStates", keys, state, { withContent: Boolean(withContent), kinds, from });
+      return text({ ok: true, state, count: r.result.length, changed: r.result.length > 40 ? [...r.result.slice(0, 40), `… and ${r.result.length - 40} more`] : r.result });
     })),
     tool("card_add", "Add a knowledge card to a lesson. task = the front (a question or a term), solution = the back (the explanation). Both uu5string in the editing language.", {
       lessonOid: ref, name: z.string(), task: z.string(), solution: z.string(), index: z.number().int().optional().describe("position in the lesson, default the end"), lang: z.string().optional(),
