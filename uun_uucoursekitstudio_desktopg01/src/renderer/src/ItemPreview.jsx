@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo } from "uu5g05";
 import { call } from "./api.js";
 import { Dialog, Ico } from "./ui.jsx";
 import { Uu5Preview, getLsi } from "./fields.jsx";
+import { t } from "./i18n.js";
 
 /** A stable shuffle of 0..n-1 (the same order while the dialog is open; a new one with "Again"). */
 function shuffled(n, seed) {
@@ -26,7 +27,7 @@ function AnswerPicture({ dir, qOid, answer, lang }) {
     p?.then((u) => live && setUrl(u), () => {});
     return () => { live = false; };
   }, [dir, qOid, local, remote]);
-  return url ? <img src={url} alt={plainText(answer.desc, lang)} /> : <span className="mute">{local || remote ? "Načítám…" : "Bez obrázku"}</span>;
+  return url ? <img src={url} alt={plainText(answer.desc, lang)} /> : <span className="mute">{local || remote ? t("Načítám…", "Loading…") : t("Bez obrázku", "No picture")}</span>;
 }
 
 /** Task with $1…$n replaced by selects (T01, T09). */
@@ -41,7 +42,7 @@ function Cloze({ task, options, picks, setPick, checked, lang, seed }) {
         const order = shuffled(opts.length, seed + g);
         const state = checked ? (picks[g] === 0 ? "ok" : "bad") : "";
         return (
-          <select key={i} className={`ip-gap ${state}`} value={picks[g] ?? ""} disabled={checked} onChange={(e) => setPick(g, Number(e.target.value))} aria-label={`Mezera ${g + 1}`}>
+          <select key={i} className={`ip-gap ${state}`} value={picks[g] ?? ""} disabled={checked} onChange={(e) => setPick(g, Number(e.target.value))} aria-label={t(`Mezera ${g + 1}`, `Gap ${g + 1}`)}>
             <option value="" disabled>…</option>
             {order.map((o) => <option key={o} value={o}>{plainText(opts[o], lang)}</option>)}
           </select>
@@ -99,7 +100,7 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
                 const k = `${r}:${c + 1}`, v = picks[k];
                 return (
                   <select key={c} className={`ip-gap ${checked ? (v === r ? "ok" : "bad") : ""}`} value={v ?? ""} disabled={checked} onChange={(e) => setAnswer({ ...picks, [k]: Number(e.target.value) })}>
-                    <option value="" disabled>Vyberte…</option>
+                    <option value="" disabled>{t("Vyberte…", "Choose…")}</option>
                     {ord.map((o) => <option key={o} value={o}>{plainText(al[o][c + 1], lang)}</option>)}
                   </select>
                 );
@@ -119,7 +120,7 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
             <div key={a} className={`ip-ord ${checked ? (a === i ? "ok" : "bad") : ""}`}>
               {label(i) && <span className="mute">{label(i)}</span>}
               <U v={al[a]} lang={lang} />
-              {!checked && <span className="ip-ord-t"><button type="button" className="icon" aria-label="Posunout dříve" disabled={i === 0} onClick={() => move(i, -1)}>{q.horizontal ? "←" : "↑"}</button><button type="button" className="icon" aria-label="Posunout později" disabled={i === list.length - 1} onClick={() => move(i, 1)}>{q.horizontal ? "→" : "↓"}</button></span>}
+              {!checked && <span className="ip-ord-t"><button type="button" className="icon" aria-label={t("Posunout dříve", "Move earlier")} disabled={i === 0} onClick={() => move(i, -1)}>{q.horizontal ? "←" : "↑"}</button><button type="button" className="icon" aria-label={t("Posunout později", "Move later")} disabled={i === list.length - 1} onClick={() => move(i, 1)}>{q.horizontal ? "→" : "↓"}</button></span>}
             </div>
           ))}
         </div>
@@ -127,7 +128,8 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
     }
     case "T08": {
       const look = q.answerType ?? "text";
-      const L = { text: ["Pravda", "Nepravda"], icon: ["✓", "✕"], emoticon: ["🙂", "🙁"] }[look] ?? ["Pravda", "Nepravda"];
+      const yesNo = [t("Pravda", "True"), t("Nepravda", "False")];
+      const L = { text: yesNo, icon: ["✓", "✕"], emoticon: ["🙂", "🙁"] }[look] ?? yesNo;
       return (
         <div className="ip-yesno">
           {[true, false].map((v, i) => (
@@ -136,7 +138,7 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
         </div>
       );
     }
-    default: return <p className="mute">Náhled pro typ {q.type} zatím neumím.</p>;
+    default: return <p className="mute">{t(`Náhled pro typ ${q.type} zatím neumím.`, `Preview of type ${q.type} isn’t available yet.`)}</p>;
   }
 }
 
@@ -168,15 +170,15 @@ export function QuestionPreview({ q, dir, lang }) {
       <QuestionBody q={q} dir={dir} lang={lang} seed={seed} answer={answer} setAnswer={setAnswer} checked={checked} />
       {checked && (
         <div className={`ip-fb ${ok ? "ok" : "bad"}`}>
-          <b>{ok ? "Správně" : "Špatně"}</b>
+          <b>{ok ? t("Správně", "Correct") : t("Špatně", "Wrong")}</b>
           {plainText(ok ? q.successFeedback : q.errorFeedback, lang) && <U v={ok ? q.successFeedback : q.errorFeedback} lang={lang} />}
         </div>
       )}
       <div className="ip-actions">
-        {q.timeLimit ? <span className="mute">Časový limit {q.timeLimit} s</span> : null}
+        {q.timeLimit ? <span className="mute">{t(`Časový limit ${q.timeLimit} s`, `Time limit ${q.timeLimit} s`)}</span> : null}
         <span className="grow" />
-        {checked ? <button type="button" onClick={again}><Ico name="undo" />Znovu</button>
-          : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>Zkontrolovat</button>}
+        {checked ? <button type="button" onClick={again}><Ico name="undo" />{t("Znovu", "Again")}</button>
+          : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Zkontrolovat", "Check")}</button>}
       </div>
     </div>
   );
@@ -186,14 +188,14 @@ function CardPreview({ card, lang }) {
   const [side, setSide] = useState("task");
   return (
     <div className="ip-card">
-      <div className="ip-seg ef-seg" role="radiogroup" aria-label="Strana kartičky">
-        {[["task", "Líc (zadání)"], ["solution", "Rub (řešení)"], ["both", "Obě"]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={side === v} onClick={() => setSide(v)}>{l}</button>)}
+      <div className="ip-seg ef-seg" role="radiogroup" aria-label={t("Strana kartičky", "Card side")}>
+        {[["task", t("Líc (zadání)", "Front (task)")], ["solution", t("Rub (řešení)", "Back (solution)")], ["both", t("Obě", "Both")]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={side === v} onClick={() => setSide(v)}>{l}</button>)}
       </div>
       <div className={`ip-faces ${side}`}>
-        {side !== "solution" && <div className="ip-face"><span className="ip-face-k">Zadání</span><U v={card.task} lang={lang} /></div>}
-        {side !== "task" && <div className="ip-face sol"><span className="ip-face-k">Řešení</span><U v={card.solution} lang={lang} /></div>}
+        {side !== "solution" && <div className="ip-face"><span className="ip-face-k">{t("Zadání", "Task")}</span><U v={card.task} lang={lang} /></div>}
+        {side !== "task" && <div className="ip-face sol"><span className="ip-face-k">{t("Řešení", "Solution")}</span><U v={card.solution} lang={lang} /></div>}
       </div>
-      {side === "task" && <div className="ip-actions"><span className="grow" /><button type="button" className="primary" onClick={() => setSide("solution")}>Zobrazit řešení</button></div>}
+      {side === "task" && <div className="ip-actions"><span className="grow" /><button type="button" className="primary" onClick={() => setSide("solution")}>{t("Zobrazit řešení", "Show solution")}</button></div>}
     </div>
   );
 }
@@ -207,10 +209,10 @@ export function StudentCard({ card, lang, onContinue }) {
         ? <U v={plainText(card.solution, lang) ? card.solution : card.task} lang={lang} />
         : <><h2 className="sc-name">{getLsi(card.name, lang)}</h2>{plainText(card.solution, lang) && plainText(card.task, lang) && <U v={card.task} lang={lang} />}</>}</div>
       <div className="ip-actions">
-        {flipped ? <button type="button" onClick={() => setFlipped(false)}>Zpět na zadání</button> : <span className="mute">Přeskočit</span>}
+        {flipped ? <button type="button" onClick={() => setFlipped(false)}>{t("Zpět na zadání", "Back to task")}</button> : <span className="mute">{t("Přeskočit", "Skip")}</span>}
         <span className="grow" />
-        {flipped ? <button type="button" className="primary" onClick={onContinue}>Pokračovat</button>
-          : <button type="button" className="sc-flip" onClick={() => setFlipped(true)}><Ico name="sync" />Klikněte pro otočení kartičky</button>}
+        {flipped ? <button type="button" className="primary" onClick={onContinue}>{t("Pokračovat", "Continue")}</button>
+          : <button type="button" className="sc-flip" onClick={() => setFlipped(true)}><Ico name="sync" />{t("Klikněte pro otočení kartičky", "Click to flip the card")}</button>}
       </div>
     </div>
   );
@@ -218,10 +220,10 @@ export function StudentCard({ card, lang, onContinue }) {
 
 /** The preview dialog. `kind` is "question" or "knowledgeCard"; `data` is the editor's draft. */
 export default function ItemPreview({ kind, data, dir, lang, onClose }) {
-  const title = getLsi(data.name, lang) || "(bez názvu)";
+  const title = getLsi(data.name, lang) || t("(bez názvu)", "(untitled)");
   return (
-    <Dialog boxId="itemprev" title={`Náhled: ${title}`} onClose={onClose}>
-      <p className="mute ip-note">Takhle položku uvidí student v lekci (jazyk {lang}). Náhled ukazuje i neuložené změny.</p>
+    <Dialog boxId="itemprev" title={t(`Náhled: ${title}`, `Preview: ${title}`)} onClose={onClose}>
+      <p className="mute ip-note">{t(`Takhle položku uvidí student v lekci (jazyk ${lang}). Náhled ukazuje i neuložené změny.`, `This is how a student will see the item in the lesson (language ${lang}). The preview includes unsaved changes.`)}</p>
       <div className="ip-body uu5-content">
         {kind === "question" ? <QuestionPreview q={data} dir={dir} lang={lang} /> : <CardPreview card={data} lang={lang} />}
       </div>

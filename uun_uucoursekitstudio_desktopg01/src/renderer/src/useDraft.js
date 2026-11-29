@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call } from "./api.js";
+import { t } from "./i18n.js";
 
 /**
  * An entity being edited: loads it, keeps the draft, saves it through course:mutate (updateEntity) with ⌘S / Ctrl+S.
@@ -32,10 +33,10 @@ export function useDraft(dir, key, { onSaved, toast } = {}) {
       const issues = r.issues[key];
       setValidation(issues ? { ok: false, issues } : { ok: true });
       await reload();
-      toast?.(issues ? "Uloženo jako rozpracované: obsah zatím neodpovídá datovému modelu." : "Uloženo.", { err: Boolean(issues) });
+      toast?.(issues ? t("Uloženo jako rozpracované: obsah zatím neodpovídá datovému modelu.", "Saved as a draft: the content doesn’t match the data model yet.") : t("Uloženo.", "Saved."), { err: Boolean(issues) });
       onSaved?.(r);
       return true;
-    } catch (e) { toast?.(`Uložení se nepodařilo: ${e.message}`, { err: true }); return false; }
+    } catch (e) { toast?.(t(`Uložení se nepodařilo: ${e.message}`, `Couldn’t save: ${e.message}`), { err: true }); return false; }
     finally { setSaving(false); }
   }, [dir, key, reload, toast, onSaved]);
 

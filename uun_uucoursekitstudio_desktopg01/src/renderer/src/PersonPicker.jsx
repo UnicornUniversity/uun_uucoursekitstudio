@@ -3,6 +3,7 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call } from "./api.js";
+import { t } from "./i18n.js";
 
 const photoCache = new Map(); // uuIdentity -> Promise<data URL | null> (for this window)
 const photoOf = (id) => { if (!photoCache.has(id)) photoCache.set(id, call("people:photo", id).catch(() => null)); return photoCache.get(id); };
@@ -17,7 +18,7 @@ export function PersonPhoto({ uuIdentity, name, size = 32 }) {
 }
 
 /** `value` { name, uuIdentity }; `onPick({ name, uuIdentity })`. */
-export default function PersonPicker({ value, onPick, placeholder = "Hledat v Plus4U People…" }) {
+export default function PersonPicker({ value, onPick, placeholder = t("Hledat v Plus4U People…", "Search Plus4U People…") }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState(null); // { items, more, total } | { error }
   const [open, setOpen] = useState(false);
@@ -25,12 +26,12 @@ export default function PersonPicker({ value, onPick, placeholder = "Hledat v Pl
   const [hi, setHi] = useState(0);
   const box = useRef(null), seq = useRef(0);
   useEffect(() => {
-    const t = q.trim();
-    if (t.length < 2) { setRes(null); return; }
+    const term = q.trim();
+    if (term.length < 2) { setRes(null); return; }
     const n = ++seq.current;
     const timer = setTimeout(async () => {
       setBusy(true);
-      try { const r = await call("people:find", t); if (n === seq.current) { setRes(r); setHi(0); } } catch (e) { if (n === seq.current) setRes({ error: e.message }); } finally { if (n === seq.current) setBusy(false); }
+      try { const r = await call("people:find", term); if (n === seq.current) { setRes(r); setHi(0); } } catch (e) { if (n === seq.current) setRes({ error: e.message }); } finally { if (n === seq.current) setBusy(false); }
     }, 350);
     return () => clearTimeout(timer);
   }, [q]);
@@ -46,8 +47,8 @@ export default function PersonPicker({ value, onPick, placeholder = "Hledat v Pl
     return (
       <div className="pp-chosen">
         <PersonPhoto uuIdentity={value.uuIdentity} name={value.name} />
-        <span className="pp-name"><b>{value.name || "(bez jména)"}</b><small>{value.uuIdentity}</small></span>
-        <button type="button" className="pp-change" onClick={() => { setOpen(true); setQ(value.name ?? ""); }} title="Vybrat jinou osobu">Změnit</button>
+        <span className="pp-name"><b>{value.name || t("(bez jména)", "(no name)")}</b><small>{value.uuIdentity}</small></span>
+        <button type="button" className="pp-change" onClick={() => { setOpen(true); setQ(value.name ?? ""); }} title={t("Vybrat jinou osobu", "Choose another person")}>{t("Změnit", "Change")}</button>
       </div>
     );
   }
@@ -60,19 +61,19 @@ export default function PersonPicker({ value, onPick, placeholder = "Hledat v Pl
           else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
           else if (e.key === "Enter" && items[hi]) { e.preventDefault(); pick(items[hi]); }
           else if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }
-        }} aria-label="Hledat osobu v Plus4U People" />
+        }} aria-label={t("Hledat osobu v Plus4U People", "Search for a person in Plus4U People")} />
       {open && q.trim().length >= 2 && (
         <div className="pp-menu" role="listbox">
-          {busy && !items.length && <div className="pp-note mute">Hledám…</div>}
-          {res?.error && <div className="pp-note err">{/sign|token|401|403/i.test(res.error) ? "Pro hledání se přihlaste do Plus4U." : res.error}</div>}
-          {res && !res.error && !items.length && !busy && <div className="pp-note mute">Nikoho jsme nenašli.</div>}
+          {busy && !items.length && <div className="pp-note mute">{t("Hledám…", "Searching…")}</div>}
+          {res?.error && <div className="pp-note err">{/sign|token|401|403/i.test(res.error) ? t("Pro hledání se přihlaste do Plus4U.", "Sign in to Plus4U to search.") : res.error}</div>}
+          {res && !res.error && !items.length && !busy && <div className="pp-note mute">{t("Nikoho jsme nenašli.", "No one found.")}</div>}
           {items.map((p, i) => (
             <button key={p.uuIdentity} type="button" role="option" aria-selected={i === hi} className={`pp-item${i === hi ? " on" : ""}`} onMouseEnter={() => setHi(i)} onClick={() => pick(p)}>
               <PersonPhoto uuIdentity={p.uuIdentity} name={p.name} size={30} />
               <span className="pp-name"><b>{p.name}</b><small>{p.uuIdentity}</small></span>
             </button>
           ))}
-          {res?.more && <div className="pp-note mute">Nalezeno {res.total ?? "víc"} osob, ukazuji prvních {items.length}. Upřesněte jméno (např. jméno i příjmení).</div>}
+          {res?.more && <div className="pp-note mute">{t(`Nalezeno ${res.total ?? "víc"} osob, ukazuji prvních ${items.length}. Upřesněte jméno (např. jméno i příjmení).`, `Found ${res.total ?? "more"} people, showing the first ${items.length}. Refine the name (e.g. first and last name).`)}</div>}
         </div>
       )}
     </div>

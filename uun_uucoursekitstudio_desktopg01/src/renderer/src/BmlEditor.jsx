@@ -2,6 +2,7 @@
 // (UuBml.Draw.Diagram of uu_bml_drawg04 in edit mode — it works outside uuEcc, see docs/phase0-findings.md).
 import React from "react";
 import { useState, useEffect, Utils } from "uu5g05";
+import { t } from "./i18n.js";
 
 const EMPTY = {
   id: "diagram", size: { width: 960, height: 480 },
@@ -62,10 +63,10 @@ export default function BmlEditor({ value, onSave, onClose }) {
   const [error, setError] = useState(null);
   useEffect(() => { loadBml().then((l) => setLib(() => l), (e) => setError(e.message)); }, []);
   return (
-    <div id="bml-editor" role="dialog" aria-label="Editor diagramu uuBml">
+    <div id="bml-editor" role="dialog" aria-label={t("Editor diagramu uuBml", "uuBml diagram editor")}>
       {error ? (
-        <div className="bml-msg"><p>Editor diagramu se nepodařilo načíst: {error}</p><button type="button" onClick={onClose}>Zavřít</button></div>
-      ) : !lib ? <div className="bml-msg mute">Načítám editor diagramu…</div> : (
+        <div className="bml-msg"><p>{t("Editor diagramu se nepodařilo načíst", "Couldn’t load the diagram editor")}: {error}</p><button type="button" onClick={onClose}>{t("Zavřít", "Close")}</button></div>
+      ) : !lib ? <div className="bml-msg mute">{t("Načítám editor diagramu…", "Loading the diagram editor…")}</div> : (
         <lib.Draw.Diagram
           value={value ?? EMPTY}
           editMode={{

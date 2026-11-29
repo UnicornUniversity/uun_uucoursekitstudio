@@ -5,9 +5,10 @@ import React from "react";
 import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
 import BmlEditor, { BML_TEMPLATE, bmlValueOf, withBmlValue } from "./BmlEditor.jsx";
+import { t } from "./i18n.js";
 
 export const UU5 = "<uu5string/>";
-export const isUu5 = (t) => /^\s*<uu5string\s*\/>/.test(String(t ?? ""));
+export const isUu5 = (s) => /^\s*<uu5string\s*\/>/.test(String(s ?? ""));
 export const setLsi = (map, lang, text) => ({ ...(map ?? {}), [lang]: text });
 export const getLsi = (map, lang) => (map && typeof map === "object" ? map[lang] ?? "" : typeof map === "string" ? map : "");
 
@@ -50,23 +51,23 @@ export function Toggle({ label, help, value, onChange }) {
 
 /** Plain text of one language of an LSI map. */
 export function LsiText({ label, help, value, lang, onChange, placeholder, wide }) {
-  const others = Object.entries(value ?? {}).filter(([l, t]) => l !== lang && t);
+  const others = Object.entries(value ?? {}).filter(([l, s]) => l !== lang && s);
   return (
-    <Field label={<>{label} <span className="ef-lang">{lang}</span></>} help={help ?? (others.length && !getLsi(value, lang) ? `Jiné jazyky: ${others.map(([l, t]) => `${l}: ${String(t).slice(0, 40)}`).join(" · ")}` : undefined)} wide={wide}>
+    <Field label={<>{label} <span className="ef-lang">{lang}</span></>} help={help ?? (others.length && !getLsi(value, lang) ? `${t("Jiné jazyky", "Other languages")}: ${others.map(([l, s]) => `${l}: ${String(s).slice(0, 40)}`).join(" · ")}` : undefined)} wide={wide}>
       <input className="field" value={getLsi(value, lang)} placeholder={placeholder} onChange={(e) => onChange(setLsi(value, lang, e.target.value))} />
     </Field>
   );
 }
 
 /** Whether a uu5string holds components (uuBml diagrams, bricks…) beyond the formatting the visual editor handles. */
-export const hasComponents = (t) => /<(?:UuBml|Uu5Bricks|UU5|Uu5Elements|Uu5TilesBricks|Uu5CodeKit|Uu5ChartsBricks)[.\w]*\b/.test(String(t ?? ""));
+export const hasComponents = (s) => /<(?:UuBml|Uu5Bricks|UU5|Uu5Elements|Uu5TilesBricks|Uu5CodeKit|Uu5ChartsBricks)[.\w]*\b/.test(String(s ?? ""));
 
 /** Rendered uu5string (as uuCourseKit shows it). */
 export function Uu5Preview({ text, bare = false, inline = false }) {
   const children = useMemo(() => {
     if (!text) return null;
     if (!isUu5(text)) return text;
-    try { return new Utils.Uu5String(text).toChildren(); } catch (e) { return <span className="ef-err">Chyba v uu5stringu: {String(e.message ?? e)}</span>; }
+    try { return new Utils.Uu5String(text).toChildren(); } catch (e) { return <span className="ef-err">{t("Chyba v uu5stringu", "Error in the uu5string")}: {String(e.message ?? e)}</span>; }
   }, [text]);
   if (bare) return inline ? <span className="uu5-content">{children}</span> : <div className="uu5-content">{children}</div>;
   return <div className="uu5-content ef-preview">{children ?? <span className="mute">—</span>}</div>;
@@ -76,12 +77,12 @@ export function Uu5Preview({ text, bare = false, inline = false }) {
 export function Uu5Inline({ value, lang, onChange, placeholder }) {
   const text = getLsi(value, lang);
   const [src, setSrc] = useState(() => hasComponents(text));
-  const set = (t) => onChange(setLsi(value, lang, t));
+  const set = (s) => onChange(setLsi(value, lang, s));
   return (
     <div className="u5i">
       {src ? <input className="field mono" value={text} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(e.target.value)} />
-        : <RichEditor inline value={text} onChange={set} placeholder={placeholder ?? "Text odpovědi…"} />}
-      <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? "Upravit vizuálně" : "Upravit zdroj (uu5string)"} aria-label={src ? "Upravit vizuálně" : "Upravit zdroj"} onClick={() => setSrc(!src)}>{"</>"}</button>
+        : <RichEditor inline value={text} onChange={set} placeholder={placeholder ?? t("Text odpovědi…", "Answer text…")} />}
+      <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>
     </div>
   );
 }
@@ -95,7 +96,7 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
   // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens in the source
   const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "split" : "visual"));
   const [bml, setBml] = useState(false);
-  const set = (t) => onChange(setLsi(value, lang, t));
+  const set = (s) => onChange(setLsi(value, lang, s));
   const hasBml = /<UuBml\.Draw\.Diagram\b/.test(text);
   const insertBml = () => set(`${isUu5(text) ? text : UU5 + (text || "")}\n${BML_TEMPLATE}`);
   return (
@@ -105,16 +106,16 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
         <span className="grow" />
         {!plain && (
           <>
-            <button type="button" className="ef-tool" onClick={insertBml} title="Vloží prázdný uuBml diagram"><Ico name="plus" />uuBml diagram</button>
-            {hasBml && <button type="button" className="ef-tool" onClick={() => setBml(true)} title="Otevře editor diagramu"><Ico name="settings" />Upravit diagram</button>}
+            <button type="button" className="ef-tool" onClick={insertBml} title={t("Vloží prázdný uuBml diagram", "Inserts an empty uuBml diagram")}><Ico name="plus" />uuBml diagram</button>
+            {hasBml && <button type="button" className="ef-tool" onClick={() => setBml(true)} title={t("Otevře editor diagramu", "Opens the diagram editor")}><Ico name="settings" />{t("Upravit diagram", "Edit diagram")}</button>}
           </>
         )}
-        <span className="ef-seg" role="radiogroup" aria-label="Zobrazení">
-          {(plain ? [["split", "Zdroj"], ["preview", "Náhled"]] : [["visual", "Vizuálně"], ["split", "Zdroj"], ["preview", "Náhled"]]).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
+        <span className="ef-seg" role="radiogroup" aria-label={t("Zobrazení", "View")}>
+          {(plain ? [["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]] : [["visual", t("Vizuálně", "Visual")], ["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]]).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
         </span>
       </div>
-      {mode === "visual" ? <RichEditor value={text} onChange={set} placeholder="Pište text…" /> : <div className={`ef-uu5 ${mode}`}>
-        {mode !== "preview" && <textarea className="field mono" rows={rows} spellCheck={false} value={text} placeholder={plain ? "" : `${UU5}Text…`} onChange={(e) => set(e.target.value)} />}
+      {mode === "visual" ? <RichEditor value={text} onChange={set} placeholder={t("Pište text…", "Write text…")} /> : <div className={`ef-uu5 ${mode}`}>
+        {mode !== "preview" && <textarea className="field mono" rows={rows} spellCheck={false} value={text} placeholder={plain ? "" : `${UU5}${t("Text…", "Text…")}`} onChange={(e) => set(e.target.value)} />}
         {mode !== "source" && <Uu5Preview text={text} />}
       </div>}
       {help && <span className="ef-help">{help}</span>}
@@ -124,7 +125,7 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
 }
 
 /** A list editor: rows with move up / down / remove, an add button; `min` / `max` from the data model. */
-export function ListEditor({ items, onChange, render, make, min = 0, max = 99, addLabel = "Přidat", marker }) {
+export function ListEditor({ items, onChange, render, make, min = 0, max = 99, addLabel = t("Přidat", "Add"), marker }) {
   const move = (i, d) => { const l = [...items]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; onChange(l); };
   return (
     <div className="le">
@@ -133,9 +134,9 @@ export function ListEditor({ items, onChange, render, make, min = 0, max = 99, a
           <span className="le-n">{marker ? marker(i) : `${i + 1}.`}</span>
           <div className="le-body">{render(it, (v) => onChange(items.map((x, n) => (n === i ? v : x))), i)}</div>
           <span className="le-tools">
-            <button type="button" className="icon" title="Nahoru" aria-label="Nahoru" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-            <button type="button" className="icon" title="Dolů" aria-label="Dolů" disabled={i === items.length - 1} onClick={() => move(i, 1)}>↓</button>
-            <button type="button" className="icon" title="Odebrat" aria-label="Odebrat" disabled={items.length <= min} onClick={() => onChange(items.filter((_, n) => n !== i))}><Ico name="cross" /></button>
+            <button type="button" className="icon" title={t("Nahoru", "Up")} aria-label={t("Nahoru", "Up")} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className="icon" title={t("Dolů", "Down")} aria-label={t("Dolů", "Down")} disabled={i === items.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button type="button" className="icon" title={t("Odebrat", "Remove")} aria-label={t("Odebrat", "Remove")} disabled={items.length <= min} onClick={() => onChange(items.filter((_, n) => n !== i))}><Ico name="cross" /></button>
           </span>
         </div>
       ))}
@@ -155,8 +156,8 @@ export function Issues({ validation }) {
   if (!validation || validation.ok) return null;
   return (
     <div className="cv-card cv-warn">
-      <b>Neodpovídá datovému modelu uuCourseKit</b> <span className="mute">(uloží se jako rozpracované, publikovat půjde po opravě)</span>
-      {validation.issues.slice(0, 8).map((i, n) => <div key={n} className="mute">{i.path || "(celek)"}: {i.message}</div>)}
+      <b>{t("Neodpovídá datovému modelu uuCourseKit", "Doesn’t match the uuCourseKit data model")}</b> <span className="mute">{t("(uloží se jako rozpracované, publikovat půjde po opravě)", "(saved as a draft; it can be published once fixed)")}</span>
+      {validation.issues.slice(0, 8).map((i, n) => <div key={n} className="mute">{i.path || t("(celek)", "(whole)")}: {i.message}</div>)}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // WYSIWYG editing of a uu5string: the RichText editor Uu5RichTextForms.Editor / InlineEditor of uu5richtextg01 (loaded on demand). The editor's value is an EditorState; its toString() is the uu5string kept in the course.
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
+import { t } from "./i18n.js";
 
 // uu5richtextg01 from the CDN (the uu5 example config does not map it; its dependencies uu5stringg01 and uu_i18ng01 it does)
 const CDN = "https://cdng02.plus4u.net/b686718ad49d3ec4d88936576cd830c2/uu-uu5richtextg01/3.5.1/";
@@ -44,15 +45,15 @@ export function RichEditor({ value, onChange, inline = false, placeholder, autoF
   const emitted = useRef(value || "");
   useEffect(() => { if (!L) loadLib().then(setL, (e) => setError(e.message ?? String(e))); }, []);
   useEffect(() => { if ((value || "") !== emitted.current) { emitted.current = value || ""; setState(value || ""); } }, [value]);
-  if (error) return <div className="ef-err">Vizuální editor se nenačetl: {error}</div>;
-  if (!L) return <div className="re-loading mute">Načítám editor…</div>;
+  if (error) return <div className="ef-err">{t("Vizuální editor se nenačetl", "The visual editor failed to load")}: {error}</div>;
+  if (!L) return <div className="re-loading mute">{t("Načítám editor…", "Loading the editor…")}</div>;
   // the input of uu5RichText with its own frame and the toolbar inside (not a floating one)
   // (also for short texts: the InlineEditor opens its own "Update content" modal whose cross does not close it)
   const Comp = L.Editor;
   return (
     <div className={`re ${inline ? "re-inline" : "re-block"}`}>
       <Comp value={state} placeholder={placeholder} autoFocus={autoFocus} actionList={inline ? ACTIONS_INLINE : ACTIONS} external={false} initialExpanded={!inline}
-        onChange={(e) => { const v = e.data.value; setState(v ?? ""); const t = toText(v); emitted.current = t; onChange(t); }} />
+        onChange={(e) => { const v = e.data.value; setState(v ?? ""); const s = toText(v); emitted.current = s; onChange(s); }} />
     </div>
   );
 }

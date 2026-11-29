@@ -7,9 +7,14 @@ import { Ico, Confirm, useToast } from "./ui.jsx";
 import { useDraft } from "./useDraft.js";
 import { Text, NumberField, Select, Toggle, LsiText, Uu5Field, Uu5Inline, ListEditor, Issues, getLsi, setLsi, UU5 } from "./fields.jsx";
 import ItemPreview from "./ItemPreview.jsx";
+import { t, plural } from "./i18n.js";
 
-const STATES = [["underConstruction", "V přípravě"], ["onReview", "Prochází revizí"], ["published", "Publikováno"], ["passive", "Pasivní"]];
-export const QUESTION_LABEL = { T01: "Výběr do mezery", T02: "Jedna správná odpověď", T03: "Více správných odpovědí", T04: "Jeden správný obrázek", T05: "Více správných obrázků", T06: "Páry / trojice", T07: "Seřazení", T08: "Pravda / nepravda", T09: "Více mezer" };
+const STATES = [["underConstruction", t("V přípravě", "In preparation")], ["onReview", t("Prochází revizí", "In review")], ["published", t("Publikováno", "Published")], ["passive", t("Pasivní", "Passive")]];
+export const QUESTION_LABEL = {
+  T01: t("Výběr do mezery", "Fill in the gap"), T02: t("Jedna správná odpověď", "One correct answer"), T03: t("Více správných odpovědí", "Multiple correct answers"),
+  T04: t("Jeden správný obrázek", "One correct picture"), T05: t("Více správných obrázků", "Multiple correct pictures"), T06: t("Páry / trojice", "Pairs / triples"),
+  T07: t("Seřazení", "Ordering"), T08: t("Pravda / nepravda", "True / false"), T09: t("Více mezer", "Multiple gaps"),
+};
 
 /** The frame of every editor: title, save bar, issues. */
 function Frame({ title, draft, children, actions, top }) {
@@ -20,8 +25,8 @@ function Frame({ title, draft, children, actions, top }) {
         <h2 className="cv-h2">{title}</h2>
         <span className="grow" />
         {actions}
-        {draft.dirty && <button type="button" onClick={draft.revert}>Zahodit změny</button>}
-        <button type="button" className="primary" disabled={!draft.dirty || draft.saving} onClick={draft.save} title="Uložit (⌘S)">{draft.saving ? "Ukládám…" : draft.dirty ? "Uložit" : "Uloženo"}</button>
+        {draft.dirty && <button type="button" onClick={draft.revert}>{t("Zahodit změny", "Discard changes")}</button>}
+        <button type="button" className="primary" disabled={!draft.dirty || draft.saving} onClick={draft.save} title={t("Uložit (⌘S)", "Save (⌘S)")}>{draft.saving ? t("Ukládám…", "Saving…") : draft.dirty ? t("Uložit", "Save") : t("Uloženo", "Saved")}</button>
       </div>
       <Issues validation={draft.validation} />
       {children}
@@ -34,7 +39,7 @@ function useEditor(dir, key, onChanged) {
   return useDraft(dir, key, { toast, onSaved: onChanged });
 }
 
-const loading = (d) => (d.error ? <div className="cv-card cv-warn">{d.error}</div> : <p className="mute">Načítám…</p>);
+const loading = (d) => (d.error ? <div className="cv-card cv-warn">{d.error}</div> : <p className="mute">{t("Načítám…", "Loading…")}</p>);
 
 // ---- course settings ---------------------------------------------------------------------------------
 const KNOWN_LANGS = ["cs", "en", "sk", "uk", "de", "pl", "es", "fr", "it", "hu", "ru"];
@@ -48,40 +53,40 @@ export function CourseEditor({ dir, lang, onChanged }) {
   const authors = (field, title) => (
     <div className="ef wide">
       <span className="ef-label">{title}</span>
-      <ListEditor items={c[field] ?? []} onChange={(v) => d.set({ [field]: v })} make={() => ({ name: "", uuIdentity: "", role: { [lang]: "" } })} addLabel="Přidat autora"
-        render={(a, set) => <div className="ef-author"><PersonPicker value={a} placeholder={a.name && !a.uuIdentity ? `${a.name} — vyhledat v Plus4U People…` : undefined} onPick={(p) => set({ ...a, ...p })} /><input className="field" placeholder={`Role (${lang})`} value={getLsi(a.role, lang)} onChange={(e) => set({ ...a, role: setLsi(a.role, lang, e.target.value) })} aria-label="Role" /></div>} />
+      <ListEditor items={c[field] ?? []} onChange={(v) => d.set({ [field]: v })} make={() => ({ name: "", uuIdentity: "", role: { [lang]: "" } })} addLabel={t("Přidat autora", "Add author")}
+        render={(a, set) => <div className="ef-author"><PersonPicker value={a} placeholder={a.name && !a.uuIdentity ? t(`${a.name} — vyhledat v Plus4U People…`, `${a.name} — search Plus4U People…`) : undefined} onPick={(p) => set({ ...a, ...p })} /><input className="field" placeholder={`Role (${lang})`} value={getLsi(a.role, lang)} onChange={(e) => set({ ...a, role: setLsi(a.role, lang, e.target.value) })} aria-label={t("Role", "Role")} /></div>} />
     </div>
   );
   return (
-    <Frame title="Nastavení kurzu" draft={d}>
+    <Frame title={t("Nastavení kurzu", "Course settings")} draft={d}>
       <div className="cv-card ed-form">
-        <LsiText label="Název kurzu" value={c.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
-        <LsiText label="Titulek" value={c.title} lang={lang} onChange={(v) => d.set({ title: v })} wide />
-        <Uu5Field label="Popis" value={c.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
-        <Uu5Field label="Úvod" value={c.intro} lang={lang} onChange={(v) => d.set({ intro: v })} rows={3} />
+        <LsiText label={t("Název kurzu", "Course name")} value={c.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
+        <LsiText label={t("Titulek", "Title")} value={c.title} lang={lang} onChange={(v) => d.set({ title: v })} wide />
+        <Uu5Field label={t("Popis", "Description")} value={c.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
+        <Uu5Field label={t("Úvod", "Introduction")} value={c.intro} lang={lang} onChange={(v) => d.set({ intro: v })} rows={3} />
       </div>
       <div className="cv-card ed-form">
-        <div className="ef wide"><span className="ef-label">Jazyky kurzu</span><div className="ef-chips">{KNOWN_LANGS.map((l) => <button key={l} type="button" className={langs.includes(l) ? "on" : ""} onClick={() => toggleIn("languages", l)}>{l}</button>)}</div><span className="ef-help">Do kterých jazyků lze obsah překládat (1–10).</span></div>
-        <div className="ef wide"><span className="ef-label">Publikované jazyky</span><div className="ef-chips">{langs.map((l) => <button key={l} type="button" className={(c.publishedLanguages ?? []).includes(l) ? "on" : ""} onClick={() => toggleIn("publishedLanguages", l)}>{l}</button>)}</div><span className="ef-help">Ve kterých jazycích kurz uvidí studenti.</span></div>
-        <Select label="Primární jazyk" value={c.primaryLanguage} onChange={(v) => d.set({ primaryLanguage: v })} options={[[null, "—"], ...langs.map((l) => [l, l])]} />
-        <Select label="Typ struktury" value={c.structureType} onChange={(v) => d.set({ structureType: v })} options={[[null, "—"], ["closed", "Uzavřená (closed)"], ["open", "Otevřená (open)"], ["shortcut", "Se zkratkami (shortcut)"]]} />
+        <div className="ef wide"><span className="ef-label">{t("Jazyky kurzu", "Course languages")}</span><div className="ef-chips">{KNOWN_LANGS.map((l) => <button key={l} type="button" className={langs.includes(l) ? "on" : ""} onClick={() => toggleIn("languages", l)}>{l}</button>)}</div><span className="ef-help">{t("Do kterých jazyků lze obsah překládat (1–10).", "Languages the content can be translated into (1–10).")}</span></div>
+        <div className="ef wide"><span className="ef-label">{t("Publikované jazyky", "Published languages")}</span><div className="ef-chips">{langs.map((l) => <button key={l} type="button" className={(c.publishedLanguages ?? []).includes(l) ? "on" : ""} onClick={() => toggleIn("publishedLanguages", l)}>{l}</button>)}</div><span className="ef-help">{t("Ve kterých jazycích kurz uvidí studenti.", "Languages students will see the course in.")}</span></div>
+        <Select label={t("Primární jazyk", "Primary language")} value={c.primaryLanguage} onChange={(v) => d.set({ primaryLanguage: v })} options={[[null, "—"], ...langs.map((l) => [l, l])]} />
+        <Select label={t("Typ struktury", "Structure type")} value={c.structureType} onChange={(v) => d.set({ structureType: v })} options={[[null, "—"], ["closed", t("Uzavřená (closed)", "Closed")], ["open", t("Otevřená (open)", "Open")], ["shortcut", t("Se zkratkami (shortcut)", "With shortcuts")]]} />
       </div>
       <div className="cv-card ed-form">
-        <NumberField label="Otázek v procvičování" value={c.activityQuestionNumber} min={0} max={100} onChange={(v) => d.set({ activityQuestionNumber: v })} />
-        <NumberField label="Délka procvičování (s)" value={c.activityMaxDuration} min={10} max={3600} onChange={(v) => d.set({ activityMaxDuration: v })} />
-        <NumberField label="Minimum ke splnění (%)" value={c.activityMinScoreToPass} min={0} max={100} onChange={(v) => d.set({ activityMinScoreToPass: v })} />
-        <NumberField label="Minimum na plný počet hvězd (%)" value={c.activityMinScoreToFullStar} min={0} max={100} onChange={(v) => d.set({ activityMinScoreToFullStar: v })} />
-        <NumberField label="Počet hvězd" value={c.activityMaxStars} min={3} max={5} onChange={(v) => d.set({ activityMaxStars: v })} />
+        <NumberField label={t("Otázek v procvičování", "Questions in practice")} value={c.activityQuestionNumber} min={0} max={100} onChange={(v) => d.set({ activityQuestionNumber: v })} />
+        <NumberField label={t("Délka procvičování (s)", "Practice duration (s)")} value={c.activityMaxDuration} min={10} max={3600} onChange={(v) => d.set({ activityMaxDuration: v })} />
+        <NumberField label={t("Minimum ke splnění (%)", "Minimum to pass (%)")} value={c.activityMinScoreToPass} min={0} max={100} onChange={(v) => d.set({ activityMinScoreToPass: v })} />
+        <NumberField label={t("Minimum na plný počet hvězd (%)", "Minimum for full stars (%)")} value={c.activityMinScoreToFullStar} min={0} max={100} onChange={(v) => d.set({ activityMinScoreToFullStar: v })} />
+        <NumberField label={t("Počet hvězd", "Number of stars")} value={c.activityMaxStars} min={3} max={5} onChange={(v) => d.set({ activityMaxStars: v })} />
       </div>
       <div className="cv-card ed-form">
-        <Uu5Field label="Text před začátkem lekce" value={c.lessonStartDescription} lang={lang} onChange={(v) => d.set({ lessonStartDescription: v })} rows={2} />
-        <Uu5Field label="Text před testem s limitem na celý test" value={c.testLimitStartDescription} lang={lang} onChange={(v) => d.set({ testLimitStartDescription: v })} rows={2} />
-        <Uu5Field label="Text před testem s limitem na otázku" value={c.testQuestionLimitStartDescription} lang={lang} onChange={(v) => d.set({ testQuestionLimitStartDescription: v })} rows={2} />
+        <Uu5Field label={t("Text před začátkem lekce", "Text before a lesson starts")} value={c.lessonStartDescription} lang={lang} onChange={(v) => d.set({ lessonStartDescription: v })} rows={2} />
+        <Uu5Field label={t("Text před testem s limitem na celý test", "Text before a test with a limit for the whole test")} value={c.testLimitStartDescription} lang={lang} onChange={(v) => d.set({ testLimitStartDescription: v })} rows={2} />
+        <Uu5Field label={t("Text před testem s limitem na otázku", "Text before a test with a limit per question")} value={c.testQuestionLimitStartDescription} lang={lang} onChange={(v) => d.set({ testQuestionLimitStartDescription: v })} rows={2} />
       </div>
       <div className="cv-card ed-form">
-        {authors("leadingAuthorList", "Hlavní autoři")}
-        {authors("otherAuthorList", "Další autoři")}
-        {authors("technologyAuthorList", "Technologičtí autoři")}
+        {authors("leadingAuthorList", t("Hlavní autoři", "Lead authors"))}
+        {authors("otherAuthorList", t("Další autoři", "Other authors"))}
+        {authors("technologyAuthorList", t("Technologičtí autoři", "Technology authors"))}
       </div>
       <div className="cv-card ed-form">
         <Text label="uuFls base URI" value={c.uuFlsBaseUri} onChange={(v) => d.set({ uuFlsBaseUri: v || null })} placeholder="https://uuapp.plus4u.net/uu-fls-maing01/…" wide />
@@ -96,14 +101,14 @@ export function RulesEditor({ dir }) {
   const [text, setText] = useState(null);
   const [orig, setOrig] = useState(null);
   const toast = useToast();
-  useEffect(() => { call("course:rules", dir).then((t) => { setText(t); setOrig(t); }); }, [dir]);
-  const save = useCallback(async () => { try { await call("course:setRules", dir, text); setOrig(text); toast("Pravidla uložena."); } catch (e) { toast(e.message, { err: true }); } }, [dir, text, toast]);
+  useEffect(() => { call("course:rules", dir).then((s) => { setText(s); setOrig(s); }); }, [dir]);
+  const save = useCallback(async () => { try { await call("course:setRules", dir, text); setOrig(text); toast(t("Pravidla uložena.", "Rules saved.")); } catch (e) { toast(e.message, { err: true }); } }, [dir, text, toast]);
   useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [save]);
-  if (text == null) return <p className="mute">Načítám…</p>;
+  if (text == null) return <p className="mute">{t("Načítám…", "Loading…")}</p>;
   return (
     <>
-      <div className="ed-head"><h2 className="cv-h2">Pravidla kurzu</h2><span className="grow" /><button type="button" className="primary" disabled={text === orig} onClick={save}>{text === orig ? "Uloženo" : "Uložit"}</button></div>
-      <p className="mute" style={{ margin: 0 }}>Pravidla, která agent dodržuje při návrhu struktury a obsahu (cílová skupina, jazyk, tón, typy otázek…). Soubor rules.md v projektu.</p>
+      <div className="ed-head"><h2 className="cv-h2">{t("Pravidla kurzu", "Course rules")}</h2><span className="grow" /><button type="button" className="primary" disabled={text === orig} onClick={save}>{text === orig ? t("Uloženo", "Saved") : t("Uložit", "Save")}</button></div>
+      <p className="mute" style={{ margin: 0 }}>{t("Pravidla, která agent dodržuje při návrhu struktury a obsahu (cílová skupina, jazyk, tón, typy otázek…). Soubor rules.md v projektu.", "Rules the agent follows when designing the structure and content (audience, language, tone, question types…). The rules.md file in the project.")}</p>
       <textarea className="field mono ed-rules" spellCheck value={text} onChange={(e) => setText(e.target.value)} />
     </>
   );
@@ -117,26 +122,30 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect }) {
   const toast = useToast();
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
-  const child = kind === "block" ? ["addTopic", "Přidat téma", "topic"] : kind === "topic" ? ["addLesson", "Přidat lekci", "lesson"] : null;
+  const child = kind === "block" ? ["addTopic", t("Přidat téma", "Add topic"), "topic"] : kind === "topic" ? ["addLesson", t("Přidat lekci", "Add lesson"), "lesson"] : null;
   return (
     <Frame title={`${KIND_LABEL[kind]}: ${lsiText(d.data.name, lang)}`} draft={d} actions={<>
-      <button type="button" className="icon" title="Posunout nahoru" aria-label="Posunout nahoru" onClick={() => mutate("move", kind, oid, -1)}>↑</button>
-      <button type="button" className="icon" title="Posunout dolů" aria-label="Posunout dolů" onClick={() => mutate("move", kind, oid, 1)}>↓</button>
+      <button type="button" className="icon" title={t("Posunout nahoru", "Move up")} aria-label={t("Posunout nahoru", "Move up")} onClick={() => mutate("move", kind, oid, -1)}>↑</button>
+      <button type="button" className="icon" title={t("Posunout dolů", "Move down")} aria-label={t("Posunout dolů", "Move down")} onClick={() => mutate("move", kind, oid, 1)}>↓</button>
       {child && <button type="button" onClick={async () => { const r = await mutate(child[0], oid, { lang }); if (r) onSelect(`${child[2]}/${r.result}`); }}><Ico name="plus" />{child[1]}</button>}
-      <button type="button" className="danger" onClick={() => setConfirm(true)}>Smazat</button>
+      <button type="button" className="danger" onClick={() => setConfirm(true)}>{t("Smazat", "Delete")}</button>
     </>}>
       <div className="cv-card ed-form">
-        <LsiText label="Název" value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
-        <Uu5Field label="Popis" value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
-        <Select label="Stav" value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
+        <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
+        <Uu5Field label={t("Popis", "Description")} value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
+        <Select label={t("Stav", "State")} value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
       </div>
-      {confirm && <Confirm danger title={`Smazat ${KIND_LABEL[kind].toLowerCase()}?`} detail="Smaže se i vše pod ním. Kartičky a otázky, které nepoužívá jiná lekce, se smažou také. Změnu jde vrátit z verze (Verze → Obnovit)." okText="Smazat" onCancel={() => setConfirm(false)} onOk={async () => { setConfirm(false); await mutate("removeStructure", kind, oid); onSelect(null); }} />}
+      {confirm && <Confirm danger title={t(`Smazat ${KIND_LABEL[kind].toLowerCase()}?`, `Delete ${KIND_LABEL[kind].toLowerCase()}?`)} detail={t("Smaže se i vše pod ním. Kartičky a otázky, které nepoužívá jiná lekce, se smažou také. Změnu jde vrátit z verze (Verze → Obnovit).", "Everything under it is deleted too, as are cards and questions no other lesson uses. You can undo it from a version (Versions → Restore).")} okText={t("Smazat", "Delete")} onCancel={() => setConfirm(false)} onOk={async () => { setConfirm(false); await mutate("removeStructure", kind, oid); onSelect(null); }} />}
     </Frame>
   );
 }
 
 // ---- lesson ------------------------------------------------------------------------------------------------
-const QUESTION_HINT = { T01: "Doplnění do mezery výběrem z možností", T02: "Výběr jedné odpovědi", T03: "Zaškrtnutí všech správných", T04: "Výběr jednoho obrázku", T05: "Výběr více obrázků", T06: "Spojování dvojic nebo trojic", T07: "Seřazení položek", T08: "Tvrzení je pravda, nebo ne", T09: "Více mezer v textu" };
+const QUESTION_HINT = {
+  T01: t("Doplnění do mezery výběrem z možností", "Fill a gap by choosing from options"), T02: t("Výběr jedné odpovědi", "Choose one answer"), T03: t("Zaškrtnutí všech správných", "Check all correct answers"),
+  T04: t("Výběr jednoho obrázku", "Choose one picture"), T05: t("Výběr více obrázků", "Choose several pictures"), T06: t("Spojování dvojic nebo trojic", "Match pairs or triples"),
+  T07: t("Seřazení položek", "Put items in order"), T08: t("Tvrzení je pravda, nebo ne", "Is the statement true or not"), T09: t("Více mezer v textu", "Several gaps in the text"),
+};
 
 /** "Add" with a menu: a knowledge card or a question of one of the types. `onPick("card" | "T01"…)`. */
 function AddItemMenu({ onPick }) {
@@ -151,13 +160,13 @@ function AddItemMenu({ onPick }) {
   const pick = (v) => { setOpen(false); onPick(v); };
   return (
     <div className="addmenu">
-      <button type="button" className="primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />Přidat<Ico name="chevD" /></button>
+      <button type="button" className="primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{t("Přidat", "Add")}<Ico name="chevD" /></button>
       {open && (
         <div className="addmenu-list" role="menu">
-          <button type="button" role="menuitem" onClick={() => pick("card")}><span className="li-kind knowledgeCard">Kartička</span><span><b>Znalostní kartička</b><span className="mute">Zadání a řešení k zapamatování</span></span></button>
-          <div className="addmenu-sep">Otázka</div>
-          {Object.entries(QUESTION_LABEL).map(([t, l]) => (
-            <button key={t} type="button" role="menuitem" onClick={() => pick(t)}><span className="li-kind">{t}</span><span><b>{l}</b><span className="mute">{QUESTION_HINT[t]}</span></span></button>
+          <button type="button" role="menuitem" onClick={() => pick("card")}><span className="li-kind knowledgeCard">{t("Kartička", "Card")}</span><span><b>{t("Znalostní kartička", "Knowledge card")}</b><span className="mute">{t("Zadání a řešení k zapamatování", "A task and solution to remember")}</span></span></button>
+          <div className="addmenu-sep">{t("Otázka", "Question")}</div>
+          {Object.entries(QUESTION_LABEL).map(([qt, l]) => (
+            <button key={qt} type="button" role="menuitem" onClick={() => pick(qt)}><span className="li-kind">{qt}</span><span><b>{l}</b><span className="mute">{QUESTION_HINT[qt]}</span></span></button>
           ))}
         </div>
       )}
@@ -175,33 +184,33 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); await loadContent(); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
   return (
-    <Frame title={`Lekce: ${lsiText(d.data.name, lang)}`} draft={d} actions={<>
-      <button type="button" className="icon" title="Posunout nahoru" aria-label="Posunout nahoru" onClick={() => mutate("move", "lesson", oid, -1)}>↑</button>
-      <button type="button" className="icon" title="Posunout dolů" aria-label="Posunout dolů" onClick={() => mutate("move", "lesson", oid, 1)}>↓</button>
-      <button type="button" className="danger" onClick={() => setConfirm(true)}>Smazat</button>
+    <Frame title={t(`Lekce: ${lsiText(d.data.name, lang)}`, `Lesson: ${lsiText(d.data.name, lang)}`)} draft={d} actions={<>
+      <button type="button" className="icon" title={t("Posunout nahoru", "Move up")} aria-label={t("Posunout nahoru", "Move up")} onClick={() => mutate("move", "lesson", oid, -1)}>↑</button>
+      <button type="button" className="icon" title={t("Posunout dolů", "Move down")} aria-label={t("Posunout dolů", "Move down")} onClick={() => mutate("move", "lesson", oid, 1)}>↓</button>
+      <button type="button" className="danger" onClick={() => setConfirm(true)}>{t("Smazat", "Delete")}</button>
     </>}>
       <div className="cv-card">
         <div className="ed-head" style={{ marginBottom: 8 }}>
-          <b>Obsah lekce</b><span className="mute">{content ? `${content.items.length} položek` : ""}</span><span className="grow" />
+          <b>{t("Obsah lekce", "Lesson content")}</b><span className="mute">{content ? plural(content.items.length, ["položka", "položky", "položek"], ["item", "items"]) : ""}</span><span className="grow" />
           <AddItemMenu onPick={async (what) => {
             const r = what === "card" ? await mutate("addCard", oid, { lang }) : await mutate("addQuestion", oid, what, { lang });
             if (r) onOpenItem(`${what === "card" ? "knowledgeCard" : "question"}/${r.result}`);
           }} />
         </div>
-        {!content ? <p className="mute">Načítám…</p> : content.items.length === 0 ? <p className="mute">Lekce zatím nemá kartičky ani otázky.</p> : (
+        {!content ? <p className="mute">{t("Načítám…", "Loading…")}</p> : content.items.length === 0 ? <p className="mute">{t("Lekce zatím nemá kartičky ani otázky.", "The lesson has no cards or questions yet.")}</p> : (
           <div className="li-list">
             {content.items.map((it, i) => (
               <div key={it.oid} className={`li-row${it.validation.ok ? "" : " bad"}`}>
                 <span className="li-n">{i + 1}</span>
-                <span className={`li-kind ${it.type}`}>{it.type === "knowledgeCard" ? "Kartička" : it.data?.type ?? "?"}</span>
-                <button type="button" className="li-name" onClick={() => onOpenItem(`${it.type}/${it.oid}`)} title="Upravit">{lsiText(it.data?.name, lang) || "(bez názvu)"}</button>
+                <span className={`li-kind ${it.type}`}>{it.type === "knowledgeCard" ? t("Kartička", "Card") : it.data?.type ?? "?"}</span>
+                <button type="button" className="li-name" onClick={() => onOpenItem(`${it.type}/${it.oid}`)} title={t("Upravit", "Edit")}>{lsiText(it.data?.name, lang) || t("(bez názvu)", "(untitled)")}</button>
                 {it.type === "question" && <span className="mute li-meta">{QUESTION_LABEL[it.data?.type]}</span>}
-                {it.shared && <span className="dc-tag" title="Položka je i v jiné lekci nebo testu">sdílená</span>}
-                {!it.validation.ok && <span className="dc-tag plan" title={it.validation.issues?.map((x) => `${x.path}: ${x.message}`).join("\n")}>k opravě</span>}
+                {it.shared && <span className="dc-tag" title={t("Položka je i v jiné lekci nebo testu", "The item is also in another lesson or test")}>{t("sdílená", "shared")}</span>}
+                {!it.validation.ok && <span className="dc-tag plan" title={it.validation.issues?.map((x) => `${x.path}: ${x.message}`).join("\n")}>{t("k opravě", "needs fixing")}</span>}
                 <span className="le-tools">
-                  <button type="button" className="icon" aria-label="Nahoru" title="Nahoru" disabled={i === 0} onClick={() => mutate("move", it.type, it.oid, -1, { lessonOid: oid })}>↑</button>
-                  <button type="button" className="icon" aria-label="Dolů" title="Dolů" disabled={i === content.items.length - 1} onClick={() => mutate("move", it.type, it.oid, 1, { lessonOid: oid })}>↓</button>
-                  <button type="button" className="icon" aria-label="Odebrat z lekce" title={it.shared ? "Odebrat z lekce (zůstane v ostatních)" : "Odebrat z lekce a smazat"} onClick={() => mutate("unlinkItem", oid, it.oid)}><Ico name="cross" /></button>
+                  <button type="button" className="icon" aria-label={t("Nahoru", "Up")} title={t("Nahoru", "Up")} disabled={i === 0} onClick={() => mutate("move", it.type, it.oid, -1, { lessonOid: oid })}>↑</button>
+                  <button type="button" className="icon" aria-label={t("Dolů", "Down")} title={t("Dolů", "Down")} disabled={i === content.items.length - 1} onClick={() => mutate("move", it.type, it.oid, 1, { lessonOid: oid })}>↓</button>
+                  <button type="button" className="icon" aria-label={t("Odebrat z lekce", "Remove from lesson")} title={it.shared ? t("Odebrat z lekce (zůstane v ostatních)", "Remove from lesson (stays in the others)") : t("Odebrat z lekce a smazat", "Remove from lesson and delete")} onClick={() => mutate("unlinkItem", oid, it.oid)}><Ico name="cross" /></button>
                 </span>
               </div>
             ))}
@@ -209,15 +218,15 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
         )}
       </div>
       <div className="cv-card ed-form">
-        <LsiText label="Název" value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
-        <Uu5Field label="Popis" value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
-        <Uu5Field label="Text na začátku lekce" value={d.data.startDesc} lang={lang} onChange={(v) => d.set({ startDesc: v })} rows={3} />
-        <LsiText label="Studijní materiál (odkaz)" value={typeof d.data.studyMaterial === "string" ? { [lang]: d.data.studyMaterial } : d.data.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} placeholder="https://uuapp.plus4u.net/uu-bookkit-maing01/…" wide />
-        <NumberField label="Minimum ke splnění (%)" value={d.data.minScoreToPass} min={0} max={100} onChange={(v) => d.set({ minScoreToPass: v })} />
-        <NumberField label="Minimum na plný počet hvězd (%)" value={d.data.minScoreToFullStar} min={0} max={100} onChange={(v) => d.set({ minScoreToFullStar: v })} />
-        <Select label="Stav" value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
+        <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
+        <Uu5Field label={t("Popis", "Description")} value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
+        <Uu5Field label={t("Text na začátku lekce", "Text at the start of the lesson")} value={d.data.startDesc} lang={lang} onChange={(v) => d.set({ startDesc: v })} rows={3} />
+        <LsiText label={t("Studijní materiál (odkaz)", "Study material (link)")} value={typeof d.data.studyMaterial === "string" ? { [lang]: d.data.studyMaterial } : d.data.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} placeholder="https://uuapp.plus4u.net/uu-bookkit-maing01/…" wide />
+        <NumberField label={t("Minimum ke splnění (%)", "Minimum to pass (%)")} value={d.data.minScoreToPass} min={0} max={100} onChange={(v) => d.set({ minScoreToPass: v })} />
+        <NumberField label={t("Minimum na plný počet hvězd (%)", "Minimum for full stars (%)")} value={d.data.minScoreToFullStar} min={0} max={100} onChange={(v) => d.set({ minScoreToFullStar: v })} />
+        <Select label={t("Stav", "State")} value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
       </div>
-      {confirm && <Confirm danger title="Smazat lekci?" detail="Kartičky a otázky, které nepoužívá jiná lekce, se smažou také. Změnu jde vrátit z verze." okText="Smazat" onCancel={() => setConfirm(false)} onOk={async () => { setConfirm(false); await mutate("removeStructure", "lesson", oid); onSelect(null); }} />}
+      {confirm && <Confirm danger title={t("Smazat lekci?", "Delete lesson?")} detail={t("Kartičky a otázky, které nepoužívá jiná lekce, se smažou také. Změnu jde vrátit z verze.", "Cards and questions no other lesson uses are deleted too. You can undo it from a version.")} okText={t("Smazat", "Delete")} onCancel={() => setConfirm(false)} onOk={async () => { setConfirm(false); await mutate("removeStructure", "lesson", oid); onSelect(null); }} />}
     </Frame>
   );
 }
@@ -234,7 +243,7 @@ function ItemNav({ nav, draft, lang }) {
   const i = keys.indexOf(nav.current);
   async function go(key) {
     if (!key || key === nav.current) return;
-    if (draft.dirty && !(await draft.save())) { toast("Změny se nepodařilo uložit, zůstávám u položky.", { err: true }); return; }
+    if (draft.dirty && !(await draft.save())) { toast(t("Změny se nepodařilo uložit, zůstávám u položky.", "Couldn’t save the changes; staying on this item."), { err: true }); return; }
     nav.go(key);
   }
   async function back() { if (draft.dirty && !(await draft.save())) return; nav.back(); }
@@ -247,36 +256,36 @@ function ItemNav({ nav, draft, lang }) {
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   });
-  const label = (it, n) => `${n + 1}. ${it.type === "knowledgeCard" ? "Kartička" : it.qtype ?? "Otázka"} · ${lsiText(it.name, lang) || "(bez názvu)"}`;
+  const label = (it, n) => `${n + 1}. ${it.type === "knowledgeCard" ? t("Kartička", "Card") : it.qtype ?? t("Otázka", "Question")} · ${lsiText(it.name, lang) || t("(bez názvu)", "(untitled)")}`;
   return (
     <div className="inav">
-      <button type="button" className="inav-back" onClick={back} title="Zpět na obsah lekce"><Ico name="back" /><span className="inav-lesson">{nav.lessonName || "Lekce"}</span></button>
+      <button type="button" className="inav-back" onClick={back} title={t("Zpět na obsah lekce", "Back to lesson content")}><Ico name="back" /><span className="inav-lesson">{nav.lessonName || t("Lekce", "Lesson")}</span></button>
       <span className="grow" />
-      <button type="button" className="icon" disabled={i <= 0} onClick={() => go(keys[i - 1])} title="Předchozí položka (⌥↑)" aria-label="Předchozí položka"><Ico name="back" /></button>
-      <select className="field inav-sel" value={nav.current} onChange={(e) => go(e.target.value)} aria-label="Položka lekce">
+      <button type="button" className="icon" disabled={i <= 0} onClick={() => go(keys[i - 1])} title={t("Předchozí položka (⌥↑)", "Previous item (⌥↑)")} aria-label={t("Předchozí položka", "Previous item")}><Ico name="back" /></button>
+      <select className="field inav-sel" value={nav.current} onChange={(e) => go(e.target.value)} aria-label={t("Položka lekce", "Lesson item")}>
         {nav.items.map((it, n) => <option key={it.oid} value={`${it.type}/${it.oid}`}>{label(it, n)}</option>)}
       </select>
       <span className="mute inav-pos">{i + 1} / {nav.items.length}</span>
-      <button type="button" className="icon" disabled={i < 0 || i >= keys.length - 1} onClick={() => go(keys[i + 1])} title="Další položka (⌥↓)" aria-label="Další položka"><Ico name="chevR" /></button>
+      <button type="button" className="icon" disabled={i < 0 || i >= keys.length - 1} onClick={() => go(keys[i + 1])} title={t("Další položka (⌥↓)", "Next item (⌥↓)")} aria-label={t("Další položka", "Next item")}><Ico name="chevR" /></button>
     </div>
   );
 }
 
-const PreviewButton = ({ onClick }) => <button type="button" onClick={onClick} title="Jak položku uvidí student"><Ico name="eye" />Náhled</button>;
+const PreviewButton = ({ onClick }) => <button type="button" onClick={onClick} title={t("Jak položku uvidí student", "How a student will see the item")}><Ico name="eye" />{t("Náhled", "Preview")}</button>;
 
 export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `knowledgeCard/${oid}`, onChanged);
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   return (
-    <Frame title={`Kartička: ${lsiText(d.data.name, lang)}`} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame title={t(`Kartička: ${lsiText(d.data.name, lang)}`, `Card: ${lsiText(d.data.name, lang)}`)} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
-        <LsiText label="Název" value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
-        <Uu5Field label="Zadání (líc)" value={d.data.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={6} />
-        <Uu5Field label="Řešení (rub)" value={d.data.solution} lang={lang} onChange={(v) => d.set({ solution: v })} rows={8} />
-        <LsiText label="Studijní materiál (odkaz)" value={d.data.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
-        <Select label="Stav" value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
+        <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
+        <Uu5Field label={t("Zadání (líc)", "Task (front)")} value={d.data.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={6} />
+        <Uu5Field label={t("Řešení (rub)", "Solution (back)")} value={d.data.solution} lang={lang} onChange={(v) => d.set({ solution: v })} rows={8} />
+        <LsiText label={t("Studijní materiál (odkaz)", "Study material (link)")} value={d.data.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
+        <Select label={t("Stav", "State")} value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
       </div>
     </Frame>
   );
@@ -296,7 +305,7 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
   const [generating, setGenerating] = useState(false);
   async function generate() {
     setGenerating(true);
-    try { const r = await call("assets:generate", dir, gen); onChange({ ...answer, imageFile: { ...(answer?.imageFile ?? {}), [lang]: r.path } }); setGen(null); toast("Obrázek je vygenerovaný; nahraje se při publikaci."); }
+    try { const r = await call("assets:generate", dir, gen); onChange({ ...answer, imageFile: { ...(answer?.imageFile ?? {}), [lang]: r.path } }); setGen(null); toast(t("Obrázek je vygenerovaný; nahraje se při publikaci.", "Picture generated; it will be uploaded on publish.")); }
     catch (e) { toast(e.message, { err: true, ms: 9000 }); } finally { setGenerating(false); }
   }
   useEffect(() => {
@@ -312,19 +321,19 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
   }
   return (
     <div className="ans-img">
-      <button type="button" className="ans-thumb" onClick={pick} title={local ? "Nový obrázek – nahraje se při publikaci" : remote ? "Obrázek v uuCourseKit" : "Vybrat obrázek"}>
-        {url ? <img src={url} alt="" /> : <span className="mute">{error ? "Obrázek se nenačetl" : local || remote ? "Načítám…" : "Bez obrázku"}</span>}
-        {local && <span className="ans-badge">nový</span>}
+      <button type="button" className="ans-thumb" onClick={pick} title={local ? t("Nový obrázek – nahraje se při publikaci", "New picture – uploaded on publish") : remote ? t("Obrázek v uuCourseKit", "Picture in uuCourseKit") : t("Vybrat obrázek", "Choose picture")}>
+        {url ? <img src={url} alt="" /> : <span className="mute">{error ? t("Obrázek se nenačetl", "Picture failed to load") : local || remote ? t("Načítám…", "Loading…") : t("Bez obrázku", "No picture")}</span>}
+        {local && <span className="ans-badge">{t("nový", "new")}</span>}
       </button>
       <div className="ans-tools">
-        <button type="button" onClick={pick}>{local || remote ? "Změnit" : "Vybrat obrázek"}</button>
-        <button type="button" onClick={() => setGen(gen == null ? String(getLsi(answer?.desc, lang)).replace(/<[^>]+>/g, "").trim() : null)} title="Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)">Vygenerovat…</button>
-        {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>Zrušit změnu</button>}
+        <button type="button" onClick={pick}>{local || remote ? t("Změnit", "Change") : t("Vybrat obrázek", "Choose picture")}</button>
+        <button type="button" onClick={() => setGen(gen == null ? String(getLsi(answer?.desc, lang)).replace(/<[^>]+>/g, "").trim() : null)} title={t("Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)", "Generate a picture from the description (OpenAI, turned on in Settings)")}>{t("Vygenerovat…", "Generate…")}</button>
+        {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>{t("Zrušit změnu", "Undo change")}</button>}
       </div>
       {gen != null && (
         <div className="ans-gen">
-          <input className="field" autoFocus value={gen} placeholder="Popis obrázku, nejlépe anglicky: co je na něm, styl, pozadí" onChange={(e) => setGen(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && gen.trim()) generate(); if (e.key === "Escape") setGen(null); }} />
-          <button type="button" className="primary" disabled={generating || !gen.trim()} onClick={generate}>{generating ? "Generuji…" : "Vytvořit"}</button>
+          <input className="field" autoFocus value={gen} placeholder={t("Popis obrázku, nejlépe anglicky: co je na něm, styl, pozadí", "Picture description, ideally in English: what it shows, style, background")} onChange={(e) => setGen(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && gen.trim()) generate(); if (e.key === "Escape") setGen(null); }} />
+          <button type="button" className="primary" disabled={generating || !gen.trim()} onClick={generate}>{generating ? t("Generuji…", "Generating…") : t("Vytvořit", "Create")}</button>
         </div>
       )}
     </div>
@@ -334,50 +343,50 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
 function Answers({ q, set, lang, dir }) {
   const al = q.answerList ?? [];
   const setList = (answerList) => set({ answerList });
-  const firstCorrect = (i) => (i === 0 ? <span className="ok" title="Správná odpověď">✓</span> : <span className="mute">{i + 1}.</span>);
+  const firstCorrect = (i) => (i === 0 ? <span className="ok" title={t("Správná odpověď", "Correct answer")}>✓</span> : <span className="mute">{i + 1}.</span>);
   switch (q.type) {
     case "T01": case "T02":
-      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ [lang]: q.type === "T02" ? UU5 : "" })} marker={firstCorrect} addLabel="Přidat odpověď" render={(a, s) => (q.type === "T02" ? uu5Input : lsiInput)(a, s, lang)} />;
+      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ [lang]: q.type === "T02" ? UU5 : "" })} marker={firstCorrect} addLabel={t("Přidat odpověď", "Add answer")} render={(a, s) => (q.type === "T02" ? uu5Input : lsiInput)(a, s, lang)} />;
     case "T03": {
       const correct = new Set(q.correctAnswerIndexList ?? []);
       const change = (answerList) => set({ answerList, correctAnswerIndexList: [...correct].filter((i) => i < answerList.length) });
-      return <ListEditor items={al} onChange={change} min={2} max={5} make={() => ({ [lang]: UU5 })} addLabel="Přidat odpověď" marker={(i) => <input type="checkbox" title="Správná" checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} />} render={(a, s) => uu5Input(a, s, lang)} />;
+      return <ListEditor items={al} onChange={change} min={2} max={5} make={() => ({ [lang]: UU5 })} addLabel={t("Přidat odpověď", "Add answer")} marker={(i) => <input type="checkbox" title={t("Správná", "Correct")} checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} />} render={(a, s) => uu5Input(a, s, lang)} />;
     }
     case "T04": case "T05": {
       const correct = new Set(q.correctAnswerIndexList ?? []);
-      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ imageOid: null, desc: { [lang]: UU5 } })} addLabel="Přidat obrázek"
-        marker={q.type === "T05" ? (i) => <input type="checkbox" title="Správný" checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} /> : firstCorrect}
-        render={(a, s) => <div className="ans-row"><AnswerImage dir={dir} qOid={q.oid} answer={a} lang={lang} onChange={s} />{uu5Input(a.desc, (v) => s({ ...a, desc: v }), lang, "Popis obrázku")}</div>} />;
+      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ imageOid: null, desc: { [lang]: UU5 } })} addLabel={t("Přidat obrázek", "Add picture")}
+        marker={q.type === "T05" ? (i) => <input type="checkbox" title={t("Správný", "Correct")} checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} /> : firstCorrect}
+        render={(a, s) => <div className="ans-row"><AnswerImage dir={dir} qOid={q.oid} answer={a} lang={lang} onChange={s} />{uu5Input(a.desc, (v) => s({ ...a, desc: v }), lang, t("Popis obrázku", "Picture description"))}</div>} />;
     }
     case "T06": {
       const cols = al[0]?.length === 3 ? 3 : 2;
       return (
         <>
-          <span className="ef-seg" role="radiogroup" aria-label="Skupiny">{[[2, "Páry"], [3, "Trojice"]].map(([n, l]) => <button key={n} type="button" role="radio" aria-checked={cols === n} onClick={() => setList(al.map((row) => Array.from({ length: n }, (_, i) => row[i] ?? { [lang]: UU5 })))}>{l}</button>)}</span>
-          <ListEditor items={al} onChange={setList} min={2} max={5} make={() => Array.from({ length: cols }, () => ({ [lang]: UU5 }))} addLabel={cols === 3 ? "Přidat trojici" : "Přidat pár"} render={(row, s) => <div className={cols === 3 ? "ef-grid3" : "ef-grid2"}>{row.map((a, i) => <React.Fragment key={i}>{uu5Input(a, (v) => s(row.map((x, n) => (n === i ? v : x))), lang)}</React.Fragment>)}</div>} />
-          <Toggle label="Odpovědi ve skupinách" help="Míchají se jen v rámci sloupců." value={q.groupAnswers} onChange={(v) => set({ groupAnswers: v })} />
+          <span className="ef-seg" role="radiogroup" aria-label={t("Skupiny", "Groups")}>{[[2, t("Páry", "Pairs")], [3, t("Trojice", "Triples")]].map(([n, l]) => <button key={n} type="button" role="radio" aria-checked={cols === n} onClick={() => setList(al.map((row) => Array.from({ length: n }, (_, i) => row[i] ?? { [lang]: UU5 })))}>{l}</button>)}</span>
+          <ListEditor items={al} onChange={setList} min={2} max={5} make={() => Array.from({ length: cols }, () => ({ [lang]: UU5 }))} addLabel={cols === 3 ? t("Přidat trojici", "Add triple") : t("Přidat pár", "Add pair")} render={(row, s) => <div className={cols === 3 ? "ef-grid3" : "ef-grid2"}>{row.map((a, i) => <React.Fragment key={i}>{uu5Input(a, (v) => s(row.map((x, n) => (n === i ? v : x))), lang)}</React.Fragment>)}</div>} />
+          <Toggle label={t("Odpovědi ve skupinách", "Answers in groups")} help={t("Míchají se jen v rámci sloupců.", "Shuffled only within columns.")} value={q.groupAnswers} onChange={(v) => set({ groupAnswers: v })} />
         </>
       );
     }
     case "T07":
       return (
         <>
-          <ListEditor items={al} onChange={setList} min={2} max={10} make={() => ({ [lang]: UU5 })} addLabel="Přidat položku" render={(a, s) => uu5Input(a, s, lang)} />
-          <span className="ef-help">Pořadí v seznamu je správné pořadí.</span>
-          <Toggle label="Vodorovně" help="Např. skládání věty." value={q.horizontal} onChange={(v) => set({ horizontal: v })} />
-          <Select label="Označení položek" value={q.labelAnswers ?? "noLabels"} onChange={(v) => set({ labelAnswers: v })} options={[["noLabels", "Bez označení"], ["numbers", "Čísla"], ["letters", "Písmena"]]} />
+          <ListEditor items={al} onChange={setList} min={2} max={10} make={() => ({ [lang]: UU5 })} addLabel={t("Přidat položku", "Add item")} render={(a, s) => uu5Input(a, s, lang)} />
+          <span className="ef-help">{t("Pořadí v seznamu je správné pořadí.", "The order in the list is the correct order.")}</span>
+          <Toggle label={t("Vodorovně", "Horizontal")} help={t("Např. skládání věty.", "E.g. building a sentence.")} value={q.horizontal} onChange={(v) => set({ horizontal: v })} />
+          <Select label={t("Označení položek", "Item labels")} value={q.labelAnswers ?? "noLabels"} onChange={(v) => set({ labelAnswers: v })} options={[["noLabels", t("Bez označení", "None")], ["numbers", t("Čísla", "Numbers")], ["letters", t("Písmena", "Letters")]]} />
         </>
       );
     case "T08":
       return (
         <>
-          <span className="ef-seg" role="radiogroup" aria-label="Správná odpověď">{[[true, "Pravda"], [false, "Nepravda"]].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={q.correctAnswer === v} onClick={() => set({ correctAnswer: v })}>{l}</button>)}</span>
-          <Select label="Vzhled odpovědí" value={q.answerType ?? "text"} onChange={(v) => set({ answerType: v })} options={[["text", "Text"], ["icon", "Ikony"], ["emoticon", "Emotikony"]]} />
+          <span className="ef-seg" role="radiogroup" aria-label={t("Správná odpověď", "Correct answer")}>{[[true, t("Pravda", "True")], [false, t("Nepravda", "False")]].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={q.correctAnswer === v} onClick={() => set({ correctAnswer: v })}>{l}</button>)}</span>
+          <Select label={t("Vzhled odpovědí", "Answer style")} value={q.answerType ?? "text"} onChange={(v) => set({ answerType: v })} options={[["text", t("Text", "Text")], ["icon", t("Ikony", "Icons")], ["emoticon", t("Emotikony", "Emoticons")]]} />
         </>
       );
     case "T09":
-      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => [{ [lang]: "" }, { [lang]: "" }]} addLabel="Přidat mezeru" marker={(i) => <span className="mute">${i + 1}</span>}
-        render={(opts, s) => <ListEditor items={opts} onChange={s} min={2} max={5} make={() => ({ [lang]: "" })} marker={firstCorrect} addLabel="Přidat možnost" render={(a, s2) => lsiInput(a, s2, lang)} />} />;
+      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => [{ [lang]: "" }, { [lang]: "" }]} addLabel={t("Přidat mezeru", "Add gap")} marker={(i) => <span className="mute">${i + 1}</span>}
+        render={(opts, s) => <ListEditor items={opts} onChange={s} min={2} max={5} make={() => ({ [lang]: "" })} marker={firstCorrect} addLabel={t("Přidat možnost", "Add option")} render={(a, s2) => lsiInput(a, s2, lang)} />} />;
     default: return null;
   }
 }
@@ -389,28 +398,28 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const q = d.data;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
-    <Frame title={`Otázka ${q.type}: ${lsiText(q.name, lang)}`} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />Lekce</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame title={t(`Otázka ${q.type}: ${lsiText(q.name, lang)}`, `Question ${q.type}: ${lsiText(q.name, lang)}`)} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {preview && <ItemPreview kind="question" data={q} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
-        <LsiText label="Název" value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
-        <Uu5Field label="Instrukce" value={q.instruction} lang={lang} onChange={(v) => d.set({ instruction: v })} rows={2} />
-        <Uu5Field label="Zadání" value={q.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={gaps ? 2 : 5} plain={gaps}
-          help={gaps ? (q.type === "T01" ? "Místo mezery napište $1. První možnost v odpovědích je správná." : "Mezery označte $1, $2 … (tolik, kolik je mezer v odpovědích). První možnost každé mezery je správná.") : "Do zadání můžete vložit i uuBml diagram."} />
+        <LsiText label={t("Název", "Name")} value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
+        <Uu5Field label={t("Instrukce", "Instruction")} value={q.instruction} lang={lang} onChange={(v) => d.set({ instruction: v })} rows={2} />
+        <Uu5Field label={t("Zadání", "Task")} value={q.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={gaps ? 2 : 5} plain={gaps}
+          help={gaps ? (q.type === "T01" ? t("Místo mezery napište $1. První možnost v odpovědích je správná.", "Write $1 in place of the gap. The first option in the answers is correct.") : t("Mezery označte $1, $2 … (tolik, kolik je mezer v odpovědích). První možnost každé mezery je správná.", "Mark the gaps $1, $2 … (as many as there are gaps in the answers). The first option of each gap is correct.")) : t("Do zadání můžete vložit i uuBml diagram.", "You can also insert a uuBml diagram into the task.")} />
       </div>
       <div className="cv-card ed-form">
-        <div className="ef wide"><span className="ef-label">Odpovědi</span><Answers q={q} set={d.set} lang={lang} dir={dir} />{(q.type === "T04" || q.type === "T05") && <span className="ef-help">Obrázky se nahrají do uuCourseKit při publikaci, pro každý jazyk zvlášť (jazyk úprav: {lang}).</span>}</div>
-        {["T01", "T02", "T03", "T09"].includes(q.type) && <Toggle label="Odpovědi v jednom sloupci" value={q.answersInOneColumn} onChange={(v) => d.set({ answersInOneColumn: v })} />}
-        {q.type === "T03" && <Toggle label="Odpověď je povinná" help="Musí být vybrána alespoň jedna odpověď." value={q.answerIsMandatory} onChange={(v) => d.set({ answerIsMandatory: v })} />}
+        <div className="ef wide"><span className="ef-label">{t("Odpovědi", "Answers")}</span><Answers q={q} set={d.set} lang={lang} dir={dir} />{(q.type === "T04" || q.type === "T05") && <span className="ef-help">{t(`Obrázky se nahrají do uuCourseKit při publikaci, pro každý jazyk zvlášť (jazyk úprav: ${lang}).`, `Pictures are uploaded to uuCourseKit on publish, separately for each language (editing language: ${lang}).`)}</span>}</div>
+        {["T01", "T02", "T03", "T09"].includes(q.type) && <Toggle label={t("Odpovědi v jednom sloupci", "Answers in one column")} value={q.answersInOneColumn} onChange={(v) => d.set({ answersInOneColumn: v })} />}
+        {q.type === "T03" && <Toggle label={t("Odpověď je povinná", "Answer required")} help={t("Musí být vybrána alespoň jedna odpověď.", "At least one answer must be selected.")} value={q.answerIsMandatory} onChange={(v) => d.set({ answerIsMandatory: v })} />}
       </div>
       <div className="cv-card ed-form">
-        <LsiText label="Zpětná vazba – správně" value={q.successFeedback} lang={lang} onChange={(v) => d.set({ successFeedback: v })} wide />
-        <LsiText label="Zpětná vazba – špatně" value={q.errorFeedback} lang={lang} onChange={(v) => d.set({ errorFeedback: v })} wide />
-        <LsiText label="Zpětná vazba ve výsledku" value={q.resultFeedback} lang={lang} onChange={(v) => d.set({ resultFeedback: v })} wide />
-        <LsiText label="Studijní materiál (odkaz)" value={q.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
-        <NumberField label="Časový limit (s)" value={q.timeLimit} min={1} max={2000} onChange={(v) => d.set({ timeLimit: v })} />
-        <Select label="Stav" value={q.state} onChange={(v) => d.set({ state: v })} options={STATES} />
-        <Toggle label="Skrytá při studiu lekce" value={q.hiddenQuestion} onChange={(v) => d.set({ hiddenQuestion: v })} />
-        <Toggle label="Soutěžní otázka" value={q.isForCompetition} onChange={(v) => d.set({ isForCompetition: v })} />
+        <LsiText label={t("Zpětná vazba – správně", "Feedback – correct")} value={q.successFeedback} lang={lang} onChange={(v) => d.set({ successFeedback: v })} wide />
+        <LsiText label={t("Zpětná vazba – špatně", "Feedback – wrong")} value={q.errorFeedback} lang={lang} onChange={(v) => d.set({ errorFeedback: v })} wide />
+        <LsiText label={t("Zpětná vazba ve výsledku", "Feedback in the result")} value={q.resultFeedback} lang={lang} onChange={(v) => d.set({ resultFeedback: v })} wide />
+        <LsiText label={t("Studijní materiál (odkaz)", "Study material (link)")} value={q.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
+        <NumberField label={t("Časový limit (s)", "Time limit (s)")} value={q.timeLimit} min={1} max={2000} onChange={(v) => d.set({ timeLimit: v })} />
+        <Select label={t("Stav", "State")} value={q.state} onChange={(v) => d.set({ state: v })} options={STATES} />
+        <Toggle label={t("Skrytá při studiu lekce", "Hidden while studying the lesson")} value={q.hiddenQuestion} onChange={(v) => d.set({ hiddenQuestion: v })} />
+        <Toggle label={t("Soutěžní otázka", "Competition question")} value={q.isForCompetition} onChange={(v) => d.set({ isForCompetition: v })} />
       </div>
     </Frame>
   );
@@ -420,34 +429,34 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
 export function TestEditor({ dir, oid, lang, lessons, onChanged }) {
   const d = useEditor(dir, `test/${oid}`, onChanged);
   if (!d.data) return loading(d);
-  const t = d.data;
+  const te = d.data;
   const lessonOpts = [[null, "—"], ...lessons.map((l) => [l.oid, lsiText(l.name, lang)])];
   return (
-    <Frame title={`Test: ${lsiText(t.name, lang)}`} draft={d}>
+    <Frame title={`Test: ${lsiText(te.name, lang)}`} draft={d}>
       <div className="cv-card ed-form">
-        <LsiText label="Název" value={t.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
-        <Uu5Field label="Popis" value={t.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={2} />
-        <Select label="Kategorie" value={t.category} onChange={(v) => d.set({ category: v })} options={[[null, "—"], ["checkpoint", "Kontrolní bod"], ["finalTest", "Závěrečný test"], ["finalExam", "Závěrečná zkouška"], ["prerequisiteTest", "Vstupní test"], ["scanTest", "Rozřazovací test"]]} />
-        <Select label="Typ limitu" value={t.limitType} onChange={(v) => d.set({ limitType: v })} options={[[null, "—"], ["testLimit", "Na celý test"], ["questionLimit", "Na otázku"]]} />
-        <NumberField label="Délka (s)" value={t.maxDuration} min={60} max={18000} onChange={(v) => d.set({ maxDuration: v })} />
-        <NumberField label="Počet otázek" value={t.maxQuestionNumber} min={1} max={100} onChange={(v) => d.set({ maxQuestionNumber: v })} />
-        <NumberField label="Minimum ke splnění (%)" value={t.minScoreToPass} min={1} max={100} onChange={(v) => d.set({ minScoreToPass: v })} />
-        <NumberField label="Minimum na plný počet hvězd (%)" value={t.minScoreToFullStar} min={1} max={100} onChange={(v) => d.set({ minScoreToFullStar: v })} />
-        <NumberField label="Podíl dříve chybných otázek (%)" value={t.wrongAnswersShare} min={0} max={100} onChange={(v) => d.set({ wrongAnswersShare: v })} />
-        <Toggle label="Míchat rozsahy" value={t.shuffleRanges} onChange={(v) => d.set({ shuffleRanges: v })} />
-        <Toggle label="Hodnotit rozsahy zvlášť" value={t.evaluateRanges} onChange={(v) => d.set({ evaluateRanges: v })} />
-        <Toggle label="Skrýt test v menu" value={t.hideTest} onChange={(v) => d.set({ hideTest: v })} />
-        <Toggle label="Zobrazit záznam aktivity" value={t.displayActivityLog} onChange={(v) => d.set({ displayActivityLog: v })} />
+        <LsiText label={t("Název", "Name")} value={te.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
+        <Uu5Field label={t("Popis", "Description")} value={te.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={2} />
+        <Select label={t("Kategorie", "Category")} value={te.category} onChange={(v) => d.set({ category: v })} options={[[null, "—"], ["checkpoint", t("Kontrolní bod", "Checkpoint")], ["finalTest", t("Závěrečný test", "Final test")], ["finalExam", t("Závěrečná zkouška", "Final exam")], ["prerequisiteTest", t("Vstupní test", "Prerequisite test")], ["scanTest", t("Rozřazovací test", "Placement test")]]} />
+        <Select label={t("Typ limitu", "Limit type")} value={te.limitType} onChange={(v) => d.set({ limitType: v })} options={[[null, "—"], ["testLimit", t("Na celý test", "Whole test")], ["questionLimit", t("Na otázku", "Per question")]]} />
+        <NumberField label={t("Délka (s)", "Duration (s)")} value={te.maxDuration} min={60} max={18000} onChange={(v) => d.set({ maxDuration: v })} />
+        <NumberField label={t("Počet otázek", "Number of questions")} value={te.maxQuestionNumber} min={1} max={100} onChange={(v) => d.set({ maxQuestionNumber: v })} />
+        <NumberField label={t("Minimum ke splnění (%)", "Minimum to pass (%)")} value={te.minScoreToPass} min={1} max={100} onChange={(v) => d.set({ minScoreToPass: v })} />
+        <NumberField label={t("Minimum na plný počet hvězd (%)", "Minimum for full stars (%)")} value={te.minScoreToFullStar} min={1} max={100} onChange={(v) => d.set({ minScoreToFullStar: v })} />
+        <NumberField label={t("Podíl dříve chybných otázek (%)", "Share of previously wrong questions (%)")} value={te.wrongAnswersShare} min={0} max={100} onChange={(v) => d.set({ wrongAnswersShare: v })} />
+        <Toggle label={t("Míchat rozsahy", "Shuffle ranges")} value={te.shuffleRanges} onChange={(v) => d.set({ shuffleRanges: v })} />
+        <Toggle label={t("Hodnotit rozsahy zvlášť", "Evaluate ranges separately")} value={te.evaluateRanges} onChange={(v) => d.set({ evaluateRanges: v })} />
+        <Toggle label={t("Skrýt test v menu", "Hide test in the menu")} value={te.hideTest} onChange={(v) => d.set({ hideTest: v })} />
+        <Toggle label={t("Zobrazit záznam aktivity", "Show activity log")} value={te.displayActivityLog} onChange={(v) => d.set({ displayActivityLog: v })} />
       </div>
       <div className="cv-card ed-form">
-        <div className="ef wide"><span className="ef-label">Rozsahy otázek (1–10)</span>
-          <ListEditor items={t.priorityRanges ?? []} onChange={(v) => d.set({ priorityRanges: v })} min={1} max={10} addLabel="Přidat rozsah"
+        <div className="ef wide"><span className="ef-label">{t("Rozsahy otázek (1–10)", "Question ranges (1–10)")}</span>
+          <ListEditor items={te.priorityRanges ?? []} onChange={(v) => d.set({ priorityRanges: v })} min={1} max={10} addLabel={t("Přidat rozsah", "Add range")}
             make={() => ({ startPoint: null, endPoint: null, priority: 100, shuffleQuestions: true, mandatoryQuestionList: [], questionList: [] })}
             render={(r, s) => (
               <div className="ef-grid3">
-                <Select label="Od lekce" value={r.startPoint} onChange={(v) => s({ ...r, startPoint: v })} options={lessonOpts} />
-                <Select label="Do lekce" value={r.endPoint} onChange={(v) => s({ ...r, endPoint: v })} options={lessonOpts} />
-                <NumberField label="Priorita" value={r.priority} min={0} max={100} onChange={(v) => s({ ...r, priority: v })} />
+                <Select label={t("Od lekce", "From lesson")} value={r.startPoint} onChange={(v) => s({ ...r, startPoint: v })} options={lessonOpts} />
+                <Select label={t("Do lekce", "To lesson")} value={r.endPoint} onChange={(v) => s({ ...r, endPoint: v })} options={lessonOpts} />
+                <NumberField label={t("Priorita", "Priority")} value={r.priority} min={0} max={100} onChange={(v) => s({ ...r, priority: v })} />
               </div>
             )} />
         </div>
