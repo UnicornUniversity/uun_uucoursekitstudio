@@ -188,11 +188,20 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                 <Ico name="folder" /><span id="projname">{name}</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
               </button>
               {projMenu && (
+                // one menu for the course: what to do with this course, then the other courses
                 <div id="projmenu" role="menu">
-                  {projMenu.map((p) => <button key={p.dir} type="button" role="menuitem" className={p.dir === dir ? "cur" : ""} onClick={() => { setProjMenu(null); if (p.dir !== dir) onOpenProject?.(p); }}><span>{p.courseName || p.name}</span>{p.dir === dir && <small>otevřený</small>}</button>)}
+                  <div className="pm-h">Tento kurz</div>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); select("course"); }}><span>Nastavení kurzu…</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setRulesOpen(true); }}><span>Pravidla…</span><small>{rulesCount ? `${rulesCount}` : "žádná"}</small></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setTab("sources"); }}><span>Studijní materiály</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setTab("versions"); }}><span>Verze</span></button>
+                  <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><span>{pulled ? "Stáhnout znovu z uuCourseKit" : "Stáhnout kurz z uuCourseKit"}</span><small>⇧⌘R</small></button>
+                  {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><span>Otevřít v uuCourseKit</span></button>}
                   <hr />
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}>Všechny kurzy</button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}>Propojit kurz…</button>
+                  <div className="pm-h">Kurzy</div>
+                  {projMenu.map((p) => <button key={p.dir} type="button" role="menuitem" className={p.dir === dir ? "cur" : ""} onClick={() => { setProjMenu(null); if (p.dir !== dir) onOpenProject?.(p); }}><span>{lsiText(p.courseName) || p.name}</span>{p.dir === dir && <small>otevřený</small>}</button>)}
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><span>Všechny kurzy</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><span>Propojit kurz…</span></button>
                 </div>
               )}
             </div>
@@ -202,30 +211,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                 <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>Plán ke schválení</span>
               </button>
             )}
-            {pulled && (
-              <div className="tbgroup">
-                <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => setPreviewOpen(!previewOpen)}><Ico name="eye" /><span>Náhled</span></button>
-              </div>
-            )}
-            <div id="projsw" className="tbgroup" role="group" aria-label="Kurz a agent">
-              <button type="button" className={treePinned ? "on" : ""} aria-pressed={treePinned} title={treePinned ? "Odepnout strukturu: schová se k okraji a vyjede po najetí myší" : "Připnout strukturu vedle obsahu"} onClick={() => { setTreePinned(!treePinned); setPeek(false); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="9" y1="4" x2="9" y2="20" /></svg><span>Struktura</span></button>
-              <div id="projinfow">
-                <button id="projinfo" type="button" aria-haspopup="menu" aria-expanded={courseMenu} className={courseMenu ? "open" : ""} title="Kurz: nastavení, pravidla, materiály, verze, uuCourseKit" onClick={() => setCourseMenu(!courseMenu)}>
-                  {rulesCount ? <span className="rbadge" title={`${rulesCount} pravidel`}>{rulesCount}</span> : null}<Ico name="book" /><span>Kurz</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
-                </button>
-                {courseMenu && (
-                  <div id="projinfomenu" role="menu">
-                    <button type="button" role="menuitem" onClick={menuDo(() => select("course"))}>Nastavení kurzu…</button>
-                    <button type="button" role="menuitem" onClick={menuDo(() => setRulesOpen(true))}>Pravidla…<small>{rulesCount ? `${rulesCount}` : "žádná"}</small></button>
-                    <button type="button" role="menuitem" onClick={menuDo(() => setTab("sources"))}>Studijní materiály</button>
-                    <button type="button" role="menuitem" onClick={menuDo(() => setTab("versions"))}>Verze</button>
-                    <i className="pi-sep" />
-                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={menuDo(doPull)}>{pulled ? "Stáhnout znovu z uuCourseKit" : "Stáhnout kurz z uuCourseKit"}<small>⇧⌘R</small></button>
-                    {course?.project?.course?.url && <button type="button" role="menuitem" onClick={menuDo(() => window.open(course.project.course.url, "_blank"))}>Otevřít v uuCourseKit</button>}
-                  </div>
-                )}
-              </div>
-              <button type="button" className={chatOpen ? "on" : ""} aria-pressed={chatOpen} title={chatOpen ? "Skrýt agenta (⇧⌘L)" : "Zobrazit agenta (⇧⌘L)"} onClick={() => setChatOpen(!chatOpen)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>
+            {/* the two things done with the course as a whole: look at it as a student, send it to uuCourseKit */}
+            <div id="projsw" className="tbgroup" role="group" aria-label="Kurz">
+              {!chatOpen && <button type="button" title="Zobrazit agenta (⇧⌘L)" onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
+              {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => setPreviewOpen(!previewOpen)}><Ico name="eye" /><span>Náhled</span></button>}
               {pulled
                 ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)" onClick={() => setTab("publish")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>Publikovat</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
                 : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}><Ico name="sync" /><span>Stáhnout kurz</span></button>}

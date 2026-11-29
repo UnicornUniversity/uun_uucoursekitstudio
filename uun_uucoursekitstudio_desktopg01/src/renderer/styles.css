@@ -844,3 +844,8 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
    clicks back (no-drag) and keeps a thin strip at the top for moving the window */
 #coursepreview,#coursepreview *{-webkit-app-region:no-drag}
 #coursepreview::before{content:"";position:absolute;top:0;left:0;right:0;height:30px;-webkit-app-region:drag}
+#dash-top #projmenu .pm-h{padding:6px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+#dash-top #projmenu button:disabled{opacity:.45}
+#dash-top #projmenu{width:320px}
+#dash-top #projmenu button > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dash-top #projmenu button > small{flex:none}
