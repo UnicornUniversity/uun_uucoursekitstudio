@@ -422,7 +422,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
               </div>
             )}
           </div>
-          <span id="ecosw"><button id="ecobtn" type="button" aria-pressed={eco} title={t("Eco: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny)", "Eco: the agent thinks less, changes only what you ask for and answers briefly (saves tokens)")} onClick={() => setEco(!eco)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" /><path d="M2 21c0-3 1.9-5.3 6-7" /></svg>Eco</button></span>
+          <span id="ecosw"><button id="ecobtn" type="button" className={eco ? "on" : ""} aria-pressed={eco} title={t("Eco: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny)", "Eco: the agent thinks less, changes only what you ask for and answers briefly (saves tokens)")} onClick={() => setEco(!eco)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" /><path d="M2 21c0-3 1.9-5.3 6-7" /></svg>Eco</button></span>
           <span className="grow" style={{ flex: 1 }} />
           {/* short labels ("Default", not "Claude · Default (recommended)"); the provider is the group, as in uu5Mock Studio */}
           <select id="model" title={t(`Model pro tento požadavek: ${modelTitle}`, `Model for this request: ${modelTitle}`)} value={model} onChange={(e) => setModel(e.target.value)}>
