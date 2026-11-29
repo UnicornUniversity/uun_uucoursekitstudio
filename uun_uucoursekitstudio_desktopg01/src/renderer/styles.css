@@ -850,3 +850,11 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 #dash-top #projmenu button > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dash-top #projmenu button > small{flex:none}
 #dash-top #projmenu .pm-n{flex:none;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;font-weight:600;line-height:20px;text-align:center}
+/* rules from a guide (RulesDialog GuideImport) */
+#rules .rc-guide{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;background:var(--bg)}
+#rules .rc-guide.drag{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
+#rules .rc-guide p{margin:0;font-size:12px}
+#rules .rc-guide-row{display:flex;align-items:center;gap:8px;font-size:12px}
+#rules .rc-guide-row .field{flex:1;min-width:0}
+#rules .rc-guide-row.end{justify-content:flex-end}
+#rules .rc-guide-busy{display:flex;align-items:center;gap:8px}

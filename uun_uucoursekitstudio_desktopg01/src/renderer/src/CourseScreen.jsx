@@ -17,6 +17,14 @@ import StructureView from "./StructureView.jsx";
 import CoursePreview from "./CoursePreview.jsx";
 import { useNotes } from "./structureNotes.js";
 
+/** What the agent is asked to do with a guide the author gave for the rules. */
+const guideMessage = (id, title, scope) => [
+  `Přečti celou příručku „${title}“ (studijní materiál ${id}; nástrojem source_read po částech, dokud nepřečteš vše) a udělej z ní pravidla pro tvorbu kurzů.`,
+  `Nejdřív si nástrojem rules_get (scope '${scope}') přečti pravidla, která už jsou, a nezapisuj je znovu; když příručka některé mění, uprav je nástrojem rules_update.`,
+  `Každé pravidlo zapiš nástrojem rules_add se scope '${scope}' do vhodného oddílu (Obecné, Struktura kurzu, Kartičky, Otázky, Jazyk a styl). Jedno pravidlo = jedna krátká, ověřitelná věta v jazyce příručky; vynech vysvětlování a příklady, které nejsou pravidlem.`,
+  "Nic jiného v kurzu neměň. Na konci stručně shrň, kolik pravidel jsi zapsal a v jakých oddílech.",
+].join("\n");
+
 const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám strukturu", lessons: "Načítám lekce", tests: "Načítám testy", write: "Ukládám", done: "Hotovo" };
 
 export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack, onOpenProject, onNewProject }) {
@@ -299,7 +307,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div>
       </section>
       {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
-      {rulesOpen && <RulesDialog key={rulesRev} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
+      {rulesOpen && <RulesDialog key={rulesRev} onImport={pulled ? ({ id, title, scope }) => {
+        setRulesOpen(false); setChatOpen(true); planHandle?.close();
+        setSendReq({ n: Date.now(), plan: false, display: `Vytvoř pravidla ${scope === "global" ? "pro všechny kurzy" : "kurzu"} z příručky „${title}“.`, text: guideMessage(id, title, scope) });
+      } : undefined} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
     </div>
   );
 }

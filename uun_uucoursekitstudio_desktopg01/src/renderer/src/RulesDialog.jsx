@@ -14,7 +14,57 @@ const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* per view
 const SECTIONS = ["Obecné", "Struktura kurzu", "Kartičky", "Otázky", "Jazyk a styl"];
 
 /** `dir` null = only the rules of all courses (no course is open). `lessons` for the sections of single lessons. */
-export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount }) {
+/** A guide with rules (a uuBookKit book, a uuManagementKit document, a web page, or a file md / txt / docx / html): downloaded as a
+ * study material of the course, then the agent reads it and records its rules (onImport). */
+function GuideImport({ dir, scope, onImport, onCancel }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [drag, setDrag] = useState(false);
+  async function done(src) { if (!src) return; onImport({ id: src.id, title: src.title, scope }); }
+  async function fromUrl(e) {
+    e?.preventDefault();
+    const u = url.trim();
+    if (!/^https?:\/\//i.test(u)) return setErr("Vložte odkaz začínající https://");
+    setErr(""); setBusy("Stahuji příručku…");
+    try {
+      const s = await call("sources:addLink", dir, u);
+      if (s.error) throw new Error(s.error);
+      await call("sources:refresh", dir, s.id).catch((x) => { throw new Error(`Příručku se nepodařilo stáhnout: ${x.message}`); });
+      await done(s);
+    } catch (x) { setErr(x.message); setBusy(""); }
+  }
+  async function fromFiles(r) {
+    const s = r?.added?.[0];
+    if (!s) { setBusy(""); if (r?.failed?.length) setErr(r.failed[0].error); return; }
+    await done(s);
+  }
+  const pick = async () => { setErr(""); setBusy("Načítám soubor…"); try { await fromFiles(await call("sources:addFiles", dir)); } catch (x) { setErr(x.message); setBusy(""); } };
+  const drop = async (e) => {
+    e.preventDefault(); setDrag(false);
+    const paths = [...e.dataTransfer.files].map((f) => window.studio.pathOf?.(f)).filter(Boolean).slice(0, 1);
+    if (!paths.length) { const t = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain"); if (t) setUrl(t.trim()); return; }
+    setErr(""); setBusy("Načítám soubor…");
+    try { await fromFiles(await call("sources:addPaths", dir, paths)); } catch (x) { setErr(x.message); setBusy(""); }
+  };
+  return (
+    <div className={`rc-guide${drag ? " drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={drop}>
+      <b>Pravidla z příručky</b>
+      <p className="mute">Agent příručku přečte a zapíše z ní pravidla {scope === "global" ? "pro všechny kurzy" : "tohoto kurzu"}: cílovou skupinu, jazyk a styl, strukturu, kartičky, otázky… Příručka zůstane mezi studijními materiály kurzu.</p>
+      <form className="rc-guide-row" onSubmit={fromUrl}>
+        <input className="field" autoFocus placeholder="Odkaz na knihu uuBookKit, dokument uuManagementKit nebo web" value={url} disabled={Boolean(busy)} onChange={(e) => setUrl(e.target.value)} />
+        <button type="submit" className="primary" disabled={Boolean(busy) || !url.trim()}>Načíst</button>
+      </form>
+      <div className="rc-guide-row"><span className="mute">nebo</span><button type="button" disabled={Boolean(busy)} onClick={pick}>Vybrat soubor…</button><span className="mute">md, txt, docx, html — můžete ho sem i přetáhnout</span></div>
+      {busy && <p className="rc-guide-busy"><span className="st run" />{busy}</p>}
+      {err && <p className="err">{err}</p>}
+      <div className="rc-guide-row end"><button type="button" onClick={onCancel} disabled={Boolean(busy)}>Zrušit</button></div>
+    </div>
+  );
+}
+
+export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount, onImport }) {
+  const [guide, setGuide] = useState(false);
   const [scope, setScope] = useState(() => (dir ? read(SCOPE_KEY, ["course", "global"], "course") : "global"));
   const [mode, setMode] = useState(() => read(MODE_KEY, ["rendered", "code"], "rendered"));
   const [md, setMd] = useState(null);
@@ -126,7 +176,8 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount 
           </div>
         )}
         {err && <p className="rc-err err">{err}</p>}
-        <div className="row"><span className="rc-meta mute grow">{meta}</span>{mode === "code" && <button type="button" className="rc-save primary" disabled={code === md} onClick={saveCode}>Uložit</button>}</div>
+        {guide && dir && onImport && <GuideImport dir={dir} scope={scope} onCancel={() => setGuide(false)} onImport={onImport} />}
+        <div className="row"><span className="rc-meta mute grow">{meta}</span>{dir && onImport && !guide && <button type="button" className="rc-guidebtn" onClick={() => setGuide(true)} title="Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor">Z příručky…</button>}{mode === "code" && <button type="button" className="rc-save primary" disabled={code === md} onClick={saveCode}>Uložit</button>}</div>
       </div>
     </div>
   );

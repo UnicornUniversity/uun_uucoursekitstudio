@@ -47,6 +47,7 @@ export const planCounts = (plan) => {
  */
 // the chat as a docked panel or a floating window (as chatdock.js of uu5Mock Studio): position, size and minimized state remembered
 const DOCK_KEY = "ckstudio.chatdock";
+const HANDLED = new Set(); // requests to send (sendRequest.n) already sent: a chat opened again does not send them twice
 const readDock = () => { try { const d = JSON.parse(localStorage.getItem(DOCK_KEY)); if (d && typeof d === "object") return d; } catch { /* per viewer */ } return { mode: "dock" }; };
 const KIND_LABEL_SRC = { file: "Soubor", bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 
@@ -235,7 +236,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   }, [openPlanRequest]);
 
   // the comments on the structure sent from its view: "Upravit podle komentářů" (Agent) or "Naplánovat změny" (Plan)
-  useEffect(() => { if (sendRequest && !busy) { setMode(sendRequest.plan ? "plan" : "agent"); send(prompt, { plan: sendRequest.plan }); } }, [sendRequest]);
+  useEffect(() => { if (!sendRequest || busy || !chatId || HANDLED.has(sendRequest.n)) return; HANDLED.add(sendRequest.n); setMode(sendRequest.plan ? "plan" : "agent"); if (sendRequest.text) send(sendRequest.text, { plan: sendRequest.plan, display: sendRequest.display }); else send(prompt, { plan: sendRequest.plan }); }, [sendRequest, chatId]);
   async function togglePlans(e) {
     e?.stopPropagation();
     if (plansMenu) return setPlansMenu(null);
