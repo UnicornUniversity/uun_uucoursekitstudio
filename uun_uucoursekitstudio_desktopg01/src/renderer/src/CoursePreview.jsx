@@ -104,14 +104,6 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
   const mark = useCallback(async (key, ok) => {
     try { setReview(await call("review:set", dir, key, ok)); } catch (e) { toast(e.message, { err: true }); }
   }, [dir, toast]);
-  /** The next item no one reviewed yet (from the current place on), across lessons. */
-  function nextUnreviewed() {
-    const order = lessons.flatMap((l) => (l.items ?? []).map((it, i) => ({ l, i, k: itemKey(it) })));
-    const from = order.findIndex((o) => o.l.oid === at.lessonOid && o.i === index);
-    const hit = [...order.slice(from + 1), ...order.slice(0, from + 1)].find((o) => review[o.k] !== "ok");
-    if (!hit) return toast("Všechny položky kurzu jsou zrevidované.");
-    setAt({ view: "lesson", topicOid: hit.l.topic.oid, lessonOid: hit.l.oid, index: hit.i });
-  }
   const okAndNext = async () => { if (!curKey) return; await mark(curKey, true); go(index + 1); };
 
   useEffect(() => {
@@ -153,7 +145,6 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
             <button type="button" role="radio" aria-checked={mode === "view"} className={mode === "view" ? "on" : ""} onClick={() => setMode("view")}><Ico name="eye" /><span>Prohlížet</span></button>
             <button type="button" role="radio" aria-checked={mode === "review"} className={mode === "review" ? "on" : ""} onClick={() => setMode("review")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg><span>Revidovat</span></button>
           </div>
-          {mode === "review" && <div className="tbgroup"><button type="button" onClick={nextUnreviewed} title="Další nezrevidovaná položka" aria-label="Další nezrevidovaná položka"><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12" /><path d="M13 6l6 6-6 6" /></svg><span>Další nezrevidovaná</span></button></div>}
           <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
         </div>
       </header>
