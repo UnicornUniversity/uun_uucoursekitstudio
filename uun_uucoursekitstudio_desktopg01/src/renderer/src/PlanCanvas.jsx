@@ -133,6 +133,17 @@ const CommentBtn = ({ on, onClick }) => (
   </button>
 );
 
+/** A heading of a block or topic with the comment bubble next to it and the comment under it. */
+function HeadComment({ node, path, plan, onChange, can, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className={`pv-hrow${node.comment ? " has-c" : ""}`}>{children}{can && <CommentBtn on={Boolean(node.comment)} onClick={() => setOpen(true)} />}</div>
+      <div className="pv-hcom"><Comment node={node} path={path} plan={plan} onChange={onChange} open={open} setOpen={setOpen} can={can} /></div>
+    </>
+  );
+}
+
 /** A lesson as a card of the plan (reading): drag it, drag its items, comment on it and its items. */
 function LessonCard({ l, path, plan, onChange, dnd, can }) {
   const [open, setOpen] = useState(null); // "lesson" | item index whose comment is being written
@@ -178,13 +189,17 @@ function Structure({ plan, edit, onChange, can }) {
   );
   return (
     <div className={`pvw${dnd.drag ? " dnd-on" : ""}`}>
-      {can && <p className="pv-tip mute">Tip: lekce, kartičky, otázky, témata i bloky přesunete myší. Bublinou u lekce nebo položky přidáte komentář pro agenta.</p>}
+      {can && <p className="pv-tip mute">Tip: lekce, kartičky, otázky, témata i bloky přesunete myší. Bublinou u bloku, tématu, lekce nebo položky přidáte komentář pro agenta.</p>}
       {plan.blocks.map((b, bi) => (
         <section key={bi} className={`pv-block${b.change ? ` c-${b.change}` : ""}${dnd.cls([bi])}`} id={anchor([bi])} {...dnd.into([bi])}>
-          <h3 className="pv-bh" {...dnd.props([bi], "y")}><span className="pv-bk">Blok {bi + 1}</span>{b.name || "(bez názvu)"}{b.change && b.change !== "keep" && <span className={`pl-chip c-${b.change}`}>{CHANGE_LABEL[b.change]}</span>}</h3>
+          <HeadComment node={b} path={[bi]} plan={plan} onChange={onChange} can={can}>
+            <h3 className="pv-bh" {...dnd.props([bi], "y")}><span className="pv-bk">Blok {bi + 1}</span>{b.name || "(bez názvu)"}{b.change && b.change !== "keep" && <span className={`pl-chip c-${b.change}`}>{CHANGE_LABEL[b.change]}</span>}</h3>
+          </HeadComment>
           {b.topics.map((t, ti) => (
             <div key={ti} className={`pv-topic${dnd.cls([bi, ti])}`} id={anchor([bi, ti])}>
-              <h4 className="pv-th" {...dnd.props([bi, ti], "y")}>{t.name || "(bez názvu)"}<span className="mute">{plural(t.lessons.length, "lekce", "lekce", "lekcí")}</span></h4>
+              <HeadComment node={t} path={[bi, ti]} plan={plan} onChange={onChange} can={can}>
+                <h4 className="pv-th" {...dnd.props([bi, ti], "y")}>{t.name || "(bez názvu)"}<span className="mute">{plural(t.lessons.length, "lekce", "lekce", "lekcí")}</span>{t.change && t.change !== "keep" && <span className={`pl-chip c-${t.change}`}>{CHANGE_LABEL[t.change]}</span>}</h4>
+              </HeadComment>
               <div className={`pv-grid${dnd.cls([bi, ti]).includes("drop-into") ? " drop-into" : ""}`} {...dnd.into([bi, ti])}>
                 {t.lessons.map((l, li) => <LessonCard key={li} l={l} path={[bi, ti, li]} plan={plan} onChange={onChange} dnd={dnd} can={can} />)}
                 {!t.lessons.length && <div className="pv-empty mute">Přetáhněte sem lekci</div>}
@@ -221,7 +236,6 @@ export default function PlanCanvas({ handle }) {
     document.addEventListener("keydown", k, true);
     return () => document.removeEventListener("keydown", k, true);
   }, [handle]);
-  useEffect(() => { document.body.classList.add("plan-full"); return () => document.body.classList.remove("plan-full"); }, []);
   const jump = (path) => main.current?.querySelector(`#${anchor(path)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
@@ -244,8 +258,8 @@ export default function PlanCanvas({ handle }) {
             <button type="button" className={side ? "on" : ""} aria-pressed={side} onClick={() => setSide(!side)} title="Shrnutí agenta a jeho otázky">
               <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="15" y1="4" x2="15" y2="20" /></svg><span>Shrnutí{e.questions?.length ? " a otázky" : ""}</span>{unanswered > 0 && proposed && <span className="pcv-badge">{unanswered}</span>}
             </button>
-            <button type="button" title="Zavřít plán (Esc)" aria-label="Zavřít plán" onClick={handle.close}><Ico name="cross" /></button>
           </div>
+          <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={handle.close}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
         </div>
       </header>
 
@@ -286,7 +300,7 @@ export default function PlanCanvas({ handle }) {
                 <b>Revize plánu</b>
                 {comments.length ? (
                   <ul>{comments.map((c, i) => <li key={i}><span className="mute">{c.label}</span>{c.comment}</li>)}</ul>
-                ) : <p className="mute">Komentáře přidáte bublinou u lekce nebo položky. Nebo napište obecnou poznámku.</p>}
+                ) : <p className="mute">Komentáře přidáte bublinou u bloku, tématu, lekce nebo položky. Nebo napište obecnou poznámku.</p>}
                 <textarea className="field" rows={3} autoFocus placeholder="Obecná poznámka k plánu: co zkrátit, přidat, změnit…" value={note} onChange={(ev) => setNote(ev.target.value)} />
                 <div className="pcv-rev-row"><button type="button" onClick={() => setRevOpen(false)}>Zrušit</button><button type="button" className="primary" disabled={busy || (!comments.length && !note.trim())} onClick={() => { handle.revise(note); setRevOpen(false); setNote(""); }}>Poslat k přepracování</button></div>
               </div>

@@ -74,7 +74,6 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
   const body = useRef(null);
   useEffect(() => { try { localStorage.setItem(POS_KEY(dir), JSON.stringify(at)); localStorage.setItem("ckstudio.previewMode", mode); } catch { /* per viewer */ } }, [at, mode, dir]);
   useEffect(() => { call("review:get", dir).then(setReview, () => {}); call("course:logo", dir).then(setLogo, () => {}); }, [dir, course]);
-  useEffect(() => { document.body.classList.add("plan-full"); return () => document.body.classList.remove("plan-full"); }, []);
 
   const topics = tree.blocks.flatMap((b) => b.topics.map((t) => ({ ...t, block: b })));
   const lessons = topics.flatMap((t) => t.lessons.map((l) => ({ ...l, topic: t })));
@@ -154,10 +153,8 @@ export default function CoursePreview({ dir, course, lang, languages, onLang, no
             <button type="button" role="radio" aria-checked={mode === "view"} className={mode === "view" ? "on" : ""} onClick={() => setMode("view")}><Ico name="eye" /><span>Prohlížet</span></button>
             <button type="button" role="radio" aria-checked={mode === "review"} className={mode === "review" ? "on" : ""} onClick={() => setMode("review")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg><span>Revidovat</span></button>
           </div>
-          <div className="tbgroup">
-            {mode === "review" && <button type="button" onClick={nextUnreviewed} title="Přejít na další nezrevidovanou položku"><span>Další nezrevidovaná</span></button>}
-            <button type="button" title="Zavřít náhled (Esc)" aria-label="Zavřít náhled" onClick={onClose}><Ico name="cross" /></button>
-          </div>
+          {mode === "review" && <div className="tbgroup"><button type="button" onClick={nextUnreviewed} title="Přejít na další nezrevidovanou položku"><span>Další nezrevidovaná</span><span aria-hidden="true">→</span></button></div>}
+          <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg></button>
         </div>
       </header>
 

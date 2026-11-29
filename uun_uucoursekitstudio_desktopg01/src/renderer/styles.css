@@ -388,8 +388,7 @@ select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;b
 .plan-qs.compact .plan-q{padding:8px 10px}
 /* over the canvas: in place of the editors, or over the whole window */
 #plancanvas{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:16px 26px 0;overflow:hidden;container-type:inline-size}
-#plancanvas.full{position:fixed;inset:0;z-index:42;background:var(--canvas);padding:20px 28px 0}
-:root[data-platform=darwin] #plancanvas.full{padding-top:50px}
+#plancanvas.full{position:absolute;inset:0;z-index:30;background:var(--canvas);padding:14px 26px 0}
 .pcv-head{display:flex;align-items:flex-start;gap:14px}
 .pcv-titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .pcv-k{display:flex;align-items:center;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
@@ -473,7 +472,6 @@ input.pl-goal{width:calc(100% - 50px)}
 .pl-item-b{flex:1;min-width:0;display:flex;flex-direction:column}
 .pl-iname{font-size:13px}.pl-note{font-size:12px;color:var(--mute)}
 .pl-add-block{align-self:flex-start}
-body.plan-full #chat{visibility:hidden}
 #plancanvas select.pl-change,#plancanvas select.pl-type{width:auto;flex:none;min-width:0;max-width:200px}
 #plancanvas select.pl-type{max-width:190px}
 #plancanvas input.pl-name{width:auto;flex:1 1 160px;min-width:120px}
@@ -533,8 +531,8 @@ body[data-glass] .src-tile{background:var(--glass-thin);-webkit-backdrop-filter:
 #plancanvas select.pl-change.c-modify{color:#e0a030;border-color:#e0a03080;background-color:color-mix(in srgb,#e0a030 10%,var(--bg))}
 #plancanvas select.pl-change.c-remove{color:#e5484d;border-color:#e5484d80;background-color:color-mix(in srgb,#e5484d 10%,var(--bg))}
 .pcv-bar .grow{flex:1}
-#plancanvas .tbgroup{height:36px;box-sizing:border-box}
-#plancanvas .tbgroup button.on{background:color-mix(in srgb,var(--acc) 14%,transparent)!important;color:var(--acc)!important}
+#plancanvas .tbgroup,#coursepreview .tbgroup{height:36px;box-sizing:border-box}
+#plancanvas .tbgroup button.on,#coursepreview .tbgroup button.on{background:color-mix(in srgb,var(--acc) 14%,transparent)!important;color:var(--acc)!important}
 #plancanvas .pcv-ctl{gap:10px}
 #plancanvas .pcv-badge{margin-left:2px}
 @container (max-width:900px){#plancanvas .tbgroup span:not(.pcv-badge){display:none}}
@@ -543,10 +541,10 @@ body[data-glass] .src-tile{background:var(--glass-thin);-webkit-backdrop-filter:
 #plancanvas .pcv-bar .grow{display:none}
 #plancanvas .pcv-bar button{flex:none}
 /* the toolbar groups of the plan (the look of .tbgroup in the header of uu5Mock Studio) */
-#plancanvas .tbgroup{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
-#plancanvas .tbgroup button{display:inline-flex;align-items:center;gap:6px;height:30px;min-height:30px;padding:0 12px;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:var(--fg);white-space:nowrap}
-#plancanvas .tbgroup button:hover{background:var(--bg)!important}
-#plancanvas .tbgroup button .ico{width:15px;height:15px}
+#plancanvas .tbgroup,#coursepreview .tbgroup{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+#plancanvas .tbgroup button,#coursepreview .tbgroup button{display:inline-flex;align-items:center;gap:6px;height:30px;min-height:30px;padding:0 12px;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:var(--fg);white-space:nowrap}
+#plancanvas .tbgroup button:hover,#coursepreview .tbgroup button:hover{background:var(--bg)!important}
+#plancanvas .tbgroup button .ico,#coursepreview .tbgroup button .ico{width:15px;height:15px}
 #plancanvas .tbgroup button.pcv-full,#plancanvas .tbgroup button:last-child:not(:has(span)){padding:0 9px}
 /* lessons fill the width: as many columns as fit, empty tracks collapse */
 .pv-grid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
@@ -726,8 +724,7 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 .ct-note{flex:none;font-size:10px;margin-left:4px}
 
 /* ---- preview and review of the course (CoursePreview.jsx): as uuCourseKit shows it to a student */
-#coursepreview{position:fixed;inset:0;z-index:44;display:flex;flex-direction:column;gap:14px;background:var(--canvas);padding:20px 28px 0;overflow:hidden}
-:root[data-platform=darwin] #coursepreview{padding-top:50px}
+#coursepreview{position:absolute;inset:0;z-index:31;display:flex;flex-direction:column;gap:14px;background:var(--canvas);padding:14px 26px 0;container-type:inline-size;overflow:hidden}
 #coursepreview .pcv-name{font-size:22px}
 .cp-head .pcv-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .cp-total{display:inline-flex;align-items:center;gap:6px;font-size:12px}
@@ -813,3 +810,14 @@ kbd{font:600 10px ui-monospace,Menlo,monospace;padding:1px 5px;border-radius:4px
 .cp-hint{font-size:11.5px;margin:4px 0 0}
 .cp-topic > .cp-cbox{max-width:640px}
 @media (max-width:1000px){.cp-lessonview{flex-direction:column}.cp-review{width:auto;position:static}}
+
+/* the plan and the preview cover the canvas only (the docked chat stays beside them); the close cross is the standard .dlg-x */
+:is(#plancanvas,#coursepreview) .pcv-ctl > .dlg-x{margin-left:2px;padding:7px;border-radius:8px}
+:is(#plancanvas,#coursepreview) .pcv-ctl > .dlg-x .ico{width:18px;height:18px}
+@container (max-width:1000px){#coursepreview .tbgroup span:not(.pcv-badge){display:none}#coursepreview .cp-total small{display:none}}
+.pv-hrow{display:flex;align-items:center;gap:8px}
+.pv-hrow > h3,.pv-hrow > h4{flex:0 1 auto;margin-bottom:10px}
+.pv-hrow .pv-cbtn{opacity:0;margin-bottom:10px}
+.pv-hrow:hover .pv-cbtn,.pv-hrow .pv-cbtn.on{opacity:1}
+.pv-hcom:empty{display:none}
+.pv-hcom{margin:-4px 0 12px;max-width:720px}
