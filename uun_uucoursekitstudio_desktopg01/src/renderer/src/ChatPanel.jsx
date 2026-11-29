@@ -10,6 +10,7 @@ import { Ico, Confirm, useToast } from "./ui.jsx";
 import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, revisionMessage, plansFromHistory, inheritStructure } from "./coursePlan.js";
 import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
+import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
 
 const TOOL = {
   course_outline: "Čtu strukturu kurzu", rules_get: "Čtu pravidla kurzu", entity_get: "Čtu položku kurzu", lesson_get: "Čtu lekci",
@@ -49,7 +50,10 @@ const DOCK_KEY = "ckstudio.chatdock";
 const readDock = () => { try { const d = JSON.parse(localStorage.getItem(DOCK_KEY)); if (d && typeof d === "object") return d; } catch { /* per viewer */ } return { mode: "dock" }; };
 const KIND_LABEL_SRC = { file: "Soubor", bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 
-export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources }) {
+export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
+  const notes = useNotes(dir);
+  const noteList = notesList(notes);
+  const [plansMenu, setPlansMenu] = useState(null); // the plans of all chats of the course: [{ chatId, index, title, state, … }]
   const [dock, setDock] = useState(readDock);
   const [tab, setTab] = useState("agent"); // agent | sources
   const [srcList, setSrcList] = useState(null);
@@ -113,7 +117,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
   const toast = useToast();
   ref.current.entries = entries; ref.current.chatId = chatId;
 
-  const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).catch(() => {}); }, [dir]);
+  const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).then(() => onPlansChanged?.(), () => {}); }, [dir, onPlansChanged]);
   const show = (chat) => { setChatId(chat.id); setPlanIdx(null); const list = plansFromHistory(chat.entries ?? []); setEntries(list); if (list !== chat.entries && chat.id) call("agent:saveEntries", dir, chat.id, list).catch(() => {}); };
   useMenuAction(async (id) => { if (id === "chat:new" && !busy) show(await call("agent:newChat", dir)); }, useRef, useEffect);
   useEffect(() => { call("agent:chats", dir).then((r) => show(r.current), (e) => toast(e.message, { err: true })); call("agent:models").then(setAgents, () => setAgents([])); }, [dir]);
@@ -190,11 +194,14 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
 
   async function send(text = prompt, { plan = mode === "plan", display } = {}) {
     const t = String(text).trim();
-    if ((!t && !atts.length) || busy) return;
-    const shown = display ?? (t || "Přečti přiložené materiály.");
-    const forAgent = display ? t : atts.length ? `${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${atts.map((a) => `„${a.title}“ [${a.id}]`).join(", ")}.` : shown;
-    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: atts }];
+    const withNotes = !display && noteList.length > 0; // the comments on the structure go with the next message written by the author
+    if ((!t && !atts.length && !withNotes) || busy) return;
+    const shown = display ?? (t || (withNotes ? (plan ? "Naplánuj změny podle mých komentářů ke struktuře." : "Uprav kurz podle mých komentářů ke struktuře.") : "Přečti přiložené materiály."));
+    let forAgent = display ? t : atts.length ? `${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${atts.map((a) => `„${a.title}“ [${a.id}]`).join(", ")}.` : shown;
+    if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, attachments: atts, ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork("Přemýšlím…");
+    if (withNotes) clearNotes(dir);
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
@@ -227,6 +234,19 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
     })().catch((e) => toast(e.message, { err: true }));
   }, [openPlanRequest]);
 
+  // the comments on the structure sent from its view: "Upravit podle komentářů" (Agent) or "Naplánovat změny" (Plan)
+  useEffect(() => { if (sendRequest && !busy) { setMode(sendRequest.plan ? "plan" : "agent"); send(prompt, { plan: sendRequest.plan }); } }, [sendRequest]);
+  async function togglePlans(e) {
+    e?.stopPropagation();
+    if (plansMenu) return setPlansMenu(null);
+    try { setPlansMenu(await call("agent:plans", dir)); } catch (err) { toast(err.message, { err: true }); }
+  }
+  useEffect(() => { if (plansRequest) { setPlansMenu(null); togglePlans(); } }, [plansRequest]);
+  async function pickPlan(p) {
+    setPlansMenu(null);
+    try { if (p.chatId !== ref.current.chatId) show(await call("agent:switchChat", dir, p.chatId)); setTimeout(() => setPlanIdx(p.index)); } catch (err) { toast(err.message, { err: true }); }
+  }
+
   const keyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     else if (e.key === "Tab" && !prompt && suggestion) { e.preventDefault(); setPrompt(suggestion); }
@@ -237,7 +257,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
     const r = e.currentTarget.getBoundingClientRect(), { list } = await call("agent:chats", dir);
     setHist({ list, top: r.bottom + 6, left: Math.max(8, Math.min(r.right - 330, innerWidth - 338)) });
   }
-  useEffect(() => { if (!hist && !modeMenu && !limOpen) return; const c = () => { setHist(null); setModeMenu(false); setLimOpen(false); }; addEventListener("click", c); return () => removeEventListener("click", c); }, [hist, modeMenu, limOpen]);
+  useEffect(() => { if (!hist && !modeMenu && !limOpen && !plansMenu) return; const c = () => { setHist(null); setModeMenu(false); setLimOpen(false); setPlansMenu(null); }; const k = (e) => { if (e.key === "Escape") c(); }; addEventListener("click", c); addEventListener("keydown", k); return () => { removeEventListener("click", c); removeEventListener("keydown", k); }; }, [hist, modeMenu, limOpen, plansMenu]);
 
   const claude = agents?.find((a) => a.provider === "claude"), codex = agents?.find((a) => a.provider === "codex");
   const ws = windowsFor(limits, model);
@@ -262,6 +282,9 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
         <div className="tools">
           <button id="newchat" type="button" title="Nová konverzace (předchozí zůstane v historii)" aria-label="Nová konverzace" disabled={busy} onClick={async () => show(await call("agent:newChat", dir))}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" /></svg></button>
           <button id="chathist" type="button" title="Historie konverzací" aria-label="Historie konverzací" disabled={busy} onClick={openHist}><Ico name="history" /></button>
+          <button id="chatplans" type="button" className={plansMenu ? "on" : ""} title="Plány agenta: návrhy a starší plány všech konverzací (⌥⌘P)" aria-label="Plány agenta" aria-haspopup="menu" aria-expanded={Boolean(plansMenu)} onClick={togglePlans}>
+            <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg>
+          </button>
           <span className="wsep" aria-hidden="true" />
           <button id="chatmode" type="button" title={floating ? "Ukotvit chat jako panel" : "Přepnout chat na plovoucí okno"} aria-label="Plovoucí okno / ukotvený panel" aria-pressed={floating} onClick={toggleMode}>
             {floating
@@ -302,6 +325,12 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
       </div>
       {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || "Pracuji…"}</span></div>}
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {noteList.length > 0 && (
+          <div id="notechip" title={noteList.map((n) => `${n.label}: ${n.note}`).join("\n")}>
+            <span className="nc-i">💬</span><span className="nc-t"><b>{noteList.length} {noteList.length === 1 ? "komentář" : noteList.length < 5 ? "komentáře" : "komentářů"} ke struktuře</b><small>{noteList.map((n) => n.note).join(" · ")}</small></span>
+            <span className="nc-h mute">pošle se se zprávou</span>
+          </div>
+        )}
         {(atts.length > 0 || adding) && (
           <div id="attachments">
             {atts.map((a) => (
@@ -318,7 +347,7 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? "Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte." : "Co má agent udělat s kurzem…"} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} />
           {busy
             ? <button id="stop" type="button" title="Zastavit" onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg><span className="lbl">Zastavit</span></button>
-            : <button id="send" type="submit" title="Odeslat (Enter)" disabled={!prompt.trim() && !atts.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">Odeslat</span></button>}
+            : <button id="send" type="submit" title="Odeslat (Enter)" disabled={!prompt.trim() && !atts.length && !noteList.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">Odeslat</span></button>}
         </div>
         <div className="row">
           <div id="modesw">
@@ -363,6 +392,22 @@ export default function ChatPanel({ dir, context, lang, onClose, onPlan, openPla
           )}
         </div>
       </form>
+      {plansMenu && (
+        <div id="plansmenu" className="chat-plans" role="menu" onClick={(e) => e.stopPropagation()}>
+          {plansMenu.length === 0 && <div className="pm-empty">Zatím žádné plány. Přepněte agenta do režimu Plán a popište, co navrhnout.</div>}
+          {[["Čeká na vás", plansMenu.filter((p) => p.state === "proposed")], ["Historie plánů", plansMenu.filter((p) => p.state !== "proposed")]].map(([sec, items]) => items.length > 0 && (
+            <React.Fragment key={sec}>
+              <div className="pm-sec">{sec}</div>
+              {items.map((p) => (
+                <button key={`${p.chatId}:${p.index}`} type="button" role="menuitem" className={`pm-item${p.state === "proposed" ? " wait" : ""}${p.chatId === chatId && p.index === planIdx ? " cur" : ""}`} onClick={() => pickPlan(p)} title={`${p.title} · konverzace ${p.chatTitle}`}>
+                  <span className="pm-title">{p.title}</span>
+                  <span className="pm-meta"><span className={`plan-state ${p.state}`}>{{ proposed: "návrh", approved: "schválený", superseded: "nahrazený", discarded: "zahozený" }[p.state]}</span>{p.lessons ? `${p.lessons} lekcí · ` : ""}{new Date(p.updatedAt).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" })}{p.chatId !== chatId ? ` · ${p.chatTitle === "New chat" ? "jiná konverzace" : p.chatTitle}` : ""}</span>
+                </button>
+              ))}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
       {hist && (
         <div id="histmenu" style={{ top: hist.top, left: hist.left }} onClick={(e) => e.stopPropagation()}>
           <h4>Historie konverzací</h4>
@@ -409,6 +454,6 @@ function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer,
   if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext")}</div>;
   if (e.kind === "planAction") return <div className="plan-actions"><button type="button" className="primary" onClick={onRunPlan}>Provést plán</button><span className="mute">nebo napište, co v plánu změnit</span></div>;
   if (e.kind === "ai") return <div className="msg ai" dangerouslySetInnerHTML={{ __html: markdown(splitNext(e.text).body) }} />;
-  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title="Odesláno v režimu Plán">Plán</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}</div>;
+  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title="Odesláno v režimu Plán">Plán</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
   return <div className={`msg ${e.kind}`}>{e.text}</div>;
 }

@@ -70,6 +70,7 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
     submenu: [
       item("Nová konverzace", "chat:new", { accelerator: "Shift+CmdOrCtrl+N", enabled: has }),
       item("Zobrazit / skrýt agenta", "chat:toggle", { accelerator: "Shift+CmdOrCtrl+L", enabled: has }),
+      item("Plány agenta…", "agent:plans", { accelerator: "Alt+CmdOrCtrl+P", enabled: has }),
     ],
   };
 
