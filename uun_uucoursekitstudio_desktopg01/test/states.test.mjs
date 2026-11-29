@@ -34,3 +34,10 @@ test("publish: a changed state is set with setStateByBidAndOid, without an updat
   assert.deepEqual(lesson[0].dto({}), { bid: BID, oid: OID.lesson2, state: "passive" });
   assert.deepEqual(ops.filter((o) => o.key === `question/${OID.q1}`).map((o) => o.cmd), ["question/updateByBidAndOid", "question/setStateByBidAndOid"]);
 });
+
+test("course languages: a language taken out is no longer published nor primary", () => {
+  const m = model();
+  E.updateEntity(m, "course", { ...m.course, languages: ["cs"], publishedLanguages: ["en", "cs"], primaryLanguage: "en" });
+  assert.deepEqual(m.course.publishedLanguages, ["cs"]);
+  assert.equal(m.course.primaryLanguage, "cs");
+});

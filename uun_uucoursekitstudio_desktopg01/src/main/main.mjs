@@ -90,6 +90,8 @@ app.whenReady().then(async () => {
     openPath: (p) => shell.openPath(p),
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },
     pickImage: async () => (await dialog.showOpenDialog(win, { title: L("Vybrat obrázek", "Choose a picture"), properties: ["openFile"], filters: [{ name: L("Obrázky", "Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
+    pickRulesFile: async () => (await dialog.showOpenDialog(win, { title: L("Importovat pravidla", "Import rules"), properties: ["openFile"], filters: [{ name: L("Pravidla", "Rules"), extensions: ["zip", "md", "txt"] }] })).filePaths?.[0] ?? null,
+    saveFile: async (opts) => (await dialog.showSaveDialog(win, opts)).filePath || null,
     pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   // the app updates itself from the releases on GitHub (appUpdate.mjs)
   const updater = createAppUpdater({ app, net, shell, emit: (ch, payload) => win?.webContents.send(ch, payload), file: path.join(app.getPath("userData"), "update.json") });

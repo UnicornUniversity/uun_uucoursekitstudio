@@ -22,6 +22,7 @@ import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setC
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
+import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 import { listAgents, readLimits } from "@uun/uustudio-core";
@@ -77,7 +78,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -345,6 +346,35 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const next = editItem(md, line.i, String(text ?? ""));
       if (global) await writeGlobalRules(root, next); else await writeRules(d, next);
       return { id, content: next };
+    },
+    // sharing rules: a zip to send to another author, and importing such a zip (or an .md with rules)
+    "rules:export": async (dir, scope, title) => {
+      const text = scope === "global" ? await readGlobalRules(root) : await readRules(await inRoot(dir));
+      const count = (text.match(/^\s*[-*]\s+\S/gm) ?? []).length;
+      if (!count) throw new Error(L("Nejsou žádná pravidla k exportu.", "There are no rules to export."));
+      const slug = String(title || (scope === "global" ? "vsechny-kurzy" : "kurz")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
+      const dest = await saveFile({ title: L("Exportovat pravidla", "Export rules"), defaultPath: `${L("pravidla", "rules")}-${slug}-${new Date().toISOString().slice(0, 10)}.zip`, filters: [{ name: "ZIP", extensions: ["zip"] }] });
+      if (!dest) return null;
+      await writeFile(dest, await packRules({ scope, text, title, appVersion: appInfo().version ?? "" }));
+      return { path: dest, count };
+    },
+    "rules:importRead": async (file) => {
+      const f = file || await pickRulesFile();
+      if (!f) return null;
+      const info = await stat(f);
+      if (info.size > 5 * 1024 * 1024) throw new Error(L("Soubor je na pravidla příliš velký.", "The file is too large for rules."));
+      return { ...(await readRulesPackage(await readFile(f), path.basename(f))), name: path.basename(f) };
+    },
+    "rules:importApply": async (dir, { text, target, mode }) => {
+      const global = target === "global", prefix = global ? "G" : "R";
+      const d = global ? null : await inRoot(dir);
+      const cur = global ? await readGlobalRules(root) : await readRules(d);
+      let out, added, skipped = 0;
+      if (mode === "replace") { out = renumber(text, prefix); added = (out.match(new RegExp(`\\b${prefix}-\\d+`, "g")) ?? []).length; }
+      else ({ out, added, skipped } = mergeRules(cur || (global ? GLOBAL_TEMPLATE : RULES_TEMPLATE), text, prefix));
+      if (global) await writeGlobalRules(root, out); else await writeRules(d, out);
+      emit("rules:changed", { dir: d });
+      return { added, skipped };
     },
     "rules:add": async (dir, scope, text, section) => (scope === "global" ? appendGlobalRule(root, text, section) : appendRule(await inRoot(dir), text, section)),
     /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */

@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CHANNELS = new Set([
   "app:info", "update:check", "update:state", "update:install", "update:later", "update:open", "app:checkUpdate", "app:openRelease", "app:menuContext", "app:setLang", "setup:claude", "setup:claudeInstallPlugins", "setup:claudeCheckUpdates", "setup:claudeUpdatePlugins", "setup:claudeLogin", "setup:codex", "setup:codexEnsurePlugins", "imagegen:status", "imagegen:save", "imagegen:clearKey", "assets:generate", "theme:set", "account:status", "account:login", "account:logout", "account:photo", "people:find", "people:photo",
-  "projects:list", "projects:peek", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "rules:get", "rules:set", "rules:add", "rules:update", "course:pull", "course:undo", "course:redo", "course:history", "review:get", "review:set", "course:logo",
+  "projects:list", "projects:peek", "projects:create", "projects:reveal", "course:open", "course:entity", "course:lesson", "course:mutate", "course:rules", "course:setRules", "rules:get", "rules:set", "rules:add", "rules:update", "rules:export", "rules:importRead", "rules:importApply", "course:pull", "course:undo", "course:redo", "course:history", "review:get", "review:set", "course:logo",
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
   "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:plans", "agent:saveEntries", "agent:send", "agent:stop",
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",

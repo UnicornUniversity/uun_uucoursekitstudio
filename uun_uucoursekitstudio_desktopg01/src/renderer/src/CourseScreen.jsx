@@ -210,7 +210,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       const nav = lesson && { lessonName: lsiText(lesson.name, editLang), items: lesson.items ?? [], current: item.key, go: (key) => setItem({ key, lessonOid: item.lessonOid }), back };
       return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} />;
     }
-    if (selected === "rules") return <RulesDialog embedded key={`rules#${rulesRev}`} onImport={pulled ? ({ id, title, scope }) => {
+    if (selected === "rules") return <RulesDialog embedded courseName={lsiText(course?.course?.name, editLang)} key={`rules#${rulesRev}`} onImport={pulled ? ({ id, title, scope }) => {
         setChatOpen(true);
         setSendReq({ n: Date.now(), plan: false, rulesOnly: true, newChat: true, display: scope === "global" ? t(`Vytvoř pravidla pro všechny kurzy z příručky „${title}“.`, `Create rules for all courses from the guide “${title}”.`) : t(`Vytvoř pravidla kurzu z příručky „${title}“.`, `Create course rules from the guide “${title}”.`), text: guideMessage(id, title, scope) });
       } : undefined} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => select(null)} />;

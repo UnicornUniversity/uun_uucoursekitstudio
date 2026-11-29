@@ -179,7 +179,15 @@ export function removeStructure(model, kind, oid) {
 
 /** Replaces the business data of an entity (its oid and the references owned by the structure stay). */
 export function updateEntity(model, key, data) {
-  if (key === "course") { model.course = { ...data, blockOidList: model.course.blockOidList, trialTestOidList: data.trialTestOidList ?? model.course.trialTestOidList }; return; }
+  if (key === "course") {
+    const c = { ...data, blockOidList: model.course.blockOidList, trialTestOidList: data.trialTestOidList ?? model.course.trialTestOidList };
+    // published and primary languages must be languages of the course (a language taken out leaves them)
+    if (Array.isArray(c.languages) && c.languages.length) {
+      if (Array.isArray(c.publishedLanguages)) c.publishedLanguages = c.publishedLanguages.filter((l) => c.languages.includes(l));
+      if (c.primaryLanguage && !c.languages.includes(c.primaryLanguage)) c.primaryLanguage = c.languages[0];
+    }
+    model.course = c; return;
+  }
   const [kind, oid] = key.split("/");
   const cur = need(model, kind, oid);
   const keep = { oid, ...(kind === "block" ? { topicOidList: cur.topicOidList } : {}), ...(kind === "topic" ? { lessonOidList: cur.lessonOidList, blockOid: cur.blockOid } : {}), ...(kind === "lesson" ? { topicOid: cur.topicOid, itemList: cur.itemList } : {}), ...(kind === "knowledgeCard" ? { lessonOidList: cur.lessonOidList } : {}), ...(kind === "question" ? { usageList: cur.usageList } : {}) };

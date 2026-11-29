@@ -73,8 +73,48 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
   );
 }
 
-export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount, onImport, embedded = false }) {
+/** Rules another author exported (a zip or an .md): what is in it, where it goes and how (add the missing ones / replace). */
+function RulesImport({ pkg, dir, onCancel, onDone }) {
+  const hasCourse = Boolean(dir);
+  const [target, setTarget] = useState(pkg.scope === "course" && hasCourse ? "course" : "global");
+  const [mode, setMode] = useState("merge");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const sections = pkg.rules.reduce((a, r) => ((a[r.section] ??= []).push(r.text), a), {});
+  async function apply() {
+    setBusy(true); setErr("");
+    try { onDone(target, await call("rules:importApply", dir, { text: pkg.text, target, mode })); } catch (e) { setErr(e.message); setBusy(false); }
+  }
+  return (
+    <div className="rc-guide rc-import">
+      <b>{t(`Import pravidel${pkg.title ? `: ${pkg.title}` : ""}`, `Import rules${pkg.title ? `: ${pkg.title}` : ""}`)}</b>
+      <p className="mute">{pkg.name} · {t(`${pkg.count} pravidel`, `${pkg.count} rules`)}{pkg.exportedAt ? t(` · exportováno ${new Date(pkg.exportedAt).toLocaleDateString("cs")}`, ` · exported ${new Date(pkg.exportedAt).toLocaleDateString("en")}`) : ""}</p>
+      <div className="ri-list">
+        {Object.entries(sections).map(([sec, list]) => <div key={sec}><h6>{sec}</h6><ul>{list.map((x, i) => <li key={i}>{x}</li>)}</ul></div>)}
+      </div>
+      <div className="ri-opts">
+        <span className="ri-k">{t("Kam", "Where")}</span>
+        <span className="ef-seg" role="radiogroup">
+          <button type="button" role="radio" aria-checked={target === "global"} onClick={() => setTarget("global")}>{t("Všechny kurzy", "All courses")}</button>
+          {hasCourse && <button type="button" role="radio" aria-checked={target === "course"} onClick={() => setTarget("course")}>{t("Tento kurz", "This course")}</button>}
+        </span>
+        <span className="ri-k">{t("Jak", "How")}</span>
+        <span className="ef-seg" role="radiogroup">
+          <button type="button" role="radio" aria-checked={mode === "merge"} onClick={() => setMode("merge")}>{t("Přidat chybějící", "Add the missing ones")}</button>
+          <button type="button" role="radio" aria-checked={mode === "replace"} onClick={() => setMode("replace")}>{t("Nahradit moje", "Replace mine")}</button>
+        </span>
+      </div>
+      <p className="mute ri-hint">{mode === "merge" ? t("Pravidla, která už máte (stejný text), se přeskočí; nová se přidají do stejných oddílů s vašimi čísly.", "Rules you already have (same text) are skipped; new ones go into the same sections with your numbering.") : t("Vaše pravidla se nahradí importovanými. Předchozí verzi nikde neuchováváme, zvažte nejdřív export.", "Your rules are replaced by the imported ones. The previous version is not kept; consider exporting first.")}</p>
+      {err && <p className="err">{err}</p>}
+      <div className="rc-guide-row end"><button type="button" onClick={onCancel} disabled={busy}>{t("Zrušit", "Cancel")}</button><button type="button" className={mode === "replace" ? "danger" : "primary"} disabled={busy} onClick={apply}>{mode === "replace" ? t("Nahradit", "Replace") : t("Importovat", "Import")}</button></div>
+    </div>
+  );
+}
+
+export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount, onImport, embedded = false, courseName = "" }) {
   const [guide, setGuide] = useState(false);
+  const [incoming, setIncoming] = useState(null); // rules to import (RulesImport)
+  const [dropping, setDropping] = useState(false);
   const [scope, setScope] = useState(() => (dir ? read(SCOPE_KEY, ["course", "global"], "course") : "global"));
   const [mode, setMode] = useState(() => read(MODE_KEY, ["rendered", "code"], "rendered"));
   const [md, setMd] = useState(null);
@@ -131,6 +171,16 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
       setTimeout(() => { if (viewRef.current) viewRef.current.scrollTop = viewRef.current.scrollHeight; });
     } catch (e) { setErr(e.message); }
   }
+  async function exportRules() {
+    try {
+      const r = await call("rules:export", dir, scope, scope === "global" ? t("Pravidla pro všechny kurzy", "Rules for all courses") : courseName || t("Pravidla kurzu", "Course rules"));
+      if (r) setMeta(t(`Exportováno ${r.count} pravidel do ${r.path.split(/[\\/]/).pop()}`, `Exported ${r.count} rules to ${r.path.split(/[\\/]/).pop()}`));
+    } catch (e) { setErr(e.message); }
+  }
+  async function readImport(file) {
+    try { const p = await call("rules:importRead", file ?? null); if (p) { setGuide(false); setIncoming(p); setErr(""); } } catch (e) { setErr(e.message); }
+  }
+  const fileDrag = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files") && !e.target.closest?.(".rc-guide");
   const switchScope = (s) => { if (s === scope) return; keep(SCOPE_KEY, s); setScope(s); setMd(null); };
   const switchMode = () => { const m = mode === "rendered" ? "code" : "rendered"; keep(MODE_KEY, m); setMode(m); if (m === "rendered" && code !== md) setCode(md); };
 
@@ -138,7 +188,10 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
   const label = (s, name) => (counts[s] ? `${name} (${counts[s]})` : name);
   return (
     <div id="rules" className={embedded ? "embedded" : undefined} data-mode={mode} onMouseDown={(e) => { if (!embedded && e.target === e.currentTarget) onClose(); }}>
-      <div className="card" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="ru-title">
+      <div className={`card${dropping ? " rc-dropping" : ""}`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="ru-title"
+        onDragOver={(e) => { if (fileDrag(e)) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropping(false); }}
+        onDrop={(e) => { if (!fileDrag(e)) return; e.preventDefault(); setDropping(false); const f = e.dataTransfer.files[0]; const p = f && window.studio.pathOf?.(f); if (p) readImport(p); }}>
+        {dropping && <div className="rc-drop" aria-hidden="true"><b>{t("Pusťte zip nebo .md s pravidly", "Drop a zip or .md with rules")}</b><span>{t("Ukážu, co obsahuje, a vyberete, kam je přidat.", "You'll see what's inside and choose where to add them.")}</span></div>}
         <div className="ru-head">
           <h2 id="ru-title">{embedded ? t("Pravidla kurzu", "Course rules") : t("Pravidla", "Rules")}</h2>
           <div className="rc-scope" role="tablist" aria-label={t("Která pravidla", "Which rules")}>
@@ -186,8 +239,9 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
           </div>
         )}
         {err && <p className="rc-err err">{err}</p>}
+        {incoming && <RulesImport pkg={incoming} dir={dir} onCancel={() => setIncoming(null)} onDone={(target, r) => { setIncoming(null); setMeta(t(`Importováno ${r.added} pravidel${r.skipped ? `, ${r.skipped} už jste měli` : ""}.`, `Imported ${r.added} rules${r.skipped ? `, ${r.skipped} you already had` : ""}.`)); if (target !== scope) switchScope(target); else load(target); }} />}
         {guide && dir && onImport && <GuideImport dir={dir} scope={scope} onCancel={() => setGuide(false)} onImport={(g) => { setGuide(false); setMeta(t(`Příručka „${g.title}“ je stažená. Agent teď v chatu připravuje návrh pravidel; v kartě „Návrh pravidel“ vyberete, která zapsat.`, `The guide “${g.title}” is downloaded. The agent is preparing the proposed rules in the chat; pick the ones to record in the “Proposed rules” card.`)); onImport(g); }} />}
-        <div className="row"><span className="rc-meta mute grow">{meta}</span>{dir && onImport && !guide && <button type="button" className="rc-guidebtn" onClick={() => setGuide(true)} title={t("Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor", "Create rules from a guide: a uuBookKit book, uuManagementKit document, web page or file")}>{t("Z příručky…", "From a guide…")}</button>}{mode === "code" && <button type="button" className="rc-save primary" disabled={code === md} onClick={saveCode}>{t("Uložit", "Save")}</button>}</div>
+        <div className="row"><span className="rc-meta mute grow">{meta}</span>{!incoming && <><button type="button" onClick={() => readImport()} title={t("Importovat pravidla od jiného autora: zip z exportu nebo .md (lze i přetáhnout)", "Import rules from another author: an exported zip or an .md (you can also drop it here)")}>{t("Importovat…", "Import…")}</button><button type="button" disabled={!counts[scope]} onClick={exportRules} title={t("Uložit tato pravidla do zipu a poslat jinému autorovi", "Save these rules into a zip to send to another author")}>{t("Exportovat…", "Export…")}</button></>}{dir && onImport && !guide && <button type="button" className="rc-guidebtn" onClick={() => setGuide(true)} title={t("Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor", "Create rules from a guide: a uuBookKit book, uuManagementKit document, web page or file")}>{t("Z příručky…", "From a guide…")}</button>}{mode === "code" && <button type="button" className="rc-save primary" disabled={code === md} onClick={saveCode}>{t("Uložit", "Save")}</button>}</div>
       </div>
     </div>
   );

@@ -49,7 +49,13 @@ export function CourseEditor({ dir, lang, onChanged }) {
   if (!d.data) return loading(d);
   const c = d.data;
   const langs = c.languages ?? [];
-  const toggleIn = (field, l) => d.set({ [field]: (c[field] ?? []).includes(l) ? (c[field] ?? []).filter((x) => x !== l) : [...(c[field] ?? []), l] });
+  const toggleIn = (field, l) => {
+    const on = (c[field] ?? []).includes(l), next = on ? (c[field] ?? []).filter((x) => x !== l) : [...(c[field] ?? []), l];
+    // a language taken out of the course is no longer published nor primary
+    if (field === "languages" && on) return d.set({ languages: next, publishedLanguages: (c.publishedLanguages ?? []).filter((x) => x !== l), ...(c.primaryLanguage === l ? { primaryLanguage: next[0] ?? null } : {}) });
+    d.set({ [field]: next });
+  };
+  const stalePublished = (c.publishedLanguages ?? []).filter((l) => !langs.includes(l));
   const authors = (field, title) => (
     <div className="ef wide">
       <span className="ef-label">{title}</span>
@@ -67,7 +73,7 @@ export function CourseEditor({ dir, lang, onChanged }) {
       </div>
       <div className="cv-card ed-form">
         <div className="ef wide"><span className="ef-label">{t("Jazyky kurzu", "Course languages")}</span><div className="ef-chips">{KNOWN_LANGS.map((l) => <button key={l} type="button" className={langs.includes(l) ? "on" : ""} onClick={() => toggleIn("languages", l)}>{l}</button>)}</div><span className="ef-help">{t("Do kterých jazyků lze obsah překládat (1–10).", "Languages the content can be translated into (1–10).")}</span></div>
-        <div className="ef wide"><span className="ef-label">{t("Publikované jazyky", "Published languages")}</span><div className="ef-chips">{langs.map((l) => <button key={l} type="button" className={(c.publishedLanguages ?? []).includes(l) ? "on" : ""} onClick={() => toggleIn("publishedLanguages", l)}>{l}</button>)}</div><span className="ef-help">{t("Ve kterých jazycích kurz uvidí studenti.", "Languages students will see the course in.")}</span></div>
+        <div className="ef wide"><span className="ef-label">{t("Publikované jazyky", "Published languages")}</span><div className="ef-chips">{langs.map((l) => <button key={l} type="button" className={(c.publishedLanguages ?? []).includes(l) ? "on" : ""} onClick={() => toggleIn("publishedLanguages", l)}>{l}</button>)}{stalePublished.map((l) => <button key={l} type="button" className="bad" title={t(`${l} není mezi jazyky kurzu: kliknutím odeberete`, `${l} is not a course language: click to remove`)} onClick={() => toggleIn("publishedLanguages", l)}>{l} ✕</button>)}</div><span className="ef-help">{t("Ve kterých jazycích kurz uvidí studenti.", "Languages students will see the course in.")}</span></div>
         <Select label={t("Primární jazyk", "Primary language")} value={c.primaryLanguage} onChange={(v) => d.set({ primaryLanguage: v })} options={[[null, "—"], ...langs.map((l) => [l, l])]} />
         <Select label={t("Typ struktury", "Structure type")} value={c.structureType} onChange={(v) => d.set({ structureType: v })} options={[[null, "—"], ["closed", t("Uzavřená (closed)", "Closed")], ["open", t("Otevřená (open)", "Open")], ["shortcut", t("Se zkratkami (shortcut)", "With shortcuts")]]} />
       </div>
