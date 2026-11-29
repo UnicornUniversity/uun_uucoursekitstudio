@@ -112,8 +112,9 @@ export function ImageGenDialog({ onClose }) {
   const [on, setOn] = useState(false);
   const [key, setKey] = useState("");
   const [model, setModel] = useState("");
+  const [custom, setCustom] = useState(false); // a model name typed by hand (not in the list)
   const toast = useToast();
-  const show = (r) => { setS(r); setOn(r.enabled); setModel(r.model || ""); };
+  const show = (r) => { setS(r); setOn(r.enabled); setModel(r.model || ""); setCustom(Boolean(r.model) && !(r.models ?? []).includes(r.model)); };
   useEffect(() => { call("imagegen:status").then(show, (e) => toast(e.message, { err: true })); }, []);
   async function save() {
     try {
@@ -126,12 +127,20 @@ export function ImageGenDialog({ onClose }) {
   return (
     <Box id="imgenbox" title={t("Generování obrázků", "Image generation")} onClose={onClose}>
       <h2 id="ig-title">{t("Generování obrázků", "Image generation")}</h2>
-      <p className="ig-text">{t(<>Agent může obrázkovým modelem OpenAI vytvořit obrázek do kurzu (odpovědi otázek T04 a T05, ilustrace kartiček) a uložit ho do složky <b>assets</b> kurzu. Do uuCourseKit se nahraje při publikaci. Obrázek jde vygenerovat i tlačítkem u odpovědi.</>, <>The agent can create an image for the course with an OpenAI image model (answers of T04 and T05 questions, card illustrations) and save it to the <b>assets</b> folder of the course. It is uploaded to uuCourseKit when you publish. You can also generate an image with the button next to an answer.</>)}</p>
+      <p className="ig-text">{t(<>Agent může obrázkovým modelem OpenAI vytvořit obrázek do kurzu (obrázky témat, odpovědi otázek T04 a T05) a uložit ho do složky <b>assets</b> kurzu. Do uuCourseKit se nahraje při publikaci. Obrázek jde vygenerovat i v editoru tématu, v záložce Grafika nebo tlačítkem u odpovědi.</>, <>The agent can create an image for the course with an OpenAI image model (topic pictures, answers of T04 and T05 questions) and save it to the <b>assets</b> folder of the course. It is uploaded to uuCourseKit when you publish. You can also generate one in the topic editor, the Graphics tab or with the button next to an answer.</>)}</p>
       <p className="ig-warn">{t(<><b>Co opustí váš počítač:</b> popis obrázku jde do OpenAI. Každý obrázek platí účet OpenAI daného klíče (centy za obrázek). Na jeden požadavek vzniknou nejvýš 4 obrázky a za stejný popis se neplatí dvakrát.</>, <><b>What leaves your computer:</b> the image description is sent to OpenAI. Each image is paid by the OpenAI account of the key (cents per image). One request creates at most 4 images, and the same description is never paid twice.</>)}</p>
       <label className="ig-switch"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> {t("Povolit generování obrázků", "Allow image generation")}</label>
       <label className="ig-field">{t("OpenAI API klíč", "OpenAI API key")}<input type="password" autoComplete="off" spellCheck={false} value={key} disabled={s && !s.canStore} placeholder={s?.source === "app" ? t("Klíč je uložený (napište nový, chcete-li ho nahradit)", "A key is saved (type a new one to replace it)") : "sk-…"} onChange={(e) => setKey(e.target.value)} /></label>
-      <label className="ig-field">Model<input type="text" autoComplete="off" spellCheck={false} list="ig-models" value={model} placeholder={s?.defaultModel} onChange={(e) => setModel(e.target.value)} /><datalist id="ig-models">{(s?.models ?? []).map((m) => <option key={m} value={m} />)}</datalist></label>
-      <p className="ig-hint">{t(`Prázdné znamená ${s?.defaultModel ?? ""}. Když OpenAI hlásí, že model neexistuje, váš klíč ho nemá: napište jiný název (seznam najdete ve svém účtu OpenAI).`, `Empty means ${s?.defaultModel ?? ""}. If OpenAI reports that the model does not exist, your key has no access to it: type another name (see the list in your OpenAI account).`)}</p>
+      <label className="ig-field">Model
+        {/* the dropdown of the app (select.field); "Another model…" for a name the list does not have */}
+        <select className="field" value={custom ? "__other" : model} onChange={(e) => { if (e.target.value === "__other") { setCustom(true); setModel(""); } else { setCustom(false); setModel(e.target.value); } }}>
+          <option value="">{t(`Výchozí (${s?.defaultModel ?? ""})`, `Default (${s?.defaultModel ?? ""})`)}</option>
+          {(s?.models ?? []).filter((m) => m !== s?.defaultModel).map((m) => <option key={m} value={m}>{m}</option>)}
+          <option value="__other">{t("Jiný model…", "Another model…")}</option>
+        </select>
+        {custom && <input type="text" autoFocus autoComplete="off" spellCheck={false} value={model} placeholder={t("Název modelu, např. gpt-image-1", "Model name, e.g. gpt-image-1")} onChange={(e) => setModel(e.target.value)} />}
+      </label>
+      <p className="ig-hint">{t(`Když OpenAI hlásí, že model neexistuje, váš klíč ho nemá: vyberte jiný, nebo „Jiný model…“ a napište jeho název (seznam najdete ve svém účtu OpenAI).`, `If OpenAI reports that the model does not exist, your key has no access to it: pick another one, or “Another model…” and type its name (see your OpenAI account).`)}</p>
       <p className="ig-state" role="status">{!s ? "" : s.source === "env" ? t("Používá se klíč z proměnné prostředí OPENAI_API_KEY.", "Using the key from the OPENAI_API_KEY environment variable.") : s.hasKey ? "" : s.canStore ? t("Zatím bez klíče: obrázky nejde generovat, dokud ho nezadáte.", "No key yet: images cannot be generated until you enter one.") : t("Tento počítač neumí klíč zašifrovat, proto ho nelze uložit. Nastavte proměnnou OPENAI_API_KEY a aplikaci spusťte znovu.", "This computer cannot encrypt the key, so it cannot be saved. Set the OPENAI_API_KEY variable and restart the app.")}</p>
       <div className="row">
         {s?.source === "app" && <button type="button" onClick={async () => { show(await call("imagegen:clearKey")); toast(t("Klíč je odstraněný.", "The key is removed.")); }}>{t("Odstranit uložený klíč", "Remove saved key")}</button>}

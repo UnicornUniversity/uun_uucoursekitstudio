@@ -1040,3 +1040,5 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .gv-q:hover{border-color:var(--acc)}
 .gv-qn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gv-miss{color:#c94a4a;font-size:12px;white-space:nowrap}
+
+#imgenbox .ig-field select.field{font:inherit;font-size:13px;color:var(--fg);background-color:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 36px 7px 10px}
