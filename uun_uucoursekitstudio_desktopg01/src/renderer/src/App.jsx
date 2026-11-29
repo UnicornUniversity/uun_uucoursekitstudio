@@ -14,12 +14,7 @@ function MenuUpdateCheck() {
   const toast = useToast();
   useMenuAction(async (id) => {
     if (id !== "update:check") return;
-    try {
-      const r = await call("app:checkUpdate");
-      if (r?.status === "available") { toast(t(`Je k dispozici verze ${r.version}.`, `Version ${r.version} is available.`), { ms: 8000 }); call("app:openRelease", r.url); }
-      else if (r?.status === "off") toast(t("Aktualizace se kontrolují jen v nainstalované aplikaci.", "Updates are checked only in the installed app."));
-      else toast(t("Máte nejnovější verzi.", "You have the latest version."));
-    } catch (e) { toast(t(`Aktualizace se nepodařilo zjistit: ${e.message}`, `Couldn’t check for updates: ${e.message}`), { err: true }); }
+    await checkNow(toast);
   }, useRef, useEffect);
   return null;
 }

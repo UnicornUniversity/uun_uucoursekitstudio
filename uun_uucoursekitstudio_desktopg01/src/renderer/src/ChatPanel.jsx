@@ -11,6 +11,7 @@ import { extractPlan, isPlanAnswer, countPlan, approvalMessage, answerMessage, r
 import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 import LinkPreview from "./LinkPreview.jsx";
+import UpdateStrips from "./UpdateStrips.jsx";
 import { extractRulesProposal, bySection } from "./rulesProposal.js";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
 import { t, plural, locale } from "./i18n.js";
@@ -354,6 +355,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
           {floating && <button id="chatmin" type="button" title={t("Minimalizovat chat", "Minimize chat")} aria-label={t("Minimalizovat chat", "Minimize chat")} onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="18" x2="19" y2="18" /></svg></button>}
         </div>
       </header>
+      <UpdateStrips />
       <nav id="ptabs" role="tablist" aria-label="Panel">
         <button type="button" role="tab" aria-selected={tab === "agent"} className={tab === "agent" ? "on" : ""} onClick={() => setTab("agent")}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>Agent</button>
         <button type="button" role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}><Ico name="book" />{t("Materiály", "Materials")}{atts.length ? <span className="pt-n">{atts.length}</span> : null}</button>

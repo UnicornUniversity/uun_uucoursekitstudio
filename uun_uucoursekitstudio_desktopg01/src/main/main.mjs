@@ -9,6 +9,7 @@ import { configureCore, APP_NAME } from "./appConfig.mjs";
 import { createApi } from "./api.mjs";
 import { listProjects, projectsRoot } from "./projects.mjs";
 import { buildMenuTemplate } from "./menu.mjs";
+import { createAppUpdater } from "./appUpdate.mjs";
 import { createSetup } from "./setup.mjs";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
@@ -90,6 +91,10 @@ app.whenReady().then(async () => {
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },
     pickImage: async () => (await dialog.showOpenDialog(win, { title: L("Vybrat obrázek", "Choose a picture"), properties: ["openFile"], filters: [{ name: L("Obrázky", "Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
     pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+  // the app updates itself from the releases on GitHub (appUpdate.mjs)
+  const updater = createAppUpdater({ app, net, shell, emit: (ch, payload) => win?.webContents.send(ch, payload), file: path.join(app.getPath("userData"), "update.json") });
+  Object.assign(api, updater.channels);
+  updater.start();
   for (const [channel, fn] of Object.entries(api)) {
     ipcMain.handle(channel, async (_e, ...args) => {
       try { return { ok: true, data: await fn(...args) }; } catch (e) {

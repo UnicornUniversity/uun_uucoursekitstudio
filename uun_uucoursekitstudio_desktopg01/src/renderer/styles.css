@@ -927,3 +927,4 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 #chat.floating,#chat.floating *{-webkit-app-region:no-drag}
 #chat.floating header{cursor:grab}
 #chat.floating header:active{cursor:grabbing}
+.dash-updates{display:flex;flex-direction:column}.dash-updates:empty{display:none}.dash-updates #appupdate,.dash-updates #updatestrip{border-radius:10px;margin:0 24px 8px;width:auto;box-sizing:border-box;border:1px solid var(--line)}

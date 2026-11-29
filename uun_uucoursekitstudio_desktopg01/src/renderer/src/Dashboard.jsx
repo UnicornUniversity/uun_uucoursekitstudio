@@ -1,6 +1,7 @@
 // The start screen, built like the dashboard of uu5Mock Studio (#dash): the sidebar with the brand, the navigation and the projects
 // folder; the pane with the header (New…, account) and the grid of course projects.
 import React from "react";
+import UpdateStrips from "./UpdateStrips.jsx";
 import { useState, useEffect, useCallback, useMemo } from "uu5g05";
 import { call, lsiText, formatTs } from "./api.js";
 import { Ico, Dialog, useToast } from "./ui.jsx";
@@ -65,6 +66,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
             <button type="button" onClick={() => { try { localStorage.setItem("ckstudio.updateLater", update.version); } catch { /* per viewer */ } setUpdate(null); }}>{t("Později", "Later")}</button>
           </div></div>
         )}
+        <div className="dash-updates"><UpdateStrips /></div>
         <div id="dash-scroll"><main id="dash-main">
           <section id="dash-recent" style={{ marginTop: 8 }}>
             <div className="dash-head">

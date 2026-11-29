@@ -41,9 +41,9 @@ export function createSetup({ userDataDir, safeStorage, emit = () => {} }) {
     channels: {
       // Claude Code: installed? signed in? the plugins of this app and their state
       "setup:claude": (refresh) => claudeEnv.getStatus({ refresh: Boolean(refresh) }),
-      "setup:claudeInstallPlugins": () => claudeEnv.installPlugins({ onStep: progress("claude") }),
-      "setup:claudeCheckUpdates": () => claudeEnv.checkPluginUpdates({ refreshCatalog: true }),
-      "setup:claudeUpdatePlugins": (ids) => claudeEnv.updatePlugins(Array.isArray(ids) ? ids : [], { onStep: progress("claude") }),
+      "setup:claudeInstallPlugins": async () => { await claudeEnv.findClaude({}); return claudeEnv.installPlugins({ onStep: progress("claude") }); },
+      "setup:claudeCheckUpdates": async () => { await claudeEnv.findClaude({}); return claudeEnv.checkPluginUpdates({ refreshCatalog: true }); }, // the claude binary has to be found first
+      "setup:claudeUpdatePlugins": async (ids) => { await claudeEnv.findClaude({}); return claudeEnv.updatePlugins(Array.isArray(ids) ? ids : [], { onStep: progress("claude") }); },
       "setup:claudeLogin": async () => { await claudeEnv.login({}); return claudeEnv.getStatus({ refresh: true }); },
       // Codex: the same plugins installed into Codex from the local copy of the marketplaces
       "setup:codex": async () => {
