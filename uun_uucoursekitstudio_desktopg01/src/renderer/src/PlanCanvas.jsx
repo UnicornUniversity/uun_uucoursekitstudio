@@ -226,7 +226,7 @@ export default function PlanCanvas({ handle }) {
   const [note, setNote] = useState("");
   const comments = e.plan ? planComments(e.plan) : [];
   const proposed = e.state === "proposed";
-  const editing = proposed && edit;
+  const editing = proposed && edit && !busy; // while the agent works (it is revising this plan) the plan is read-only
   const edited = JSON.stringify(e.plan) !== JSON.stringify(e.original?.plan) || e.text !== e.original?.text;
   const unanswered = (e.questions ?? []).filter((q) => !(e.answers?.[q.id]?.choices?.length || e.answers?.[q.id]?.other?.trim())).length;
   const setPlan = (plan) => handle.update({ ...e, plan });
@@ -253,7 +253,7 @@ export default function PlanCanvas({ handle }) {
             // the toolbar groups of uu5Mock Studio (.tbgroup), like Course | Plans in the header
             <div className="tbgroup" role="radiogroup" aria-label={t("Režim", "Mode")}>
               <button type="button" role="radio" aria-checked={!edit} className={!edit ? "on" : ""} onClick={() => setEdit(false)}><Ico name="eye" /><span>{t("Číst", "Read")}</span></button>
-              <button type="button" role="radio" aria-checked={edit} className={edit ? "on" : ""} onClick={() => setEdit(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span>{t("Upravit", "Edit")}</span></button>
+              <button type="button" role="radio" aria-checked={edit} className={edit ? "on" : ""} disabled={busy} onClick={() => setEdit(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span>{t("Upravit", "Edit")}</span></button>
             </div>
           )}
           <div className="tbgroup">
@@ -278,7 +278,7 @@ export default function PlanCanvas({ handle }) {
         )}
         <div className="pcv-main" ref={main}>
           {editing && <p className="pcv-hint">{t("Upravujete plán: názvy, cíle lekcí, typy otázek, pořadí, přidávání a mazání. Změny se pošlou agentovi se schválením.", "You are editing the plan: names, lesson goals, question types, order, adding and removing. The changes go to the agent with the approval.")}</p>}
-          {e.plan ? <Structure plan={e.plan} edit={editing} onChange={setPlan} can={proposed} /> : <div className="md pcv-text solo" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
+          {e.plan ? <Structure plan={e.plan} edit={editing} onChange={setPlan} can={proposed && !busy} /> : <div className="md pcv-text solo" dangerouslySetInnerHTML={{ __html: markdown(e.text || "") }} />}
         </div>
         {side && (
           <aside className="pcv-side">
@@ -292,11 +292,11 @@ export default function PlanCanvas({ handle }) {
 
       {proposed && (
         <footer className="pcv-bar">
-          <span className="mute">{edited ? t("Plán jste upravili: agent provede upravenou verzi.", "You edited the plan: the agent will carry out the edited version.") : t("Zkontrolujte plán; můžete ho upravit, odpovědět na otázky nebo ho rovnou provést.", "Review the plan; you can edit it, answer the questions or carry it out right away.")}</span>
+          <span className="mute">{busy ? <span className="pcv-busy"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{t("Agent pracuje – plán zatím nejde měnit ani provést.", "The agent is working – the plan cannot be changed or carried out yet.")}</span> : edited ? t("Plán jste upravili: agent provede upravenou verzi.", "You edited the plan: the agent will carry out the edited version.") : t("Zkontrolujte plán; můžete ho upravit, odpovědět na otázky nebo ho rovnou provést.", "Review the plan; you can edit it, answer the questions or carry it out right away.")}</span>
           <span className="grow" />
-          {edited && <button type="button" onClick={() => handle.update({ ...e, plan: e.original.plan, text: e.original.text })} title={t("Zahodit úpravy a vrátit se k návrhu agenta", "Discard edits and return to the agent's proposal")}><Ico name="undo" />{t("Návrh agenta", "Agent's proposal")}</button>}
+          {edited && <button type="button" disabled={busy} onClick={() => handle.update({ ...e, plan: e.original.plan, text: e.original.text })} title={t("Zahodit úpravy a vrátit se k návrhu agenta", "Discard edits and return to the agent's proposal")}><Ico name="undo" />{t("Návrh agenta", "Agent's proposal")}</button>}
           <span className="pcv-revw">
-            <button type="button" className={revOpen ? "on" : ""} onClick={() => setRevOpen(!revOpen)} title={t("Poslat plán agentovi k přepracování s vašimi komentáři", "Send the plan back to the agent for revision with your comments")}>{t("Revize", "Revise")}{comments.length ? ` (${comments.length})` : ""}</button>
+            <button type="button" disabled={busy} className={revOpen ? "on" : ""} onClick={() => setRevOpen(!revOpen)} title={t("Poslat plán agentovi k přepracování s vašimi komentáři", "Send the plan back to the agent for revision with your comments")}>{t("Revize", "Revise")}{comments.length ? ` (${comments.length})` : ""}</button>
             {revOpen && (
               <div className="pcv-rev" role="dialog" aria-label={t("Revize plánu", "Plan revision")}>
                 <b>{t("Revize plánu", "Plan revision")}</b>
@@ -314,7 +314,7 @@ export default function PlanCanvas({ handle }) {
               </div>
             )}
           </span>
-          <button type="button" className="danger" onClick={handle.discard}>{t("Zahodit plán", "Discard plan")}</button>
+          <button type="button" className="danger" disabled={busy} onClick={handle.discard}>{t("Zahodit plán", "Discard plan")}</button>
           <button type="button" className="primary" disabled={busy} onClick={handle.approve}>{edited ? t("Provést upravený plán", "Carry out edited plan") : t("Provést plán", "Carry out plan")}</button>
         </footer>
       )}

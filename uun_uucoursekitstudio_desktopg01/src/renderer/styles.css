@@ -906,3 +906,4 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .rulescard.superseded,.rulescard.discarded{opacity:.6}
 .rulescard.superseded .rc-list,.rulescard.discarded .rc-list{max-height:120px}
 .pcv-rev-hint{display:block;margin-top:-4px;font-size:11px}
+.pcv-busy{display:inline-flex;align-items:center;gap:8px}
