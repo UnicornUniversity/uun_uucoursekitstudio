@@ -1,6 +1,6 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
-import { announceUiLang } from "./i18n.js";
+import { announceUiLang, t } from "./i18n.js";
 import { call, on, useMenuAction } from "./api.js";
 import { useTheme } from "./useTheme.js";
 import { ToastProvider, useToast } from "./ui.jsx";
@@ -16,10 +16,10 @@ function MenuUpdateCheck() {
     if (id !== "update:check") return;
     try {
       const r = await call("app:checkUpdate");
-      if (r?.status === "available") { toast(`Je k dispozici verze ${r.version}.`, { ms: 8000 }); call("app:openRelease", r.url); }
-      else if (r?.status === "off") toast("Aktualizace se kontrolují jen v nainstalované aplikaci.");
-      else toast("Máte nejnovější verzi.");
-    } catch (e) { toast(`Aktualizace se nepodařilo zjistit: ${e.message}`, { err: true }); }
+      if (r?.status === "available") { toast(t(`Je k dispozici verze ${r.version}.`, `Version ${r.version} is available.`), { ms: 8000 }); call("app:openRelease", r.url); }
+      else if (r?.status === "off") toast(t("Aktualizace se kontrolují jen v nainstalované aplikaci.", "Updates are checked only in the installed app."));
+      else toast(t("Máte nejnovější verzi.", "You have the latest version."));
+    } catch (e) { toast(t(`Aktualizace se nepodařilo zjistit: ${e.message}`, `Couldn’t check for updates: ${e.message}`), { err: true }); }
   }, useRef, useEffect);
   return null;
 }

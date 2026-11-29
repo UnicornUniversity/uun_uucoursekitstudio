@@ -1,4 +1,6 @@
 // The main process, as the window sees it (preload.cjs → window.studio).
+import { t, locale } from "./i18n.js";
+
 const bridge = () => {
   if (!window.studio) throw new Error("The app bridge is missing (window.studio).");
   return window.studio;
@@ -21,6 +23,6 @@ export function lsiText(v, lang = "cs") {
   return v[lang] || Object.values(v).find((t) => t && String(t).trim()) || "";
 }
 
-export const formatTs = (ts) => (ts ? new Date(ts).toLocaleString("cs-CZ", { dateStyle: "medium", timeStyle: "short" }) : "—");
+export const formatTs = (ts) => (ts ? new Date(ts).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }) : "—");
 
-export const KIND_LABEL = { course: "Kurz", block: "Blok", topic: "Téma", lesson: "Lekce", knowledgeCard: "Kartička", question: "Otázka", test: "Test" };
+export const KIND_LABEL = { course: t("Kurz", "Course"), block: t("Blok", "Block"), topic: t("Téma", "Topic"), lesson: t("Lekce", "Lesson"), knowledgeCard: t("Kartička", "Card"), question: t("Otázka", "Question"), test: t("Test", "Test") };

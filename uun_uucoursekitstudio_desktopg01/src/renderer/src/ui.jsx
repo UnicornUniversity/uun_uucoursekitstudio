@@ -1,6 +1,7 @@
 // Building blocks in the look of uu5Mock Studio: its icons (stroke SVG, class "ico"), the toast, dialogs with the cross.
 import React, { createContext, useContext } from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
+import { t } from "./i18n.js";
 
 const P = {
   plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
@@ -55,7 +56,7 @@ export function Dialog({ boxId, title, onClose, children, as = "div", onSubmit, 
       <Card className="card" role={role} aria-modal="true" aria-label={title} onSubmit={onSubmit ? (e) => { e.preventDefault(); onSubmit(e); } : undefined}>
         <div className="dlg-head">
           <h2>{title}</h2>
-          <button type="button" className="dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><Ico name="cross" /></button>
+          <button type="button" className="dlg-x icon" title={t("Zavřít (Esc)", "Close (Esc)")} aria-label={t("Zavřít", "Close")} onClick={onClose}><Ico name="cross" /></button>
         </div>
         {children}
       </Card>
@@ -69,7 +70,7 @@ export function Confirm({ title, detail, okText, danger = false, onOk, onCancel 
     <Dialog boxId="confirm" role="alertdialog" title={title} onClose={onCancel}>
       <p className="mute">{detail}</p>
       <div className="row">
-        <button type="button" onClick={onCancel}>Zrušit</button>
+        <button type="button" onClick={onCancel}>{t("Zrušit", "Cancel")}</button>
         <button type="button" id="cf-ok" className={danger ? "danger" : ""} onClick={onOk} autoFocus>{okText}</button>
       </div>
     </Dialog>

@@ -16,16 +16,21 @@ import PublishPanel from "./PublishPanel.jsx";
 import StructureView from "./StructureView.jsx";
 import CoursePreview from "./CoursePreview.jsx";
 import { useNotes } from "./structureNotes.js";
+import { t } from "./i18n.js";
 
 /** What the agent is asked to do with a guide the author gave for the rules. */
 const guideMessage = (id, title, scope) => [
-  `Přečti celou příručku „${title}“ (studijní materiál ${id}; nástrojem source_read po částech, dokud nepřečteš vše) a udělej z ní pravidla pro tvorbu kurzů.`,
-  `Nejdřív si nástrojem rules_get (scope '${scope}') přečti pravidla, která už jsou, a nezapisuj je znovu; když příručka některé mění, uprav je nástrojem rules_update.`,
-  `Každé pravidlo zapiš nástrojem rules_add se scope '${scope}' do vhodného oddílu (Obecné, Struktura kurzu, Kartičky, Otázky, Jazyk a styl). Jedno pravidlo = jedna krátká, ověřitelná věta v jazyce příručky; vynech vysvětlování a příklady, které nejsou pravidlem.`,
-  "Nic jiného v kurzu neměň. Na konci stručně shrň, kolik pravidel jsi zapsal a v jakých oddílech.",
+  t(`Přečti celou příručku „${title}“ (studijní materiál ${id}; nástrojem source_read po částech, dokud nepřečteš vše) a udělej z ní pravidla pro tvorbu kurzů.`,
+    `Read the whole guide “${title}” (study material ${id}; with the source_read tool, part by part, until you have read all of it) and turn it into rules for creating courses.`),
+  t(`Nejdřív si nástrojem rules_get (scope '${scope}') přečti pravidla, která už jsou, a nezapisuj je znovu; když příručka některé mění, uprav je nástrojem rules_update.`,
+    `First read the existing rules with the rules_get tool (scope '${scope}') and do not record them again; where the guide changes one, update it with the rules_update tool.`),
+  t(`Každé pravidlo zapiš nástrojem rules_add se scope '${scope}' do vhodného oddílu (Obecné, Struktura kurzu, Kartičky, Otázky, Jazyk a styl). Jedno pravidlo = jedna krátká, ověřitelná věta v jazyce příručky; vynech vysvětlování a příklady, které nejsou pravidlem.`,
+    `Record each rule with the rules_add tool with scope '${scope}' in a suitable section (General, Course structure, Cards, Questions, Language and style). One rule = one short, verifiable sentence in the language of the guide; leave out explanations and examples that are not rules.`),
+  t("Nic jiného v kurzu neměň. Na konci stručně shrň, kolik pravidel jsi zapsal a v jakých oddílech.",
+    "Do not change anything else in the course. At the end, briefly summarize how many rules you recorded and in which sections."),
 ].join("\n");
 
-const STEP_LABEL = { branch: "Načítám větev", structure: "Načítám strukturu", lessons: "Načítám lekce", tests: "Načítám testy", write: "Ukládám", done: "Hotovo" };
+const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
 
 export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack, onOpenProject, onNewProject }) {
   const { dir } = project;
@@ -101,9 +106,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     try {
       const r = await call("course:pull", dir);
       setLastPull(r);
-      toast(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`, { ms: 6000 });
+      toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
+        `Course downloaded: ${r.counts.lesson} lessons, ${r.counts.knowledgeCard} cards, ${r.counts.question} questions, ${r.counts.test} tests.${r.localChangesKept ? ` Local changes (${r.localChangesKept}) are kept in the version “Before download”.` : ""}`), { ms: 6000 });
       await load();
-    } catch (e) { toast(`Stažení se nepodařilo: ${e.message}`, { err: true }); }
+    } catch (e) { toast(t(`Stažení se nepodařilo: ${e.message}`, `Download failed: ${e.message}`), { err: true }); }
     finally { setPulling(null); }
   }
 
@@ -116,9 +122,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   async function travel(which) {
     try {
       const r = await call(which === "undo" ? "course:undo" : "course:redo", dir);
-      toast(`${which === "undo" ? "Vráceno" : "Zopakováno"}: ${r.label}${which === "undo" && r.redo ? " (⇧⌘Z zopakuje)" : ""}`);
+      toast(`${which === "undo" ? t("Vráceno", "Undone") : t("Zopakováno", "Redone")}: ${r.label}${which === "undo" && r.redo ? t(" (⇧⌘Z zopakuje)", " (⇧⌘Z to redo)") : ""}`);
       setRevision((n) => n + 1); load();
-    } catch (e) { toast(e.message, { err: !/Není co/.test(e.message) }); }
+    } catch (e) { toast(e.message, { err: !/Není co|Nothing to/.test(e.message) }); }
   }
   useEffect(() => {
     const k = (e) => {
@@ -158,8 +164,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const openRules = () => { planHandle?.close(); setPreviewOpen(false); select("rules"); };
   const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
-  const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
-  const tabs = [["overview", "Přehled"], ...(pulled ? [["structure", `Struktura${Object.keys(notes).length ? ` (${Object.keys(notes).length})` : ""}`]] : []), ...(selected ? [["entity", tabLabel]] : []), ["sources", "Materiály"], ["versions", "Verze"], ["publish", "Publikace"]];
+  const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? t("Pravidla", "Rules") : KIND_LABEL[selected?.split("/")[0]] ?? t("Detail", "Details");
+  const tabs = [["overview", t("Přehled", "Overview")], ...(pulled ? [["structure", `${t("Struktura", "Structure")}${Object.keys(notes).length ? ` (${Object.keys(notes).length})` : ""}`]] : []), ...(selected ? [["entity", tabLabel]] : []), ["sources", t("Materiály", "Materials")], ["versions", t("Verze", "Versions")], ["publish", t("Publikace", "Publishing")]];
   // what the author has open, for the agent ("this lesson", "the selected question")
   const context = (() => {
     if (item) return `${KIND_LABEL[item.key.split("/")[0]]} ${item.key} in lesson/${item.lessonOid}`;
@@ -200,7 +206,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     }
     if (selected === "rules") return <RulesDialog embedded key={`rules#${rulesRev}`} onImport={pulled ? ({ id, title, scope }) => {
         setChatOpen(true);
-        setSendReq({ n: Date.now(), plan: false, display: `Vytvoř pravidla ${scope === "global" ? "pro všechny kurzy" : "kurzu"} z příručky „${title}“.`, text: guideMessage(id, title, scope) });
+        setSendReq({ n: Date.now(), plan: false, display: scope === "global" ? t(`Vytvoř pravidla pro všechny kurzy z příručky „${title}“.`, `Create rules for all courses from the guide “${title}”.`) : t(`Vytvoř pravidla kurzu z příručky „${title}“.`, `Create course rules from the guide “${title}”.`), text: guideMessage(id, title, scope) });
       } : undefined} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => select(null)} />;
     if (selected === "course") return <CourseEditor key={`course#${revision}`} {...common} />;
     const [kind, oid] = selected.split("/");
@@ -219,41 +225,41 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <span className="grow" />
           <div className="dash-tools">
             {/* the header of uu5Mock Studio: the switcher, the view switch, the course menu, the account — groups of buttons (.tbgroup) */}
-            <div id="projpick" className="tbgroup" role="group" aria-label="Kurz">
-              <button id="projbtn" type="button" aria-haspopup="menu" aria-expanded={Boolean(projMenu)} title={`Kurz: ${name}`} onClick={toggleProj}>
+            <div id="projpick" className="tbgroup" role="group" aria-label={t("Kurz", "Course")}>
+              <button id="projbtn" type="button" aria-haspopup="menu" aria-expanded={Boolean(projMenu)} title={t(`Kurz: ${name}`, `Course: ${name}`)} onClick={toggleProj}>
                 <Ico name="folder" /><span id="projname">{name}</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
               </button>
               {projMenu && (
                 // one menu for the course: what to do with this course, then the other courses
                 <div id="projmenu" role="menu">
-                  <div className="pm-h">Tento kurz</div>
-                  <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><span>Nastavení kurzu…</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><span>Pravidla</span>{rulesCount ? <b className="pm-n" title={`${rulesCount} pravidel`}>{rulesCount}</b> : <small>žádná</small>}</button>
-                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><span>Studijní materiály</span>{srcCount ? <b className="pm-n" title={`${srcCount} materiálů`}>{srcCount}</b> : srcCount === 0 ? <small>žádné</small> : null}</button>
-                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><span>Verze</span></button>
-                  <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><span>{pulled ? "Stáhnout znovu z uuCourseKit" : "Stáhnout kurz z uuCourseKit"}</span><small>⇧⌘R</small></button>
-                  {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><span>Otevřít v uuCourseKit</span></button>}
+                  <div className="pm-h">{t("Tento kurz", "This course")}</div>
+                  <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><span>{t("Nastavení kurzu…", "Course settings…")}</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><span>{t("Pravidla", "Rules")}</span>{rulesCount ? <b className="pm-n" title={t(`${rulesCount} pravidel`, `${rulesCount} rules`)}>{rulesCount}</b> : <small>{t("žádná", "none")}</small>}</button>
+                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><span>{t("Studijní materiály", "Study materials")}</span>{srcCount ? <b className="pm-n" title={t(`${srcCount} materiálů`, `${srcCount} materials`)}>{srcCount}</b> : srcCount === 0 ? <small>{t("žádné", "none")}</small> : null}</button>
+                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><span>{t("Verze", "Versions")}</span></button>
+                  <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><span>{pulled ? t("Stáhnout znovu z uuCourseKit", "Download again from uuCourseKit") : t("Stáhnout kurz z uuCourseKit", "Download course from uuCourseKit")}</span><small>⇧⌘R</small></button>
+                  {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><span>{t("Otevřít v uuCourseKit", "Open in uuCourseKit")}</span></button>}
                   <hr />
-                  <div className="pm-h">Kurzy</div>
-                  {projMenu.map((p) => <button key={p.dir} type="button" role="menuitem" className={p.dir === dir ? "cur" : ""} onClick={() => { setProjMenu(null); if (p.dir !== dir) onOpenProject?.(p); }}><span>{lsiText(p.courseName) || p.name}</span>{p.dir === dir && <small>otevřený</small>}</button>)}
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><span>Všechny kurzy</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><span>Propojit kurz…</span></button>
+                  <div className="pm-h">{t("Kurzy", "Courses")}</div>
+                  {projMenu.map((p) => <button key={p.dir} type="button" role="menuitem" className={p.dir === dir ? "cur" : ""} onClick={() => { setProjMenu(null); if (p.dir !== dir) onOpenProject?.(p); }}><span>{lsiText(p.courseName) || p.name}</span>{p.dir === dir && <small>{t("otevřený", "open")}</small>}</button>)}
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><span>{t("Všechny kurzy", "All courses")}</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><span>{t("Propojit kurz…", "Link a course…")}</span></button>
                 </div>
               )}
             </div>
             {waiting && !planHandle && !previewOpen && (
               // a plan of the agent waits for the author: one click opens it (all plans are in the chat, button Plány)
-              <button id="planwait" type="button" title={`Agent navrhl plán a čeká na vaše schválení: ${waiting.title}`} onClick={() => openPlan(waiting)}>
-                <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>Plán ke schválení</span>
+              <button id="planwait" type="button" title={t(`Agent navrhl plán a čeká na vaše schválení: ${waiting.title}`, `The agent proposed a plan and is waiting for your approval: ${waiting.title}`)} onClick={() => openPlan(waiting)}>
+                <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 13h7M9 17h5" /></svg><span>{t("Plán ke schválení", "Plan to approve")}</span>
               </button>
             )}
             {/* the two things done with the course as a whole: look at it as a student, send it to uuCourseKit */}
-            <div id="projsw" className="tbgroup" role="group" aria-label="Kurz">
-              {!chatOpen && <button type="button" title="Zobrazit agenta (⇧⌘L)" onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
-              {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title="Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)" onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>Náhled</span></button>}
+            <div id="projsw" className="tbgroup" role="group" aria-label={t("Kurz", "Course")}>
+              {!chatOpen && <button type="button" title={t("Zobrazit agenta (⇧⌘L)", "Show agent (⇧⌘L)")} onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
+              {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title={t("Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)", "Preview and review: see the course as a student, go through lessons, mark and comment (⌥⌘V)")} onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>{t("Náhled", "Preview")}</span></button>}
               {pulled
-                ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} disabled={!account?.signedIn} title="Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)" onClick={() => { planHandle?.close(); setTab("publish"); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>Publikovat</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
-                : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? "Načíst aktuální stav větve z uuCourseKit" : "Nejdřív se přihlaste do Plus4U"} onClick={doPull}><Ico name="sync" /><span>Stáhnout kurz</span></button>}
+                ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} disabled={!account?.signedIn} title={t("Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)", "Review and publish changes to uuCourseKit (⇧⌘P)")} onClick={() => { planHandle?.close(); setTab("publish"); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>{t("Publikovat", "Publish")}</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
+                : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? t("Načíst aktuální stav větve z uuCourseKit", "Load the current state of the branch from uuCourseKit") : t("Nejdřív se přihlaste do Plus4U", "Sign in to Plus4U first")} onClick={doPull}><Ico name="sync" /><span>{t("Stáhnout kurz", "Download course")}</span></button>}
             </div>
             <div id="acctgrp">
             <AccountButton account={account} onChange={onAccountChange} />
@@ -264,27 +270,27 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         {planHandle && <PlanCanvas handle={planHandle} />}
         {!docked && (
           // folded: a rail on the left edge; hovering or clicking it slides the panel out over the content
-          <nav className={`cs-rail${peek ? " on" : ""}`} aria-label="Kurz">
-            <button type="button" className={selected === "course" && !item ? "cur" : ""} title="Nastavení kurzu" aria-label="Nastavení kurzu" onClick={() => { setPeek(false); select("course"); }}><Ico name="settings" /></button>
-            <button type="button" title="Pravidla kurzu (⌥⌘R)" aria-label="Pravidla kurzu" onClick={() => { setPeek(false); openRules(); }}><Ico name="book" />{rulesCount ? <span className="rbadge">{rulesCount}</span> : null}</button>
+          <nav className={`cs-rail${peek ? " on" : ""}`} aria-label={t("Kurz", "Course")}>
+            <button type="button" className={selected === "course" && !item ? "cur" : ""} title={t("Nastavení kurzu", "Course settings")} aria-label={t("Nastavení kurzu", "Course settings")} onClick={() => { setPeek(false); select("course"); }}><Ico name="settings" /></button>
+            <button type="button" title={t("Pravidla kurzu (⌥⌘R)", "Course rules (⌥⌘R)")} aria-label={t("Pravidla kurzu", "Course rules")} onClick={() => { setPeek(false); openRules(); }}><Ico name="book" />{rulesCount ? <span className="rbadge">{rulesCount}</span> : null}</button>
             <span className="cs-rail-sep" />
-            <button type="button" className={peek ? "cur" : ""} title="Struktura kurzu (najeďte myší nebo klikněte)" aria-label="Struktura kurzu" aria-expanded={peek}
+            <button type="button" className={peek ? "cur" : ""} title={t("Struktura kurzu (najeďte myší nebo klikněte)", "Course structure (hover or click)")} aria-label={t("Struktura kurzu", "Course structure")} aria-expanded={peek}
               onMouseEnter={() => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(true), 150); }} onMouseLeave={() => hidePeek(500)} onClick={() => (peek ? setPeek(false) : showPeek())}>
               <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="5" rx="1" /><rect x="11" y="10" width="10" height="4" rx="1" /><rect x="11" y="17" width="10" height="4" rx="1" /><path d="M6 8v11h5M6 12h5" /></svg>
             </button>
-            {pulled && <button type="button" title="Přidat blok" aria-label="Přidat blok" onClick={() => { setPeek(false); addBlock(); }}><Ico name="plus" /></button>}
+            {pulled && <button type="button" title={t("Přidat blok", "Add block")} aria-label={t("Přidat blok", "Add block")} onClick={() => { setPeek(false); addBlock(); }}><Ico name="plus" /></button>}
           </nav>
         )}
         {course && (
-          <aside className={`cs-tree${docked ? "" : ` drawer${peek ? " open" : ""}`}`} aria-label="Struktura kurzu" onMouseEnter={docked ? undefined : showPeek} onMouseLeave={docked ? undefined : () => hidePeek()}>
+          <aside className={`cs-tree${docked ? "" : ` drawer${peek ? " open" : ""}`}`} aria-label={t("Struktura kurzu", "Course structure")} onMouseEnter={docked ? undefined : showPeek} onMouseLeave={docked ? undefined : () => hidePeek()}>
             <div className="cs-tree-head">
-              <span className="ct-head">Struktura kurzu</span>
-              <button type="button" className={`icon cs-pin${treePinned ? " on" : ""}`} title={treePinned ? "Odepnout: schovat k okraji, vyjede po najetí myší" : "Připnout vedle obsahu"} aria-label={treePinned ? "Odepnout strukturu" : "Připnout strukturu"} aria-pressed={treePinned} onClick={() => { setTreePinned(!treePinned); setPeek(false); }}>
+              <span className="ct-head">{t("Struktura kurzu", "Course structure")}</span>
+              <button type="button" className={`icon cs-pin${treePinned ? " on" : ""}`} title={treePinned ? t("Odepnout: schovat k okraji, vyjede po najetí myší", "Unpin: hide at the edge, slides out on hover") : t("Připnout vedle obsahu", "Pin next to the content")} aria-label={treePinned ? t("Odepnout strukturu", "Unpin structure") : t("Připnout strukturu", "Pin structure")} aria-pressed={treePinned} onClick={() => { setTreePinned(!treePinned); setPeek(false); }}>
                 <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z" /><line x1="12" y1="15" x2="12" y2="21" /></svg>
               </button>
             </div>
             <div id="course-tree">
-              {course && pulled ? <CourseTree notes={notes} tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? "Strom se zobrazí po stažení kurzu." : "Načítám…"}</p>}
+              {course && pulled ? <CourseTree notes={notes} tree={course.tree} tests={course.tests} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
             </div>
           </aside>
         )}
@@ -292,11 +298,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">
-              větev {course.project?.course?.bid} · {pulled ? `staženo ${formatTs(course.remote.pulledAt)}` : "zatím nestaženo"}
-              {course.localChanges.length > 0 && ` · lokální změny: ${course.localChanges.length}`}
+              {t("větev", "branch")} {course.project?.course?.bid} · {pulled ? t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`) : t("zatím nestaženo", "not downloaded yet")}
+              {course.localChanges.length > 0 && t(` · lokální změny: ${course.localChanges.length}`, ` · local changes: ${course.localChanges.length}`)}
               </span>
               {languages.length > 1 && (
-                <span className="ef-seg" role="radiogroup" aria-label="Jazyk úprav" title="Jazyk, ve kterém upravujete texty">
+                <span className="ef-seg" role="radiogroup" aria-label={t("Jazyk úprav", "Editing language")} title={t("Jazyk, ve kterém upravujete texty", "The language in which you edit texts")}>
                   {languages.map((l) => <button key={l} type="button" role="radio" aria-checked={editLang === l} onClick={() => setLang(l)}>{l}</button>)}
                 </span>
               )}
@@ -306,7 +312,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           <div className="cv-tabs" role="tablist">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {!course ? <p className="mute">Načítám…</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <Overview course={course} lastPull={lastPull} /> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
         </div>
       </section>
@@ -316,22 +322,22 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
 }
 
 function Overview({ course, lastPull }) {
-  if (!course.remote) return <div className="cv-card">Kurz zatím není stažený. Přihlaste se do Plus4U a stáhněte ho tlačítkem „Stáhnout kurz“. Uloží se do počítače a můžete s ním pracovat offline.</div>;
+  if (!course.remote) return <div className="cv-card">{t("Kurz zatím není stažený. Přihlaste se do Plus4U a stáhněte ho tlačítkem „Stáhnout kurz“. Uloží se do počítače a můžete s ním pracovat offline.", "The course isn’t downloaded yet. Sign in to Plus4U and download it with the “Download course” button. It’s saved to your computer and you can work with it offline.")}</div>;
   const c = course.counts, cfg = course.course ?? {};
   const rows = [
-    ["Struktura", `${c.block} bloků · ${c.topic} témat · ${c.lesson} lekcí`],
-    ["Obsah", `${c.knowledgeCard} kartiček · ${c.question} otázek · ${c.test} testů`],
-    ["Jazyky", `${(cfg.languages ?? []).join(", ")}${cfg.primaryLanguage ? ` (primární ${cfg.primaryLanguage})` : ""}`],
-    ["Typ struktury", cfg.structureType ?? "—"],
-    ["Autoři", (cfg.leadingAuthorList ?? []).map((a) => a.name).join(", ") || "—"],
-    ["Větev", `${lsiText(course.remote.branch?.name) || "—"} (${course.remote.branch?.state ?? "?"})`],
+    [t("Struktura", "Structure"), t(`${c.block} bloků · ${c.topic} témat · ${c.lesson} lekcí`, `${c.block} blocks · ${c.topic} topics · ${c.lesson} lessons`)],
+    [t("Obsah", "Content"), t(`${c.knowledgeCard} kartiček · ${c.question} otázek · ${c.test} testů`, `${c.knowledgeCard} cards · ${c.question} questions · ${c.test} tests`)],
+    [t("Jazyky", "Languages"), `${(cfg.languages ?? []).join(", ")}${cfg.primaryLanguage ? t(` (primární ${cfg.primaryLanguage})`, ` (primary ${cfg.primaryLanguage})`) : ""}`],
+    [t("Typ struktury", "Structure type"), cfg.structureType ?? "—"],
+    [t("Autoři", "Authors"), (cfg.leadingAuthorList ?? []).map((a) => a.name).join(", ") || "—"],
+    [t("Větev", "Branch"), `${lsiText(course.remote.branch?.name) || "—"} (${course.remote.branch?.state ?? "?"})`],
   ];
   return (
     <>
       <div className="cv-card cv-kv">{rows.map(([k, v]) => <React.Fragment key={k}><div>{k}</div><div>{v}</div></React.Fragment>)}</div>
       {course.invalid.length > 0 ? (
-        <div className="cv-card cv-warn"><b>{course.invalid.length} položek neodpovídá datovému modelu uuCourseKit</b><div className="mute">{course.invalid.slice(0, 8).join(", ")}{course.invalid.length > 8 ? "…" : ""}</div></div>
-      ) : lastPull && <div className="mute">Všechny položky odpovídají datovému modelu uuCourseKit.</div>}
+        <div className="cv-card cv-warn"><b>{t(`${course.invalid.length} položek neodpovídá datovému modelu uuCourseKit`, `${course.invalid.length} items don’t match the uuCourseKit data model`)}</b><div className="mute">{course.invalid.slice(0, 8).join(", ")}{course.invalid.length > 8 ? "…" : ""}</div></div>
+      ) : lastPull && <div className="mute">{t("Všechny položky odpovídají datovému modelu uuCourseKit.", "All items match the uuCourseKit data model.")}</div>}
     </>
   );
 }

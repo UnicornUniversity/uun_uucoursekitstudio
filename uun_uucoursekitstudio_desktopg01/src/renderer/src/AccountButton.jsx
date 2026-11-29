@@ -3,6 +3,7 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call } from "./api.js";
+import { t } from "./i18n.js";
 import { Ico, useToast } from "./ui.jsx";
 
 export const initialsOf = (name) => String(name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
@@ -29,13 +30,13 @@ export default function AccountButton({ account, onChange }) {
 
   async function signIn() {
     setBusy(true);
-    try { const r = await call("account:login"); toast(`Přihlášeno do Plus4U jako ${r?.name ?? ""}.`); }
-    catch (e) { if (!/cancel/i.test(e.message)) toast(`Přihlášení do Plus4U se nepodařilo: ${e.message}`, { err: true }); }
+    try { const r = await call("account:login"); toast(t(`Přihlášeno do Plus4U jako ${r?.name ?? ""}.`, `Signed in to Plus4U as ${r?.name ?? ""}.`)); }
+    catch (e) { if (!/cancel/i.test(e.message)) toast(t(`Přihlášení do Plus4U se nepodařilo: ${e.message}`, `Couldn’t sign in to Plus4U: ${e.message}`), { err: true }); }
     finally { setBusy(false); onChange(); }
   }
   async function signOut() {
     setMenu(null);
-    try { await call("account:logout"); } catch (e) { toast(`Odhlášení se nepodařilo: ${e.message}`, { err: true }); }
+    try { await call("account:logout"); } catch (e) { toast(t(`Odhlášení se nepodařilo: ${e.message}`, `Couldn’t sign out: ${e.message}`), { err: true }); }
     onChange();
   }
   function click() {
@@ -46,7 +47,7 @@ export default function AccountButton({ account, onChange }) {
     setMenu({ top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) });
   }
 
-  const label = busy ? "Přihlašuji do Plus4U…" : st.signedIn ? `Plus4U: ${st.name} (${st.uuIdentity})` : st.expired ? `Přihlášení do Plus4U vypršelo (${st.name}). Klikněte pro nové přihlášení.` : "Přihlásit do Plus4U";
+  const label = busy ? t("Přihlašuji do Plus4U…", "Signing in to Plus4U…") : st.signedIn ? `Plus4U: ${st.name} (${st.uuIdentity})` : st.expired ? t(`Přihlášení do Plus4U vypršelo (${st.name}). Klikněte pro nové přihlášení.`, `Plus4U sign-in expired (${st.name}). Click to sign in again.`) : t("Přihlásit do Plus4U", "Sign in to Plus4U");
   const pic = (cls) => (photo ? <img src={photo} alt="" /> : <span className={cls}>{initialsOf(st.name)}</span>);
   return (
     <>
@@ -57,7 +58,7 @@ export default function AccountButton({ account, onChange }) {
         <div id="acctmenu" ref={box} role="menu" style={{ top: menu.top, right: menu.right, left: "auto" }}>
           <div className="acct-head">{pic("acct-ini")}<div><b>{st.name}</b><span className="mute">{st.uuIdentity}</span></div></div>
           <span className="pm-sep" />
-          <button type="button" role="menuitem" onClick={signOut}>Odhlásit se z Plus4U</button>
+          <button type="button" role="menuitem" onClick={signOut}>{t("Odhlásit se z Plus4U", "Sign out of Plus4U")}</button>
         </div>
       )}
     </>
