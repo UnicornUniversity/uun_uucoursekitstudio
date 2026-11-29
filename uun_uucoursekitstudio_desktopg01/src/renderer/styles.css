@@ -840,3 +840,7 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 #coursepreview .cp-crumbs{padding-right:230px}
 #coursepreview .cp-review{margin-top:48px}
 #coursepreview .cp-home{padding-top:48px}
+/* the header under the preview is a window drag region, which Electron applies even under an element covering it: the preview takes the
+   clicks back (no-drag) and keeps a thin strip at the top for moving the window */
+#coursepreview,#coursepreview *{-webkit-app-region:no-drag}
+#coursepreview::before{content:"";position:absolute;top:0;left:0;right:0;height:30px;-webkit-app-region:drag}
