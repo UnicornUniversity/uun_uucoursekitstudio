@@ -50,6 +50,9 @@ function changeLabel(op, args) {
 }
 
 /** GET of a uuCmd of any Plus4U application with the user's token. */
+/** Set by createApi: the agent adds a link (uuBookKit, uuManagementKit, web) and the app downloads it with the author's sign-in. */
+let linkFetcher = null;
+
 /** Plus4U People: the search of people for the authors of a course. */
 const PEOPLE_BASE = "https://uuapp.plus4u.net/uu-plus4upeople-maing01/56ac93ddb0034de8b8e4f4b829ff7d0f";
 
@@ -65,8 +68,38 @@ function uuAppGetter(auth) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth);
+  /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
+  async function refreshSource(dir, id) {
+    const src = (await listSources(dir)).find((s) => s.id === id);
+    if (!src) throw new Error("The material does not exist.");
+    if (src.kind === "web") return refreshLinkSource(dir, id);
+    const onProgress = (p) => emit("sources:progress", { dir, id, ...p });
+    let r;
+    if (src.kind === "managementkit") {
+      const t = mkTarget(src.url);
+      if (!t) throw new Error("Not an address of a uuManagementKit document.");
+      r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress });
+    } else {
+      const base = bookBase(src.url);
+      if (!base) throw new Error("Not an address of a uuBookKit book.");
+      r = await downloadBook(uuAppGet(base), { onProgress });
+    }
+    if (!r.pages) throw new Error(r.failed[0]?.error ?? "The book has no pages that could be read.");
+    const keepTitle = src.title && src.title !== src.url;
+    const saved = await saveSourceText(dir, id, r.text, { title: keepTitle ? src.title : r.title, pages: r.pages, failedPages: r.failed.length, truncated: r.truncated || undefined });
+    emit("course:changed", { dir, keys: [] });
+    return saved;
+  }
+  linkFetcher = async (dir, url, title) => {
+    const known = (await listSources(dir)).find((x) => x.url === url);
+    const src = known ?? await addLinkSource(dir, url, { title });
+    if (src.error) throw new Error(src.error);
+    if (src.kind !== "web" || !src.text) await refreshSource(dir, src.id);
+    else emit("course:changed", { dir, keys: [] });
+    return (await listSources(dir)).find((x) => x.id === src.id);
+  };
   const history = createHistory();
   /** Undo / redo: writes the entities of the change back, after checking nobody else changed them. */
   async function travel(dir, which) {
@@ -261,28 +294,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** The text of a material for the viewer (the whole extracted text, up to 2 MB). */
     "sources:read": async (dir, id) => readSource(await inRoot(dir), id, { limit: 2_000_000 }),
     /** Downloads a linked document again: a web page, or a uuBookKit book as an offline copy of its text (with the user's Plus4U sign-in). */
-    "sources:refresh": async (dir, id) => {
-      dir = await inRoot(dir);
-      const src = (await listSources(dir)).find((s) => s.id === id);
-      if (!src) throw new Error("The material does not exist.");
-      if (src.kind === "web") return refreshLinkSource(dir, id);
-      const onProgress = (p) => emit("sources:progress", { dir, id, ...p });
-      let r;
-      if (src.kind === "managementkit") {
-        const t = mkTarget(src.url);
-        if (!t) throw new Error("Not an address of a uuManagementKit document.");
-        r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress });
-      } else {
-        const base = bookBase(src.url);
-        if (!base) throw new Error("Not an address of a uuBookKit book.");
-        r = await downloadBook(uuAppGet(base), { onProgress });
-      }
-      if (!r.pages) throw new Error(r.failed[0]?.error ?? "The book has no pages that could be read.");
-      const keepTitle = src.title && src.title !== src.url;
-      const saved = await saveSourceText(dir, id, r.text, { title: keepTitle ? src.title : r.title, pages: r.pages, failedPages: r.failed.length, truncated: r.truncated || undefined });
-      emit("course:changed", { dir, keys: [] });
-      return saved;
-    },
+    "sources:refresh": async (dir, id) => refreshSource(await inRoot(dir), id),
     /** Opens the original: a file in its default app, a link in the browser. */
     "sources:open": async (dir, id) => {
       dir = await inRoot(dir);

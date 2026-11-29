@@ -31,7 +31,7 @@ export function updateState(dir, fn) {
 /** "codex:<model>" runs Codex, anything else Claude (empty = the default model of Claude Code). */
 export const providerOfModel = (model) => (/^codex(:|$)/.test(String(model ?? "")) ? "codex" : "claude");
 
-export function createAgentSessions({ emit = () => {}, images = null, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
+export function createAgentSessions({ emit = () => {}, images = null, fetchLink = null, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
   const sessions = new Map(); // dir -> { agent, provider, chatId, busy, http }
 
   async function turnFor(dir, { context, lang }, provider) {
@@ -41,7 +41,7 @@ export function createAgentSessions({ emit = () => {}, images = null, makeClaude
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
       const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan, economy });
-      const tools = createCourseTools({ dir, images, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
+      const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
         await s?.http?.close().catch(() => {});

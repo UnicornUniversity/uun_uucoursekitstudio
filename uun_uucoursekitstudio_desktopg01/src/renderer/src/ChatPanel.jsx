@@ -17,7 +17,7 @@ const TOOL = {
   structure_add: "Přidávám do struktury", structure_move: "Přesouvám ve struktuře", structure_remove: "Mažu ze struktury", entity_update: "Upravuji",
   card_add: "Přidávám kartičku", question_add: "Přidávám otázku", item_move: "Přesouvám v lekci", item_remove: "Odebírám z lekce",
   rules_add: "Zapisuji pravidlo", rules_update: "Upravuji pravidlo",
-  sources_list: "Čtu seznam materiálů", source_read: "Čtu studijní materiál", sources_search: "Hledám v materiálech", coverage_set: "Zapisuji pokrytí lekce", uu5string_check: "Kontroluji uu5string",
+  source_add_link: "Stahuji materiál z odkazu", sources_list: "Čtu seznam materiálů", source_read: "Čtu studijní materiál", sources_search: "Hledám v materiálech", coverage_set: "Zapisuji pokrytí lekce", uu5string_check: "Kontroluji uu5string",
 };
 const labelOf = (t) => {
   const short = String(t.name).replace(/^mcp__course-studio__/, "");

@@ -56,7 +56,7 @@ function uu5Problems(entity) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, images = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, images = null, fetchLink = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
@@ -167,6 +167,8 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       guard(async ({ lessonOid, oid }) => report(await change("unlinkItem", lessonOid, oid), {}))),
     tool("sources_list", "The study materials of the course: files (with text you can read) and links to uuBookKit / uuManagementKit documents (read them with your uuBookKit / uuManagementKit tools) and web pages; with the lessons each covers.", {},
       guard(async () => text((await listSources(dir)).map(({ id, kind, title, url, chars, lessonOids, error }) => ({ id, kind, title, url, chars, lessonOids, error }))))),
+    ...(fetchLink ? [tool("source_add_link", "Add a link the author gives (a uuBookKit book, a uuManagementKit document, a web page) to the study materials: the app downloads it with the author's Plus4U sign-in (a whole book with all its pages). Returns its id; then read it with source_read. Use this for such links instead of the uuBookKit / uuManagementKit MCP tools.", { url: z.string().url(), title: z.string().optional() },
+      guard(async ({ url, title }) => { const s = await fetchLink(url, title); return text({ ok: true, id: s.id, title: s.title, kind: s.kind, chars: s.chars ?? null, pages: s.pages ?? null }); }))] : []),
     tool("source_read", "Read the text of a study material (part by part for long ones: offset, limit in characters).", { id: z.string(), offset: z.number().int().optional(), limit: z.number().int().optional() },
       guard(async ({ id, offset, limit }) => text(await readSource(dir, id, { offset, limit })))),
     tool("sources_search", "Find lines in the texts of the study materials that contain all the given words.", { query: z.string() },
