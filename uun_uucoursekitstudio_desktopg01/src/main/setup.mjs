@@ -4,6 +4,7 @@ import { L } from "./uiLang.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import { toTile, TILE } from "./topicPicture.mjs";
 import { claudeEnv, codexEnv, codexPlugins, imageGen, loadPrerequisites } from "@uun/uustudio-core";
 
 const EXT = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" };
@@ -18,11 +19,12 @@ export async function saveCourseImage(dir, { buf, mime, name }) {
 }
 
 /** The picture of a topic as uuCourseKit shows it on the tile: 176 × 96 (here twice that, sharp on Retina), transparent PNG. */
-export const TOPIC_PICTURE = { width: 352, height: 192 };
+export const TOPIC_PICTURE = TILE;
 
 /**
- * Fits a picture of a topic in assets/ to the tile (in place): `cover` crops the middle to the 11:6 shape first (a generated picture),
- * else it is only made smaller to fit (a picture the author chose keeps all of itself). `nativeImage` of Electron; without it nothing changes.
+ * Fits a picture of a topic in assets/ to the tile (in place, as PNG): `cover` (a generated picture, or one to tidy up) makes its
+ * plain background transparent and cuts it to the drawing in the shape of the tile (topicPicture.mjs); else it is only made smaller
+ * to fit (a picture the author chose keeps all of itself). `nativeImage` of Electron; without it nothing changes.
  */
 export async function fitTopicPicture(nativeImage, dir, rel, { cover = true } = {}) {
   if (!nativeImage) return rel;
@@ -33,15 +35,14 @@ export async function fitTopicPicture(nativeImage, dir, rel, { cover = true } = 
   const { width: W, height: H } = TOPIC_PICTURE;
   let width = W, height = H;
   if (cover) {
-    const r = W / H;
-    let w = s.width, h = Math.round(w / r);
-    if (h > s.height) { h = s.height; w = Math.round(h * r); }
-    img = img.crop({ x: Math.round((s.width - w) / 2), y: Math.round((s.height - h) / 2), width: w, height: h });
+    const t = toTile(img.toBitmap(), s.width, s.height, { ratio: W / H });
+    img = nativeImage.createFromBitmap(t.px, { width: t.width, height: t.height });
   } else {
     const k = Math.min(W / s.width, H / s.height, 1);
     width = Math.round(s.width * k); height = Math.round(s.height * k);
   }
-  const out = path.join(dir, rel.replace(/\.(jpe?g|webp|gif)$/i, ".png"));
+  // a new name (…-tile.png): the windows that show the picture by its path load the new one
+  const out = path.join(dir, cover ? rel.replace(/(-tile)?\.(png|jpe?g|webp|gif)$/i, "-tile.png") : rel.replace(/\.(jpe?g|webp|gif)$/i, ".png"));
   await writeFile(out, img.resize({ width, height, quality: "best" }).toPNG());
   return path.relative(dir, out).split(path.sep).join("/");
 }
@@ -65,11 +66,10 @@ export function createSetup({ userDataDir, safeStorage, nativeImage = null, emit
   };
   const progress = (kind) => (s) => emit("setup:progress", { kind, ...s });
 
-  /** A picture for a topic: wide (1536 × 1024), transparent, then cropped and scaled to the tile. { file } | { message }. */
+  /** A picture for a topic: wide (1536 × 1024) on white, then made transparent, cut to the drawing and scaled to the tile. { file } | { message }. */
   images.topicPicture = async (dir, { prompt, name }) => {
-    let r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium", transparent: true });
-    // a model without transparent backgrounds: the same picture on a plain background
-    if (!r.file && /transparen|background/i.test(r.message ?? "")) { images.reset?.(); r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium" }); }
+    // on plain white (the models mostly cannot draw transparency): the white becomes transparent when the picture is fitted
+    const r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium" });
     if (!r.file) return r;
     return { ...r, file: await fitTopicPicture(nativeImage, dir, r.file) };
   };

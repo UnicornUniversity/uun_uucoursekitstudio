@@ -35,6 +35,6 @@ export function topicPrompt(model, oid, { style = [], extra = "", lang } = {}) {
     extra && `Author's wish: ${extra}.`,
     `Style: ${DEFAULT_STYLE}.`,
     style.length && `Follow the course rules for pictures (they may be in another language): ${style.join(" ")}`,
-    "Show the idea with one clear visual metaphor that reads well even when small (the picture is shown at about 176 × 96 pixels). Transparent background, wide 16:9 composition with the subject centred and space around it. No text, letters, numbers or logos in the picture.",
+    "Show the idea with one clear visual metaphor that reads well even when small (the picture is shown at about 176 × 96 pixels). Plain pure white background (#FFFFFF) with nothing else on it — no frame, no shadow, no ground (it is made transparent afterwards); the drawing itself must not use white. Wide composition, the subject centred. No text, letters, numbers or logos in the picture.",
   ].filter(Boolean).join(" ");
 }

@@ -16,6 +16,14 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
   const [questions, setQuestions] = useState(null); // T04 / T05 with answers without a picture: [{ key, lessonOid, name, missing, total }]
   const topics = tree.blocks.flatMap((b) => b.topics.map((tp) => ({ ...tp, block: b })));
   const missing = topics.filter((tp) => !tp.image && !tp.imageOid);
+  const untidy = topics.filter((tp) => tp.image && !/-tile\.png$/.test(tp.image)); // new pictures not fitted to the tile yet (made before)
+  async function tidy() {
+    setBusy({ done: 0, total: untidy.length });
+    let n = 0;
+    try { for (const tp of untidy) { await call("assets:topicTidy", dir, tp.oid); setBusy({ done: ++n, total: untidy.length }); } toast(t(`Upraveno ${n} obrázků: průhledné pozadí, tvar dlaždice.`, `Fitted ${n} pictures: transparent background, tile shape.`)); }
+    catch (e) { toast(e.message, { err: true, ms: 8000 }); }
+    finally { setBusy(null); onChanged?.(); }
+  }
 
   useEffect(() => { call("assets:styleRules", dir).then(setStyle, () => setStyle([])); }, [dir, revision]);
   useEffect(() => {
@@ -69,7 +77,8 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
         <b>{t("Obrázky témat", "Topic pictures")}</b>
         <span className="mute">{t(`${topics.length - missing.length} z ${topics.length} má obrázek`, `${topics.length - missing.length} of ${topics.length} have a picture`)}</span>
         <span className="grow" />
-        {busy?.total ? <span className="gv-prog"><span className="st run" />{t(`Generuji ${busy.done + 1}/${busy.total}…`, `Generating ${busy.done + 1}/${busy.total}…`)}</span> : null}
+        {busy?.total ? <span className="gv-prog"><span className="st run" />{t(`Pracuji ${Math.min(busy.done + 1, busy.total)}/${busy.total}…`, `Working ${Math.min(busy.done + 1, busy.total)}/${busy.total}…`)}</span> : null}
+        {untidy.length > 0 && <button type="button" disabled={Boolean(busy)} onClick={tidy} title={t("Bílé pozadí zprůhlední a obrázky ořízne na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje", "Makes the white background transparent and cuts the pictures to the drawing in the tile shape (176 × 96); nothing is generated again")}>{t(`Průhledné pozadí a tvar dlaždice (${untidy.length})`, `Transparent and tile-shaped (${untidy.length})`)}</button>}
         <button type="button" disabled={Boolean(busy) || !missing.length} onClick={() => onAsk(t("Vygeneruj obrázky všem tématům, která obrázek nemají (topic_image_generate), ve stylu kurzu.", "Generate pictures for all topics without one (topic_image_generate), in the course style."))}>{t("Požádat agenta", "Ask the agent")}</button>
         <button type="button" className="primary" disabled={Boolean(busy) || !missing.length} onClick={() => generate(missing)} title={t("Každé téma jeden obrázek přes OpenAI (zapíná se v Nastavení)", "One picture per topic with OpenAI (turned on in Settings)")}>{t(`Vygenerovat chybějící (${missing.length})`, `Generate missing (${missing.length})`)}</button>
       </div>

@@ -302,6 +302,22 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (!r.file) throw new Error(r.message);
       return { path: r.file, url: toDataUrl(await readAsset(dir, r.file)) };
     },
+    /** The new picture of a topic made fit for the tile: its plain background transparent, cut to the drawing in the tile's shape. */
+    /** The same for a picture in assets/ without saving the topic (the editor keeps it in its draft): the new path. */
+    "assets:topicFit": async (dir, rel) => {
+      dir = await inRoot(dir);
+      if (!/^assets\/[^/]+$/.test(String(rel))) throw new Error("Not a picture of the course.");
+      if (!setup?.images?.fitTopic) throw new Error(L("Úprava obrázků není k dispozici.", "Picture editing is not available."));
+      return setup.images.fitTopic(dir, rel, { cover: true });
+    },
+    "assets:topicTidy": async (dir, oid) => {
+      dir = await inRoot(dir);
+      const cur = (await readModel(dir)).topic?.[oid];
+      if (!cur?.image) throw new Error(L("Téma nemá nový obrázek.", "The topic has no new picture."));
+      if (!setup?.images?.fitTopic) throw new Error(L("Úprava obrázků není k dispozici.", "Picture editing is not available."));
+      const rel = await setup.images.fitTopic(dir, cur.image, { cover: true });
+      return api["assets:topicSet"](dir, oid, rel);
+    },
     /** A picture the author chose for a topic: made smaller to fit the tile (176 × 96, twice for sharpness), nothing cut off. */
     "assets:pickTopicImage": async (dir) => {
       dir = await inRoot(dir);

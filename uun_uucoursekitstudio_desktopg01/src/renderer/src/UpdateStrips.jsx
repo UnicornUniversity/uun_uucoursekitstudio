@@ -50,15 +50,17 @@ export function useUpdates() {
   return s;
 }
 
-/** Check for Updates… (the menu): the app and the plugins at once. */
+/** Check for Updates… (the menu): the app and the plugins at once; a chip says it is checking, then what it found (as uu5Mock Studio). */
 export async function checkNow(toast) {
   start();
-  const r = await call("update:check").catch((e) => ({ status: "error", message: e.message }));
+  toast(t("Hledám aktualizace…", "Checking for updates…"), { ms: 20000 });
+  const [r, info] = await Promise.all([call("update:check").catch((e) => ({ status: "error", message: e.message })), call("app:info").catch(() => ({}))]);
   await checkPlugins(true).catch(() => {});
-  if (r?.status === "available") return; // the strip shows it
-  if (r?.status === "error") toast(t(`Aktualizace aplikace se nepodařilo zjistit: ${r.message}`, `Couldn’t check for app updates: ${r.message}`), { err: true, ms: 7000 });
-  else if (r?.status === "off") toast(state.plugins ? t("Aplikace se aktualizuje jen v nainstalované verzi; pluginy mají aktualizace.", "The app updates only when installed; plugins have updates.") : t("Aplikace se aktualizuje jen v nainstalované verzi. Pluginy jsou aktuální.", "The app updates only when installed. Plugins are up to date."));
-  else if (!state.plugins) toast(t("Máte nejnovější verzi aplikace i pluginů.", "You have the latest app and plugins."));
+  const plugins = state.plugins?.length ? t(` Aktualizace pluginů: ${state.plugins.map((p) => p.name).join(", ")}.`, ` Plugin updates: ${state.plugins.map((p) => p.name).join(", ")}.`) : t(" Pluginy jsou aktuální.", " Plugins are up to date.");
+  if (r?.status === "available") toast(t(`Je k dispozici verze ${r.version}.`, `Version ${r.version} is available.`) + (state.plugins?.length ? plugins : ""), { ms: 7000 });
+  else if (r?.status === "error") toast(t(`Aktualizace aplikace se nepodařilo zjistit: ${r.message}.`, `Couldn’t check for app updates: ${r.message}.`) + plugins, { err: true, ms: 8000 });
+  else if (r?.status === "off") toast(t("Aplikace se aktualizuje jen v nainstalované verzi.", "The app updates only when installed.") + plugins, { ms: 6000 });
+  else toast(t(`Máte nejnovější verzi (${info.version ?? r?.version ?? ""}).`, `You are up to date (version ${info.version ?? r?.version ?? ""}).`) + plugins, { ms: 6000 });
 }
 
 export default function UpdateStrips() {

@@ -4,6 +4,7 @@ import { announceUiLang, t } from "./i18n.js";
 import { call, on, useMenuAction } from "./api.js";
 import { useTheme } from "./useTheme.js";
 import { ToastProvider, useToast } from "./ui.jsx";
+import { checkNow } from "./UpdateStrips.jsx";
 import Dashboard from "./Dashboard.jsx";
 import CourseScreen from "./CourseScreen.jsx";
 import SettingsDialog from "./SettingsDialog.jsx";
