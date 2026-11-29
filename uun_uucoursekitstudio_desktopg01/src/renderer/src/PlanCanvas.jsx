@@ -126,7 +126,7 @@ function Comment({ node, path, plan, onChange, open, setOpen, can }) {
   return open
     ? <textarea className="pv-comment-in" autoFocus rows={2} placeholder={t("Komentář pro agenta: co změnit, proč…", "Comment for the agent: what to change, why…")} defaultValue={node.comment ?? ""}
         onBlur={(e) => { set(e.target.value.trim()); setOpen(false); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
     : <p className="pv-comment" role="button" tabIndex={0} title={t("Upravit komentář", "Edit comment")} onClick={() => setOpen(true)}>{node.comment}</p>;
 }
 const CommentBtn = ({ on, onClick }) => (
@@ -303,7 +303,13 @@ export default function PlanCanvas({ handle }) {
                 {comments.length ? (
                   <ul>{comments.map((c, i) => <li key={i}><span className="mute">{c.label}</span>{c.comment}</li>)}</ul>
                 ) : <p className="mute">{t("Komentáře přidáte bublinou u bloku, tématu, lekce nebo položky. Nebo napište obecnou poznámku.", "Add comments with the bubble next to a block, topic, lesson or item. Or write a general note.")}</p>}
-                <textarea className="field" rows={3} autoFocus placeholder={t("Obecná poznámka k plánu: co zkrátit, přidat, změnit…", "General note on the plan: what to shorten, add, change…")} value={note} onChange={(ev) => setNote(ev.target.value)} />
+                <textarea className="field" rows={3} autoFocus placeholder={t("Obecná poznámka k plánu: co zkrátit, přidat, změnit…", "General note on the plan: what to shorten, add, change…")} value={note} onChange={(ev) => setNote(ev.target.value)}
+                  onKeyDown={(ev) => {
+                    // Enter (or ⌘ / Ctrl + Enter) sends, Shift + Enter breaks the line, Esc closes
+                    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!busy && (comments.length || note.trim())) { handle.revise(note); setRevOpen(false); setNote(""); } }
+                    else if (ev.key === "Escape") { ev.stopPropagation(); setRevOpen(false); }
+                  }} />
+                <small className="mute pcv-rev-hint">{t("Enter odešle · Shift + Enter nový řádek", "Enter sends · Shift + Enter new line")}</small>
                 <div className="pcv-rev-row"><button type="button" onClick={() => setRevOpen(false)}>{t("Zrušit", "Cancel")}</button><button type="button" className="primary" disabled={busy || (!comments.length && !note.trim())} onClick={() => { handle.revise(note); setRevOpen(false); setNote(""); }}>{t("Poslat k přepracování", "Send for revision")}</button></div>
               </div>
             )}

@@ -905,3 +905,4 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .rulescard .rc-wait{margin:0 0 8px;padding:8px 10px;border-radius:9px;background:color-mix(in srgb,var(--acc) 9%,transparent);font-size:12px;line-height:1.45}
 .rulescard.superseded,.rulescard.discarded{opacity:.6}
 .rulescard.superseded .rc-list,.rulescard.discarded .rc-list{max-height:120px}
+.pcv-rev-hint{display:block;margin-top:-4px;font-size:11px}

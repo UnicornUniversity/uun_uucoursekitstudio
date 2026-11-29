@@ -13,7 +13,7 @@ function Comment({ dir, k, meta, note, open, setOpen }) {
   return open
     ? <textarea className="pv-comment-in" autoFocus rows={2} placeholder={tr("Komentář pro agenta: co tu změnit, proč…", "Comment for the agent: what to change here, and why…")} defaultValue={note ?? ""}
         onBlur={(e) => { setNote(dir, k, e.target.value, meta); setOpen(false); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
     : <p className="pv-comment" role="button" tabIndex={0} title={tr("Upravit komentář", "Edit comment")} onClick={() => setOpen(true)}>{note}</p>;
 }
 const CommentBtn = ({ on, onClick, always }) => (

@@ -55,7 +55,7 @@ function CommentBox({ dir, k, meta, note, placeholder = tr("Co tu upravit?", "Wh
   return (
     <div className="cp-cbox">
       <textarea className="field" rows={3} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (note ?? "") && save(text)}
-        onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(text); e.currentTarget.blur(); } }} aria-label={tr("Komentář", "Comment")} />
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(text); e.currentTarget.blur(); } }} aria-label={tr("Komentář", "Comment")} />
       {withTags && (
         <div className="cp-tags">{TAGS.map((t) => <button key={t} type="button" onClick={() => { const v = text.trim() ? `${text.trim()}; ${t.toLowerCase()}` : t; setText(v); save(v); }}>{t}</button>)}</div>
       )}
