@@ -58,7 +58,26 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
   const correctSet = new Set(q.type === "T03" || q.type === "T05" ? q.correctAnswerIndexList ?? [] : [0]);
   const mark = (i, picked) => (!checked ? "" : correctSet.has(i) ? "ok" : picked ? "bad" : "");
   switch (q.type) {
-    case "T01": return <Cloze task={q.task} options={[al]} picks={[answer]} setPick={(_, v) => setAnswer(v)} checked={checked} lang={lang} seed={seed} />;
+    case "T01": {
+      // as uuCourseKit shows it: an empty box in the sentence, the options as tiles below; a picked option fills the box
+      const parts = String(getLsi(q.task, lang)).replace(/^<uu5string\s*\/>/, "").split(/(\$1)/);
+      return (
+        <>
+          <div className="ip-cloze ip-task">
+            {parts.map((p, i) => (p === "$1"
+              ? <span key={i} className={`ip-slot ${answer != null ? "full" : ""} ${checked ? (answer === 0 ? "ok" : "bad") : ""}`} aria-label={t("Mezera", "Gap")}>{answer != null ? plainText(al[answer], lang) : "\u00a0"}</span>
+              : p ? <span key={i}><Uu5Preview text={`<uu5string/>${p}`} bare inline /></span> : null))}
+          </div>
+          <div className={`ip-answers ${q.answersInOneColumn ? "one" : ""}`}>
+            {order.map((i) => (
+              <button key={i} type="button" className={`ip-ans ip-opt ${answer === i ? "on" : ""} ${mark(i, answer === i)}`} disabled={checked} aria-pressed={answer === i} onClick={() => setAnswer(answer === i ? null : i)}>
+                <U v={al[i]} lang={lang} />
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
     case "T09": return <Cloze task={q.task} options={al} picks={answer ?? []} setPick={(g, v) => { const a = [...(answer ?? [])]; a[g] = v; setAnswer(a); }} checked={checked} lang={lang} seed={seed} />;
     case "T02": case "T03": {
       const multi = q.type === "T03", sel = new Set(multi ? answer ?? [] : answer != null ? [answer] : []);

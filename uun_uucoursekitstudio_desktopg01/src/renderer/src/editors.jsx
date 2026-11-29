@@ -420,9 +420,9 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
         {q.type === "T03" && <Toggle label={t("Odpověď je povinná", "Answer required")} help={t("Musí být vybrána alespoň jedna odpověď.", "At least one answer must be selected.")} value={q.answerIsMandatory} onChange={(v) => d.set({ answerIsMandatory: v })} />}
       </div>
       <div className="cv-card ed-form">
-        <LsiText label={t("Zpětná vazba – správně", "Feedback – correct")} value={q.successFeedback} lang={lang} onChange={(v) => d.set({ successFeedback: v })} wide />
-        <LsiText label={t("Zpětná vazba – špatně", "Feedback – wrong")} value={q.errorFeedback} lang={lang} onChange={(v) => d.set({ errorFeedback: v })} wide />
-        <LsiText label={t("Zpětná vazba ve výsledku", "Feedback in the result")} value={q.resultFeedback} lang={lang} onChange={(v) => d.set({ resultFeedback: v })} wide />
+        <Uu5Field label={t("Zpětná vazba – správně", "Feedback – correct")} value={q.successFeedback} lang={lang} onChange={(v) => d.set({ successFeedback: v })} rows={3} />
+        <Uu5Field label={t("Zpětná vazba – špatně", "Feedback – wrong")} value={q.errorFeedback} lang={lang} onChange={(v) => d.set({ errorFeedback: v })} rows={3} />
+        <Uu5Field label={t("Zpětná vazba ve výsledku", "Feedback in the result")} value={q.resultFeedback} lang={lang} onChange={(v) => d.set({ resultFeedback: v })} rows={3} />
         <LsiText label={t("Studijní materiál (odkaz)", "Study material (link)")} value={q.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
         <NumberField label={t("Časový limit (s)", "Time limit (s)")} value={q.timeLimit} min={1} max={2000} onChange={(v) => d.set({ timeLimit: v })} />
         <Select label={t("Stav", "State")} value={q.state} onChange={(v) => d.set({ state: v })} options={STATES} />

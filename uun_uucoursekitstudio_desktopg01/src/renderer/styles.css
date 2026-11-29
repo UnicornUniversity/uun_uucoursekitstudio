@@ -1061,3 +1061,8 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .sent-pic.none{display:grid;place-items:center;height:60px;width:80px;font-size:20px}
 .pic-zoom{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:30px;cursor:zoom-out;-webkit-app-region:no-drag}
 .pic-zoom img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.ip-slot{display:inline-block;min-width:96px;padding:2px 12px;margin:0 6px;border-radius:8px;background:color-mix(in srgb,var(--acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);vertical-align:middle;line-height:1.6;text-align:center}
+.ip-slot.full{background:var(--panel);border-color:var(--acc)}
+.ip-slot.ok,.ip-slot.bad{border-color:var(--ipc);background:color-mix(in srgb,var(--ipc) 12%,transparent)}
+.ip-ans.ip-opt{text-align:left;font:inherit;cursor:pointer}
+.cp-sheet .ip-cloze.ip-task{text-align:center;font-size:20px}
