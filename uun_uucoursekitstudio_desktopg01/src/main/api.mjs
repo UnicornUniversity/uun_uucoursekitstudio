@@ -1,5 +1,6 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
+import { L } from "./uiLang.mjs";
 import { reviewState, setReviewed } from "./review.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
@@ -30,22 +31,24 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  */
 const MUTATIONS = new Set(["addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
 const KIND_CS = { course: "kurzu", block: "bloku", topic: "tématu", lesson: "lekce", knowledgeCard: "kartičky", question: "otázky", test: "testu" };
+const KIND_EN = { course: "course", block: "block", topic: "topic", lesson: "lesson", knowledgeCard: "card", question: "question", test: "test" };
+const kindOf = (kind) => L(KIND_CS[kind] ?? "položky", KIND_EN[kind] ?? "item");
 /** The name of a change for Undo / Redo ("Smazání lekce", "Úprava otázky"). */
 function changeLabel(op, args) {
   const kind = op === "updateEntity" ? String(args[0]).split("/")[0] : op === "move" || op === "reparent" || op === "removeStructure" ? args[0] : null;
   switch (op) {
-    case "addBlock": return "Přidání bloku";
-    case "addTopic": return "Přidání tématu";
-    case "addLesson": return "Přidání lekce";
-    case "addCard": return "Přidání kartičky";
-    case "addQuestion": return `Přidání otázky ${args[1] ?? ""}`.trim();
-    case "linkItem": return "Přidání položky do lekce";
-    case "unlinkItem": return "Odebrání položky z lekce";
-    case "move": return `Přesun ${KIND_CS[kind] ?? "položky"}`;
-    case "reparent": return `Přesun ${KIND_CS[kind] ?? "položky"}`;
-    case "removeStructure": return `Smazání ${KIND_CS[kind] ?? "položky"}`;
-    case "updateEntity": return `Úprava ${KIND_CS[kind] ?? "položky"}`;
-    default: return "Změna";
+    case "addBlock": return L("Přidání bloku", "Add block");
+    case "addTopic": return L("Přidání tématu", "Add topic");
+    case "addLesson": return L("Přidání lekce", "Add lesson");
+    case "addCard": return L("Přidání kartičky", "Add card");
+    case "addQuestion": return L(`Přidání otázky ${args[1] ?? ""}`, `Add question ${args[1] ?? ""}`).trim();
+    case "linkItem": return L("Přidání položky do lekce", "Add item to lesson");
+    case "unlinkItem": return L("Odebrání položky z lekce", "Remove item from lesson");
+    case "move": return L(`Přesun ${kindOf(kind)}`, `Move ${kindOf(kind)}`);
+    case "reparent": return L(`Přesun ${kindOf(kind)}`, `Move ${kindOf(kind)}`);
+    case "removeStructure": return L(`Smazání ${kindOf(kind)}`, `Delete ${kindOf(kind)}`);
+    case "updateEntity": return L(`Úprava ${kindOf(kind)}`, `Edit ${kindOf(kind)}`);
+    default: return L("Změna", "Change");
   }
 }
 
@@ -257,7 +260,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** A picture generated from a description (the "Vygenerovat" of an answer of T04 / T05): { path } or an error with the reason. */
     "assets:generate": async (dir, prompt) => {
       dir = await inRoot(dir);
-      if (!setup?.images) throw new Error("Generování obrázků není k dispozici.");
+      if (!setup?.images) throw new Error(L("Generování obrázků není k dispozici.", "Picture generation is not available."));
       setup.images.reset();
       const r = await setup.images.generate(dir, { prompt: String(prompt ?? ""), size: "1024x1024", quality: "medium" });
       if (!r.file) throw new Error(r.message);

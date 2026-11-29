@@ -1,5 +1,6 @@
 // What Settings… sets up once for the whole app (as in uu5Mock Studio): Claude Code and its plugins, Codex and its plugins, and picture
 // generation (OpenAI key kept encrypted by the system, on / off, model). The logic is in the shared core; this wires it to the window.
+import { L } from "./uiLang.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
@@ -27,7 +28,7 @@ export function createSetup({ userDataDir, safeStorage, emit = () => {} }) {
   const images = imageGen.createImageGenerator({
     keyStore, save: saveCourseImage, getModel: imageModel,
     isEnabled: async () => Boolean((await readSettings()).imageGen?.enabled),
-    settingsHint: "uuCourseKit Studio > Nastavení… > Generování obrázků",
+    get settingsHint() { return L("uuCourseKit Studio > Nastavení… > Generování obrázků", "uuCourseKit Studio > Settings… > Picture generation"); },
   });
   const imageStatus = async () => {
     const s = (await readSettings()).imageGen ?? {};
@@ -59,7 +60,7 @@ export function createSetup({ userDataDir, safeStorage, emit = () => {} }) {
       "imagegen:save": async ({ enabled, key, model } = {}) => {
         if (String(key ?? "").trim()) await keyStore.set(key);
         const m = String(model ?? "").trim();
-        if (m && !imageGen.MODEL_RE.test(m)) throw new Error("Neplatný název modelu.");
+        if (m && !imageGen.MODEL_RE.test(m)) throw new Error(L("Neplatný název modelu.", "Invalid model name."));
         await writeSettings({ imageGen: { enabled: Boolean(enabled), model: m } });
         return imageStatus();
       },

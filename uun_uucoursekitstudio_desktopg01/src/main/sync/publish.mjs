@@ -5,6 +5,7 @@
 //                order them), with local ids (local:…) replaced by the oids uuCourseKit gives.
 //  3. execute  — one call after another; a failure stops the rest and keeps what was done.
 // See docs/coursekit-model.md for the commands and their dtoIn.
+import { L as tr } from "../uiLang.mjs";
 import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
 import { fieldChanges } from "../snapshots.mjs";
 
@@ -128,7 +129,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   const creates = push.filter((c) => c.action === "create" || c.action === "recreate");
   for (const kind of CREATE_ORDER) for (const c of creates.filter((x) => x.kind === kind)) {
     const data = L[c.key];
-    add({ label: label("Vytvořit", c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
+    add({ label: label(tr("Vytvořit", "Create"), c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
     if (data.state && data.state !== "initial") add({ label: label("Nastavit stav", c), kind, key: c.key, cmd: `${CMD[kind]}/setStateByBidAndOid`, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), state: data.state }) });
   }
   // 3. updates (with the lists): new parents get their ordered children here, changed entities their content
@@ -137,7 +138,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   for (const kind of ["knowledgeCard", "question", "lesson", "topic", "block"]) {
     for (const key of [...new Set([...updatedKeys, ...needsListUpdate])].filter((k) => k.startsWith(`${kind}/`))) {
       const c = changes.find((x) => x.key === key), data = L[key];
-      add({ label: label(updatedKeys.has(key) ? "Upravit" : "Seřadit obsah", c), kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
+      add({ label: label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c), kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
   // pictures of answers of T04 / T05: the question exists now (created or updated above)
@@ -147,7 +148,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
     (data.answerList ?? []).forEach((a, index) => {
       for (const [language, file] of Object.entries(a?.imageFile ?? {})) {
         if (!file) continue;
-        add({ label: `${label("Nahrát obrázek", c)} (${index + 1}, ${language})`, kind: "question", key: c.key, cmd: "question/addImageByBidAndOid",
+        add({ label: `${label(tr("Nahrát obrázek", "Upload picture"), c)} (${index + 1}, ${language})`, kind: "question", key: c.key, cmd: "question/addImageByBidAndOid",
           upload: { file, language, index, desc: a.desc?.[language] ?? null, oid: c.oid }, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), language, index }) });
       }
     });
@@ -155,15 +156,15 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   // tests reference lessons and questions: after them
   for (const c of push.filter((x) => x.kind === "test" && (x.action === "create" || x.action === "update"))) {
     const data = L[c.key];
-    add({ label: label(c.action === "create" ? "Vytvořit" : "Upravit", c), kind: "test", key: c.key, cmd: c.action === "create" ? "test/createToBid" : "test/updateByBidAndOid", creates: c.action === "create" ? c.oid : undefined, dto: (idMap) => toDtoIn("test", data, { bid, create: c.action === "create", idMap }) });
+    add({ label: label(c.action === "create" ? tr("Vytvořit", "Create") : tr("Upravit", "Update"), c), kind: "test", key: c.key, cmd: c.action === "create" ? "test/createToBid" : "test/updateByBidAndOid", creates: c.action === "create" ? c.oid : undefined, dto: (idMap) => toDtoIn("test", data, { bid, create: c.action === "create", idMap }) });
   }
   // the course settings last of the content: the order of the blocks
   if (updatedKeys.has("course") || creates.some((c) => c.kind === "block")) {
-    add({ label: "Upravit nastavení kurzu", kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", L.course, { bid, idMap, configOid }) });
+    add({ label: tr("Upravit nastavení kurzu", "Update course settings"), kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", L.course, { bid, idMap, configOid }) });
   }
   // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first
   for (const kind of DELETE_ORDER) for (const c of push.filter((x) => x.action === "delete" && x.kind === kind)) {
-    add({ label: label("Uzavřít", c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
+    add({ label: label(tr("Uzavřít", "Close"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
     add({ label: label("Smazat", c), kind, key: c.key, cmd: `${CMD[kind]}/deleteByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
   }
   return { ops, blocked };
@@ -224,7 +225,7 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const warnings = [];
   for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
     const q = local.question[c.oid];
-    if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: `Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.` }); });
+    if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: tr(`Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.`, `Answer ${i + 1} of the question “${Object.values(q.name ?? {}).find(Boolean) ?? ""}” has no picture: it will not be created in uuCourseKit.`) }); });
   }
   return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local };
 }

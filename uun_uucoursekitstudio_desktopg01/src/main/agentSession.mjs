@@ -1,4 +1,5 @@
 // The agent of a course: one Claude or Codex conversation at a time per project, the course tools, the chats in .studio/state.json.
+import { L } from "./uiLang.mjs";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { plansFromHistory } from "../renderer/src/coursePlan.js";
@@ -104,7 +105,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
         plansFromHistory(c.entries ?? []).forEach((e, index) => {
           if (e.kind !== "plan") return;
           const lessons = (e.plan?.blocks ?? []).reduce((n, b) => n + b.topics.reduce((m, t) => m + t.lessons.length, 0), 0);
-          out.push({ chatId: c.id, chatTitle: c.title, index, title: e.title || "Plán", state: e.state, lessons, questions: e.questions?.length ?? 0, updatedAt: c.updatedAt });
+          out.push({ chatId: c.id, chatTitle: c.title, index, title: e.title || L("Plán", "Plan"), state: e.state, lessons, questions: e.questions?.length ?? 0, updatedAt: c.updatedAt });
         });
       }
       return out.sort((a, b) => b.updatedAt - a.updatedAt || b.index - a.index);

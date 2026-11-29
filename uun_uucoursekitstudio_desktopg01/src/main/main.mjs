@@ -1,4 +1,5 @@
 // uuCourseKit Studio — Electron main process.
+import { L, setUiLang } from "./uiLang.mjs";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
 import { existsSync } from "node:fs";
@@ -87,8 +88,8 @@ app.whenReady().then(async () => {
     openRelease: (url) => { if (typeof url === "string" && url.startsWith(`https://github.com/${githubRepo()}/`)) { shell.openExternal(url); return true; } return false; },
     openPath: (p) => shell.openPath(p),
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },
-    pickImage: async () => (await dialog.showOpenDialog(win, { title: "Vybrat obrázek", properties: ["openFile"], filters: [{ name: "Obrázky", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
-    pickFiles: async () => (await dialog.showOpenDialog(win, { title: "Přidat studijní materiály", properties: ["openFile", "multiSelections"], filters: [{ name: "Dokumenty", extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+    pickImage: async () => (await dialog.showOpenDialog(win, { title: L("Vybrat obrázek", "Choose a picture"), properties: ["openFile"], filters: [{ name: L("Obrázky", "Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
+    pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   for (const [channel, fn] of Object.entries(api)) {
     ipcMain.handle(channel, async (_e, ...args) => {
       try { return { ok: true, data: await fn(...args) }; } catch (e) {
@@ -100,7 +101,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("app:menuContext", async (_e, dir) => { currentProject = typeof dir === "string" ? dir : null; await rebuildMenu(); return { ok: true, data: null }; });
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: "Unicorn", ...(process.platform !== "darwin" ? { iconPath: ICON } : {}) });
   await rebuildMenu();
-  ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; await rebuildMenu(); return { ok: true, data: null }; });
+  ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; setUiLang(uiLang); await rebuildMenu(); return { ok: true, data: null }; });
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
   createWindow();
   // debugging aid: STUDIO_SCRIPT=<file.mjs> runs `export default async ({ win, js, capture, wait }) => …` after the window has loaded
