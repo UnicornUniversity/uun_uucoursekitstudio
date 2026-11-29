@@ -923,3 +923,7 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .pcv-text pre,.plan-peek pre{margin:8px 0;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font:11.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .pcv-text code,.plan-peek code{font-size:.92em;padding:1px 5px;border-radius:5px;background:var(--bg)}
 .pcv-text pre code{padding:0;background:none}
+/* the floating chat: its header moves the chat, not the window (the drag region of the docked header and of the bar under it must not take the clicks) */
+#chat.floating,#chat.floating *{-webkit-app-region:no-drag}
+#chat.floating header{cursor:grab}
+#chat.floating header:active{cursor:grabbing}

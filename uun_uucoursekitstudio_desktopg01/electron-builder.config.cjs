@@ -19,6 +19,8 @@ module.exports = {
     "src/renderer/index.html", "src/renderer/theme.js", "src/renderer/styles.css",
     "src/renderer/vendor/**/*", "src/renderer/assets/**/*", "src/renderer/dist/**/*",
     "!src/renderer/src/**",
+    // modules of the window that the main process uses too (plans, rules, the language)
+    "src/renderer/src/coursePlan.js", "src/renderer/src/rulesDoc.js", "src/renderer/src/i18n.js",
     // The Agent SDK ships a ~240 MB native `claude` per platform. The app drives the user's own Claude Code
     // (pathToClaudeCodeExecutable), so those binaries are never used — neither from the app nor from the shared core.
     "!node_modules/@anthropic-ai/claude-agent-sdk-*/**",
