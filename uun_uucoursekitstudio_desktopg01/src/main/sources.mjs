@@ -62,10 +62,11 @@ export async function addFileSource(dir, filePath, { title } = {}) {
 }
 
 /** A link to a Plus4U document or a web page. The agent reads documents with its uuBookKit / uuManagementKit tools; a web page is fetched here. */
-export async function addLinkSource(dir, url, { title, fetch = globalThis.fetch } = {}) {
+export async function addLinkSource(dir, url, { title, pages, fetch = globalThis.fetch } = {}) {
   const kind = linkKind(url);
   const id = newId();
   const src = { id, kind, title: title || url, url, addedAt: new Date().toISOString(), lessonOids: [] };
+  if (pages?.length && kind !== "web") src.pages = pages; // a book / document: only the pages the author picked in the preview
   if (kind === "web") {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(20000) });

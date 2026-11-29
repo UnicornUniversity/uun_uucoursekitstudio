@@ -18,8 +18,8 @@ import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEn
 import { pull, localChanges } from "./sync/pull.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
-import { listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
-import { bookBase, downloadBook, mkTarget, downloadMkDocument } from "./bookDownload.mjs";
+import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
+import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
@@ -83,11 +83,11 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     if (src.kind === "managementkit") {
       const t = mkTarget(src.url);
       if (!t) throw new Error("Not an address of a uuManagementKit document.");
-      r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress });
+      r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress, only: src.pages });
     } else {
       const base = bookBase(src.url);
       if (!base) throw new Error("Not an address of a uuBookKit book.");
-      r = await downloadBook(uuAppGet(base), { onProgress });
+      r = await downloadBook(uuAppGet(base), { onProgress, only: src.pages });
     }
     if (!r.pages) throw new Error(r.failed[0]?.error ?? "The book has no pages that could be read.");
     const keepTitle = src.title && src.title !== src.url;
@@ -314,7 +314,14 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       reveal(src?.file ? sourceFile(dir, src) : path.join(dir, "sources"));
       return true;
     },
-    "sources:addLink": async (dir, url, title) => addLinkSource(await inRoot(dir), String(url ?? "").trim(), { title }),
+    "sources:addLink": async (dir, url, title, pages) => addLinkSource(await inRoot(dir), String(url ?? "").trim(), { title, pages: Array.isArray(pages) && pages.length ? pages.map(String).slice(0, 2000) : undefined }),
+    /** What a link to a book or a document holds, before adding it: { kind, title, pages: [{ code, title, indent }] } (pages to pick). */
+    "sources:preview": async (url) => {
+      const u = String(url ?? "").trim(), kind = linkKind(u);
+      if (kind === "bookkit") { const base = bookBase(u); if (!base) throw new Error(L("Neplatná adresa knihy uuBookKit.", "Not an address of a uuBookKit book.")); return { kind, ...(await previewBook(uuAppGet(base))) }; }
+      if (kind === "managementkit") { const t = mkTarget(u); if (!t) throw new Error(L("Neplatná adresa dokumentu uuManagementKit.", "Not an address of a uuManagementKit document.")); return { kind, ...(await previewMkDocument(uuAppGet(t.base), { oid: t.oid })) }; }
+      return { kind, title: u, pages: [] };
+    },
     "sources:remove": async (dir, id) => removeSource(await inRoot(dir), id),
     "sources:setCoverage": async (dir, lessonOid, ids) => { const r = await setCoverage(await inRoot(dir), lessonOid, ids); emit("course:changed", { dir, keys: [`lesson/${lessonOid}`] }); return r; },
     "course:rules": async (dir) => readFile(path.join(await inRoot(dir), RULES_FILE), "utf8").catch(() => ""),

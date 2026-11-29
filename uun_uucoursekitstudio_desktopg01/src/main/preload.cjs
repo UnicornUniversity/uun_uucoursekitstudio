@@ -7,7 +7,7 @@ const CHANNELS = new Set([
   "snapshots:list", "snapshots:create", "snapshots:diff", "snapshots:restore",
   "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:plans", "agent:saveEntries", "agent:send", "agent:stop",
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
-  "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:remove", "sources:setCoverage",
+  "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:preview", "sources:remove", "sources:setCoverage",
 ]);
 const EVENTS = new Set(["pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed", "setup:progress"]);
 

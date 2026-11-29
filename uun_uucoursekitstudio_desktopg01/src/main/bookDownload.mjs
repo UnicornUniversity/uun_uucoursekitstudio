@@ -56,11 +56,21 @@ export function pageOrder(structure) {
  * Downloads a book: `get(cmd, params)` calls the book's uuCmd. Returns { title, text, pages, failed }.
  * At most `maxPages` visible pages, `parallel` at a time; `onProgress({ done, total })`.
  */
-export async function downloadBook(get, { maxPages = 500, parallel = 6, onProgress = () => {} } = {}) {
+/** The pages of a book for picking before the download: { title, pages: [{ code, title, indent }] } in the order of the book. */
+export async function previewBook(get) {
   const [book, structure] = await Promise.all([get("loadBook"), get("getBookStructure")]);
   const lang = book.primaryLanguage || book.languages?.[0] || "en";
   const map = structure.itemMap ?? {};
-  const codes = pageOrder(structure).filter((c) => map[c]?.visible !== false && map[c]?.state !== "closed").slice(0, maxPages);
+  const pages = pageOrder(structure).filter((c) => map[c] && map[c].visible !== false && map[c].state !== "closed").map((code) => ({ code, title: lsi(map[code].label, lang) || code, indent: map[code].indent ?? 1 }));
+  return { title: lsi(book.name, lang) || "uuBookKit", pages };
+}
+
+export async function downloadBook(get, { maxPages = 500, parallel = 6, onProgress = () => {}, only = null } = {}) {
+  const [book, structure] = await Promise.all([get("loadBook"), get("getBookStructure")]);
+  const lang = book.primaryLanguage || book.languages?.[0] || "en";
+  const map = structure.itemMap ?? {};
+  const pick = only?.length ? new Set(only) : null; // the pages the author picked in the preview (else all)
+  const codes = pageOrder(structure).filter((c) => map[c]?.visible !== false && map[c]?.state !== "closed" && (!pick || pick.has(c))).slice(0, maxPages);
   const pages = new Array(codes.length), failed = [];
   let next = 0, done = 0;
   onProgress({ done, total: codes.length });
@@ -120,14 +130,26 @@ export function eccToText(node) {
 }
 
 /** Downloads a uuManagementKit document: all its visible pages. Returns { title, text, pages, failed }. */
-export async function downloadMkDocument(get, { oid, onProgress = () => {} }) {
+/** The pages of a uuManagementKit document for picking: { title, pages: [{ code: pageOid, title, indent }] }. */
+export async function previewMkDocument(get, { oid }) {
+  if (!oid) throw new Error("The address does not name a document (oid=…).");
+  const doc = (await get("document/load", { oid })).data ?? {};
+  const eccOid = doc.uuEccData?.documentOid;
+  if (!eccOid) throw new Error("The document has no content.");
+  const first = await get("document/ecc/document/load", { oid, "uuEccData.documentOid": eccOid });
+  const pages = (first.pageList ?? []).filter((p) => !p.hidden).map((p) => ({ code: p.pageOid, title: p.name || p.pageOid, indent: (p.level ?? p.depth ?? 0) + 1 }));
+  return { title: doc.name || first.name || "uuManagementKit", pages };
+}
+
+export async function downloadMkDocument(get, { oid, onProgress = () => {}, only = null }) {
   if (!oid) throw new Error("The address does not name a document (oid=…).");
   const doc = (await get("document/load", { oid })).data ?? {};
   const eccOid = doc.uuEccData?.documentOid;
   if (!eccOid) throw new Error("The document has no content.");
   const load = (pageOid) => get("document/ecc/document/load", { oid, "uuEccData.documentOid": eccOid, ...(pageOid ? { "uuEccData.pageOid": pageOid } : {}) });
   const first = await load();
-  const list = (first.pageList ?? []).filter((p) => !p.hidden);
+  const pick = only?.length ? new Set(only) : null;
+  const list = (first.pageList ?? []).filter((p) => !p.hidden && (!pick || pick.has(p.pageOid)));
   const pages = [], failed = [];
   onProgress({ done: 0, total: list.length });
   for (const [i, p] of list.entries()) {
