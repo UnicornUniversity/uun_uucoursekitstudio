@@ -880,3 +880,15 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 #rules.embedded .card{width:auto;max-width:none;max-height:none;box-shadow:none;border-radius:16px;padding:20px 22px;background:var(--panel)}
 #rules.embedded .rc-view{max-height:none;overflow:visible}
 body[data-glass] #rules.embedded .card{background:var(--panel)}
+/* preview of a book / document link with the pages to pick (LinkPreview) */
+#linkprev .card{width:min(640px,94vw);max-height:84vh;display:flex;flex-direction:column;gap:10px}
+#linkprev .lp-about{margin:0;font-size:12.5px}
+#linkprev .lp-tree{flex:1;min-height:120px;max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px;background:var(--bg)}
+#linkprev .lp-row{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;font-size:13px;cursor:pointer}
+#linkprev .lp-row:hover{background:var(--panel)}
+#linkprev .lp-row:not(.on) .lp-t{color:var(--mute)}
+#linkprev .lp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#linkprev .lp-acts{display:flex;gap:8px;align-items:center}
+#linkprev{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:46}
+#linkprev .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#linkprev .dlg-head{display:flex;align-items:flex-start;gap:12px}

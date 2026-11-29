@@ -6,6 +6,7 @@ import { call, on, lsiText } from "./api.js";
 import { markdownDoc } from "./markdown.js";
 import { Ico, Confirm, Dialog, useToast } from "./ui.jsx";
 import { t, plural, locale } from "./i18n.js";
+import LinkPreview from "./LinkPreview.jsx";
 
 const KIND = { file: t("Soubor", "File"), bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 /** What a pasted address is (as sources.mjs linkKind decides it), for the badge of the link field. */
@@ -113,14 +114,17 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
     e?.preventDefault();
     if (!String(value).trim() || !kindOfUrl(String(value).trim())) return;
     const urlNow = String(value).trim();
+    // a book or a document: first its preview with the pages to pick (LinkPreview), then it is added and downloaded
+    if (kindOfUrl(urlNow) !== "web" && !e?.picked) { setPreviewUrl(urlNow); return; }
     setBusy(true);
     try {
-      const s = await call("sources:addLink", dir, urlNow); setUrl(""); toast(s.error ? s.error : t(`Přidáno: ${s.title}.`, `Added: ${s.title}.`), { err: Boolean(s.error) }); await load();
+      const s = await call("sources:addLink", dir, urlNow, e?.picked?.title, e?.picked?.pages ?? undefined); setUrl(""); toast(s.error ? s.error : t(`Přidáno: ${s.title}.`, `Added: ${s.title}.`), { err: Boolean(s.error) }); await load();
       if (s.kind === "bookkit" || s.kind === "managementkit") download(s);
     }
     catch (err) { toast(err.message, { err: true }); }
     finally { setBusy(false); }
   }
+  const [previewUrl, setPreviewUrl] = useState(null);
   async function toggle(lessonOid, srcId, on) {
     const ids = (list ?? []).filter((s) => (s.id === srcId ? on : (s.lessonOids ?? []).includes(lessonOid))).map((s) => s.id);
     await call("sources:setCoverage", dir, lessonOid, ids).catch((e) => toast(e.message, { err: true }));
@@ -138,6 +142,7 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
         const pasted = e.clipboardData?.getData("text/plain")?.trim();
         if (pasted && kindOfUrl(pasted)) { e.preventDefault(); setUrl(pasted); addLink(null, pasted); }
       }} tabIndex={-1}>
+      {previewUrl && <LinkPreview url={previewUrl} onCancel={() => setPreviewUrl(null)} onAdd={(picked) => { const u = previewUrl; setPreviewUrl(null); addLink({ picked, preventDefault() {} }, u); }} />}
       <div className="ed-head"><h2 className="cv-h2">{t("Studijní materiály", "Study materials")}</h2>{list?.length > 0 && <span className="src-total">{list.length}</span>}<span className="grow" /></div>
       {/* adding: two tiles of the same kind — files (drop anywhere here, or click) and a link recognised as you paste it */}
       <div className="src-add">

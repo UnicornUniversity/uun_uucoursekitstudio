@@ -4,12 +4,10 @@ const KEY = "ckstudio.lang";
 
 export const UI_LANGS = [["cs", "Čeština"], ["en", "English"]];
 
-/** The language in use: the one chosen in Settings, else the language of the system (Czech or Slovak → Czech, anything else → English). */
+/** The language in use: the one chosen in Settings, else Czech. */
 export const uiLang = (() => {
   try { const v = localStorage.getItem(KEY); if (v === "cs" || v === "en") return v; } catch { /* per viewer */ }
-  if (typeof window === "undefined") return "cs"; // outside a window (tests in Node, which has a navigator too): Czech, the original texts
-  const nav = globalThis.navigator?.language ?? "";
-  return /^(cs|sk)\b/i.test(nav) ? "cs" : "en";
+  return "cs"; // not chosen yet: Czech, as the app has been so far (also in the Node tests)
 })();
 
 /** The text in the language of the app. Both versions are given: t("Uložit", "Save"), t(`Přidáno: ${n}`, `Added: ${n}`). */
