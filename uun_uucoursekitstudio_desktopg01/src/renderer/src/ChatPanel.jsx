@@ -116,6 +116,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   const [hist, setHist] = useState(null); // { list, top, left }
   const [confirmDel, setConfirmDel] = useState(null);
   const [atts, setAtts] = useState([]);
+  const [shots, setShots] = useState([]); // pictures pasted or dropped into the message (screenshots): [{ id, url, mime, data }]
   const [linkAsk, setLinkAsk] = useState(null); // a link in the message waiting for its pages to be picked: { url, text, plan } // study materials attached to the next message: [{ id, title, kind }]
   const [drag, setDrag] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -198,8 +199,26 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     for (const f of r?.failed ?? []) toast(`${f.file.split(/[\\/]/).pop()}: ${f.error}`, { err: true, ms: 7000 });
   }
   async function attachPick() { setAdding(true); try { added(await call("sources:addFiles", dir)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); } }
-  async function attachDrop(files) {
-    const paths = [...files].map((f) => window.studio.pathOf?.(f)).filter(Boolean);
+  /** Pictures from the clipboard or a drop: kept with the message, saved for the agent when it is sent. */
+  function addShots(files) {
+    for (const f of files) {
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) continue;
+      if (f.size > 10 * 1024 * 1024) { toast(t("Obrázek je větší než 10 MB.", "The picture is larger than 10 MB."), { err: true }); continue; }
+      const r = new FileReader();
+      r.onload = () => { const url = String(r.result); setShots((x) => (x.length >= 8 ? x : [...x, { id: `${Date.now()}-${Math.random()}`, url, mime: f.type, data: url.split(",")[1] }])); };
+      r.readAsDataURL(f);
+    }
+  }
+  function onPaste(e) {
+    const files = [...(e.clipboardData?.items ?? [])].filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter(Boolean);
+    if (!files.length) return; // text pastes as usual
+    e.preventDefault(); addShots(files);
+  }
+  async function attachDrop(all) {
+    const pics = [...all].filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
+    if (pics.length) addShots(pics);
+    const files = [...all].filter((f) => !pics.includes(f));
+    const paths = files.map((f) => window.studio.pathOf?.(f)).filter(Boolean);
     if (!paths.length) return;
     setAdding(true);
     try { added(await call("sources:addPaths", dir, paths)); } catch (e) { toast(e.message, { err: true }); } finally { setAdding(false); }
@@ -208,7 +227,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   async function send(text = prompt, { plan = mode === "plan", display, linksDone = false, extra = [], rulesOnly = false } = {}) {
     const txt = String(text).trim();
     const withNotes = !display && noteList.length > 0; // the comments on the structure go with the next message written by the author
-    if ((!txt && !atts.length && !withNotes) || busy) return;
+    if ((!txt && !atts.length && !shots.length && !withNotes) || busy) return;
     // a link to a uuBookKit book / uuManagementKit document in the message: pick its pages, the app downloads them (with the author's
     // sign-in) and attaches the material, then the message goes — the agent reads the downloaded text instead of fetching the link
     if (!display && !linksDone) {
@@ -227,8 +246,17 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     const attList = all.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
     let forAgent = display ? txt : all.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
     if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
-    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shown, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(withNotes ? { notes: noteList } : {}) }];
-    setEntries(list); persist(list); setPrompt(""); setAtts([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
+    // pasted screenshots: saved into the course folder, the agent opens them with its Read tool
+    let pics = [];
+    if (!display && shots.length) {
+      try { pics = await call("chat:saveImages", dir, shots.map(({ mime, data }) => ({ mime, data }))); }
+      catch (e) { toast(e.message, { err: true }); return; }
+      if (!txt && !all.length && !withNotes) forAgent = t("Podívej se na přiložený obrázek.", "Look at the attached picture.");
+      forAgent += t(`\n\nPřiložené obrázky (snímky obrazovky od autora) – otevři je nástrojem Read: ${pics.join(", ")}`, `\n\nAttached pictures (screenshots from the author) – open them with the Read tool: ${pics.join(", ")}`);
+    }
+    const shownText = !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
+    const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length } : {}), ...(withNotes ? { notes: noteList } : {}) }];
+    setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir);
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
@@ -394,8 +422,14 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
             <span className="nc-h mute">{t("pošle se se zprávou", "sent with the message")}</span>
           </div>
         )}
-        {(atts.length > 0 || adding) && (
+        {(atts.length > 0 || adding || shots.length > 0) && (
           <div id="attachments">
+            {shots.map((p) => (
+              <div key={p.id} className="att shot" title={t("Obrázek pro agenta", "Picture for the agent")}>
+                <img src={p.url} alt="" />
+                <button type="button" aria-label={t("Odebrat obrázek", "Remove picture")} onClick={() => setShots((x) => x.filter((y) => y.id !== p.id))}>✕</button>
+              </div>
+            ))}
             {atts.map((a) => (
               <div key={a.id} className="att doc ready" title={a.title}>
                 <span className="doc-k">{t("Materiál", "Material")}</span><span className="doc-t">{a.title}</span>
@@ -406,11 +440,11 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
           </div>
         )}
         <div className="inputbox">
-          <button id="attach" type="button" className="icon" title={t("Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu", "Attach files (md, docx, html, txt) – or drag them into the chat")} aria-label={t("Přiložit soubory", "Attach files")} disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
-          <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} />
+          <button id="attach" type="button" className="icon" title={t("Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu; snímek obrazovky vložte ⌘V", "Attach files (md, docx, html, txt) – or drag them into the chat; paste a screenshot with ⌘V")} aria-label={t("Přiložit soubory", "Attach files")} disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
+          <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
           {busy
             ? <button id="stop" type="button" title={t("Zastavit", "Stop")} onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /></svg><span className="lbl">{t("Zastavit", "Stop")}</span></button>
-            : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !noteList.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}
+            : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !shots.length && !noteList.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}
         </div>
         <div className="row">
           <div id="modesw">
@@ -591,6 +625,6 @@ function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer,
       </div>
     );
   }
-  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title={t("Odesláno v režimu Plán", "Sent in Plan mode")}>{t("Plán", "Plan")}</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
+  if (e.kind === "user") return <div className="msg user">{e.plan && <span className="sent-plan" title={t("Odesláno v režimu Plán", "Sent in Plan mode")}>{t("Plán", "Plan")}</span>}{e.text}{e.attachments?.length > 0 && <div className="atts docs">{e.attachments.map((a) => <span key={a.id} className="docchip">📄 {a.title}</span>)}</div>}{e.pictures > 0 && <div className="atts docs"><span className="docchip">🖼 {plural(e.pictures, ["obrázek", "obrázky", "obrázků"], ["picture", "pictures"])}</span></div>}{e.notes?.length > 0 && <ol className="sent-notes">{e.notes.map((n) => <li key={n.key}><small>{n.label}</small>{n.note}</li>)}</ol>}</div>;
   return <div className={`msg ${e.kind}`}>{e.text}</div>;
 }

@@ -23,6 +23,7 @@ import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, prev
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { topicPrompt, styleRules } from "./imagePrompt.mjs";
+import { saveChatImages } from "./attachments.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
@@ -144,7 +145,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     return { dir, project, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid };
   }
 
-  return {
+  const api = {
     "app:info": async () => ({ root, ...appInfo() }),
     /** A newer release on GitHub: { status: "available", version, url, asset } | { status: "current" | "off" | "error" }. */
     "app:checkUpdate": () => checkUpdate(),
@@ -246,6 +247,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "course:redo": (dir) => travel(dir, "redo"),
     "course:history": async (dir) => history.state(await inRoot(dir)),
     // ---- the agent ----
+    /** Screenshots pasted into the chat: saved for the agent, which opens them with Read. */
+    "chat:saveImages": async (dir, items) => saveChatImages(await inRoot(dir), items),
     "agent:models": (refresh) => agentList({ refresh: Boolean(refresh) }),
     "agent:limits": (provider, refresh) => limits(provider === "codex" ? "codex" : "claude", { refresh: Boolean(refresh) }),
     "agent:chats": async (dir) => agents.chats(await inRoot(dir)),
@@ -278,7 +281,15 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     ...(setup?.channels ?? {}),
     /** The prompt of the picture of a topic, in the style of the course (shown to the author before generating). */
     "assets:styleRules": async (dir) => styleRules(await inRoot(dir)),
-    "assets:topicPrompt": async (dir, oid, lang) => { dir = await inRoot(dir); return topicPrompt(await readModel(dir), oid, { style: await styleRules(dir), lang }); },
+    "assets:topicPrompt": async (dir, oid, lang, extra) => { dir = await inRoot(dir); return topicPrompt(await readModel(dir), oid, { style: await styleRules(dir), lang, extra: String(extra ?? "").trim() }); },
+    /** Sets a new picture of a topic (a file in assets/) without touching anything else of it; null drops the new picture. */
+    "assets:topicSet": async (dir, oid, file) => {
+      dir = await inRoot(dir);
+      const model = await readModel(dir), cur = model.topic?.[oid];
+      if (!cur) throw new Error(`topic ${oid} does not exist.`);
+      const { image, ...rest } = cur; // eslint-disable-line no-unused-vars
+      return api["course:mutate"](dir, "updateEntity", `topic/${oid}`, file ? { ...rest, image: file } : rest);
+    },
     /** Generates the picture of a topic from the prompt and sets it as the topic's new image (uploaded on publish). */
     "assets:topicGenerate": async (dir, oid, prompt) => {
       dir = await inRoot(dir);
@@ -420,5 +431,5 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "snapshots:restore": async (dir, id, keys) => restoreEntities(await inRoot(dir), id, keys),
   };
+  return api;
 }
-

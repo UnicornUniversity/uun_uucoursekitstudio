@@ -6,6 +6,7 @@ import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { useToast } from "./ui.jsx";
 import { t } from "./i18n.js";
+import { setNote, useNotes } from "./structureNotes.js";
 
 /** The data URL of the picture of a topic: the new one first, else the one in uuCourseKit; null while loading or without a picture. */
 export function useTopicPicture(dir, topic) {
@@ -30,10 +31,27 @@ export function TopicThumb({ dir, topic, lang, className = "" }) {
   return <div className={`tp-thumb none ${className}`} style={{ "--h": hue }}><span>{name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span></div>;
 }
 
-/** Generates the picture of a topic with the prompt (default: in the style of the course) and returns { path }. */
-export async function generateTopicPicture(dir, oid, prompt, lang) {
-  const p = prompt ?? (await call("assets:topicPrompt", dir, oid, lang));
+/** Generates the picture of a topic with the prompt (default: in the style of the course, with the author's `wish`) and returns { path }. */
+export async function generateTopicPicture(dir, oid, prompt, lang, wish = "") {
+  const p = prompt ?? (await call("assets:topicPrompt", dir, oid, lang, wish));
   return call("assets:topicGenerate", dir, oid, p);
+}
+
+/** A comment for the agent on the picture of a topic: kept with the comments on the structure, sent with the next chat message. */
+export function PictureNote({ dir, oid, name }) {
+  const notes = useNotes(dir), k = `topic/${oid}`, note = notes[k]?.note ?? "";
+  const [open, setOpen] = useState(false);
+  if (!open && !note) return <button type="button" className="tp-notebtn" onClick={() => setOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H6l-3 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z" /></svg>{t("Komentář pro agenta", "Comment for the agent")}</button>;
+  return (
+    <div className="tp-note">
+      {open
+        ? <textarea className="field" autoFocus rows={3} defaultValue={note} placeholder={t("Co na obrázku změnit…", "What to change in the picture…")} title={t("Např. „méně ikon, víc krajiny, anténa na kopci“", "E.g. “fewer icons, more landscape, an antenna on a hill”")}
+            onBlur={(e) => { setNote(dir, k, e.target.value, { label: name, where: t("obrázek tématu", "topic picture") }); setOpen(false); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} />
+        : <p className="pv-comment" role="button" tabIndex={0} onClick={() => setOpen(true)} title={t("Upravit komentář", "Edit comment")}>{note}</p>}
+      <small className="mute">{t("Pošle se agentovi s příští zprávou v chatu.", "Sent to the agent with your next chat message.")}</small>
+    </div>
+  );
 }
 
 /** The field of the topic editor. `topic` the draft, `onChange(image | null)`. */
@@ -67,6 +85,7 @@ export default function TopicImageField({ dir, topic, lang, onChange }) {
             <button type="button" disabled={busy} onClick={pick}>{t("Vybrat soubor…", "Choose file…")}</button>
             {topic.image && <button type="button" disabled={busy} onClick={() => onChange(null)}>{t("Zrušit nový obrázek", "Drop the new picture")}</button>}
           </div>
+          <PictureNote dir={dir} oid={topic.oid} name={lsiText(topic.name, lang)} />
         </div>
       </div>
       {prompt != null && (

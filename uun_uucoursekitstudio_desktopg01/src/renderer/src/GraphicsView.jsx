@@ -6,12 +6,13 @@ import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
-import { TopicThumb, generateTopicPicture } from "./TopicImage.jsx";
+import { TopicThumb, generateTopicPicture, PictureNote } from "./TopicImage.jsx";
 
 export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, onChanged, onRules }) {
   const toast = useToast();
   const [style, setStyle] = useState(null); // the rules about pictures
-  const [busy, setBusy] = useState(null); // { done, total } of generating, or the oid of one topic
+  const [busy, setBusy] = useState(null); // { done, total } of generating
+  const [wish, setWish] = useState(null); // { oid, text }: what the author wants in the picture of one topic, before generating
   const [questions, setQuestions] = useState(null); // T04 / T05 with answers without a picture: [{ key, lessonOid, name, missing, total }]
   const topics = tree.blocks.flatMap((b) => b.topics.map((tp) => ({ ...tp, block: b })));
   const missing = topics.filter((tp) => !tp.image && !tp.imageOid);
@@ -34,14 +35,13 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
   }, [dir, revision]);
 
   /** Generates and saves the picture of each topic of `list` in turn (stops on the first error, e.g. picture generation off). */
-  async function generate(list) {
+  async function generate(list, extra = "") {
     setBusy({ done: 0, total: list.length });
     let n = 0;
     try {
       for (const tp of list) {
-        const r = await generateTopicPicture(dir, tp.oid, null, lang);
-        const cur = await call("course:entity", dir, `topic/${tp.oid}`);
-        await call("course:mutate", dir, "updateEntity", `topic/${tp.oid}`, { ...cur, image: r.path });
+        const r = await generateTopicPicture(dir, tp.oid, null, lang, extra);
+        await call("assets:topicSet", dir, tp.oid, r.path); // only the picture changes, nothing else of the topic
         setBusy({ done: ++n, total: list.length });
         onChanged?.();
       }
@@ -82,10 +82,23 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
               {tp.image && <span className="ans-badge">{t("nový", "new")}</span>}
             </button>
             <div className="gv-name"><b>{lsiText(tp.name, lang) || t("(bez názvu)", "(untitled)")}</b><small className="mute">{lsiText(tp.block.name, lang)}</small></div>
-            <div className="gv-acts">
-              <button type="button" disabled={Boolean(busy)} onClick={() => generate([tp])}>{tp.image || tp.imageOid ? t("Přegenerovat", "Regenerate") : t("Vygenerovat", "Generate")}</button>
-              <button type="button" className="icon" title={t("Upravit zadání a obrázek v editoru tématu", "Edit the prompt and picture in the topic editor")} aria-label={t("Otevřít téma", "Open the topic")} onClick={() => onOpen(`topic/${tp.oid}`)}><Ico name="open" /></button>
-            </div>
+            {wish?.oid === tp.oid ? (
+              <div className="gv-wish">
+                <textarea className="field" autoFocus rows={3} value={wish.text} placeholder={t("Co má být na obrázku jinak? (nepovinné)", "What should the picture show differently? (optional)")} title={t("Např. „méně ikon, víc krajiny, anténa na kopci“", "E.g. “fewer icons, more landscape, an antenna on a hill”")}
+                  onChange={(e) => setWish({ ...wish, text: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") setWish(null); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { setWish(null); generate([tp], wish.text); } }} />
+                <div className="gv-acts">
+                  <button type="button" onClick={() => setWish(null)}>{t("Zrušit", "Cancel")}</button>
+                  <button type="button" disabled={!wish.text.trim()} title={t("Poslat přání agentovi do chatu; obrázek vygeneruje on", "Send the wish to the agent in the chat; it generates the picture")} onClick={() => { onAsk(t(`Přegeneruj obrázek tématu „${lsiText(tp.name, lang)}“ (topic/${tp.oid}) nástrojem topic_image_generate. Moje přání: ${wish.text.trim()}`, `Regenerate the picture of the topic “${lsiText(tp.name, lang)}” (topic/${tp.oid}) with topic_image_generate. My wish: ${wish.text.trim()}`)); setWish(null); }}>{t("Agentovi", "To the agent")}</button>
+                  <button type="button" className="primary" onClick={() => { const x = wish.text; setWish(null); generate([tp], x); }}>{t("Vygenerovat", "Generate")}</button>
+                </div>
+              </div>
+            ) : (
+              <div className="gv-acts">
+                <button type="button" disabled={Boolean(busy)} onClick={() => setWish({ oid: tp.oid, text: "" })}>{tp.image || tp.imageOid ? t("Přegenerovat…", "Regenerate…") : t("Vygenerovat…", "Generate…")}</button>
+                <button type="button" className="icon" title={t("Upravit zadání a obrázek v editoru tématu", "Edit the prompt and picture in the topic editor")} aria-label={t("Otevřít téma", "Open the topic")} onClick={() => onOpen(`topic/${tp.oid}`)}><Ico name="open" /></button>
+              </div>
+            )}
+            <PictureNote dir={dir} oid={tp.oid} name={lsiText(tp.name, lang)} />
           </div>
         ))}
       </div>

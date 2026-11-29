@@ -1042,3 +1042,16 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .gv-miss{color:#c94a4a;font-size:12px;white-space:nowrap}
 
 #imgenbox .ig-field select.field{font:inherit;font-size:13px;color:var(--fg);background-color:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 36px 7px 10px}
+.tp-notebtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 0;color:var(--mute);font:inherit;font-size:12.5px;cursor:pointer}
+.tp-notebtn:hover{color:var(--acc)}
+.tp-notebtn .ico{width:14px;height:14px}
+.tp-note{display:flex;flex-direction:column;gap:4px}
+.tp-note textarea{font-size:13px}
+.tp-note small{font-size:11.5px}
+.gv-wish{display:flex;flex-direction:column;gap:6px}
+.gv-wish textarea{font-size:12.5px;line-height:1.4}
+.gv-tile .tp-notebtn{font-size:12px}
+.gv-wish .gv-acts{flex-wrap:wrap}
+.gv-wish .gv-acts button{flex:1 1 auto;padding:5px 8px;font-size:12.5px;white-space:nowrap}
+#attachments .att.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.tp-note textarea,.gv-wish textarea{resize:vertical;min-height:58px}
