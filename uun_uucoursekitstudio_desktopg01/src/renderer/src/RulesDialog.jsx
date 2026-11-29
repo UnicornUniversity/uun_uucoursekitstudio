@@ -63,7 +63,7 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
   );
 }
 
-export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount, onImport }) {
+export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount, onImport, embedded = false }) {
   const [guide, setGuide] = useState(false);
   const [scope, setScope] = useState(() => (dir ? read(SCOPE_KEY, ["course", "global"], "course") : "global"));
   const [mode, setMode] = useState(() => read(MODE_KEY, ["rendered", "code"], "rendered"));
@@ -90,7 +90,7 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
   }, [dir]);
   useEffect(() => {
     const k = (e) => {
-      if (e.key === "Escape" && !e.target.closest?.(".rc-text[data-dirty]")) { e.stopPropagation(); onClose(); }
+      if (!embedded && e.key === "Escape" && !e.target.closest?.(".rc-text[data-dirty]")) { e.stopPropagation(); onClose(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && mode === "code") { e.preventDefault(); saveCode(); }
     };
     document.addEventListener("keydown", k, true);
@@ -127,10 +127,10 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
   const items = md == null ? [] : parseRules(md);
   const label = (s, t) => (counts[s] ? `${t} (${counts[s]})` : t);
   return (
-    <div id="rules" data-mode={mode} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="ru-title">
+    <div id="rules" className={embedded ? "embedded" : undefined} data-mode={mode} onMouseDown={(e) => { if (!embedded && e.target === e.currentTarget) onClose(); }}>
+      <div className="card" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="ru-title">
         <div className="ru-head">
-          <h2 id="ru-title">Pravidla</h2>
+          <h2 id="ru-title">{embedded ? "Pravidla kurzu" : "Pravidla"}</h2>
           <div className="rc-scope" role="tablist" aria-label="Která pravidla">
             {dir && <button type="button" role="tab" aria-selected={scope === "course"} className={scope === "course" ? "on" : ""} onClick={() => switchScope("course")}>{label("course", "Tento kurz")}</button>}
             <button type="button" role="tab" aria-selected={scope === "global"} className={scope === "global" ? "on" : ""} onClick={() => switchScope("global")}>{label("global", "Všechny kurzy")}</button>
@@ -138,7 +138,7 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
           <button type="button" className="rc-toggle icon" title={mode === "rendered" ? "Zobrazit Markdown" : "Zobrazit pravidla"} aria-label={mode === "rendered" ? "Zobrazit Markdown" : "Zobrazit pravidla"} onClick={switchMode}>
             {mode === "rendered" ? <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg> : <Ico name="eye" />}
           </button>
-          <button type="button" className="rc-x dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><Ico name="cross" /></button>
+          {!embedded && <button type="button" className="rc-x dlg-x icon" title="Zavřít (Esc)" aria-label="Zavřít" onClick={onClose}><Ico name="cross" /></button>}
         </div>
         <p className="mute rc-about">{scope === "global"
           ? <>Soubor <code>GLOBAL_RULES.md</code> ve složce kurzů. Platí ve všech kurzech (styl, stavba kartiček a otázek, konvence uu5stringu…).</>

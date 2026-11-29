@@ -875,3 +875,8 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 .pp-chosen .pp-name{flex:1}
 .pp-change{height:26px;padding:0 10px;border-radius:999px;font-size:12px}
 .cv-card:has(.pp-menu){position:relative;z-index:6}
+/* the rules in the content area (RulesDialog embedded), not as a modal */
+#rules.embedded{position:static;inset:auto;display:block;background:none;z-index:auto;padding:0}
+#rules.embedded .card{width:auto;max-width:none;max-height:none;box-shadow:none;border-radius:16px;padding:20px 22px;background:var(--panel)}
+#rules.embedded .rc-view{max-height:none;overflow:visible}
+body[data-glass] #rules.embedded .card{background:var(--panel)}

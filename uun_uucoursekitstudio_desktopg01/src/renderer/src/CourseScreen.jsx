@@ -34,7 +34,6 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [item, setItem] = useState(null); // a card or question opened from a lesson: { key, lessonOid }
   const [tab, setTab] = useState("overview");
   const [lang, setLang] = useState(null);
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [planHandle, setPlanHandle] = useState(null); // the plan of the agent open over the canvas (ChatPanel owns it)
   const [projMenu, setProjMenu] = useState(null); // the course switcher: list of the courses
   const [courseMenu, setCourseMenu] = useState(false); // Kurz ▾: settings, rules, materials, versions, uuCourseKit
@@ -139,7 +138,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     }
     const aside = () => { planHandle?.close(); setPreviewOpen(false); };
     if (id === "course:settings") { aside(); select("course"); }
-    else if (id === "course:rules" || id === "rules:global") setRulesOpen(true);
+    else if (id === "course:rules" || id === "rules:global") openRules();
     else if (id === "course:sources") { aside(); setTab("sources"); }
     else if (id === "course:versions") { aside(); setTab("versions"); }
     else if (id === "course:publish") { aside(); setTab("publish"); }
@@ -155,7 +154,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     count();
     return on("rules:changed", (p) => { if (sameCourse(p.dir)) { count(); setRulesRev((n) => n + 1); } });
   }, [dir]);
-  const select = (key) => { if (key === "rules") { setRulesOpen(true); return; } setItem(null); setSelected(key); setTab(key ? "entity" : "structure"); };
+  const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "structure"); };
+  const openRules = () => { planHandle?.close(); setPreviewOpen(false); select("rules"); };
   const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
   const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected === "rules" ? "Pravidla" : KIND_LABEL[selected?.split("/")[0]] ?? "Detail";
@@ -198,6 +198,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       const nav = lesson && { lessonName: lsiText(lesson.name, editLang), items: lesson.items ?? [], current: item.key, go: (key) => setItem({ key, lessonOid: item.lessonOid }), back };
       return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} />;
     }
+    if (selected === "rules") return <RulesDialog embedded key={`rules#${rulesRev}`} onImport={pulled ? ({ id, title, scope }) => {
+        setChatOpen(true);
+        setSendReq({ n: Date.now(), plan: false, display: `Vytvoř pravidla ${scope === "global" ? "pro všechny kurzy" : "kurzu"} z příručky „${title}“.`, text: guideMessage(id, title, scope) });
+      } : undefined} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => select(null)} />;
     if (selected === "course") return <CourseEditor key={`course#${revision}`} {...common} />;
     const [kind, oid] = selected.split("/");
     if (kind === "block" || kind === "topic") return <StructureEditor key={`${selected}#${revision}`} {...common} entityKey={selected} onSelect={select} />;
@@ -224,7 +228,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                 <div id="projmenu" role="menu">
                   <div className="pm-h">Tento kurz</div>
                   <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><span>Nastavení kurzu…</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setRulesOpen(true); }}><span>Pravidla…</span>{rulesCount ? <b className="pm-n" title={`${rulesCount} pravidel`}>{rulesCount}</b> : <small>žádná</small>}</button>
+                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><span>Pravidla</span>{rulesCount ? <b className="pm-n" title={`${rulesCount} pravidel`}>{rulesCount}</b> : <small>žádná</small>}</button>
                   <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><span>Studijní materiály</span>{srcCount ? <b className="pm-n" title={`${srcCount} materiálů`}>{srcCount}</b> : srcCount === 0 ? <small>žádné</small> : null}</button>
                   <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><span>Verze</span></button>
                   <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><span>{pulled ? "Stáhnout znovu z uuCourseKit" : "Stáhnout kurz z uuCourseKit"}</span><small>⇧⌘R</small></button>
@@ -262,7 +266,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           // folded: a rail on the left edge; hovering or clicking it slides the panel out over the content
           <nav className={`cs-rail${peek ? " on" : ""}`} aria-label="Kurz">
             <button type="button" className={selected === "course" && !item ? "cur" : ""} title="Nastavení kurzu" aria-label="Nastavení kurzu" onClick={() => { setPeek(false); select("course"); }}><Ico name="settings" /></button>
-            <button type="button" title="Pravidla kurzu (⌥⌘R)" aria-label="Pravidla kurzu" onClick={() => { setPeek(false); setRulesOpen(true); }}><Ico name="book" />{rulesCount ? <span className="rbadge">{rulesCount}</span> : null}</button>
+            <button type="button" title="Pravidla kurzu (⌥⌘R)" aria-label="Pravidla kurzu" onClick={() => { setPeek(false); openRules(); }}><Ico name="book" />{rulesCount ? <span className="rbadge">{rulesCount}</span> : null}</button>
             <span className="cs-rail-sep" />
             <button type="button" className={peek ? "cur" : ""} title="Struktura kurzu (najeďte myší nebo klikněte)" aria-label="Struktura kurzu" aria-expanded={peek}
               onMouseEnter={() => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(true), 150); }} onMouseLeave={() => hidePeek(500)} onClick={() => (peek ? setPeek(false) : showPeek())}>
@@ -307,10 +311,6 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div>
       </section>
       {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
-      {rulesOpen && <RulesDialog key={rulesRev} onImport={pulled ? ({ id, title, scope }) => {
-        setRulesOpen(false); setChatOpen(true); planHandle?.close();
-        setSendReq({ n: Date.now(), plan: false, display: `Vytvoř pravidla ${scope === "global" ? "pro všechny kurzy" : "kurzu"} z příručky „${title}“.`, text: guideMessage(id, title, scope) });
-      } : undefined} dir={dir} lessons={course?.lessons ?? []} lang={editLang} onCount={setRulesCount} onClose={() => setRulesOpen(false)} />}
     </div>
   );
 }
