@@ -61,3 +61,5 @@ Agent materiály čte po částech, hledá v nich a s knihami uuBookKit a dokume
 ### Pokrytí lekcí materiály
 
 Tabulka **Pokrytí lekcí materiály** ukazuje, která lekce vychází ze kterého materiálu; zaškrtnutím pokrytí nastavíte. Lekce bez materiálu jsou zvýrazněné. Agent pokrytí zapisuje sám, když lekci tvoří z materiálů. Pokrytí využívá i [mapa pokrytí testy](05-tests.md#co-testy-zkoušejí) a dlaždice **Materiály** v Přehledu.
+
+U materiálu s kapitolami (kniha uuBookKit, soubor s nadpisy `##`) má tabulka vedle sloupce materiálu i sloupce jeho **kapitol 1. úrovně**; šipka v záhlaví je skryje nebo ukáže. Číslo v buňce říká, kolik oddílů kapitoly lekce učí (najetím myší uvidíte které), šedá buňka znamená, že lekce ještě nebyla ověřená. Řádek **Pokrytí kapitoly** dole ukazuje, kolik procent oddílů kapitoly učí aspoň jedna lekce. Sloupce kapitol plní ověření pokrytí (tlačítko **Ověřit pokrytí** nad tabulkou) a nedají se zaškrtávat ručně.

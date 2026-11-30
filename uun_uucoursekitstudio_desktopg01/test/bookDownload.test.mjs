@@ -31,6 +31,12 @@ test("downloadBook joins the pages in order and reports failures", async () => {
 test("bookBase", () => {
   assert.equal(bookBase("https://uuapp.plus4u.net/uu-bookkit-maing01/16dfe4bee7ab47278844623c16842cc1/book/page?code=1"), "https://uuapp.plus4u.net/uu-bookkit-maing01/16dfe4bee7ab47278844623c16842cc1");
   assert.equal(bookBase("https://x/y"), null);
+  // an awid with the territory before it, the book itself or one of its pages
+  const base = "https://uuapp.plus4u.net/uu-bookkit-maing01/78462435-a9265f297b4c4b17a18db8a4bdb26034";
+  assert.equal(bookBase(`${base}/`), base);
+  assert.equal(bookBase(base), base);
+  assert.equal(bookBase(`${base}/book/page?code=uvod_do_makroekonomie`), base);
+  assert.equal(bookBase(`${base}?x=1`), base);
 });
 
 test("uu5ToText understands quotes escaped with a backslash and drops JSON attributes", () => {

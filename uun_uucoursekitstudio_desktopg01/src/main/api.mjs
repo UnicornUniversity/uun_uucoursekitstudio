@@ -16,9 +16,14 @@ import { courseTree, entityMap } from "./courseModel/normalize.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { courseStats, drawTest } from "./courseModel/stats.mjs";
-import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede } from "./audit.mjs";
+import { searchCourse } from "./courseModel/search.mjs";
+import { sectionCoverage } from "./coverage.mjs";
+import { branchEbc, shareState, uploadShared, downloadShared, dismissShared } from "./branchShare.mjs";
+import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede, lsiOf, newId } from "./audit.mjs";
 import { heuristicFindings } from "./auditHeuristics.mjs";
 import { createAuditRunner } from "./auditRunner.mjs";
+import { buildReport } from "./reviewReport.mjs";
+import { readNotesFile, setNoteFile, clearNotesFile, importNotes } from "./notes.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall, lessonOrder } from "./courseModel/testCheck.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
@@ -94,7 +99,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -159,6 +164,22 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     if (persona) for (const [lo, v] of Object.entries(personaSuccess(a.answers[persona], model))) if (v.after != null) (out[lo] ??= {}).success = v.after;
     return out;
   }
+  /** Whether any agent (Claude Code or Codex) can be used now: { any, claude, codex }; the main process greys the menu by it. */
+  async function agentAvailability(refresh = false) {
+    const list = await agentList({ refresh: Boolean(refresh) }).catch(() => []);
+    const r = { any: list.length > 0, claude: list.some((p) => p.provider === "claude"), codex: list.some((p) => p.provider === "codex") };
+    onAgents(r);
+    return r;
+  }
+  async function requireAgent() {
+    if (!(await agentAvailability()).any) throw Object.assign(new Error(L("Agent není k dispozici: nainstalujte a přihlaste Claude Code nebo Codex (Nastavení…).", "No agent is available: install and sign in to Claude Code or Codex (Settings…).")), { code: "noAgent" });
+  }
+  /** Who does it (comments, accepted / rejected by): the signed-in Plus4U person, or nobody named. */
+  async function whoAmI() {
+    const s = await Promise.resolve(auth?.status?.()).catch(() => null);
+    return s?.uuIdentity ? { name: s.name ?? null, uuIdentity: s.uuIdentity } : { name: null, uuIdentity: null };
+  }
+  const itemNames = (entities) => Object.fromEntries(Object.entries(entities).filter(([k]) => /^(question|knowledgeCard)\//.test(k)).map(([k, e]) => [k, { name: e.name, type: e.type ?? null, hidden: Boolean(e.hiddenQuestion), lessons: k.startsWith("question/") ? (e.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e.lessonOidList ?? [] }]));
   const latestPersona = (a) => [...a.runs].reverse().find((r) => r.kind === "persona" && a.answers[r.personaId])?.personaId ?? Object.keys(a.answers)[0] ?? null;
 
   async function openCourse(dir) {
@@ -325,7 +346,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const [model, a, personas] = await Promise.all([readModel(dir), readAudit(dir), readPersonas(dir)]);
       const entities = entityMap(model), lang = model.course?.primaryLanguage ?? "cs";
       const auto = heuristicFindings(model, lang).map((f) => (a.dismissed[f.id] ? { ...f, status: a.dismissed[f.id] === "replaced" ? "replaced" : "rejected" } : f));
-      const names = Object.fromEntries(Object.entries(entities).filter(([k]) => /^(question|knowledgeCard)\//.test(k)).map(([k, e]) => [k, { name: e.name, type: e.type ?? null, hidden: Boolean(e.hiddenQuestion), lessons: k.startsWith("question/") ? (e.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e.lessonOidList ?? [] }]));
+      const names = itemNames(entities);
       const success = Object.fromEntries(Object.keys(a.answers).map((p) => [p, personaSuccess(a.answers[p], model)]));
       // a card of the lesson fixed after a "not covered" finding was made: the finding may be solved already (the author or the agent checks it)
       const lessonsOfKey = (key) => names[key]?.lessons ?? [];
@@ -337,19 +358,106 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
         const fix = cardFixes.filter((c) => c.at > f.at && c.lessons.some((lo) => lessonsOfKey(f.key).includes(lo))).at(-1);
         return fix ? { ...f, cardFixed: { key: fix.card, name: names[fix.card]?.name ?? null, at: fix.at } } : f;
       });
-      return { runs: a.runs.slice(-30), findings: [...findings, ...auto], personas, answers: a.answers, success, names, running: audits.running(dir), progress: audits.progress?.(dir) ?? null };
+      const comments = a.comments ?? {}, withComments = (f) => (comments[f.id]?.length ? { ...f, comments: comments[f.id] } : f);
+      return { runs: a.runs.slice(-30), findings: [...findings, ...auto].map(withComments), personas, answers: a.answers, success, names, running: audits.running(dir), progress: audits.progress?.(dir) ?? null };
     },
-    "audit:run": async (dir, opts = {}) => audits.start(await inRoot(dir), opts),
+    // ---- the comments of the authors on the course (preview, Structure tab): shared with the branch, part of the review report ----
+    "notes:get": async (dir) => (await readNotesFile(await inRoot(dir))).notes,
+    "notes:set": async (dir, key, text, meta) => { dir = await inRoot(dir); const r = await setNoteFile(dir, String(key), text, meta, await whoAmI()); emit("notes:changed", { dir }); return r; },
+    "notes:clear": async (dir, keys) => { dir = await inRoot(dir); const r = await clearNotesFile(dir, Array.isArray(keys) ? keys.map(String) : null); emit("notes:changed", { dir }); return r; },
+    "notes:import": async (dir, notes) => { dir = await inRoot(dir); const r = await importNotes(dir, notes); emit("notes:changed", { dir }); return r; },
+    "audit:run": async (dir, opts = {}) => { dir = await inRoot(dir); await requireAgent(); return audits.start(dir, opts); },
+    /** The review report: how far each lesson is reviewed (agent, author) and the findings left; see reviewReport.mjs. */
+    "audit:report": async (dir) => {
+      dir = await inRoot(dir);
+      const model = await readModel(dir), entities = entityMap(model);
+      const [a, marks, notes] = await Promise.all([readAudit(dir), reviewState(dir, entities).catch(() => ({})), readNotesFile(dir)]);
+      const comments = a.comments ?? {};
+      const r = buildReport(model, { ...a, findings: a.findings.map((f) => (comments[f.id] ? { ...f, comments: comments[f.id] } : f)) }, marks, heuristicFindings(model, model.course?.primaryLanguage ?? "cs").map((f) => (comments[f.id] ? { ...f, comments: comments[f.id] } : f)), notes.notes);
+      return { ...r, names: itemNames(entities), courseName: lsiOf(model.course?.name, model.course?.primaryLanguage ?? "cs") || null, at: new Date().toISOString() };
+    },
+    /** Saves the report (Markdown made by the window) where the author picks: the path or null. */
+    "audit:reportSave": async (dir, text) => {
+      dir = await inRoot(dir);
+      const dest = await saveFile({ title: L("Uložit report revize", "Save the review report"), defaultPath: `${L("revize", "review")}-${path.basename(dir)}-${new Date().toISOString().slice(0, 10)}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] });
+      if (!dest) return null;
+      await writeFile(dest, String(text ?? ""), "utf8");
+      return dest;
+    },
+    /** Changes the proposed fix of an open finding before it is accepted (checked against the data model; the first proposal is kept). */
+    "audit:editProposal": async (dir, id, { proposal, newCard } = {}) => {
+      dir = await inRoot(dir);
+      const model = await readModel(dir), entities = entityMap(model), by = await whoAmI();
+      return updateAudit(dir, (a) => {
+        const f = a.findings.find((x) => x.id === id);
+        if (!f) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
+        if (proposal !== undefined) {
+          const cur = entities[f.key];
+          if (proposal && Object.keys(proposal).length) {
+            if (!cur) throw new Error(L("Položka už v kurzu není.", "The item is no longer in the course."));
+            const v = validateEntity(f.key.split("/")[0], { ...cur, ...proposal });
+            if (!v.ok) throw new Error(L(`Návrh neodpovídá datovému modelu: ${JSON.stringify(v.issues).slice(0, 400)}`, `The proposal does not match the data model: ${JSON.stringify(v.issues).slice(0, 400)}`));
+          }
+          if (!("originalProposal" in f)) f.originalProposal = f.proposal ?? null;
+          f.proposal = proposal && Object.keys(proposal).length ? proposal : null;
+        }
+        if (newCard !== undefined && f.newCard) {
+          if (!("originalNewCard" in f)) f.originalNewCard = f.newCard;
+          f.newCard = newCard ? { ...f.newCard, name: String(newCard.name ?? f.newCard.name), task: String(newCard.task ?? f.newCard.task), solution: String(newCard.solution ?? f.newCard.solution) } : null;
+        }
+        Object.assign(f, { editedAt: new Date().toISOString(), editedBy: by });
+        return f;
+      });
+    },
+    /** A comment on a finding (also on a check without a model): kept by the id of the finding, shared with the data of the branch. */
+    "audit:comment": async (dir, id, text) => {
+      dir = await inRoot(dir);
+      const body = String(text ?? "").trim().slice(0, 4000);
+      if (!body) throw new Error(L("Komentář je prázdný.", "The comment is empty."));
+      const by = await whoAmI();
+      return updateAudit(dir, (a) => {
+        if (!String(id).startsWith("auto:") && !a.findings.some((x) => x.id === id)) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
+        a.comments = a.comments ?? {};
+        const c = { id: newId(), at: new Date().toISOString(), by, text: body };
+        (a.comments[id] ??= []).push(c);
+        return c;
+      });
+    },
+    /** Removes a comment: only one of this person (or one written without a Plus4U sign-in on this computer). */
+    "audit:commentDelete": async (dir, id, commentId) => {
+      dir = await inRoot(dir);
+      const by = await whoAmI();
+      return updateAudit(dir, (a) => {
+        const list = a.comments?.[id] ?? [], c = list.find((x) => x.id === commentId);
+        if (!c) return false;
+        if (c.by?.uuIdentity && c.by.uuIdentity !== by.uuIdentity) throw new Error(L("Smazat lze jen vlastní komentář.", "Only your own comment can be removed."));
+        a.comments[id] = list.filter((x) => x.id !== commentId);
+        if (!a.comments[id].length) delete a.comments[id];
+        return true;
+      });
+    },
+    /** The coverage of the materials by the lessons (the last coverage check): which sections no lesson covers, the note per lesson. */
+    "sources:coverage": async (dir) => {
+      dir = await inRoot(dir);
+      const [model, a, list] = await Promise.all([readModel(dir), readAudit(dir), listSources(dir)]);
+      const materials = await Promise.all(list.filter((s) => s.text).map(async (s) => ({ id: s.id, title: s.title, text: (await readSource(dir, s.id, { limit: 5_000_000 })).text ?? "" })));
+      const lessons = lessonOrder(model).map((l) => l.oid);
+      const runs = a.runs.filter((r) => r.kind === "coverage");
+      const live = audits.running(dir), run = live && a.runs.find((r) => r.id === live);
+      return { materials: sectionCoverage(materials, a.coverage ?? {}, lessons), lessons: a.coverage ?? {}, lastRun: runs.at(-1) ?? null, running: run ? { kind: run.kind, ...(audits.progress?.(dir) ?? {}) } : null };
+    },
     "audit:stop": async (dir) => audits.stop(await inRoot(dir)),
     /** Rejects or reopens a finding (status rejected | open); a check without a model is dismissed by its id. */
     "audit:setStatus": async (dir, id, status) => {
       dir = await inRoot(dir);
+      const by = await whoAmI(), now = new Date().toISOString();
       return updateAudit(dir, (a) => {
-        if (String(id).startsWith("auto:")) { if (status === "rejected") a.dismissed[id] = true; else delete a.dismissed[id]; return true; }
+        if (String(id).startsWith("auto:")) { if (status === "rejected") a.dismissed[id] = true; else delete a.dismissed[id]; (a.dismissedAt ??= {})[id] = { at: now, by, on: status === "rejected" }; return true; }
         const f = a.findings.find((x) => x.id === id);
         if (!f) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
         f.status = status === "rejected" ? "rejected" : "open";
-        if (f.status === "rejected") f.rejectedAt = new Date().toISOString(); else delete f.rejectedAt;
+        Object.assign(f, { statusAt: now, statusBy: by });
+        if (f.status === "rejected") f.rejectedAt = now; else delete f.rejectedAt;
         return true;
       });
     },
@@ -374,7 +482,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
         await api["course:mutate"](dir, "updateEntity", f.key, { ...cur, ...(edited ?? f.proposal) });
         result.updated = f.key; result.fields = Object.keys(edited ?? f.proposal); keys.push(f.key);
       }
-      await updateAudit(d, (a) => { const x = a.findings.find((y) => y.id === id); if (x) Object.assign(x, { status: "accepted", acceptedAt: new Date().toISOString(), result }); });
+      const by = await whoAmI(), now = new Date().toISOString();
+      await updateAudit(d, (a) => { const x = a.findings.find((y) => y.id === id); if (x) Object.assign(x, { status: "accepted", acceptedAt: now, statusAt: now, statusBy: by, result }); });
       emit("course:changed", { dir, keys });
       return result;
     },
@@ -396,6 +505,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       }
       return out;
     },
+    /** A text search across the whole course (names and texts of all entities); see courseModel/search.mjs. */
+    "course:search": async (dir, query, lang) => searchCourse(await readModel(await inRoot(dir)), String(query ?? "").slice(0, 200), { lang: lang || "cs" }),
     "course:undo": (dir) => travel(dir, "undo"),
     "course:redo": (dir) => travel(dir, "redo"),
     "course:history": async (dir) => history.state(await inRoot(dir)),
@@ -403,7 +514,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** Screenshots pasted into the chat: saved for the agent, which opens them with Read. */
     "chat:saveImages": async (dir, items) => saveChatImages(await inRoot(dir), items),
     "chat:readImage": async (dir, rel) => readChatImage(await inRoot(dir), rel),
-    "agent:models": (refresh) => agentList({ refresh: Boolean(refresh) }),
+    "agent:models": async (refresh) => { const list = await agentList({ refresh: Boolean(refresh) }); onAgents({ any: list.length > 0, claude: list.some((p) => p.provider === "claude"), codex: list.some((p) => p.provider === "codex") }); return list; },
+    "agent:available": (refresh) => agentAvailability(refresh),
     "agent:limits": (provider, refresh) => limits(provider === "codex" ? "codex" : "claude", { refresh: Boolean(refresh) }),
     "agent:chats": async (dir) => agents.chats(await inRoot(dir)),
     "agent:newChat": async (dir) => agents.newChat(await inRoot(dir)),
@@ -412,7 +524,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "agent:deleteChat": async (dir, id) => agents.deleteChat(await inRoot(dir), id),
     "agent:saveEntries": async (dir, id, entries) => agents.saveEntries(await inRoot(dir), id, entries),
     /** Runs the request; the answer comes as agent:event events. Resolves when the agent has finished. */
-    "agent:send": async (dir, req) => agents.send(await inRoot(dir), req ?? {}),
+    "agent:send": async (dir, req) => { dir = await inRoot(dir); await requireAgent(); return agents.send(dir, req ?? {}); },
     "agent:stop": async (dir) => agents.stop(await inRoot(dir)),
     // ---- pictures of the content ----
     /** Asks for a picture and copies it into assets/ of the course: { path, dataUrl } or null. */
@@ -687,8 +799,29 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const project = await readProject(dir);
       const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
       emit("course:changed", { dir, keys: [] });
+      // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
+      if (r.ok) {
+        emit("publish:progress", { dir, step: "share" });
+        try { r.share = await api["share:upload"](dir); } catch (e) { r.share = { error: String(e?.message ?? e) }; }
+      }
       return r;
     },
+    // ---- the studio data shared through the attachments of the course branch (branchShare.mjs) ----
+    "share:state": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return shareState(dir, ebcFor(c.baseUri, c.bid), c.bid); },
+    "share:upload": async (dir, { force = false } = {}) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course, model = await readModel(dir);
+      const lang = model.course?.primaryLanguage ?? "cs";
+      return uploadShared(dir, ebcFor(c.baseUri, c.bid), { bid: c.bid, force, courseName: lsiOf(model.course?.name, lang) || path.basename(dir) });
+    },
+    "share:download": async (dir, { force = false } = {}) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course;
+      const r = await downloadShared(dir, ebcFor(c.baseUri, c.bid), { bid: c.bid, force });
+      if (r.ok) { emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); }
+      return r;
+    },
+    "share:dismiss": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return dismissShared(dir, ebcFor(c.baseUri, c.bid), c.bid); },
     "course:pull": async (dir) => {
       dir = await inRoot(dir);
       const project = await readProject(dir);

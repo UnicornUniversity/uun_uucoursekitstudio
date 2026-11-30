@@ -75,11 +75,12 @@ async function setup() {
   const tools = { list: [] };
   const fakeAgent = (o) => ({ onEvent: o.onEvent, turn: o.turn, async send(prompt) { await this.turn({}); await script(prompt, tools.list, this); }, stop() {} });
   const audits = createAuditRunner({ emit: (e, p2) => events.push([e, p2]), findClaude: async () => null, makeCodex: fakeAgent, makeClaude: fakeAgent, startHttp: async (t) => { tools.list = t; return { url: "http://x", close: async () => {} }; } });
-  const api = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => fakeClient(remoteCourse()), audits, emit: (e, p2) => events.push([e, p2]) });
+  const agentState = { list: [{ provider: "codex", models: [] }] };
+  const api = createApi({ root, auth: { status: async () => ({ signedIn: true, name: "Autor A", uuIdentity: "1-1" }) }, clientFor: () => fakeClient(remoteCourse()), audits, agentList: async () => agentState.list, emit: (e, p2) => events.push([e, p2]) });
   await api["course:pull"](p.dir);
   const call = (name, args) => tools.list.find((t) => t.name === name).handler(args, {});
   const until = async () => { for (let i = 0; i < 200 && !events.some(([e, x]) => e === "audit:progress" && x.end); i++) await new Promise((r) => setTimeout(r, 5)); };
-  return { api, dir: p.dir, events, setScript: (fn) => { script = fn; events.length = 0; }, call, until };
+  return { api, dir: p.dir, events, agentState, setScript: (fn) => { script = fn; events.length = 0; }, call, until };
 }
 
 test("fact review with a fake agent: a proposal that breaks the model is refused, a good one is recorded and accepted with undo", async () => {
@@ -238,4 +239,67 @@ test("a finding whose item was removed from the course is no longer open", () =>
   const f = makeFinding(m.question[OID.q1], { runId: "r", key: `question/${OID.q1}`, category: "factual", claim: "x" });
   assert.equal(withStatus([f], {})[0].status, "gone");
   assert.equal(withStatus([{ ...f, status: "accepted" }], {})[0].status, "accepted", "a settled finding keeps its status");
+});
+
+test("without an agent a check does not start (and records no run); with one it does", async () => {
+  const { api, dir, agentState } = await setup();
+  agentState.list = [];
+  assert.deepEqual(await api["agent:available"](), { any: false, claude: false, codex: false });
+  await assert.rejects(api["audit:run"](dir, { kind: "fact", scope: "course", model: "codex:x" }), (e) => e.code === "noAgent");
+  await assert.rejects(api["agent:send"](dir, { prompt: "x" }), (e) => e.code === "noAgent");
+  assert.equal((await readAudit(dir)).runs.length, 0);
+  // what needs no agent still works: the checks without a model, the report
+  assert.ok(Array.isArray((await api["audit:get"](dir)).findings));
+  assert.equal((await api["audit:report"](dir)).totals.checked, 0);
+});
+
+test("review report: a lesson reviewed by the agent is checked, an edit of its item makes it changed; comments, edits and who decided", async () => {
+  const { api, dir, setScript, call, until } = await setup();
+  setScript(async (prompt) => {
+    if (prompt.includes(OID.lesson1)) await call("audit_finding_add", { key: `question/${OID.q1}`, category: "factual", severity: "warning", claim: "c", explanation: "e", proposal: { name: { cs: "Nový název" } } });
+    await call("audit_lesson_done", { summary: "ok" });
+  });
+  await api["audit:run"](dir, { kind: "fact", scope: `lesson/${OID.lesson1}`, model: "codex:x" });
+  await until();
+  let r = await api["audit:report"](dir);
+  const lesson = r.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === OID.lesson1);
+  assert.equal(lesson.agent, "checked");
+  assert.equal(r.findings.filter((x) => x.origin === "fact" && x.lessonOids.includes(OID.lesson1)).length, 1);
+  assert.ok(lesson.findings.open >= 1, "with the checks without a model");
+  assert.equal(r.totals.checked, 1);
+  const f = r.findings.find((x) => x.origin === "fact");
+  // a comment, an edited proposal (checked against the model), then accepted: who and when are kept
+  const c = await api["audit:comment"](dir, f.id, "Souhlasím, jen jinak formulovat.");
+  assert.equal(c.by.name, "Autor A");
+  await api["audit:comment"](dir, "auto:x:y", "i u automatické kontroly");
+  await assert.rejects(api["audit:editProposal"](dir, f.id, { proposal: { name: 42 } }));
+  const ed = await api["audit:editProposal"](dir, f.id, { proposal: { name: { cs: "Upravený název" } } });
+  assert.deepEqual(ed.originalProposal, { name: { cs: "Nový název" } });
+  r = await api["audit:report"](dir);
+  assert.equal(r.findings.find((x) => x.id === f.id).comments.length, 1);
+  await api["audit:accept"](dir, f.id);
+  assert.equal((await api["course:entity"](dir, `question/${OID.q1}`)).data.name.cs, "Upravený název");
+  const g = (await api["audit:get"](dir)).findings.find((x) => x.id === f.id);
+  assert.equal(g.statusBy.name, "Autor A");
+  // the accepted fix changed an item of the lesson: the lesson is "changed since the check"
+  r = await api["audit:report"](dir);
+  assert.equal(r.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === OID.lesson1).agent, "changed");
+  assert.equal(r.totals.accepted, 1);
+  await api["audit:commentDelete"](dir, f.id, c.id);
+  assert.equal((await api["audit:report"](dir)).findings.find((x) => x.id === f.id).comments, undefined);
+});
+
+test("comments on the course: kept in the project, in the report by lesson, cleared when sent", async () => {
+  const { api, dir } = await setup();
+  await api["notes:set"](dir, `question/${OID.q1}`, "Přeformulovat zadání", { label: "Otázka", where: "Zlomky" });
+  await api["notes:set"](dir, `topic/${OID.topic1}`, "Chybí úvod");
+  const notes = await api["notes:get"](dir);
+  assert.equal(notes[`question/${OID.q1}`].by.name, "Autor A");
+  const r = await api["audit:report"](dir);
+  const l1 = r.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === OID.lesson1);
+  assert.deepEqual(l1.notes.map((n) => n.note), ["Přeformulovat zadání"]);
+  assert.equal(r.otherNotes[0].note, "Chybí úvod");
+  assert.equal(r.totals.notes, 2);
+  await api["notes:clear"](dir, [`question/${OID.q1}`]);
+  assert.deepEqual(Object.keys(await api["notes:get"](dir)), [`topic/${OID.topic1}`]);
 });

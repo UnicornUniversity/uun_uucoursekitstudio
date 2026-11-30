@@ -1,4 +1,5 @@
 import React from "react";
+import { refreshAgents } from "./agentAvailability.js";
 import { useState, useEffect, useCallback, useRef, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
 import { announceUiLang, t } from "./i18n.js";
 import { call, on, useMenuAction } from "./api.js";
@@ -33,6 +34,9 @@ export default function App() {
   const [tour, setTour] = useState(false); // the welcome tour: by itself on the first run, then from Help → Welcome Tour…
   useEffect(() => { if (!tourSeen()) { const id = setTimeout(() => setTour(true), 600); return () => clearTimeout(id); } }, []);
   useEffect(() => { announceUiLang(); }, []); // the menu in the language of the app
+  useEffect(() => { refreshAgents(); }, []); // the menu greys the Agent items when no agent can be used
+  // "Settings…" from a note that an agent is missing (NoAgentNote in ui.jsx)
+  useEffect(() => { const open = () => setSettings(true); addEventListener("ckstudio:settings", open); return () => removeEventListener("ckstudio:settings", open); }, []);
   useEffect(() => { call("app:menuContext", project?.dir ?? null).catch(() => {}); }, [project?.dir]);
   useMenuAction(async (id) => {
     if (id === "settings:open") setSettings(true);
@@ -68,7 +72,7 @@ export default function App() {
         <MenuUpdateCheck />
         {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} onOpenProject={setProject} onNewProject={() => { setProject(null); setCreateRequest((n) => n + 1); }} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
         {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
-        {settings && <SettingsDialog theme={theme} onClose={() => setSettings(false)} />}
+        {settings && <SettingsDialog theme={theme} onClose={() => { setSettings(false); refreshAgents(); }} />}
         {help && <HelpDialog key={help.n ?? 0} at={help.at} search={help.search} onClose={() => setHelp(null)} />}
         {tour && <Tour onClose={() => setTour(false)} />}
       </ToastProvider>

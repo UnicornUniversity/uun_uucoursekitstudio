@@ -253,8 +253,8 @@ export function stateSummary(model) {
 // ---- tests -----------------------------------------------------------------------------------------------------
 
 const TEST_NAMES = {
-  cs: { checkpoint: "Checkpoint", finalTest: "Závěrečný test", trialTest: "Zkušební test", exam: "Zkouška" },
-  en: { checkpoint: "Checkpoint", finalTest: "Final test", trialTest: "Trial test", exam: "Exam" },
+  cs: { checkpoint: "Checkpoint", finalTest: "Závěrečný test", trialTest: "Zkušební test", exam: "Zkouška", custom: "Test" },
+  en: { checkpoint: "Checkpoint", finalTest: "Final test", trialTest: "Trial test", exam: "Exam", custom: "Test" },
 };
 
 /** The lessons a new test of a kind covers: the lessons of its block for a checkpoint, else the whole course. */
@@ -301,8 +301,31 @@ export function autoRanges(model, testOid, { lessons } = {}) {
  * A new test of a kind (checkpoint | finalTest | trialTest | exam) with the settings of its preset, linked where it belongs:
  * a checkpoint to its block (replacing the block's checkpoint), a final test to the course, a trial test to the trial tests.
  */
-export function addTest(model, { kind = "checkpoint", blockOid = null, name, lang = "cs", settings = {} } = {}) {
-  if (!TEST_PRESETS[kind]) throw new Error(`Unknown kind of test: ${kind} (checkpoint, finalTest, trialTest, exam).`);
+/** The custom combinations of a test (Add test › Custom test…): where it shows, its category in uuCourseKit, how it is limited. */
+export const CUSTOM_PLACES = ["trial", "hidden", "visible"];
+export const CUSTOM_CATEGORIES = [null, "prerequisiteTest", "scanTest", "finalExam"];
+/**
+ * A test of an own combination: `place` trial (among the trial tests) | hidden (hideTest, by its link only) | visible (on its own),
+ * `category` one of CUSTOM_CATEGORIES, `limitType` questionLimit | testLimit, `hiddenShare` % of hidden questions in its ranges.
+ */
+function addCustomTest(model, { name, lang = "cs", place = "visible", category = null, limitType = "questionLimit", hiddenShare = 0 } = {}) {
+  if (!CUSTOM_PLACES.includes(place)) throw new Error(`Unknown place of a test: ${place} (${CUSTOM_PLACES.join(", ")}).`);
+  if (!CUSTOM_CATEGORIES.includes(category ?? null)) throw new Error(`Unknown category of a test: ${category} (${CUSTOM_CATEGORIES.filter(Boolean).join(", ")}).`);
+  if (!["questionLimit", "testLimit"].includes(limitType)) throw new Error(`Unknown limit type: ${limitType} (questionLimit, testLimit).`);
+  const share = Math.max(0, Math.min(100, Math.round(Number(hiddenShare) || 0)));
+  const oid = newLocalId();
+  const words = TEST_NAMES[lang === "cs" || lang === "sk" ? "cs" : "en"];
+  const { category: _c, ...base } = TEST_PRESETS[place === "hidden" ? "exam" : "trialTest"];
+  model.test[oid] = { oid, name: lsi(lang, name || words.custom), desc: null, state: "underConstruction", ...base, ...(category ? { category } : {}), hideTest: place === "hidden", limitType, ...(limitType === "testLimit" ? { maxDuration: base.maxDuration || 900 } : {}), priorityRanges: [{ priority: 100, hiddenQuestionsShare: share || null }] };
+  if (place === "trial") model.course = { ...model.course, trialTestOidList: [...(model.course.trialTestOidList ?? []), oid] };
+  if (lessonOrder(model).length) autoRanges(model, oid);
+  else model.test[oid].priorityRanges = [{ label: null, startPoint: null, endPoint: null, priority: 100, mandatoryQuestionList: [], questionList: [], shuffleQuestions: true, hiddenQuestionsShare: share || null }];
+  return oid;
+}
+
+export function addTest(model, { kind = "checkpoint", blockOid = null, name, lang = "cs", settings = {}, custom = null } = {}) {
+  if (kind === "custom") return addCustomTest(model, { name, lang, ...(custom ?? {}) });
+  if (!TEST_PRESETS[kind]) throw new Error(`Unknown kind of test: ${kind} (checkpoint, finalTest, trialTest, exam, custom).`);
   if (kind === "checkpoint") need(model, "block", blockOid);
   const oid = newLocalId();
   const words = TEST_NAMES[lang === "cs" || lang === "sk" ? "cs" : "en"];

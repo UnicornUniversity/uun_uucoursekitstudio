@@ -23,13 +23,14 @@ app.setName(APP_NAME);
 
 let win = null;
 let currentProject = null; // the dir of the course open in the window (for the menu)
+let agentsOk = null; // whether Claude Code or Codex can be used (null: not known yet); the Agent menu follows it
 let uiLang = "cs"; // the language of the app, as the window chose it in Settings (the menu follows it)
 
 /** The application menu (as in uu5Mock Studio): built again when the open course or the list of courses changes. */
 async function rebuildMenu() {
   const projects = await listProjects().catch(() => []);
   Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({
-    platform: process.platform, appName: APP_NAME, projects: projects.map((p) => ({ dir: p.dir, name: p.name })), current: currentProject, isDev: !app.isPackaged, lang: uiLang,
+    platform: process.platform, appName: APP_NAME, projects: projects.map((p) => ({ dir: p.dir, name: p.name })), current: currentProject, isDev: !app.isPackaged, lang: uiLang, agents: agentsOk !== false,
     send: (id) => {
       if (id === "app:about") app.showAboutPanel();
       else if (id === "project:reveal" && currentProject) shell.openPath(currentProject);
@@ -86,6 +87,8 @@ app.whenReady().then(async () => {
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },
     pickImage: async () => (await dialog.showOpenDialog(win, { title: L("Vybrat obrázek", "Choose a picture"), properties: ["openFile"], filters: [{ name: L("Obrázky", "Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
     pickRulesFile: async () => (await dialog.showOpenDialog(win, { title: L("Importovat pravidla", "Import rules"), properties: ["openFile"], filters: [{ name: L("Pravidla", "Rules"), extensions: ["zip", "md", "txt"] }] })).filePaths?.[0] ?? null,
+    // the app works without an agent too: the window hides what needs one, the menu greys the Agent items
+    onAgents: (r) => { const ok = Boolean(r?.any); win?.webContents.send("agent:availability", r); if (ok !== agentsOk) { agentsOk = ok; rebuildMenu().catch(() => {}); } },
     saveFile: async (opts) => (await dialog.showSaveDialog(win, opts)).filePath || null,
     pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   // the app updates itself from the releases on GitHub (appUpdate.mjs)
@@ -101,6 +104,11 @@ app.whenReady().then(async () => {
   };
   // a link in the guide (https only, in the browser)
   api["help:openUrl"] = (url) => { if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Only https links can be opened."); shell.openExternal(url); return true; };
+  // after installing or signing in to an agent in Settings, the window learns at once that it can use it
+  for (const ch of ["setup:claude", "setup:claudeLogin", "setup:claudeInstallPlugins", "setup:codex", "setup:codexEnsurePlugins"]) {
+    const fn = api[ch];
+    if (fn) api[ch] = async (...a) => { const r = await fn(...a); api["agent:available"](true).catch(() => {}); return r; };
+  }
   updater.start();
   for (const [channel, fn] of Object.entries(api)) {
     ipcMain.handle(channel, async (_e, ...args) => {

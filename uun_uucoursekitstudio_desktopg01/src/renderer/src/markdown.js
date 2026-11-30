@@ -7,14 +7,30 @@ const inline = (s) => esc(s)
   .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
   .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
   .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a data-href="$2">$1</a>');
+// a GFM table: a header row, a separator row (`|---|:--:|`) and body rows; the pipes at the edges may be left out
+const isTableRow = (l) => /^\s*\|?.*\|.*\|?\s*$/.test(l ?? "") && /\|/.test(l ?? "");
+const isTableSep = (l) => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(l ?? "");
+const tableCells = (l) => l.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+/** Pushes the table that starts at `lines[k]` to `out`; returns the index of the first line after it. */
+function table(lines, k, inl, out) {
+  const align = tableCells(lines[k + 1]).map((c) => (/^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "right" : ""));
+  const td = (tag, c, i) => `<${tag}${align[i] ? ` style="text-align:${align[i]}"` : ""}>${inl(c)}</${tag}>`;
+  const head = tableCells(lines[k]);
+  const rows = []; let j = k + 2;
+  while (j < lines.length && lines[j].trim() && isTableRow(lines[j])) rows.push(tableCells(lines[j++]));
+  out.push(`<div class="md-table"><table><thead><tr>${head.map((c, i) => td("th", c, i)).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${head.map((_h, i) => td("td", r[i] ?? "", i)).join("")}</tr>`).join("")}</tbody></table></div>`);
+  return j;
+}
 export function markdown(src) {
   const out = []; let list = null;
   const closeList = () => list && (out.push(`</${list}>`), (list = null));
   const parts = src.split(/```[^\n]*\n([\s\S]*?)(?:```|$)/);
   parts.forEach((part, i) => {
     if (i % 2) { closeList(); out.push(`<pre><code>${esc(part.replace(/\n$/, ""))}</code></pre>`); return; }
-    for (const line of part.split("\n")) {
-      let m;
+    const lines = part.split("\n");
+    for (let k = 0; k < lines.length; k++) {
+      const line = lines[k]; let m;
+      if (isTableRow(line) && isTableSep(lines[k + 1])) { closeList(); k = table(lines, k, inline, out) - 1; continue; }
       if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(m[1])}</li>`); }
       else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[1])}</li>`); }
       else if ((m = line.match(/^#{1,6}\s+(.*)/))) { closeList(); out.push(`<h3>${inline(m[1])}</h3>`); }

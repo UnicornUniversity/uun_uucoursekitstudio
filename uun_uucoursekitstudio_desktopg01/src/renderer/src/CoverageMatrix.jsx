@@ -5,6 +5,7 @@ import React from "react";
 import { useState } from "uu5g05";
 import { lsiText } from "./api.js";
 import { t } from "./i18n.js";
+import { HoverTip } from "./ui.jsx";
 
 const KIND = { checkpoint: t("Checkpoint", "Checkpoint"), finalTest: t("Závěrečný", "Final"), trialTest: t("Zkušební", "Trial"), exam: t("Zkouška", "Exam"), other: t("Test", "Test") };
 const pct = (v) => (v >= 9.95 ? Math.round(v) : v >= 0.05 ? v.toFixed(1) : "0");
@@ -41,18 +42,30 @@ export default function CoverageMatrix({ stats, lang, onOpen, sourcesById = {} }
         <table className="cm-t">
           <thead>
             <tr>
-              <th className="cm-lesson">{t("Lekce", "Lesson")}</th>
-              <th title={t("Studijní materiály lekce", "Study materials of the lesson")}>{t("Mat.", "Mat.")}</th>
-              <th title={t("Viditelné / skryté otázky", "Visible / hidden questions")}>{t("Otázky", "Qs")}</th>
-              {tests.map((te) => <th key={te.oid} className={`cm-test${testSel === te.oid ? " on" : ""}`}><button type="button" onClick={() => setTestSel(testSel === te.oid ? null : te.oid)} title={lsiText(te.name, lang)}><span className={`ct-tk ${te.kind}`}>{KIND[te.kind]}</span><span className="cm-tn">{lsiText(te.name, lang)}</span></button></th>)}
-              <th title={t("Kolik testů lekci zkouší", "How many tests examine the lesson")}>{t("Testů", "Tests")}</th>
+              <th className="cm-lesson cm-hl">{t("Lekce", "Lesson")}</th>
+              <th className="cm-hn" title={t("Studijní materiály lekce", "Study materials of the lesson")}>{t("Mat.", "Mat.")}</th>
+              <th className="cm-hn" title={t("Viditelné + skryté otázky", "Visible + hidden questions")}>{t("Otázky", "Qs")}</th>
+              {tests.map((te) => (
+                <th key={te.oid} className={`cm-test${testSel === te.oid ? " on" : ""}`}>
+                  <button type="button" onClick={() => setTestSel(testSel === te.oid ? null : te.oid)} title={`${KIND[te.kind]}: ${lsiText(te.name, lang)}${te.maxQuestionNumber ? t(` · ${te.maxQuestionNumber} otázek`, ` · ${te.maxQuestionNumber} questions`) : ""}`}>
+                    <span className={`cm-kind ${te.kind}`}>{KIND[te.kind]}</span>
+                    <span className="cm-tn">{lsiText(te.name, lang) || t("(bez názvu)", "(untitled)")}</span>
+                  </button>
+                </th>
+              ))}
+              <th className="cm-hn" title={t("Kolik testů lekci zkouší", "How many tests examine the lesson")}>{t("Testů", "Tests")}</th>
             </tr>
           </thead>
           <tbody>
             {topics.map((tp) => (
               <React.Fragment key={tp.oid}>
-                <tr className="cm-topic"><td colSpan={4 + tests.length}><button type="button" className="link" onClick={() => onOpen?.(`topic/${tp.oid}`)}>{lsiText(tp.name, lang)}</button>
-                  {tests.map((te) => te.perTopic[tp.oid] ? <span key={te.oid} className="cm-tq" title={lsiText(te.name, lang)}>{KIND[te.kind]} ≈ {te.perTopic[tp.oid].toFixed(1)} {t("ot.", "q")}</span> : null)}</td></tr>
+                {/* the topic: its name, then under each test the expected number of its questions from the topic (in the test's own column) */}
+                <tr className="cm-topic">
+                  <td className="cm-lesson"><button type="button" className="link" onClick={() => onOpen?.(`topic/${tp.oid}`)}>{lsiText(tp.name, lang)}</button></td>
+                  <td /><td />
+                  {tests.map((te) => <td key={te.oid} className={`cm-tq${testSel === te.oid ? " on" : ""}`} title={t(`${lsiText(te.name, lang)}: z tématu ≈ ${(te.perTopic[tp.oid] ?? 0).toFixed(1)} otázek`, `${lsiText(te.name, lang)}: ≈ ${(te.perTopic[tp.oid] ?? 0).toFixed(1)} questions from the topic`)}>{te.perTopic[tp.oid] ? `≈ ${te.perTopic[tp.oid].toFixed(1)} ${t("ot.", "q")}` : ""}</td>)}
+                  <td />
+                </tr>
                 {tp.lessons.map((l) => (
                   <tr key={l.oid} className={stats.testedBy[l.oid] ? "" : "cm-untested"}>
                     <td className="cm-lesson"><button type="button" className="link" onClick={() => onOpen?.(`lesson/${l.oid}`)}>{lsiText(l.name, lang)}</button></td>
@@ -81,13 +94,13 @@ export default function CoverageMatrix({ stats, lang, onOpen, sourcesById = {} }
         </table>
       </div>
       {tip && (
-        <div className="cm-tip" style={{ left: tip.x + 12, top: tip.y + 12 }}>
+        <HoverTip x={tip.x} y={tip.y}>
           <b>{lsiText(tip.l.name, lang)}</b> · {lsiText(tip.te.name, lang)}
           <div>{t(`Podíl v testu ${pct(tip.s.total)} % ≈ ${((tip.s.total * tip.te.maxQuestionNumber) / 100).toFixed(1)} otázek`, `Share ${pct(tip.s.total)} % ≈ ${((tip.s.total * tip.te.maxQuestionNumber) / 100).toFixed(1)} questions`)}</div>
           {tip.s.hidden > 0 && <div className="mute">{t(`z toho skryté ${pct(tip.s.hidden)} %`, `hidden ${pct(tip.s.hidden)} %`)}</div>}
           {tip.l.findings != null && <div className="mute">{t(`Otevřené nálezy revize: ${tip.l.findings}`, `Open review findings: ${tip.l.findings}`)}</div>}
           {tip.l.success != null && <div className="mute">{t(`Úspěšnost persony po studiu: ${Math.round(tip.l.success * 100)} %`, `Persona success after studying: ${Math.round(tip.l.success * 100)} %`)}</div>}
-        </div>
+        </HoverTip>
       )}
       {sel && (
         <div className="cv-card cm-detail">

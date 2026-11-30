@@ -16,7 +16,8 @@ export const CATEGORIES = ["factual", "outdated", "wrongAnswer", "ambiguous", "w
 export const SEVERITIES = ["error", "warning", "info"];
 
 // ---- store -------------------------------------------------------------------------------------------------------
-const empty = () => ({ version: 1, runs: [], findings: [], answers: {}, dismissed: {} });
+// coverage: { [lessonOid]: { sourceIds, sections, note, runId, at } }; reviewed: { [lessonOid]: { runId, at, fps: { [itemKey]: fp } } } (the fact review)
+const empty = () => ({ version: 1, runs: [], findings: [], answers: {}, dismissed: {}, coverage: {}, reviewed: {} });
 export async function readAudit(dir) {
   try { const v = JSON.parse(await readFile(fileOf(dir, FILE), "utf8")); return { ...empty(), ...v }; } catch { return empty(); }
 }
@@ -27,7 +28,8 @@ async function writeAudit(dir, a) {
 /** Read – change – write, one after another per folder (tools of the agent record findings while the runner records progress). */
 const locks = new Map();
 export function updateAudit(dir, fn) {
-  const run = async () => { const a = await readAudit(dir); const r = await fn(a); await writeAudit(dir, a); return r; };
+  // written only when something changed: a write that changes nothing would still make the shared data look changed since the upload
+  const run = async () => { const a = await readAudit(dir), before = JSON.stringify(a); const r = await fn(a); if (JSON.stringify(a) !== before) await writeAudit(dir, a); return r; };
   const next = (locks.get(dir) ?? Promise.resolve()).then(run, run);
   locks.set(dir, next.catch(() => {}));
   return next;
@@ -60,6 +62,24 @@ export function supersede(findings) {
     for (const f of list) if (f !== keep && (f.proposal || f.newCard || String(f.at) <= String(keep.at))) { Object.assign(f, { status: "replaced", replacedBy: [keep.id] }); changed = true; }
   }
   return changed;
+}
+
+/** The fingerprints of the cards and questions of a lesson (what the fact review saw): { [itemKey]: fp }. */
+export function lessonFps(model, lessonOid) {
+  const out = {};
+  for (const it of model.lesson?.[lessonOid]?.itemList ?? []) {
+    const e = model[it.type]?.[it.oid];
+    if (e && e.state !== "closed" && (it.type === "question" || it.type === "knowledgeCard")) out[`${it.type}/${it.oid}`] = fingerprint(e);
+  }
+  return out;
+}
+
+/** Where the fact review of a lesson stands: "checked" (nothing changed since), "changed" (an item changed, came or went) or "unchecked". */
+export function lessonReviewState(model, lessonOid, rec) {
+  if (!rec?.fps) return "unchecked";
+  const now = lessonFps(model, lessonOid), keys = new Set([...Object.keys(now), ...Object.keys(rec.fps)]);
+  for (const k of keys) if (now[k] !== rec.fps[k]) return "changed";
+  return "checked";
 }
 
 /** Findings with their current status: an open finding whose entity changed (or is gone) is "stale". */

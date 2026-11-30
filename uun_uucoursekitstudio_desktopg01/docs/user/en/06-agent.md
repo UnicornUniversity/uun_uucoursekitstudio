@@ -2,6 +2,8 @@
 
 The agent is your Claude Code (or Codex) with tools for working with the course. It reads the structure, lessons, rules and study materials and creates or edits content through the same tools and the same data model checks as the editors.
 
+The app works without an agent too: when neither Claude Code nor Codex is installed and signed in on the computer, the chat and the buttons that need the agent are hidden (with a link to **Settings…** instead). The editors, the preview, tests, automatic checks, the review report, publishing and sharing keep working.
+
 ## The chat
 
 The chat is docked to the left of the content and is available once the course is downloaded. **Agent → Show / Hide Agent** (⇧⌘L) hides and shows it. The buttons in the chat header:

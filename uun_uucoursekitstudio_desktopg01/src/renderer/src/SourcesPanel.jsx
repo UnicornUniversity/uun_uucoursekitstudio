@@ -7,6 +7,7 @@ import { markdownDoc } from "./markdown.js";
 import { Ico, Confirm, Dialog, useToast } from "./ui.jsx";
 import { t, plural, locale } from "./i18n.js";
 import LinkPreview from "./LinkPreview.jsx";
+import { useCoverage, CoverageRunBar, CoverageGaps, CoverageTable } from "./CoverageCheck.jsx";
 
 const KIND = { file: t("Soubor", "File"), bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 /** What a pasted address is (as sources.mjs linkKind decides it), for the badge of the link field. */
@@ -68,7 +69,7 @@ function SourceViewer({ dir, src, onClose, progress, download }) {
   );
 }
 
-export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
+export default function SourcesPanel({ dir, lessons = [], tree = null, lang, revision }) {
   const [list, setList] = useState(null);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,6 +88,8 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
   const toast = useToast();
   const load = useCallback(() => call("sources:list", dir).then(setList, (e) => toast(e.message, { err: true })), [dir, toast]);
   useEffect(() => { load(); }, [load, revision]);
+  const coverage = useCoverage(dir, load);
+  useEffect(() => { coverage.reload(); }, [revision, list?.length]); // a material added, removed or downloaded again
 
   async function addFiles() {
     setBusy(true);
@@ -189,25 +192,12 @@ export default function SourcesPanel({ dir, lessons = [], lang, revision }) {
       {list?.length > 0 && lessons.length > 0 && (
         <div className="cv-card">
           <b>{t("Pokrytí lekcí materiály", "Lesson coverage by materials")}</b>
-          <div className="cov-wrap">
-            <table className="cov">
-              <thead><tr><th>{t("Lekce", "Lesson")}</th>{list.map((s) => <th key={s.id} title={s.title}><span>{s.title}</span></th>)}</tr></thead>
-              <tbody>
-                {lessons.map((l) => {
-                  const covered = list.some((s) => (s.lessonOids ?? []).includes(l.oid));
-                  return (
-                    <tr key={l.oid} className={covered ? "" : "uncovered"}>
-                      <td>{lsiText(l.name, lang)}</td>
-                      {list.map((s) => <td key={s.id}><input type="checkbox" aria-label={`${lsiText(l.name, lang)} – ${s.title}`} checked={(s.lessonOids ?? []).includes(l.oid)} onChange={(e) => toggle(l.oid, s.id, e.target.checked)} /></td>)}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mute" style={{ margin: "8px 0 0", fontSize: 12 }}>{t("Lekce bez materiálu jsou zvýrazněné. Pokrytí zapisuje i agent, když lekci tvoří z materiálů.", "Lessons without a material are highlighted. The agent also records coverage when it builds a lesson from materials.")}</p>
+          <CoverageRunBar {...coverage} lessons={lessons} tree={tree} lang={lang} hasText={list.some((s) => s.text)} />
+          <CoverageTable list={list} lessons={lessons} cov={coverage.cov} lang={lang} toggle={toggle} />
+          <p className="mute" style={{ margin: "8px 0 0", fontSize: 12 }}>{t("Lekce bez materiálu jsou zvýrazněné. Pokrytí zapisuje i agent, když lekci tvoří z materiálů. Ⓘ u lekce: poznámka ověření pokrytí (najeďte myší). U materiálu s kapitolami (šipka v záhlaví) ukazují sloupce kapitol 1. úrovně, kolik oddílů kapitoly lekce učí – podle posledního ověření pokrytí.", "Lessons without a material are highlighted. The agent also records coverage when it builds a lesson from materials. ⓘ at a lesson: the note of the coverage check (hover). For a material with chapters (the arrow in the header) the columns of its first-level chapters show how many sections of the chapter the lesson teaches – from the last coverage check.")}</p>
         </div>
       )}
+      {list?.length > 0 && lessons.length > 0 && <CoverageGaps cov={coverage.cov} lessons={lessons} lang={lang} />}
       {del && <Confirm danger title={t(`Odebrat „${del.title}“?`, `Remove “${del.title}”?`)} detail={t("Materiál se odebere z projektu (u souboru i jeho kopie). Obsah kurzu se nezmění.", "The material is removed from the project (for a file, its copy too). The content of the course does not change.")} okText={t("Odebrat", "Remove")} onCancel={() => setDel(null)} onOk={async () => { const s = del; setDel(null); await call("sources:remove", dir, s.id); if (sel === s.id) setSel(null); load(); }} />}
     </div>
   );

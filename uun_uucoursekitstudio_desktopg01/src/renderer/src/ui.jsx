@@ -1,5 +1,6 @@
 // Building blocks in the look of uu5Mock Studio: its icons (stroke SVG, class "ico"), the toast, dialogs with the cross.
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useRef, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { t } from "./i18n.js";
 
@@ -13,6 +14,8 @@ const P = {
   back: <polyline points="15 18 9 12 15 6" />,
   chevR: <polyline points="9 6 15 12 9 18" />,
   chevD: <polyline points="6 9 12 15 18 9" />,
+  share: <><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></>,
+  copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
   chevU: <polyline points="18 15 12 9 6 15" />,
   sparkle: <><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></>,
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></>,
@@ -44,6 +47,21 @@ export function Ico({ name }) {
 // ---- toast (bottom centre, as in uu5Mock Studio) ----
 const ToastCtx = createContext(() => {});
 export const useToast = () => useContext(ToastCtx);
+
+/**
+ * A tooltip by the mouse (x, y from clientX/Y). It is drawn into <body>: inside a card with the glass effect (backdrop-filter)
+ * `position: fixed` would count from the card, not the window, and the tip would land far off. Kept inside the window.
+ */
+export function HoverTip({ x, y, className = "cm-tip", children }) {
+  const ref = useRef(null);
+  const [pos, setPos] = useState({ left: x + 12, top: y + 12 });
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const w = el.offsetWidth, h = el.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    setPos({ left: x + 12 + w > vw - 8 ? Math.max(8, x - 12 - w) : x + 12, top: y + 12 + h > vh - 8 ? Math.max(8, y - 12 - h) : y + 12 });
+  }, [x, y]);
+  return createPortal(<div ref={ref} className={className} style={pos}>{children}</div>, document.body);
+}
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
   const show = useCallback((msg, { err = false, ms = 4200 } = {}) => setToast({ msg, err, id: Date.now(), ms }), []);
@@ -64,7 +82,8 @@ export function Dialog({ boxId, title, onClose, children, as = "div", onSubmit, 
     return () => document.removeEventListener("keydown", k, true);
   }, [onClose]);
   const Card = as;
-  return (
+  // drawn into <body>: a dialog opened from inside a card with the glass effect (backdrop-filter) would otherwise be confined to that card
+  return createPortal(
     <div id={boxId} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <Card className="card" role={role} aria-modal="true" aria-label={title} onSubmit={onSubmit ? (e) => { e.preventDefault(); onSubmit(e); } : undefined}>
         <div className="dlg-head">
@@ -73,7 +92,8 @@ export function Dialog({ boxId, title, onClose, children, as = "div", onSubmit, 
         </div>
         {children}
       </Card>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -87,5 +107,16 @@ export function Confirm({ title, detail, okText, danger = false, onOk, onCancel 
         <button type="button" id="cf-ok" className={danger ? "danger" : ""} onClick={onOk} autoFocus>{okText}</button>
       </div>
     </Dialog>
+  );
+}
+
+/** Instead of what needs the agent when none can be used: says why and opens Settings (App.jsx listens for "ckstudio:settings"). */
+export function NoAgentNote({ what }) {
+  return (
+    <div className="cv-card sh-offer no-agent" role="status">
+      <Ico name="alert" />
+      <span className="grow">{what ?? t("Funkce s AI potřebují Claude Code nebo Codex.", "AI features need Claude Code or Codex.")} {t("Na tomto počítači není žádný agent nainstalovaný ani přihlášený; vše ostatní funguje.", "No agent is installed and signed in on this computer; everything else works.")}</span>
+      <button type="button" onClick={() => dispatchEvent(new CustomEvent("ckstudio:settings"))}>{t("Nastavení…", "Settings…")}</button>
+    </div>
   );
 }

@@ -115,7 +115,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
   );
 }
 
-const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/[0-9a-f]{32}\/[^?]*\?(.*&)?bid=[0-9a-f]{24}/i;
+const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}\/[^?]*\?(.*&)?bid=[0-9a-f]{24}/i;
 
 function CreateProjectDialog({ onClose, onCreated }) {
   const [url, setUrl] = useState("");

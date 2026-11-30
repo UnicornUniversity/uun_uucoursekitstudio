@@ -34,3 +34,9 @@ test("File has the dashboard and Close Course; Help has the guide and the tour",
   assert.deepEqual(sent, ["app:help", "app:tour"]);
   assert.equal(find(t, "Technical Documentation…"), undefined); // docs/dev lives in the repository only
 });
+
+test("without an agent the Agent items that need one are greyed", () => {
+  const items = (agents) => buildMenuTemplate({ platform: "darwin", current: "/x", agents, send: () => {} }).find((m) => m.label === "Agent").submenu;
+  assert.deepEqual(items(true).map((i) => i.enabled), [true, true, true]);
+  assert.deepEqual(items(false).map((i) => i.enabled), [false, false, true], "the plans stay readable");
+});

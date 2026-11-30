@@ -18,6 +18,14 @@ test("parses home and courseMenu routes with bid", () => {
   }
 });
 
+test("an awid with the territory before it", () => {
+  const awid = `78462435-${AWID}`;
+  const r = parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/${awid}/courseMenu?bid=${BID}`);
+  assert.equal(r.awid, awid);
+  assert.equal(r.baseUri, `https://uuapp.plus4u.net/uu-coursekit-maing02/${awid}`);
+  assert.throws(() => parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/x-${AWID}/home`));
+});
+
 test("bid is optional (master branch)", () => {
   assert.equal(parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/${AWID}`).bid, null);
 });

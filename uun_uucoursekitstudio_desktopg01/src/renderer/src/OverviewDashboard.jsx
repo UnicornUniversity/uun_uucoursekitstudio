@@ -4,6 +4,7 @@ import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { t } from "./i18n.js";
+import { HoverTip } from "./ui.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
 import CoverageMatrix from "./CoverageMatrix.jsx";
 import QuestionBrowser from "./QuestionBrowser.jsx";
@@ -35,7 +36,7 @@ function TopicBars({ topics, lang, onOpen }) {
           <span className="od-bn">{tp.cards + tp.visible + tp.hidden}</span>
         </button>
       ))}
-      {tip && <div className="cm-tip" style={{ left: tip.x + 12, top: tip.y + 12 }}><b>{lsiText(tip.tp.name, lang)}</b><div>{t(`${tip.tp.lessons} lekcí`, `${tip.tp.lessons} lessons`)}</div>{SERIES.map(([k, l]) => <div key={k}>{l}: {tip.tp[k]}</div>)}</div>}
+      {tip && <HoverTip x={tip.x} y={tip.y}><b>{lsiText(tip.tp.name, lang)}</b><div>{t(`${tip.tp.lessons} lekcí`, `${tip.tp.lessons} lessons`)}</div>{SERIES.map(([k, l]) => <div key={k}>{l}: {tip.tp[k]}</div>)}</HoverTip>}
     </div>
   );
 }
@@ -92,13 +93,15 @@ function TestCards({ tests, topics, lang, onOpen }) {
   );
 }
 
-export default function OverviewDashboard({ dir, course, lang, revision, onOpen, onOpenItem, onOpenTests }) {
+export default function OverviewDashboard({ dir, course, lang, revision, onOpen, onOpenItem, onOpenTests, onOpenReview }) {
   const [stats, setStats] = useState(null);
+  const [review, setReview] = useState(null); // the totals of the review report (audit:report)
   const [browse, setBrowse] = useState(null);
   const [sources, setSources] = useState({});
   const [err, setErr] = useState(null);
   useEffect(() => {
     call("course:stats", dir).then(setStats, (e) => setErr(e.message));
+    call("audit:report", dir).then((r) => setReview(r.totals), () => {});
     call("sources:list", dir).then((l) => setSources(Object.fromEntries(l.map((s) => [s.id, s.title]))), () => {});
   }, [dir, revision]);
   if (err) return <div className="cv-card cv-warn">{err}</div>;
@@ -116,6 +119,7 @@ export default function OverviewDashboard({ dir, course, lang, revision, onOpen,
         <Tile label={t("Testy", "Tests")} value={s.tests} sub={testSub || t("žádný", "none")} warn={!s.tests && s.lessons > 0} onClick={onOpenTests} />
         <Tile label={t("Materiály", "Materials")} value={s.sources} sub={stats.unsourced.length ? t(`${stats.unsourced.length} lekcí bez materiálu`, `${stats.unsourced.length} lessons without material`) : null} warn={stats.unsourced.length > 0 && s.sources > 0} />
         <Tile label={t("Zrevidováno", "Reviewed")} value={s.reviewable ? `${Math.round((s.reviewed / s.reviewable) * 100)} %` : "–"} sub={t(`${s.reviewed} z ${s.reviewable}`, `${s.reviewed} of ${s.reviewable}`)} />
+        {review && <Tile label={t("Kontrola agentem", "Checked by the agent")} value={review.lessons ? `${Math.round((review.checked / review.lessons) * 100)} %` : "–"} sub={t(`${review.checked} z ${review.lessons} lekcí · ${review.open} otevřených nálezů`, `${review.checked} of ${review.lessons} lessons · ${review.open} open findings`)} warn={review.changed > 0 || review.open > 0} onClick={onOpenReview} />}
         <Tile label={t("Nezkoušené lekce", "Untested lessons")} value={stats.untested.length} warn={stats.untested.length > 0 && s.tests > 0} sub={t("v žádném testu", "in no test")} />
       </div>
       {issues.length > 0 && <div className="cv-card cv-warn tc-issues">{issues.map((x, i) => <div key={i} className={`tc-i ${x.severity}`}>{t(x.message.cs, x.message.en)}</div>)}</div>}

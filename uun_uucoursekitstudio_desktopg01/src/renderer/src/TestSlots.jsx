@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { lsiText } from "./api.js";
-import { Ico } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico, Dialog } from "./ui.jsx";
+import { t, plural } from "./i18n.js";
 
 export const TEST_KIND = { checkpoint: t("Checkpoint", "Checkpoint"), finalTest: t("Závěrečný test", "Final test"), trialTest: t("Zkušební test", "Trial test"), exam: t("Zkouška", "Exam"), other: t("Jiný test", "Other test") };
 
@@ -18,7 +18,7 @@ export function testSummary(te) {
 
 function CheckBadge({ issues = [] }) {
   const e = issues.filter((x) => x.severity === "error").length, w = issues.filter((x) => x.severity === "warning").length;
-  return e ? <span className="au-sev error">{t(`${e} chyb`, `${e} errors`)}</span> : w ? <span className="au-sev warning">{t(`${w} varování`, `${w} warnings`)}</span> : <span className="ts-ok"><Ico name="check" />OK</span>;
+  return e ? <span className="au-sev error">{plural(e, ["chyba", "chyby", "chyb"], ["error", "errors"])}</span> : w ? <span className="au-sev warning">{plural(w, ["varování", "varování", "varování"], ["warning", "warnings"])}</span> : <span className="ts-ok"><Ico name="check" />OK</span>;
 }
 
 /** One slot: the test in it, or "missing" with a create button. */
@@ -80,6 +80,7 @@ export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test",
   const tests = course.tests ?? [];
   const free = course.tree.blocks.filter((b) => !tests.some((x) => x.kind === "checkpoint" && x.blockOid === b.oid));
   const pick = (kind, blockOid) => { setOpen(false); onAddTest(kind, blockOid); };
+  const [custom, setCustom] = useState(false);
   return (
     <span className={`atm ${className}`}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{label}<Ico name="chevD" /></button>
@@ -91,8 +92,60 @@ export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test",
           {!tests.some((x) => x.kind === "finalTest") && <button type="button" role="menuitem" onClick={() => pick("finalTest")}>{t("Závěrečný test", "Final test")}</button>}
           <button type="button" role="menuitem" onClick={() => pick("exam")}>{t("Zkouška", "Exam")}<small>{t("skrytý test, časový limit, skryté otázky", "hidden test, time limit, hidden questions")}</small></button>
           <button type="button" role="menuitem" onClick={() => pick("trialTest")}>{t("Zkušební test", "Trial test")}<small>{t("procvičování mezi zkušebními testy", "practice among the trial tests")}</small></button>
+          <div className="atm-sep" role="separator" />
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); setCustom(true); }}>{t("Vlastní test…", "Custom test…")}<small>{t("kde se zobrazí, kategorie a limit podle vás", "where it shows, category and limit as you choose")}</small></button>
         </div>
       )}
+      {custom && <CustomTestDialog lang={lang} onCancel={() => setCustom(false)} onCreate={(opts) => { setCustom(false); onAddTest("custom", null, opts); }} />}
     </span>
+  );
+}
+
+/** Segmented choice of the dialog: [[value, label, hint]]. */
+function Seg({ value, onChange, options, label }) {
+  return (
+    <div className="ctd-f">
+      <span className="field-label">{label}</span>
+      <span className="ef-seg ctd-seg" role="radiogroup" aria-label={label}>
+        {options.map(([v, l, hint]) => <button key={String(v)} type="button" role="radio" aria-checked={value === v} title={hint} onClick={() => onChange(v)}>{l}</button>)}
+      </span>
+      {options.find(([v]) => v === value)?.[2] && <span className="field-help">{options.find(([v]) => v === value)[2]}</span>}
+    </div>
+  );
+}
+
+/** Add test › Custom test…: only the decisions the presets make (the rest is set in the editor of the test that opens). */
+export function CustomTestDialog({ onCreate, onCancel }) {
+  const [name, setName] = useState("");
+  const [place, setPlace] = useState("visible");
+  const [category, setCategory] = useState(null);
+  const [limitType, setLimitType] = useState("questionLimit");
+  const [hiddenShare, setHiddenShare] = useState(0);
+  return (
+    <Dialog boxId="dialog" as="form" title={t("Vlastní test", "Custom test")} onClose={onCancel} onSubmit={() => onCreate({ name: name.trim() || undefined, place, category, limitType, hiddenShare })}>
+      <label className="field-label" htmlFor="ctd-name">{t("Název", "Name")}</label>
+      <input id="ctd-name" className="field" autoFocus autoComplete="off" placeholder={t("Test", "Test")} value={name} onChange={(e) => setName(e.target.value)} />
+      <Seg label={t("Kde se zobrazí", "Where it shows")} value={place} onChange={setPlace} options={[
+        ["visible", t("Samostatně", "On its own"), t("Viditelný test kurzu, ne mezi zkušebními.", "A visible test of the course, not among the trial tests.")],
+        ["trial", t("Mezi zkušebními", "Among trial tests"), t("V seznamu zkušebních testů kurzu.", "In the list of the course trial tests.")],
+        ["hidden", t("Skrytý", "Hidden"), t("Studenti se k němu dostanou jen odkazem (jako zkouška).", "Students reach it by its link only (like an exam).")],
+      ]} />
+      <Seg label={t("Kategorie v uuCourseKit", "Category in uuCourseKit")} value={category} onChange={setCategory} options={[
+        [null, t("Žádná", "None"), ""],
+        ["prerequisiteTest", t("Vstupní", "Prerequisite"), t("Ověří, co student umí před kurzem.", "Checks what the student knows before the course.")],
+        ["scanTest", t("Rozřazovací", "Placement"), t("Zjistí úroveň studenta.", "Finds the level of the student.")],
+        ["finalExam", t("Závěrečná zkouška", "Final exam"), t("Zkouška na konci kurzu (není to závěrečný test kurzu).", "An exam at the end of the course (not the final test of the course).")],
+      ]} />
+      <Seg label={t("Limit", "Limit")} value={limitType} onChange={setLimitType} options={[
+        ["questionLimit", t("Čas na otázku", "Time per question"), t("Každá otázka má svůj čas.", "Each question has its own time.")],
+        ["testLimit", t("Čas na celý test", "Time for the whole test"), t("Jeden časový limit pro celý test.", "One time limit for the whole test.")],
+      ]} />
+      <div className="ctd-f">
+        <label className="field-label" htmlFor="ctd-hid">{t("Podíl skrytých otázek", "Share of hidden questions")}</label>
+        <span className="ctd-range"><input id="ctd-hid" type="range" min="0" max="100" step="5" value={hiddenShare} onChange={(e) => setHiddenShare(Number(e.target.value))} /><b>{hiddenShare} %</b></span>
+      </div>
+      <p className="field-help">{t("Počet otázek, čas, bodování a rozsahy nastavíte v editoru testu, který se otevře.", "The number of questions, time, scoring and ranges you set in the editor of the test that opens.")}</p>
+      <div className="row"><button type="button" onClick={onCancel}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit">{t("Vytvořit test", "Create test")}</button></div>
+    </Dialog>
   );
 }

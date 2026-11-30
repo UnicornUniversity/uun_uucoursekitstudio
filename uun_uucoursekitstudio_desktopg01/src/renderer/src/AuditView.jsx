@@ -4,18 +4,12 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, on, lsiText } from "./api.js";
-import { Ico, Confirm, useToast } from "./ui.jsx";
+import { Ico, Confirm, useToast, NoAgentNote } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import CoverageMatrix from "./CoverageMatrix.jsx";
 
-const CAT = {
-  factual: t("Nepravdivé tvrzení", "Not true"), outdated: t("Zastaralé", "Outdated"), wrongAnswer: t("Špatný klíč odpovědí", "Wrong answer key"), ambiguous: t("Nejednoznačné", "Ambiguous"),
-  weakDistractor: t("Slabý distraktor", "Weak distractor"), notCovered: t("Lekce to neučí", "Not taught in the lesson"), language: t("Jazyk a terminologie", "Language and terms"), duplicate: t("Duplicita", "Duplicate"),
-  tooEasy: t("Příliš snadné", "Too easy"), tooHard: t("Příliš těžké", "Too hard"), bloom: t("Úroveň mimo cíl", "Level off target"), time: t("Čas", "Time"), other: t("Ostatní", "Other"),
-};
-const ORIGIN = { fact: t("Věcná revize", "Fact review"), persona: t("Persona", "Persona"), auto: t("Automatická kontrola", "Automatic check") };
-const SEV = { error: t("Chyba", "Error"), warning: t("Varování", "Warning"), info: t("Informace", "Info") };
-const STATUS = { gone: t("Položka odebrána", "Item removed"), replaced: t("Nahrazeno návrhem opravy", "Replaced by a proposed fix"), open: t("Otevřené", "Open"), stale: t("Položka změněna", "Item changed"), accepted: t("Přijato", "Accepted"), rejected: t("Zamítnuto", "Rejected"), running: t("běží", "running"), done: t("dokončeno", "done"), stopped: t("zastaveno", "stopped"), failed: t("chyba", "failed"), interrupted: t("přerušeno (aplikace byla zavřena)", "interrupted (the app was closed)") };
+import { CAT, ORIGIN, SEV, STATUS, findingText, findingLabel } from "./reviewText.js";
+import ReviewReport, { Comments, ProposalEditor } from "./ReviewReport.jsx";
 /** What the agent is doing, in words (never the names of its tools). */
 const STEP = {
   lesson_get: t("čte lekci", "reading the lesson"), entity_get: t("čte položku", "reading an item"), course_outline: t("čte strukturu kurzu", "reading the course structure"),
@@ -163,13 +157,15 @@ function Resolution({ f, names, lang, onOpen }) {
   return null;
 }
 
-function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing }) {
+export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, dir, onChanged, selected, onSelect }) {
+  const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(Boolean(fresh));
   useEffect(() => { if (fresh) setOpen(true); }, [fresh]); // a proposal that has just arrived opens by itself
   useEffect(() => { if (open && f.proposal && !entity) loadEntity(f.key); }, [open]);
   const hasFix = Boolean(f.proposal || f.newCard);
   return (
     <div className={`au-f sev-${f.severity} st-${f.status}${fresh ? " fresh" : ""}`}>
+      {onSelect && <input type="checkbox" className="au-sel" checked={Boolean(selected)} onChange={(e) => onSelect(f, e.target.checked)} aria-label={t("Vybrat nález", "Select the finding")} />}
       <button type="button" className="au-fh" onClick={() => setOpen(!open)} aria-expanded={open}>
         <Ico name={open ? "chevD" : "chevR"} />
         <span className={`au-sev ${f.severity}`}>{SEV[f.severity]}</span>
@@ -177,7 +173,8 @@ function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onSta
         <span className="au-name">{name?.type ? <span className="ct-kind question" title={t("Otázka", "Question")}>{name.type}</span> : name ? <span className="ct-kind knowledgeCard" title={t("Znalostní kartička", "Knowledge card")}>{t("ZK", "KC")}</span> : null}{name?.hidden && <Ico name="hidden" />}{lsiText(name?.name, lang) || f.key}</span>
         <span className="grow" />
         <span className="au-origin mute">{ORIGIN[f.origin]}</span>
-        {f.status !== "open" && <span className={`au-status ${f.status}`}>{STATUS[f.status]}</span>}
+        {f.comments?.length > 0 && <span className="au-ncom" title={t("Komentáře", "Comments")}>💬 {f.comments.length}</span>}
+        {f.status !== "open" && <span className={`au-status ${f.status}`}>{STATUS[f.status]}{f.statusBy?.name && (f.status === "accepted" || f.status === "rejected") ? ` · ${f.statusBy.name}` : ""}</span>}
         {fresh && <span className="au-freshtag">{t("nový návrh", "new proposal")}</span>}
         {f.cardFixed && f.status !== "accepted" && <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>}
         {fixing && <span className="au-fixing"><span className="au-spin" aria-hidden="true" />{t("připravuji opravu…", "preparing a fix…")}</span>}
@@ -203,12 +200,14 @@ function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onSta
           {f.data?.otherKey && names?.[f.data.otherKey] && (
             <div className="au-other">{t("Shoduje se s otázkou", "Same as the question")} <button type="button" className="link" onClick={() => onOpen({ key: f.data.otherKey })}>„{lsiText(names[f.data.otherKey].name, lang)}“</button>{f.data.sameAnswers ? t(" – i odpovědi jsou stejné, jednu z nich můžete odebrat.", " – the answers are the same too; you can remove one of them.") : t(" – odpovědi se liší, zvažte jinou formulaci.", " – the answers differ; consider rewording.")}</div>
           )}
-          {f.status === "open" || f.status === "stale" ? <Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} /> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
+          {editing ? <ProposalEditor dir={dir} f={f} entity={entity} lang={lang} onDone={(saved) => { setEditing(false); if (saved) onChanged?.(); }} />
+            : f.status === "open" || f.status === "stale" ? <>{f.editedAt && <div className="mute au-edited">{t(`Návrh upravil(a) ${f.editedBy?.name || "autor"} ${new Date(f.editedAt).toLocaleString()}.`, `Proposal edited by ${f.editedBy?.name || "an author"} ${new Date(f.editedAt).toLocaleString()}.`)}</div>}<Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} /></> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
           {(f.status === "open" || f.status === "stale") && (
             <div className="au-act">
               {hasFix && !(f.proposal && f.newCard) && <button type="button" className="primary" onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
               {f.code === "duplicate" && onRemove && <button type="button" className={f.data?.sameAnswers ? "primary" : ""} onClick={() => onRemove(f)} title={t("Odebere tuto otázku z lekce; když ji nepoužívá jiná lekce, smaže se (vrátit lze ⌘Z)", "Removes this question from its lesson; deleted when no other lesson uses it (undo with ⌘Z)")}><Ico name="trash" />{t("Odebrat tuto otázku", "Remove this question")}</button>}
               {!hasFix && f.code !== "duplicate" && onSuggest && f.agentNote !== "noFix" && <button type="button" className="primary" disabled={busy} onClick={() => onSuggest(f)} title={t("Agent projde jen tuto položku a připraví opravu, kterou pak přijmete nebo zamítnete", "The agent checks only this item and prepares a fix you then accept or reject")}><Ico name="shield" />{f.cardFixed ? t("Ověřit znovu", "Check again") : t("Navrhnout opravu", "Propose a fix")}</button>}
+              {hasFix && !editing && dir && f.origin !== "auto" && <button type="button" onClick={() => { if (!entity) loadEntity(f.key); setEditing(true); }} title={t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it")}>{t("Upravit návrh", "Edit proposal")}</button>}
               <button type="button" onClick={() => onOpen(f)} title={t("Otevře položku v editoru", "Opens the item in the editor")}>{t("Upravit ručně", "Edit by hand")}</button>
               {onAsk && <button type="button" onClick={() => onAsk(f)} title={t("Připojí nález ke zprávě v chatu – napíšete, co chcete, a odešlete sami", "Attaches the finding to a message in the chat – write what you want and send it yourself")}>{t("Probrat s agentem", "Discuss with the agent")}</button>}
               <span className="grow" />
@@ -216,19 +215,23 @@ function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onSta
             </div>
           )}
           {f.status === "rejected" && <div className="au-act"><button type="button" onClick={() => onStatus(f, "open")}>{t("Znovu otevřít", "Reopen")}</button></div>}
+          {dir && <Comments dir={dir} f={f} onChanged={onChanged} />}
         </div>
       )}
     </div>
   );
 }
 
-function ModelSelect({ value, onChange, agents, label }) {
-  const claude = agents?.find((a) => a.provider === "claude")?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
+export function ModelSelect({ value, onChange, agents, label }) {
+  // the models of the agents found on this computer (before the list arrives, the usual Claude models)
+  const claude = agents ? agents.find((a) => a.provider === "claude")?.models ?? [] : [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
   const codex = agents?.find((a) => a.provider === "codex")?.models ?? [];
+  // a model kept from before that this computer cannot use (e.g. a Claude model with only Codex): the first one offered
+  useEffect(() => { const all = [...claude, ...codex]; if (agents && all.length && !all.some((m) => m.id === value)) onChange(all[0].id); }, [agents]);
   return (
     <label className="ef au-model"><span className="ef-label">{label}</span>
       <select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
-        <optgroup label="Claude">{claude.map((m) => <option key={`c${m.id}`} value={m.id}>{m.label}</option>)}</optgroup>
+        {claude.length > 0 && <optgroup label="Claude">{claude.map((m) => <option key={`c${m.id}`} value={m.id}>{m.label}</option>)}</optgroup>}
         {codex.length > 0 && <optgroup label="Codex">{codex.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</optgroup>}
       </select>
     </label>
@@ -308,9 +311,9 @@ function TestSim({ stats, lang }) {
   );
 }
 
-export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk }) {
+export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, hasAgent = true, agentsKnown = true }) {
   const toast = useToast();
-  const [mode, setMode] = useState("fact");
+  const [mode, setMode] = useState("report");
   const [data, setData] = useState(null);
   const [stats, setStats] = useState(null);
   const [agents, setAgents] = useState(null);
@@ -320,6 +323,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const [web, setWeb] = useState(true);
   const [progress, setProgress] = useState(null);
   const [filter, setFilter] = useState({ status: "open", origin: "", severity: "" });
+  const [query, setQuery] = useState(""); // a text search in the findings: the item, the lesson, the claim and its explanation
   const [entities, setEntities] = useState({});
   const [personas, setPersonas] = useState(null);
   const [personaId, setPersonaId] = useState(null);
@@ -329,7 +333,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
     call("course:stats", dir).then(setStats, () => {});
   }, [dir, toast]);
   useEffect(() => { reload(); setEntities({}); }, [reload, revision]);
-  useEffect(() => { call("agent:models").then(setAgents, () => setAgents([])); }, []);
+  useEffect(() => { if (hasAgent) call("agent:models").then(setAgents, () => setAgents([])); }, [hasAgent]);
   useEffect(() => { try { localStorage.setItem("ckstudio.auditModel", model); localStorage.setItem("ckstudio.personaModel", personaModel); } catch { /* per viewer */ } }, [model, personaModel]);
   useEffect(() => on("audit:progress", (p) => {
     if (p.dir?.split(/[\\/]/).pop() !== dir.split(/[\\/]/).pop()) return;
@@ -359,11 +363,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const setStatus = async (f, status) => { try { await call("audit:setStatus", dir, f.id, status); reload(); } catch (e) { toast(e.message, { err: true }); } };
   const openFinding = (f) => { const n = data.names[f.key], lo = f.lessonOid ?? n?.lessons?.[0]; if (lo) onOpenItem(lo, f.key); else onOpen(f.key); };
   // the finding goes into the chat as an attachment of the next message; the author writes what they want and sends it
-  const askAgent = onAsk ? (f) => onAsk({
-    label: `${CAT[f.category] ?? f.category}: ${lsiText(data.names[f.key]?.name, lang) || f.key}`,
-    text: t(`Nález kontroly k ${f.key} (${CAT[f.category]}, ${SEV[f.severity]}): ${f.claim}\n${f.explanation}${f.sources?.length ? `\nZdroje: ${f.sources.map((s) => s.url).join(", ")}` : ""}${f.proposal || f.newCard ? `\nNavržená oprava (zatím nepřijatá): ${JSON.stringify({ ...(f.proposal ? { proposal: f.proposal } : {}), ...(f.newCard ? { newCard: f.newCard } : {}) })}` : ""}`,
-      `Check finding on ${f.key} (${CAT[f.category]}, ${SEV[f.severity]}): ${f.claim}\n${f.explanation}${f.sources?.length ? `\nSources: ${f.sources.map((s) => s.url).join(", ")}` : ""}${f.proposal || f.newCard ? `\nProposed fix (not accepted yet): ${JSON.stringify({ ...(f.proposal ? { proposal: f.proposal } : {}), ...(f.newCard ? { newCard: f.newCard } : {}) })}` : ""}`),
-  }) : null;
+  const askAgent = onAsk ? (f) => onAsk({ label: findingLabel(f, data.names, lang), text: findingText(f) }) : null;
   const [removing, setRemoving] = useState(null);
   const [fixing, setFixing] = useState(null); // the finding a fix is being prepared for
   const [fresh, setFresh] = useState([]); // findings just created by "Propose a fix": open and highlighted
@@ -385,8 +385,12 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const lessonName = (oid) => lsiText(lessons.find((l) => l.oid === oid)?.name, lang);
   const findings = data.findings.filter((f) => (mode === "persona" ? f.origin === "persona" : f.origin !== "persona"))
     .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
+  const fold = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const hay = (f) => fold([lsiText(data.names[f.key]?.name, lang), data.names[f.key]?.type, (data.names[f.key]?.lessons ?? []).map(lessonName).join(" "), CAT[f.category] ?? f.category, SEV[f.severity], f.claim, f.explanation, f.key].join(" \n "));
+  const shown = words.length ? findings.filter((f) => { const h = hay(f); return words.every((w) => h.includes(w)); }) : findings;
   const groups = new Map();
-  for (const f of findings) { const lo = data.names[f.key]?.lessons?.[0] ?? "—"; if (!groups.has(lo)) groups.set(lo, []); groups.get(lo).push(f); }
+  for (const f of shown) { const lo = data.names[f.key]?.lessons?.[0] ?? "—"; if (!groups.has(lo)) groups.set(lo, []); groups.get(lo).push(f); }
   const order = [...lessons.map((l) => l.oid), "—"];
   const sortedGroups = [...groups].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   const sevRank = { error: 0, warning: 1, info: 2 };
@@ -400,10 +404,12 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
     <div className="au">
       {removing && <Confirm danger title={t(`Odebrat otázku „${lsiText(data.names[removing.key]?.name, lang)}“?`, `Remove the question “${lsiText(data.names[removing.key]?.name, lang)}”?`)} detail={t("Otázka se odebere z lekce; když ji nepoužívá jiná lekce, smaže se. Vrátit lze ⌘Z, do uuCourseKit se změna dostane publikací.", "The question is removed from its lesson and deleted when no other lesson uses it. Undo with ⌘Z; it reaches uuCourseKit when you publish.")} okText={t("Odebrat", "Remove")} onCancel={() => setRemoving(null)} onOk={() => doRemove(removing)} />}
       <div className="sw au-tabs" role="tablist">
-        {[["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
+        {[["report", t("Report", "Report")], ["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
       </div>
 
-      {mode !== "coverage" && busy && progress && (() => {
+      {mode === "report" && <ReviewReport dir={dir} lang={lang} revision={revision} names={data.names} lessonName={lessonName} entities={entities} loadEntity={loadEntity} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={onAsk} onReload={reload} onRun={hasAgent ? () => setMode("fact") : null} />}
+
+      {mode !== "coverage" && mode !== "report" && busy && progress && (() => {
         // one card for a running check: what runs and where, the progress, the current step; the only Stop is the round button
         const total = progress.total || 0, done = Math.min(progress.index ?? 0, total), runKind = progress.kind ?? mode;
         const scopeName = (scopes.find(([v]) => v === progress.scope)?.[1] ?? "").replace(/^ — /, "") || (String(progress.scope ?? "").startsWith("item/") ? t("jedna položka", "one item") : t("Celý kurz", "Whole course"));
@@ -412,7 +418,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
           <div className="cv-card au-live" aria-live="polite">
             <div className="au-lmain">
               <div className="au-lhead">
-                <b>{runKind === "persona" ? t("Test personou", "Persona test") : t("Věcná revize", "Fact review")}</b>
+                <b>{runKind === "persona" ? t("Test personou", "Persona test") : runKind === "coverage" ? t("Pokrytí materiály", "Coverage by materials") : t("Věcná revize", "Fact review")}</b>
                 <span className="mute au-ell">{scopeName}</span>
                 <span className="grow" />
                 <span className="au-lcount">{total ? t(`lekce ${Math.min(done + 1, total)} z ${total}`, `lesson ${Math.min(done + 1, total)} of ${total}`) : ""}{progress.found ? ` · ${plural(progress.found, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}` : ""}</span>
@@ -427,7 +433,8 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
         );
       })()}
 
-      {mode !== "coverage" && !busy && (
+      {(mode === "fact" || mode === "persona") && !busy && agentsKnown && !hasAgent && <NoAgentNote what={mode === "persona" ? t("Test personou potřebuje Claude Code nebo Codex.", "The persona test needs Claude Code or Codex.") : t("Věcná revize agentem potřebuje Claude Code nebo Codex; automatické kontroly níže fungují i bez něj.", "The fact review by the agent needs Claude Code or Codex; the automatic checks below work without it.")} />}
+      {(mode === "fact" || mode === "persona") && !busy && hasAgent && (
         <div className="cv-card au-run">
           <div className="au-fields">
             <label className="ef"><span className="ef-label">{t("Rozsah", "Scope")}</span><select className="field" value={scope} onChange={(e) => setScope(e.target.value)}>{scopes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -471,7 +478,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
         </section>
       )}
 
-      {mode !== "coverage" && (
+      {(mode === "fact" || mode === "persona") && (
         <section className="cv-card">
           {(() => {
             // filters as chips (as the project filters of uu5Mock Studio): the state, the severity, the origin
@@ -498,16 +505,22 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
                     {chip(filter.origin === "auto", t("Automatické", "Automatic"), null, () => setFilter({ ...filter, origin: filter.origin === "auto" ? "" : "auto" }))}
                   </div>
                 </>}
+                <label className="au-find">
+                  <Ico name="search" />
+                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && query) { e.stopPropagation(); setQuery(""); } }} placeholder={t("Hledat v nálezech", "Search findings")} aria-label={t("Hledat v nálezech", "Search the findings")} spellCheck={false} autoComplete="off" />
+                  {words.length > 0 && <span className="mute">{shown.length}</span>}
+                </label>
               </div>
             );
           })()}
           {lastRun && <p className="mute au-last">{t(`Poslední běh: ${new Date(lastRun.at).toLocaleString()} · ${lastRun.done?.length ?? 0}/${lastRun.total} lekcí · ${STATUS[lastRun.status] ?? lastRun.status}`, `Last run: ${new Date(lastRun.at).toLocaleString()} · ${lastRun.done?.length ?? 0}/${lastRun.total} lessons · ${lastRun.status}`)}{lastRun.error ? ` · ${lastRun.error}` : ""}</p>}
+          {!shown.length && findings.length > 0 && <p className="mute">{t(`Hledání „${query}“ nic nenašlo.`, `Nothing matches “${query}”.`)}</p>}
           {!findings.length && <p className="mute">{filter.status === "open" ? t("Žádné otevřené nálezy.", "No open findings.") : t("Nic k zobrazení.", "Nothing to show.")}</p>}
           {sortedGroups.map(([lo, list]) => (
             <div key={lo} className="au-group">
               <div className="au-gh">{lo === "—" ? t("Mimo lekce", "Outside lessons") : lessonName(lo)} <span className="mute">({list.length})</span></div>
               {list.sort((a, b) => (fresh.includes(b.id) - fresh.includes(a.id)) || sevRank[a.severity] - sevRank[b.severity]).map((f) => (
-                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={suggest} busy={busy} fresh={fresh.includes(f.id)} fixing={fixing === f.id} />
+                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={hasAgent ? suggest : null} busy={busy} dir={dir} onChanged={reload} fresh={fresh.includes(f.id)} fixing={fixing === f.id} />
               ))}
             </div>
           ))}

@@ -22,6 +22,16 @@ export function factReviewPrompt({ courseName, lang, rules = "", web = true }) {
   ].filter(Boolean).join("\n\n");
 }
 
+export function coveragePrompt({ courseName, lang }) {
+  return [
+    "You map an e-learning course in uuCourseKit Studio to its study materials. One lesson per request: you get its knowledge cards and questions, and the numbered sections of each material.",
+    `The course: ${courseName}.`,
+    "Decide which sections of which materials the lesson teaches: a section counts when the lesson's cards (or questions) teach a substantial part of what that section explains – not when they only mention a term from it. When unsure, look into the material with sources_search or source_read (the text of a section is under its heading).",
+    "Then call coverage_record ONCE: for each material the lesson is based on, its id and the numbers of the sections the lesson covers; leave out materials it is not based on (an empty list when the lesson is based on none). In `note` say in one sentence, in the language " + lang + ", how well the materials cover the lesson (e.g. what of the lesson is not in any material).",
+    "Change nothing in the course; you have no tools for that.",
+  ].join("\n\n");
+}
+
 export function personaPrompt(persona, lang) {
   return [
     "You play a student taking an e-learning course. Stay in the role: answer ONLY from what this student knows; do not use expert knowledge the student would not have, and do not look anything up (no web, no files).",

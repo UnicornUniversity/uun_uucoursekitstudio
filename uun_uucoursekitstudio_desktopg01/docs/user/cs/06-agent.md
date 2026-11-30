@@ -2,6 +2,8 @@
 
 Agent je váš Claude Code (nebo Codex) s nástroji pro práci s kurzem. Čte strukturu, lekce, pravidla a studijní materiály a vytváří či upravuje obsah přes stejné nástroje a stejnou kontrolu datového modelu jako editory.
 
+Aplikace funguje i bez agenta: když na počítači není nainstalovaný a přihlášený Claude Code ani Codex, chat a tlačítka, která agenta potřebují, se skryjí (místo nich je odkaz do **Nastavení…**). Editory, náhled, testy, automatické kontroly, report revize, publikování i sdílení fungují dál.
+
 ## Chat
 
 Chat je ukotvený vlevo od obsahu a je k dispozici po stažení kurzu. **Agent → Zobrazit / skrýt agenta** (⇧⌘L) ho schová a ukáže. Tlačítka v hlavičce chatu:

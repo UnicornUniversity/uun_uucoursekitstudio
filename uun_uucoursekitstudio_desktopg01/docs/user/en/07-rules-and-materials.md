@@ -61,3 +61,5 @@ The agent reads materials part by part, searches them, and can work with uuBookK
 ### Lesson coverage by materials
 
 The **Lesson coverage by materials** table shows which lesson is based on which material; tick a box to set it. Lessons without a material are highlighted. The agent records coverage itself when it builds a lesson from materials. The coverage also feeds the [coverage map of tests](05-tests.md#what-the-tests-examine) and the **Materials** tile in Overview.
+
+For a material with chapters (a uuBookKit book, a file with `##` headings) the table shows the columns of its **first-level chapters** beside the material column; the arrow in the header hides or shows them. The number in a cell says how many sections of the chapter the lesson teaches (hover to see which); a grey cell means the lesson has not been checked yet. The **Chapter coverage** row at the bottom shows what percentage of the chapter's sections at least one lesson teaches. The chapter columns are filled by the coverage check (the **Check coverage** button above the table) and cannot be ticked by hand.

@@ -4,7 +4,20 @@ Kvalitu kurzu prověříte na záložce **Kontrola** (agent a automatické kontr
 
 ## Záložka Kontrola
 
-Záložka má tři části: **Věcná revize**, **Test personou** a **Pokrytí testy** (stejná tabulka jako v [Testech](05-tests.md#co-testy-zkoušejí)).
+Záložka má čtyři části: **Report**, **Věcná revize**, **Test personou** a **Pokrytí testy** (stejná tabulka jako v [Testech](05-tests.md#co-testy-zkoušejí)).
+
+## Report revize
+
+**Report** ukazuje, jak daleko je revize kurzu a co zbývá udělat:
+
+- **lekcí zkontrolováno agentem**: lekce, které prošly věcnou revizí; *Změněno po kontrole* znamená, že se od té doby změnila některá kartička nebo otázka lekce,
+- **položek zrevidováno autorem**: kartičky a otázky, které jste označili jako zrevidované v náhledu,
+- **nálezy**: otevřené, přijaté a zamítnuté, s komentáři,
+- **komentáře ke struktuře** z náhledu a ze záložky Struktura: u lekce, ke které patří (filtr **S komentářem**); smazáním ikonou koše je uzavřete.
+
+Pod souhrnem je seznam lekcí se stavem; rozkliknutím lekce uvidíte její nálezy. U nálezu můžete **Upravit návrh** (text opravy nebo nové kartičky před přijetím) a psát **komentáře** pro ostatní autory. Zaškrtnuté nálezy (nebo všechny otevřené) **Předáte agentovi** do chatu i s komentáři. **Kopírovat Markdown** a **Uložit .md…** report vyexportují.
+
+Report se sdílí s ostatními autory přes **Sdílená data** větve (lišta v reportu i na kartě Publikovat). Po stažení se nálezy, komentáře a značky revize **sloučí** s vašimi (nic se neztratí; u téhož nálezu platí novější změna), pravidla a materiály se převezmou z větve. Když mezitím nahrál někdo jiný, **Stáhnout, sloučit a nahrát** udělá obojí.
 
 Kontrola běží lekci po lekci na pozadí; můžete mezitím pracovat jinde. Karta běžící kontroly ukazuje rozsah, průběh (*lekce 3 z 12*) a co agent právě dělá (*čte lekci*, *ověřuje na webu*, *zapisuje nález*…). Kulaté tlačítko **Zastavit kontrolu** ji ukončí po rozpracovaném kroku.
 

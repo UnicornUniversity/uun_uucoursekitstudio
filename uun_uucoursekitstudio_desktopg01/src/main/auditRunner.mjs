@@ -14,8 +14,10 @@ import { validateEntity } from "./courseModel/schemas.mjs";
 import { lessonOrder } from "./courseModel/testCheck.mjs";
 import { createCourseTools } from "./courseMcp.mjs";
 import { providerOfModel } from "./agentSession.mjs";
-import { factReviewPrompt, personaPrompt, evaluatorPrompt } from "./auditPrompt.mjs";
-import { updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, BLOOM, CATEGORIES } from "./audit.mjs";
+import { factReviewPrompt, personaPrompt, evaluatorPrompt, coveragePrompt } from "./auditPrompt.mjs";
+import { listSources, readSource, setCoverage } from "./sources.mjs";
+import { materialSections, sectionKey, sectionList } from "./coverage.mjs";
+import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, lessonFps, BLOOM, CATEGORIES } from "./audit.mjs";
 
 export const AUDIT_SERVER = "course-audit";
 const READ_TOOLS = ["course_outline", "entity_get", "lesson_get", "sources_list", "source_read", "sources_search"];
@@ -122,6 +124,44 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     return { findings: findings.length, done, usage };
   }
 
+  // ---- coverage of one lesson by the study materials ----
+  async function coverageLesson(dir, ctx, { model, lang, lessonOid, courseName, materials }) {
+    const m = await readModel(dir), lesson = m.lesson[lessonOid];
+    const items = (lesson.itemList ?? []).map((it) => ({ it, e: m[it.type]?.[it.oid] })).filter((x) => x.e && x.e.state !== "closed");
+    const lessonText = items.map(({ it, e }, i) => it.type === "knowledgeCard"
+      ? `Card ${i + 1}: ${plainText(lsiOf(e.name, lang))}\n${plainText(lsiOf(e.task, lang))}\n${plainText(lsiOf(e.solution, lang))}`
+      : `Question ${i + 1}${e.hiddenQuestion ? " (hidden)" : ""}: ${plainText(lsiOf(e.name, lang))}\n${plainText(lsiOf(e.task, lang))}`).join("\n\n");
+    const course = createCourseTools({ dir, lang: () => lang }).tools.filter((t) => ["sources_list", "source_read", "sources_search"].includes(t.name));
+    let recorded = null;
+    const tools = [
+      ...course,
+      tool("coverage_record", "Record which materials and which of their sections the lesson covers (once, at the end).", {
+        sources: z.array(z.object({ sourceId: z.string(), sections: z.array(z.number().int()).describe("the numbers [n] of the sections the lesson teaches") })),
+        note: z.string(),
+      }, async ({ sources, note }) => {
+        const bad = sources.filter((s) => !materials.some((x) => x.id === s.sourceId));
+        if (bad.length) return fail(`Unknown material ${bad.map((s) => s.sourceId).join(", ")}; use the ids from the list.`);
+        const keys = [];
+        for (const s of sources) {
+          const mat = materials.find((x) => x.id === s.sourceId);
+          for (const n of s.sections) { const sec = mat.sections.find((x) => x.n === n); if (sec) keys.push(sectionKey(mat.id, sec)); }
+        }
+        recorded = { sourceIds: [...new Set(sources.map((s) => s.sourceId))], sections: [...new Set(keys)], note: String(note ?? "").slice(0, 600) };
+        return text({ ok: true, sections: keys.length });
+      }),
+    ];
+    const disallowed = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebSearch", "WebFetch", "Task", "Agent"];
+    ctx.agent = null;
+    const list = materials.map((x) => `MATERIAL ${x.id} — ${x.title}\n${sectionList(x.sections)}`).join("\n\n");
+    await ask(dir, ctx, { model, instructions: coveragePrompt({ courseName, lang }), tools, disallowed, prompt: `THE LESSON “${plainText(lsiOf(lesson.name, lang))}” (${lessonOid}):\n\n${lessonText || "(the lesson has no cards or questions)"}\n\n${list}\n\nRecord its coverage with coverage_record.` });
+    if (!recorded) return { recorded: false };
+    await setCoverage(dir, lessonOid, recorded.sourceIds);
+    await updateAudit(dir, (a) => { a.coverage = { ...(a.coverage ?? {}), [lessonOid]: { ...recorded, runId: ctx.runId, at: new Date().toISOString() } }; });
+    if (recorded.sourceIds.length) ctx.progress.found++;
+    emit("audit:progress", { dir, runId: ctx.runId, coverage: { lessonOid, sources: recorded.sourceIds.length } });
+    return { recorded: true };
+  }
+
   // ---- persona of one lesson ----
   async function personaLesson(dir, ctx, { model, personaModel, lang, lessonOid, persona, answers }) {
     const m = await readModel(dir), lesson = m.lesson[lessonOid];
@@ -159,12 +199,17 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
   }
 
   /** Starts a run in the background; returns { runId, total } at once. Progress: audit:progress, end: audit:progress { end }. */
-  async function start(dir, { kind = "fact", scope = "course", model = "", personaModel = "", personaId = null, web = true, lang: wanted = null, focus = "", fromFinding = null } = {}) {
+  async function start(dir, { kind = "fact", scope = "course", model = "", personaModel = "", personaId = null, web = true, lang: wanted = null, focus = "", fromFinding = null, onlyNew = false } = {}) {
     if (running.has(dir)) throw new Error("The check of this course is already running.");
     const m = await readModel(dir);
-    const lessons = lessonsOfScope(m, scope);
-    if (!lessons.length) throw new Error("There are no lessons to check.");
+    let lessons = lessonsOfScope(m, scope);
+    // continue a coverage check: only the lessons of the scope that have no result yet (a stopped run, new lessons)
+    if (kind === "coverage" && onlyNew) { const done = (await readAudit(dir)).coverage ?? {}; lessons = lessons.filter((lo) => !done[lo]); }
+    if (!lessons.length) throw new Error(onlyNew ? "Every lesson of this scope is checked already." : "There are no lessons to check.");
     const lang = wanted || m.course?.primaryLanguage || m.course?.languages?.[0] || "cs";
+    // the coverage check: the materials with a text (an offline copy of a link counts), with their numbered sections
+    const materials = kind === "coverage" ? (await Promise.all((await listSources(dir)).filter((s) => s.text).map(async (s) => ({ id: s.id, title: s.title, sections: materialSections((await readSource(dir, s.id, { limit: 5_000_000 })).text) })))).filter((x) => x.sections.length) : null;
+    if (kind === "coverage" && !materials.length) throw new Error("No material has a text with headings to compare the lessons with (download the offline copy of a link first).");
     const persona = kind === "persona" ? (await readPersonas(dir)).find((p) => p.id === personaId) ?? (await readPersonas(dir))[0] : null;
     // Claude Code is found when the app lists the models; a run started before that finds it here
     if ([model, personaModel].some((x) => providerOfModel(x) === "claude")) await findClaude().catch(() => null);
@@ -182,7 +227,13 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
           if (ctx.stopped) { status = "stopped"; break; }
           Object.assign(ctx.progress, { index: i, lessonOid });
           emit("audit:progress", { dir, runId, lessonOid, index: i, total: lessons.length });
-          if (kind === "fact") await factLesson(dir, ctx, { model, lang, lessonOid, rules, courseName, web, item: String(scope).startsWith("item/") ? String(scope).slice(5) : null, focus });
+          if (kind === "fact") {
+            const item = String(scope).startsWith("item/") ? String(scope).slice(5) : null;
+            const r = await factLesson(dir, ctx, { model, lang, lessonOid, rules, courseName, web, item, focus });
+            // the whole lesson went through the review: remember what it saw, so the report knows what changed since
+            if (!item && r.done) { const fps = lessonFps(await readModel(dir), lessonOid); await updateAudit(dir, (a) => { a.reviewed = { ...(a.reviewed ?? {}), [lessonOid]: { runId, at: new Date().toISOString(), fps } }; }); }
+          }
+          else if (kind === "coverage") await coverageLesson(dir, ctx, { model, lang, lessonOid, courseName, materials });
           else await personaLesson(dir, ctx, { model, personaModel, lang, lessonOid, persona, answers });
           await updateAudit(dir, (a) => { const r = a.runs.find((x) => x.id === runId); if (r) r.done.push(lessonOid); });
           emit("audit:progress", { dir, runId, lessonOid, index: i + 1, total: lessons.length });

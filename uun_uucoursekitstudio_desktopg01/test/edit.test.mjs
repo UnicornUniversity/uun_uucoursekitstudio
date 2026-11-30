@@ -99,3 +99,20 @@ test("placeholders of new questions follow the language", () => {
   assert.equal(E.questionTemplate("T02", "cs").instruction.cs, "<uu5string/>Vyberte správnou odpověď.");
   for (const t of Object.keys(QUESTION_TYPES)) assert.ok(validateEntity("question", { oid: "local:x", ...E.questionTemplate(t, "en") }).ok, t);
 });
+
+test("addTest custom: place, category, limit and hidden share as chosen", async () => {
+  const { addTest } = await import("../src/main/courseModel/edit.mjs");
+  const model = { course: { trialTestOidList: [], blockOidList: [] }, block: {}, topic: {}, lesson: {}, knowledgeCard: {}, question: {}, test: {} };
+  const a = addTest(model, { kind: "custom", lang: "cs", custom: { place: "hidden", category: "scanTest", limitType: "testLimit", hiddenShare: 40 } });
+  assert.equal(model.test[a].hideTest, true);
+  assert.equal(model.test[a].category, "scanTest");
+  assert.equal(model.test[a].limitType, "testLimit");
+  assert.equal(model.test[a].priorityRanges[0].hiddenQuestionsShare, 40);
+  assert.deepEqual(model.course.trialTestOidList, []);
+  const b = addTest(model, { kind: "custom", name: "Vstupní test", lang: "cs", custom: { place: "trial" } });
+  assert.deepEqual(model.course.trialTestOidList, [b]);
+  assert.equal(model.test[b].hideTest, false);
+  assert.equal(model.test[b].category, undefined);
+  assert.equal(model.test[b].name.cs, "Vstupní test");
+  assert.throws(() => addTest(model, { kind: "custom", custom: { category: "checkpoint" } }));
+});

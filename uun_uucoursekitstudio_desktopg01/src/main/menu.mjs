@@ -2,8 +2,8 @@
 // can be tested without Electron. Custom items only send an action id to the window, which owns the dialogs and the state; Edit and
 // Window are standard roles (the text editing shortcuts of the editors and the chat depend on them).
 
-/** `lang` "cs" | "en"; `projects` [{ dir, name }], `current` the dir of the open course or null, `send(actionId)`. */
-export function buildMenuTemplate({ platform = process.platform, appName = "uuCourseKit Studio", projects = [], current = null, isDev = false, lang = "cs", send = () => {} }) {
+/** `agents` false: no Claude Code or Codex can be used (the Agent items are greyed; the plans stay readable). `lang` "cs" | "en"; `projects` [{ dir, name }], `current` the dir of the open course or null, `send(actionId)`. */
+export function buildMenuTemplate({ platform = process.platform, appName = "uuCourseKit Studio", projects = [], current = null, isDev = false, lang = "cs", agents = true, send = () => {} }) {
   const L = (cs, en) => (lang === "en" ? en : cs); // the language of the app (Settings)
   const mac = platform === "darwin";
   const has = Boolean(current);
@@ -72,8 +72,8 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
   const chat = {
     label: "Agent",
     submenu: [
-      item(L("Nová konverzace", "New Chat"), "chat:new", { accelerator: "Shift+CmdOrCtrl+N", enabled: has }),
-      item(L("Zobrazit / skrýt agenta", "Show / Hide Agent"), "chat:toggle", { accelerator: "Shift+CmdOrCtrl+L", enabled: has }),
+      item(L("Nová konverzace", "New Chat"), "chat:new", { accelerator: "Shift+CmdOrCtrl+N", enabled: has && agents }),
+      item(L("Zobrazit / skrýt agenta", "Show / Hide Agent"), "chat:toggle", { accelerator: "Shift+CmdOrCtrl+L", enabled: has && agents }),
       item(L("Plány agenta…", "Agent Plans…"), "agent:plans", { accelerator: "Alt+CmdOrCtrl+P", enabled: has }),
     ],
   };

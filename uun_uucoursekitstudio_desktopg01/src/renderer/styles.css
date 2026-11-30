@@ -31,6 +31,12 @@ body[data-glass] .ct-row.on{background:var(--glass-thin);box-shadow:var(--glass-
 .cv-tabs button{border:0;background:none;padding:5px 14px;border-radius:999px;color:var(--mute)}
 .cv-tabs button:hover{color:var(--fg)}
 .cv-tabs button.on{background:var(--panel);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600}
+.cv-tabs button{display:inline-flex;align-items:center;gap:6px}
+.cv-tab-n{min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--mute);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:3px;font-variant-numeric:tabular-nums}
+.cv-tabs button.on .cv-tab-n{color:var(--fg)}
+.cv-tab-n.note{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+.cv-tab-n.note>span{font-size:10px}
+.cv-tab-n.warn{background:color-mix(in srgb,#e0a030 22%,transparent);color:#c98500}
 body[data-glass] .cv-tabs{background:var(--glass-thin);border:1px solid var(--glass-stroke);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-shadow-sm)}
 body[data-glass] .cv-tabs button.on{background:var(--glass-thick);box-shadow:var(--glass-shadow-sm),inset 0 1px 0 var(--glass-hi)}
 .cv-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
@@ -160,12 +166,30 @@ body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-
 .cov-wrap{overflow:auto;margin-top:10px;max-height:70vh;border:1px solid var(--line);border-radius:10px}
 .cov{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
 .cov th,.cov td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;background:var(--panel)}
-.cov thead th{position:sticky;top:0;z-index:2;font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal;width:110px;min-width:110px;max-width:130px;line-height:1.25}
-.cov thead th span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.cov th:first-child,.cov td:first-child{text-align:left;position:sticky;left:0;z-index:1;max-width:280px;min-width:200px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
-.cov thead th:first-child{z-index:3}
-.cov tr.uncovered td:first-child{color:#e0a030}
+.cov thead{position:sticky;top:0;z-index:3}
+.cov thead th{font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal;width:110px;min-width:110px;max-width:130px;line-height:1.25}
+.cov thead th>.cov-mh{display:inline-flex;align-items:flex-end;gap:4px;max-width:100%}
+.cov thead th>.cov-mh>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.cov .cov-l{text-align:left;position:sticky;left:0;z-index:1;max-width:280px;min-width:200px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+.cov thead .cov-l{z-index:4}
+.cov tr.uncovered td.cov-l{color:#e0a030}
 .cov tbody tr:hover td{background:color-mix(in srgb,var(--acc) 6%,var(--panel))}
+.cov thead th.cov-grp{max-width:none;width:auto;text-align:left;border-left:1px solid var(--line)}
+.cov .cov-all{border-left:1px solid var(--line);width:72px;min-width:72px}
+.cov thead th.cov-all{font-weight:500;font-size:11px}
+.cov thead th.cov-ch{width:30px;min-width:30px;max-width:30px;padding:6px 2px;font-weight:500}
+.cov thead th.cov-ch>span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);max-height:150px;margin:0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cov td.cov-c{padding:4px 2px}
+.cov td.cov-c.na{background:color-mix(in srgb,var(--line) 25%,var(--panel))}
+.cov .cov-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:10.5px;font-weight:600;color:#fff;background:var(--acc)}
+.cov tfoot td{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);font-size:11px;color:var(--mute)}
+.cov tfoot td.cov-l{z-index:2;font-weight:600}
+.cov tfoot td.cov-p{padding:6px 2px;font-variant-numeric:tabular-nums}
+.cov tfoot td.cov-p.part{color:#e0a030}
+.cov tfoot td.cov-p.none{color:#e5484d;font-weight:600}
+.cov-tg{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;color:var(--mute);flex:none}
+.cov-tg:hover{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--text)}
+.cov-tg svg{width:12px;height:12px}
 .cov td input{margin:0;cursor:pointer}
 
 /* publish */
@@ -351,6 +375,9 @@ body[data-glass] .inav{background:var(--glass-thin);border-color:var(--glass-str
 .addmenu-sep{padding:8px 10px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 body[data-glass] .addmenu-list{background:var(--g-menu,var(--panel));-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
 /* selects: own chevron, kept off the edge (the native one sits on the border) */
+/* every select (not only .field) gets it, so a plain <select> added later does not fall back to the native arrow on the edge;
+   :where keeps this at the weight of a bare `select`, so selects styled on their own (#model, .cp-lang, .pl-change) stay as they are */
+select:where(:not([multiple]):not(.ip-gap)){-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;text-overflow:ellipsis}
 select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px 15px;text-overflow:ellipsis}
 .inav .grow{flex:1}
 .re-inline .uu5-content, .re-inline [contenteditable]{min-height:0}
@@ -1150,11 +1177,12 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .cm-t thead th{position:sticky;top:0;z-index:2;background:var(--panel);font-weight:600;text-align:center;vertical-align:bottom}
 .cm-t .cm-lesson{position:sticky;left:0;z-index:1;background:var(--panel);text-align:left;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .cm-t thead .cm-lesson{z-index:3}
-.cm-test button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--fg);font:inherit;cursor:pointer;max-width:130px}
+.cm-test button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;width:112px;height:54px;padding:2px 0;background:none;border:0;color:var(--fg);font:inherit;cursor:pointer}
 .cm-test.on,.cm-c.on{outline:2px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:-2px}
-.cm-tn{white-space:normal;line-height:1.2}
-.cm-topic td{background:color-mix(in srgb,var(--fg) 5%,var(--panel));font-weight:600;position:sticky;left:0}
-.cm-tq{margin-left:10px;font-weight:400;font-size:11px;color:var(--mute)}
+.cm-tn{white-space:normal;line-height:1.25;font-size:11.5px;font-weight:600;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cm-topic td{background:color-mix(in srgb,var(--fg) 5%,var(--panel));font-weight:600}
+.cm-topic td.cm-lesson{background:color-mix(in srgb,var(--fg) 5%,var(--panel))}
+.cm-topic .cm-tq{text-align:center;font-weight:500;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
 .cm-c{text-align:center;font-variant-numeric:tabular-nums;min-width:64px}
 .cm-n{text-align:center;font-variant-numeric:tabular-nums;color:var(--mute)}
 .cm-h{color:var(--viz-3)}
@@ -1429,12 +1457,12 @@ body[data-glass] :is(.sw,.ef-seg){background:var(--glass-thin);border-color:var(
 .ct-sectg .ico{width:12px;height:12px}
 .ct-secopen{margin-left:auto;font:inherit;font-size:11px;letter-spacing:.02em;text-transform:none;font-weight:500}
 /* a test tile in columns that line up from row to row: kind | name | summary | result (the name and summary are cut, never wrapped) */
-button.tsl-t{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1.15fr) 104px;gap:10px;align-items:center}
+button.tsl-t{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1.15fr) 104px;gap:10px;align-items:center}
 .tsl-t>.grow{display:none}
 button.tsl-t>.ct-tk{justify-self:start;margin-right:0}
 button.tsl-t>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button.tsl-t>.mute{text-align:left}
-button.tsl-t>:last-child{justify-self:end;min-width:72px;justify-content:flex-end}
+button.tsl-t>:last-child{justify-self:end}
 .tsl{grid-template-columns:minmax(130px,20%) 1fr}
 /* the course from start to end (CourseFlow.jsx): a rail with a dot per step, blocks and their tests one under another */
 .cf-rail{list-style:none;margin:6px 0 0;padding:0;position:relative}
@@ -1605,6 +1633,159 @@ button.cp-test:hover{box-shadow:0 10px 26px rgba(0,0,0,.14);transform:translateY
 .cp-run-act .grow,.cp-run-head .grow{flex:1}
 
 .cv-crumbs li button{height:auto;border:0;background:none}
+/* Markdown tables in chat messages: a compact bordered table that scrolls sideways in the narrow chat instead of overflowing */
+.md-table{max-width:100%;overflow-x:auto;margin:8px 0;border:1px solid var(--line);border-radius:10px}
+.md-table table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;line-height:1.4}
+.md-table th,.md-table td{padding:6px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.md-table th{background:var(--bg);font-weight:600;font-size:11.5px;color:var(--mute)}
+.md-table tr:last-child td{border-bottom:0}
+.md-table td + td,.md-table th + th{border-left:1px solid var(--line)}
+/* the search across the course above the tree (⌘F) and its results, which stand in for the tree while something is typed */
+.cs-find{display:flex;align-items:center;gap:7px;margin:4px 6px 6px;padding:0 9px;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.cs-find:focus-within{border-color:color-mix(in srgb,var(--acc) 60%,transparent)}
+.cs-find .ico{width:14px;height:14px;color:var(--mute);flex:none}
+.cs-find input{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:inherit;font-size:13px;outline:none}
+.cs-find-n{font-size:11.5px;font-variant-numeric:tabular-nums}
+.cs-hits{display:flex;flex-direction:column;gap:1px;padding:0 2px 8px}
+.cs-hit{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:9px;color:var(--fg);font:inherit;cursor:pointer}
+.cs-hit.on{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.cs-hn{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px}
+.cs-hn .ico{width:13px;height:13px;color:var(--mute);flex:none}
+.cs-hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-hk{flex:none;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.cs-hw{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-hs{font-size:12px;line-height:1.4;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cs-hit mark{background:color-mix(in srgb,#ffc800 45%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+/* the text search in the findings of the Check tab */
+.au-find{display:flex;align-items:center;gap:7px;margin-left:auto;flex:0 1 240px;min-width:160px;padding:0 10px;height:30px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.au-find:focus-within{border-color:color-mix(in srgb,var(--acc) 60%,transparent)}
+.au-find .ico{width:14px;height:14px;color:var(--mute);flex:none}
+.au-find input{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:inherit;font-size:12.5px;outline:none}
+.au-find .mute{font-size:11.5px;font-variant-numeric:tabular-nums}
+/* the section select next to "New rule" in the Rules dialog: as tall as the field beside it, the arrow off the edge */
+.rc-add select{padding:7px 30px 7px 10px;border-radius:8px}
+/* Check coverage on the Materials tab: the run bar, its progress, and what of the materials no lesson covers */
+.cc-run{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.cc-hint{margin:0;font-size:12.5px;line-height:1.5}
+.cc-go{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.cc-go .au-model{flex:0 1 220px;min-width:160px}
+.cc-live{display:flex;align-items:center;gap:12px;margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.cc-lmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.cc-lhead{display:flex;align-items:center;gap:8px;font-size:13px}
+.cc-step{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc-note{margin-left:6px;color:var(--mute);font-size:11px}
+.cc-gaps{display:flex;flex-direction:column;gap:10px}
+.cc-mat{display:flex;flex-direction:column;gap:6px}
+.cc-mh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:6px 0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.cc-mh .ico{width:14px;height:14px;color:var(--mute);flex:none}
+.cc-mt{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc-bar{flex:0 0 120px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--mute) 20%,transparent);overflow:hidden}
+.cc-bar span{display:block;height:100%;background:var(--acc);border-radius:999px}
+.cc-pct{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cc-none{margin:0 0 0 22px;font-size:12.5px}
+.cc-list{margin:0 0 0 22px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.cc-list ul{margin:3px 0 0 14px;padding:0;list-style:disc;color:var(--mute);font-size:12.5px}
+.cc-page{font-weight:500}
+.cc-tag{margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;color:#b07a10;background:color-mix(in srgb,#e0a030 14%,transparent)}
+.cc-sub{font-size:13px}
+.cc-go .cc-scope{flex:0 1 300px;min-width:180px}
+.cc-go .cc-scope select{width:100%}
+.cc-partial{margin:0;font-size:12.5px}
+/* the course data shared through the branch attachments: the card on the Publish tab and the offer strip in the course */
+.sh-card{display:flex;flex-direction:column;gap:8px}
+.sh-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh-p{margin:0;font-size:12.5px;line-height:1.5}
+.sh-err{color:var(--viz-bad)}
+.sh-state{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.sh-state li{display:contents}
+.sh-new{color:#b07a10;font-weight:600}
+.sh-offer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;border-color:color-mix(in srgb,var(--acc) 40%,transparent);background:color-mix(in srgb,var(--acc) 6%,var(--panel))}
+.sh-offer .ico{width:16px;height:16px;color:var(--acc);flex:none}
+/* the shared data as one compact bar at the top of the Publish tab */
+.sh-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px}
+.sh-bar b{font-size:13.5px}
+.sh-status{font-size:12.5px;min-width:0}
+.sh-bar.new .sh-status{color:#b07a10}
+.sh-bar.err .sh-status{color:var(--viz-bad)}
+.sh-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--line)}
+.sh-dot.ok{background:#2fa36b}.sh-dot.todo{background:#e0a030}.sh-dot.new{background:var(--acc)}.sh-dot.err{background:var(--viz-bad)}
+/* the summary of the changes to publish (jump to a group) and "Show all" of a long group */
+.pub-sum{display:flex;flex-wrap:wrap;gap:6px}
+.pub-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;color:var(--fg);text-decoration:none;cursor:pointer}
+.pub-chip b{font-variant-numeric:tabular-nums}
+.pub-chip.delete,.pub-chip.conflict{color:var(--viz-bad);border-color:color-mix(in srgb,var(--viz-bad) 40%,transparent)}
+.pub-more{align-self:flex-start;margin-top:4px;font-size:12.5px}
+.sh-bar .grow{flex:1;min-width:0}
+.pub-more{color:var(--acc)!important;font-weight:500}
+.pub-signin{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pub-signin .grow{flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px}
+.pub-signin .mute{font-size:12.5px;line-height:1.5}
+/* the head of the coverage table: the kind of each test as a small pill, its name in two lines at most, all heads of the same height */
+.cm-t thead th{padding:8px 6px;border-bottom:1px solid var(--line);box-shadow:0 1px 0 var(--line)}
+.cm-t thead .cm-hl,.cm-t thead .cm-hn{vertical-align:bottom;font-size:11.5px;color:var(--mute);font-weight:600}
+.cm-kind{display:inline-block;padding:1px 7px;border-radius:999px;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;color:var(--mute);background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.cm-kind.checkpoint{color:#2fa36b;background:color-mix(in srgb,#2fa36b 13%,transparent)}
+.cm-kind.finalTest{color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}
+.cm-kind.trialTest{color:#8a5cd0;background:color-mix(in srgb,#8a5cd0 13%,transparent)}
+.cm-kind.exam{color:#c4572a;background:color-mix(in srgb,#c4572a 13%,transparent)}
+.cm-test button:hover .cm-tn{color:var(--acc)}
+.cm-tq.on{outline:2px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:-2px}
+.cm-t thead .cm-test{vertical-align:top}
+.atm-menu button{height:auto!important;min-height:0;gap:2px;white-space:normal;line-height:1.35;border-radius:7px!important}
+/* Add test › Custom test…: a separator in the menu, the choices of the dialog */
+.atm-sep{height:1px;margin:4px 6px;background:var(--line)}
+#dialog .card:has(.ctd-f){width:min(480px,92vw)}
+.ctd-f{display:flex;flex-direction:column;gap:6px}
+.ctd-seg{display:flex;flex-wrap:wrap;align-self:flex-start}
+.ctd-range{display:flex;align-items:center;gap:10px}
+.ctd-range input{flex:1;padding:0!important;border:0!important;background:none!important;accent-color:var(--acc)}
+.ctd-range b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+
+/* ---- the review report (ReviewReport.jsx) and the note when no agent can be used ---- */
+.no-agent{display:flex;align-items:center;gap:10px;margin:0}
+.no-agent .ico{flex:none;color:var(--mute)}
+.rr-sum{display:flex;flex-direction:column;gap:12px}
+.rr-sum .sh-bar{margin:0}
+.rr-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rr-head .od-h{margin:0}
+.rr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.rr-stat{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.rr-stat .au-pbar{flex:none}
+.rr-stat.warn .au-pbar span{background:#d98a1c}
+.rr-sv{display:flex;align-items:baseline;gap:2px}
+.rr-sv b{font-size:20px}
+.rr-pct{font-size:12px;color:var(--mute)}
+.rr-sl{font-size:12px}
+.rr-hint{margin:0}
+.rr-block{margin-top:10px}
+.rr-bh{font-size:12px;font-weight:650;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;margin:6px 0}
+.rr-l{border-top:1px solid var(--line)}
+.rr-lh{display:flex;align-items:center;gap:10px;width:100%;padding:8px 4px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rr-lh:disabled{cursor:default;opacity:1}
+.rr-lh .ico{flex:none;width:14px;height:14px;color:var(--mute)}
+.rr-ln{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-ag,.rr-man,.rr-n{flex:none;font-size:11.5px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--fg) 7%,transparent);white-space:nowrap}
+.rr-ag.checked{color:#1e9e5a}
+.rr-ag.changed,.rr-man.warn{color:#c27712}
+.rr-ag.unchecked{color:var(--mute)}
+.rr-n{min-width:22px;text-align:center;color:var(--mute)}
+.rr-n.has{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);font-weight:650}
+.rr-fs{padding:0 0 10px 24px;display:flex;flex-direction:column;gap:6px}
+.au-f{position:relative}
+.au-sel{position:absolute;left:-20px;top:12px;margin:0}
+.au-ncom{flex:none;font-size:11px;color:var(--mute)}
+.au-edited{font-size:12px}
+.rr-com{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.rr-c{padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.rr-ch{display:flex;align-items:center;gap:8px;font-size:12px}
+.rr-ch button{padding:2px 4px}
+.rr-ct{white-space:pre-wrap;font-size:13px;margin-top:2px}
+.rr-cadd{display:flex;gap:8px;align-items:flex-end}
+.rr-cadd textarea{flex:1;resize:vertical}
+.rr-pe{display:flex;flex-direction:column;gap:10px}
+.rr-peg{display:flex;flex-direction:column;gap:6px}
+.rr-pe textarea{resize:vertical;font-family:inherit}
+.rr-pek{font-size:12px;margin:0}
 /* the background of the course (Graphics tab, CourseBackground.jsx) */
 .bg-card{display:flex;flex-direction:column;gap:10px}
 .bg-card .grow,.bg-acts .grow{flex:1}
@@ -1639,9 +1820,29 @@ button.cp-test:hover{box-shadow:0 10px 26px rgba(0,0,0,.14);transform:translateY
 #coursepreview.has-bg :is(.cp-block > h3,.cp-thead h2,.cp-crumbs b,.cp-nav){color:var(--on-bg);text-shadow:var(--on-bg-shadow)}
 #coursepreview.has-bg :is(.cp-block > h3 small,.cp-thead .mute,.cp-crumbs){color:var(--on-bg-mute);text-shadow:var(--on-bg-shadow)}
 #coursepreview.has-bg .cp-crumbs button{color:var(--on-bg);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--on-bg) 40%,transparent);text-underline-offset:3px}
+.cv-crumbs li button{display:block;padding:3px 8px;text-align:left;line-height:1.35}
 .bg-pick{height:26px;padding:0 10px;font-size:12px;margin-left:auto}
 .bg-pick .ico{width:13px;height:13px}
 .bg-dimmed{display:inline-flex;align-items:center;gap:8px;font-size:13px}
 .bg-dimmed select{width:auto;height:28px;font-size:12.5px}
 .bg-copy{display:flex;gap:8px;align-items:center}
 .bg-copy input{flex:1;min-width:0}
+/* the shared data bar stays quiet: a thin row, small plain buttons; only "newer in the branch" stands out */
+.sh-bar{padding:6px 8px 6px 14px;box-shadow:none}
+.sh-bar:not(.new):not(.err){background:transparent;border-style:dashed}
+.sh-bar.new{border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 7%,var(--panel))}
+.sh-bar b{font-size:13px;font-weight:600}
+.sh-bar button{height:30px!important;padding:0 12px!important;font-size:12.5px}
+.sh-bar button.sh-quiet{background:none;border-color:transparent;color:var(--mute)}
+.sh-bar button.sh-quiet:not(:disabled):hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.sh-bar.todo .sh-dot{background:color-mix(in srgb,#e0a030 70%,transparent)}
+.rr-ncom{flex:none;font-size:11.5px;color:#c27712}
+.rr-note{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:10px;border:1px solid color-mix(in srgb,#d98a1c 45%,transparent);background:color-mix(in srgb,#d98a1c 8%,transparent)}
+.rr-noteic{flex:none}
+.rr-note .rr-ch{flex-wrap:wrap}
+.rr-share > button{display:inline-flex;align-items:center;gap:6px}
+.rr-share > button .ico{width:15px;height:15px}
+.rr-share-list{width:320px}
+.rr-share-list button{justify-content:flex-start}
+.rr-share-list .mute{white-space:normal;line-height:1.35}
+.rr-share-list button > .ico{flex:none;width:16px;height:16px;margin-top:2px;color:var(--mute)}

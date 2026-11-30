@@ -41,15 +41,15 @@ The pin button in the tree header (**Unpin structure** / **Pin structure**) hide
 | Tab | What it shows |
 | --- | --- |
 | **Overview** | The numbers of the course, content by topic, question types, states, tests and the coverage map of lessons by tests. |
+| **Materials** | Study materials and their coverage of lessons ([Rules and study materials](07-rules-and-materials.md)). |
 | **Structure** | At the top the course from start to end (blocks, their checkpoints and the final test), below it an overview of blocks, topics and lesson cards, where you comment on anything for the agent. |
 | *the open item* | An item picked in the tree (**Course settings**, **Course rules**, a block, topic, lesson, card, question, test) opens as a page of its own: no tab is highlighted then, and above the page a breadcrumb shows where it is — **‹ Overview** (or the view you came from) takes you back, and the steps of the path (block › topic › lesson) open the item above. **Versions** (from the course menu) and **Publishing** (the Publish button) open the same way. The head of an editor has the tools of the item on the right (add, move ↑↓, delete) and the state of the changes: **✓ Saved**, or **Discard** and **Save**. |
 | **Tests** | Where the tests of the course belong, what they examine, problems of the tests ([Tests](05-tests.md)). |
+| **Graphics** | Topic pictures and pictures in questions ([Graphics](10-graphics.md)). |
 | **Check** | Fact review, persona test, test coverage ([Check and review](08-check-and-review.md)). |
 | **States** | How much content is in which state, workflow steps, changes in bulk ([States](09-states.md)). |
-| **Graphics** | Topic pictures and pictures in questions ([Graphics](10-graphics.md)). |
-| **Materials** | Study materials and their coverage of lessons ([Rules and study materials](07-rules-and-materials.md)). |
 
-The Structure, Tests, Check, States and Graphics tabs appear once the course is downloaded. Structure shows the number of comments for the agent in brackets, Tests the number of tests.
+The tabs follow the work on a course: the overview, the inputs (materials), the content (structure, tests, graphics), and last the check and the states before publishing. Before the course is downloaded only Overview and Materials show; the others appear once it is downloaded. A badge on a tab shows a number: the number of items on Materials and Tests, 💬 the number of comments for the agent on Structure, and in orange the number of open findings on Check.
 
 ## Overview
 

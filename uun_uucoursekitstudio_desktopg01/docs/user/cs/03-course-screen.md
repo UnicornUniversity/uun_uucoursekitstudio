@@ -41,15 +41,15 @@ Tlačítko se špendlíkem v hlavičce stromu (**Odepnout strukturu** / **Připn
 | Záložka | Co ukazuje |
 | --- | --- |
 | **Přehled** | Čísla kurzu, obsah po tématech, typy otázek, stavy, testy a mapa pokrytí lekcí testy. |
+| **Materiály** | Studijní materiály a jejich pokrytí lekcí ([Pravidla a studijní materiály](07-rules-and-materials.md)). |
 | **Struktura** | Nahoře průchod kurzem (bloky, jejich checkpointy a závěrečný test), pod ním přehled bloků, témat a karet lekcí, kde ke všemu napíšete komentář pro agenta. |
 | *otevřená položka* | Položka vybraná ve stromu (**Nastavení kurzu**, **Pravidla kurzu**, blok, téma, lekce, kartička, otázka, test) se otevře jako samostatná stránka: záložky nahoře pak nejsou zvýrazněné a nad stránkou je drobečková navigace – tlačítko **‹ Přehled** (nebo jiný pohled, ze kterého jste přišli) vás vrátí zpět a kroky cesty (blok › téma › lekce) otevřou nadřazenou položku. Stejně se otevírají **Verze** (z menu kurzu) a **Publikace** (tlačítkem Publikovat). V hlavičce editoru jsou vpravo nástroje položky (přidat, posunout ↑↓, smazat) a stav změn: **✓ Uloženo**, nebo **Zahodit** a **Uložit**. |
 | **Testy** | Kde mají být testy kurzu, co testy zkoušejí, problémy testů ([Testy](05-tests.md)). |
+| **Grafika** | Obrázky témat a obrázky v otázkách ([Grafika](10-graphics.md)). |
 | **Kontrola** | Věcná revize, test personou, pokrytí testy ([Kontrola a revize](08-check-and-review.md)). |
 | **Stavy** | Kolik obsahu je v jakém stavu, kroky postupu, hromadné změny ([Stavy](09-states.md)). |
-| **Grafika** | Obrázky témat a obrázky v otázkách ([Grafika](10-graphics.md)). |
-| **Materiály** | Studijní materiály a jejich pokrytí lekcí ([Pravidla a studijní materiály](07-rules-and-materials.md)). |
 
-Záložky Struktura, Testy, Kontrola, Stavy a Grafika se objeví až po stažení kurzu. U Struktury je v závorce počet komentářů pro agenta, u Testů počet testů.
+Záložky jdou v pořadí práce na kurzu: přehled, vstupy (materiály), obsah (struktura, testy, grafika), nakonec kontrola a stavy před publikací. Před stažením kurzu jsou vidět jen Přehled a Materiály, ostatní přibudou po stažení. Odznak u záložky ukazuje počet: u Materiálů a Testů počet položek, u Struktury 💬 počet komentářů pro agenta, u Kontroly oranžově počet otevřených nálezů.
 
 ## Přehled
 

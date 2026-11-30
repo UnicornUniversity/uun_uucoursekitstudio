@@ -2,7 +2,10 @@
 // sections turned into Markdown-like text that the agent and the viewer read without Plus4U.
 import { htmlToText } from "./sources.mjs";
 
-export const BOOK_RE = /^(https:\/\/[^/]+\/uu-bookkit-maing01\/[0-9a-f]{32})(?:\/|$)/i;
+// the awid of an app may carry the territory before it: `78462435-a9265f297b4c4b17a18db8a4bdb26034`
+const AWID = String.raw`(?:\d+-)?[0-9a-f]{32}`;
+/** The base URI of a book from any of its addresses (the book, a page with ?code=…): https://host/uu-bookkit-maing01/<awid>. */
+export const BOOK_RE = new RegExp(String.raw`^(https:\/\/[^/]+\/uu-bookkit-maing\d+\/${AWID})(?:[/?#]|$)`, "i");
 export const bookBase = (url) => BOOK_RE.exec(String(url))?.[1] ?? null;
 
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -100,7 +103,7 @@ function lsiContent(content, lang) {
 // ---- uuManagementKit documents ------------------------------------------------------------------------------------------------
 // document/load gives uuEccData.documentOid; document/ecc/document/load gives the page list and a page with its sections, whose content
 // is a tree of components ({ uu5Tag, props, children } or text).
-export const MK_RE = /^(https:\/\/[^/]+\/uu-managementkit-maing\d+\/[0-9a-f]{32})(?:\/|$)/i;
+export const MK_RE = new RegExp(String.raw`^(https:\/\/[^/]+\/uu-managementkit-maing\d+\/${AWID})(?:[/?#]|$)`, "i");
 export function mkTarget(url) {
   const base = MK_RE.exec(String(url))?.[1];
   if (!base) return null;

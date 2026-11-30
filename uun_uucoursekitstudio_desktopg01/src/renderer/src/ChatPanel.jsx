@@ -238,7 +238,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     // a link to a uuBookKit book / uuManagementKit document in the message: pick its pages, the app downloads them (with the author's
     // sign-in) and attaches the material, then the message goes — the agent reads the downloaded text instead of fetching the link
     if (!display && !linksDone) {
-      const link = /https:\/\/\S+\/uu-(?:bookkit|managementkit)-maing\d+\/[0-9a-f]{32}\S*/i.exec(txt)?.[0]?.replace(/[).,;]+$/, "");
+      const link = /https:\/\/\S+\/uu-(?:bookkit|managementkit)-maing\d+\/(?:\d+-)?[0-9a-f]{32}\S*/i.exec(txt)?.[0]?.replace(/[).,;]+$/, "");
       if (link) {
         const known = await call("sources:list", dir).then((l) => l.find((x) => x.url === link && x.text), () => null);
         if (known) return send(text, { plan, linksDone: true, extra: [{ id: known.id, title: known.title, kind: known.kind }] });
@@ -265,7 +265,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     const shownText = withFinds ? `${txt || t("Vyřeš tyto nálezy kontroly.", "Resolve these check findings.")}\n${finds.map((f) => `• ${f.label}`).join("\n")}` : !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
     const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length, pictureFiles: pics } : {}), ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); if (withFinds) setFinds([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
-    if (withNotes) clearNotes(dir);
+    if (withNotes) clearNotes(dir, noteList.map((n) => n.key)); // only those sent: one written meanwhile stays
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
@@ -368,7 +368,10 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   const ws = windowsFor(limits, model);
   const top = ws.length ? ws.reduce((a, w) => (w.used > a.used ? w : a)) : null;
 
-  const claudeModels = claude?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
+  // only Codex on this computer: a Claude model kept from before is not offered, the first Codex model is used
+  useEffect(() => { if (agents && !claude && codex?.models?.length && !codex.models.some((m) => m.id === model)) setModel(codex.models[0].id); }, [agents]);
+  // only the agents found on this computer (before their list arrives, the usual Claude models)
+  const claudeModels = claude?.models ?? (agents ? [] : [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }]);
   const modelTitle = [...claudeModels.map((m) => ({ ...m, p: "Claude" })), ...(codex?.models ?? []).map((m) => ({ ...m, p: "Codex" }))].filter((m) => m.id === model).map((m) => `${m.p} · ${m.label}`)[0] ?? model;
   return (
     <aside id="chat" ref={panel} className={`${floating ? "floating" : ""}${floating && dock.collapsed ? " collapsed" : ""}${tab === "sources" ? " tab-sources" : ""}`} style={floatStyle}
@@ -487,7 +490,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
           <select id="model" title={t(`Model pro tento požadavek: ${modelTitle}`, `Model for this request: ${modelTitle}`)} value={model} onChange={(e) => setModel(e.target.value)}>
             {codex ? (
               <>
-                <optgroup label="Claude">{claudeModels.map((m) => <option key={`c${m.id}`} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}</optgroup>
+                {claudeModels.length > 0 && <optgroup label="Claude">{claudeModels.map((m) => <option key={`c${m.id}`} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}</optgroup>}
                 <optgroup label="Codex">{codex.models?.map((m) => <option key={m.id} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}</optgroup>
               </>
             ) : claudeModels.map((m) => <option key={`c${m.id}`} value={m.id} title={m.label}>{shortModel(m.label)}</option>)}

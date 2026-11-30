@@ -1,34 +1,58 @@
-// Comments of the author on the course as it is (blocks, topics, lessons, cards, questions): what should change where. They are
-// written in the overview of the structure (like the comments of a plan) and go to the agent with the next message, then they are
-// cleared. Kept per course in this computer (localStorage), so they survive a restart until they are sent.
+// Comments of the authors on the course as it is (blocks, topics, lessons, cards, questions): what should change where. They are
+// written in the preview and on the Structure tab (like the comments of a plan) and go to the agent with the next message, then they are
+// cleared. Kept in the project (.studio/notes.json, main/notes.mjs): they are part of the review report and travel to the other authors
+// with the shared data of the branch. The window keeps a copy per course, so reading them is immediate.
 import { useState, useEffect } from "uu5g05";
 import { t as tr } from "./i18n.js";
+import { call, on } from "./api.js";
 
-const keyOf = (dir) => `ckstudio.notes:${String(dir ?? "").split(/[\\/]/).pop()}`;
+const nameOf = (dir) => String(dir ?? "").split(/[\\/]/).pop();
+const legacyKey = (dir) => `ckstudio.notes:${nameOf(dir)}`; // where older versions kept them (this computer only)
+const cache = new Map(); // course name → { [key]: note }
+const loaded = new Set();
 const subs = new Set();
+const tell = (dir) => { for (const fn of subs) fn(dir); };
 
-/** { [entityKey]: { note, label, where } } — entityKey e.g. "lesson/<oid>". */
-export function readNotes(dir) {
-  try { const v = JSON.parse(localStorage.getItem(keyOf(dir))); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+async function load(dir) {
+  try {
+    let notes = await call("notes:get", dir);
+    // comments written by an older version in this window: moved into the project once
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(legacyKey(dir))); } catch { /* none */ }
+    if (old && typeof old === "object" && Object.keys(old).length) { notes = await call("notes:import", dir, old); try { localStorage.removeItem(legacyKey(dir)); } catch { /* per viewer */ } }
+    cache.set(nameOf(dir), notes ?? {});
+  } catch { cache.set(nameOf(dir), cache.get(nameOf(dir)) ?? {}); }
+  loaded.add(nameOf(dir));
+  tell(dir);
 }
-function write(dir, notes) {
-  try { localStorage.setItem(keyOf(dir), JSON.stringify(notes)); } catch { /* per viewer */ }
-  for (const fn of subs) fn(dir);
+try { on("notes:changed", (p) => { if (p?.dir) load(p.dir); }); } catch { /* outside the app (tests) */ }
+
+/** { [entityKey]: { note, label, where, at, by } } — entityKey e.g. "lesson/<oid>". */
+export function readNotes(dir) {
+  if (!loaded.has(nameOf(dir))) { loaded.add(nameOf(dir)); load(dir); }
+  return cache.get(nameOf(dir)) ?? {};
 }
 /** Sets (or, with an empty note, removes) the comment of one part of the course. */
 export function setNote(dir, key, note, meta = {}) {
   const notes = { ...readNotes(dir) }, t = String(note ?? "").trim();
   if (t) notes[key] = { ...notes[key], ...meta, note: t }; else delete notes[key];
-  write(dir, notes);
+  cache.set(nameOf(dir), notes); tell(dir); // at once in the window; the file follows
+  call("notes:set", dir, key, t, meta).catch(() => load(dir));
 }
-export const clearNotes = (dir) => write(dir, {});
+/** The comments were sent to the agent: removed (only those sent, when `keys` is given). */
+export const clearNotes = (dir, keys) => {
+  const notes = { ...readNotes(dir) };
+  for (const k of keys ?? Object.keys(notes)) delete notes[k];
+  cache.set(nameOf(dir), notes); tell(dir);
+  call("notes:clear", dir, keys ?? null).catch(() => load(dir));
+};
 
-/** The comments of the course, kept in step with every change (any component of the window). */
+/** The comments of the course, kept in step with every change (any component of the window, a download of the shared data). */
 export function useNotes(dir) {
   const [notes, setNotes] = useState(() => readNotes(dir));
   useEffect(() => {
     setNotes(readNotes(dir));
-    const fn = (d) => { if (keyOf(d) === keyOf(dir)) setNotes(readNotes(dir)); };
+    const fn = (d) => { if (nameOf(d) === nameOf(dir)) setNotes(cache.get(nameOf(dir)) ?? {}); };
     subs.add(fn);
     return () => subs.delete(fn);
   }, [dir]);

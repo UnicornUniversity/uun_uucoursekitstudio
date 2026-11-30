@@ -17,7 +17,7 @@ export function firstError(errorMap) {
 }
 
 export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch, timeout = 60000 }) {
-  if (!/^https:\/\/[^/]+\/uu-coursekit-maing02\/[0-9a-f]{32}$/i.test(baseUri)) throw new Error(`Not a uuCourseKit g02 base URI: ${baseUri}`);
+  if (!/^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}$/i.test(baseUri)) throw new Error(`Not a uuCourseKit g02 base URI: ${baseUri}`);
 
   async function call(method, cmd, dtoIn = {}) {
     const access = await token();

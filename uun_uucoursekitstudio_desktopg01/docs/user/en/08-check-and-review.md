@@ -4,7 +4,20 @@ You examine the quality of a course on the **Check** tab (the agent and automati
 
 ## The Check tab
 
-The tab has three parts: **Fact review**, **Persona test** and **Test coverage** (the same table as in [Tests](05-tests.md#what-the-tests-examine)).
+The tab has four parts: **Report**, **Fact review**, **Persona test** and **Test coverage** (the same table as in [Tests](05-tests.md#what-the-tests-examine)).
+
+## Review report
+
+The **Report** shows how far the review of the course is and what is left to do:
+
+- **lessons checked by the agent**: lessons the fact review went through; *Changed since the check* means a card or question of the lesson changed since,
+- **items reviewed by an author**: cards and questions you marked as reviewed in the preview,
+- **findings**: open, accepted and rejected, with comments,
+- **comments on the structure** from the preview and the Structure tab: at the lesson they belong to (filter **With comments**); the bin icon closes one.
+
+Below the summary are the lessons with their state; open a lesson to see its findings. On a finding you can **Edit proposal** (the text of the fix or of the new card before accepting it) and write **comments** for the other authors. **Pass to the agent** attaches the ticked findings (or all open ones) with their comments to the chat. **Copy Markdown** and **Save .md…** export the report.
+
+The report travels to the other authors with the **Shared data** of the branch (the bar in the report and on the Publish tab). On download, the findings, comments and review marks **merge** with yours (nothing is lost; for the same finding the later change wins); the rules and materials are taken from the branch. When someone uploaded meanwhile, **Download, merge and upload** does both.
 
 A check runs lesson by lesson in the background; you can work elsewhere meanwhile. The card of a running check shows its scope, the progress (*lesson 3 of 12*) and what the agent is doing (*reading the lesson*, *checking on the web*, *recording a finding*…). The round **Stop the check** button ends it after the current step.
 
