@@ -101,7 +101,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -397,6 +397,14 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const dest = await saveFile({ title: L("Uložit report revize", "Save the review report"), defaultPath: `${L("revize", "review")}-${path.basename(dir)}-${new Date().toISOString().slice(0, 10)}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] });
       if (!dest) return null;
       await writeFile(dest, String(text ?? ""), "utf8");
+      return dest;
+    },
+    /** Saves the report as PDF (the printable page made by the window, printed by the app) where the author picks: the path or null. */
+    "audit:reportPdf": async (dir, html) => {
+      dir = await inRoot(dir);
+      const dest = await saveFile({ title: L("Exportovat report revize do PDF", "Export the review report to PDF"), defaultPath: `${L("revize", "review")}-${path.basename(dir)}-${new Date().toISOString().slice(0, 10)}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+      if (!dest) return null;
+      await writeFile(dest, await printPdf(String(html ?? "")));
       return dest;
     },
     /** Changes the proposed fix of an open finding before it is accepted (checked against the data model; the first proposal is kept). */

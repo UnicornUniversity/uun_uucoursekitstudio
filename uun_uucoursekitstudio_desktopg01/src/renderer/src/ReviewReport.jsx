@@ -1,19 +1,19 @@
 // The review report on the Check tab: how far the course is reviewed (the fact review of the agent per lesson, the marks of the author,
 // what changed since) and what is left to do (the findings with their comments), lesson by lesson. It travels to the other authors with
 // the shared data of the branch (ShareCard): they continue on it — accept, edit the proposal, comment, pass findings to the agent.
-// Exported as Markdown (copy, save) for e-mail or the agent. Also the comments of a finding and the editor of a proposed fix.
+// Exported as PDF (for an author without the app) or Markdown (copy, save) for e-mail or the agent. Also the comments of a finding and the editor of a proposed fix.
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
-import { AGENT_STATE, findingText, findingLabel, reportMarkdown } from "./reviewText.js";
+import { AGENT_STATE, findingText, findingLabel, reportMarkdown, reportHtml } from "./reviewText.js";
 import { ShareCard } from "./ShareData.jsx";
 import { useNotes, setNote } from "./structureNotes.js";
 import { FindingCard } from "./AuditView.jsx";
 
-/** Share the report: copy it (Markdown, for e-mail or a chat) or save it as a .md file. */
-function ShareMenu({ onCopy, onSave }) {
+/** Share the report: export it as PDF (for an author without the app), copy it (Markdown, for e-mail or a chat) or save it as a .md file. */
+function ShareMenu({ onCopy, onSave, onPdf }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -28,6 +28,7 @@ function ShareMenu({ onCopy, onSave }) {
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="share" />{t("Sdílet", "Share")}<Ico name="chevD" /></button>
       {open && (
         <div className="addmenu-list rr-share-list" role="menu">
+          <button type="button" role="menuitem" onClick={() => pick(onPdf)}><Ico name="file" /><span><b>{t("Exportovat do PDF…", "Export to PDF…")}</b><span className="mute">{t("Co prošlo, nálezy a komentáře – pro autora bez této aplikace", "What passed, the findings and comments – for an author without this app")}</span></span></button>
           <button type="button" role="menuitem" onClick={() => pick(onCopy)}><Ico name="copy" /><span><b>{t("Kopírovat", "Copy")}</b><span className="mute">{t("Report jako Markdown do schránky", "The report as Markdown to the clipboard")}</span></span></button>
           <button type="button" role="menuitem" onClick={() => pick(onSave)}><Ico name="download" /><span><b>{t("Uložit jako soubor…", "Save as a file…")}</b><span className="mute">{t("Report jako soubor .md (Markdown)", "The report as a .md file (Markdown)")}</span></span></button>
         </div>
@@ -109,6 +110,7 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
   const md = () => reportMarkdown(r, { lang });
   const copy = async () => { try { await navigator.clipboard.writeText(md()); toast(t("Report zkopírován jako Markdown.", "Report copied as Markdown.")); } catch (e) { toast(e.message, { err: true }); } };
   const save = async () => { try { const p = await call("audit:reportSave", dir, md()); if (p) toast(t(`Report uložen: ${p}`, `Report saved: ${p}`)); } catch (e) { toast(e.message, { err: true }); } };
+  const pdf = async () => { try { const p = await call("audit:reportPdf", dir, reportHtml(r, { lang })); if (p) toast(t(`PDF uloženo: ${p}`, `PDF saved: ${p}`)); } catch (e) { toast(e.message, { err: true }); } };
   const toggleLesson = (oid) => setOpenLessons((s) => { const n = new Set(s); if (n.has(oid)) n.delete(oid); else n.add(oid); return n; });
   const select = (f, on) => setSel((s) => { const n = new Set(s); if (on) n.add(f.id); else n.delete(f.id); return n; });
   const chip = (on, label, count, onClick) => <button type="button" className={`fchip${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>{label}{count != null && <span className="fchip-n">{count}</span>}</button>;
@@ -125,7 +127,7 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
         <div className="rr-head">
           <h3 className="od-h">{t("Stav revize kurzu", "Review state of the course")}</h3>
           <span className="grow" />
-          <ShareMenu onCopy={copy} onSave={save} />
+          <ShareMenu onCopy={copy} onSave={save} onPdf={pdf} />
           {onAsk && <button type="button" className="primary" disabled={!openList.length && !picked.length} onClick={() => toAgent(picked.length ? picked : openList)} title={t("Připojí nálezy ke zprávě v chatu; napíšete, co s nimi, a odešlete", "Attaches the findings to a chat message; say what to do and send")}><Ico name="sparkle" />{picked.length ? t(`Předat agentovi (${picked.length})`, `Pass to the agent (${picked.length})`) : t(`Předat agentovi všechny otevřené (${openList.length})`, `Pass all open to the agent (${openList.length})`)}</button>}
         </div>
         <div className="rr-stats">

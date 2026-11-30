@@ -90,6 +90,20 @@ app.whenReady().then(async () => {
     // the app works without an agent too: the window hides what needs one, the menu greys the Agent items
     onAgents: (r) => { const ok = Boolean(r?.any); win?.webContents.send("agent:availability", r); if (ok !== agentsOk) { agentsOk = ok; rebuildMenu().catch(() => {}); } },
     saveFile: async (opts) => (await dialog.showSaveDialog(win, opts)).filePath || null,
+    // a page made by the window (the review report) printed to PDF in a hidden window without scripts; A4, the colours kept
+    printPdf: async (html) => {
+      const { mkdtemp, writeFile: write, rm } = await import("node:fs/promises");
+      const tmp = await mkdtemp(path.join(app.getPath("temp"), "studio-pdf-"));
+      const page = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      page.webContents.on("will-navigate", (e) => e.preventDefault());
+      page.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      try {
+        const file = path.join(tmp, "report.html");
+        await write(file, html, "utf8");
+        await page.loadFile(file);
+        return await page.webContents.printToPDF({ pageSize: "A4", printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: '<div style="width:100%;font-size:8px;color:#8b93a3;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>' });
+      } finally { page.destroy(); rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+    },
     pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   // the app updates itself from the releases on GitHub (appUpdate.mjs)
   const updater = createAppUpdater({ app, net, shell, emit: (ch, payload) => win?.webContents.send(ch, payload), file: path.join(app.getPath("userData"), "update.json") });

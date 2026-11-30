@@ -15,7 +15,7 @@ Záložka má čtyři části: **Report**, **Věcná revize**, **Test personou**
 - **nálezy**: otevřené, přijaté a zamítnuté, s komentáři,
 - **komentáře ke struktuře** z náhledu a ze záložky Struktura: u lekce, ke které patří (filtr **S komentářem**); smazáním ikonou koše je uzavřete.
 
-Pod souhrnem je seznam lekcí se stavem; rozkliknutím lekce uvidíte její nálezy. U nálezu můžete **Upravit návrh** (text opravy nebo nové kartičky před přijetím) a psát **komentáře** pro ostatní autory. Zaškrtnuté nálezy (nebo všechny otevřené) **Předáte agentovi** do chatu i s komentáři. **Kopírovat Markdown** a **Uložit .md…** report vyexportují.
+Pod souhrnem je seznam lekcí se stavem; rozkliknutím lekce uvidíte její nálezy. U nálezu můžete **Upravit návrh** (text opravy nebo nové kartičky před přijetím) a psát **komentáře** pro ostatní autory. Zaškrtnuté nálezy (nebo všechny otevřené) **Předáte agentovi** do chatu i s komentáři. **Sdílet › Exportovat do PDF…** uloží report jako PDF pro autora, který tuto aplikaci nemá: přehled lekcí s výsledkem (Prošlo, K opravě, Změněno po kontrole, Nezkontrolováno) a po lekcích komentáře autorů a všechny nálezy (otevřené i vyřešené) s navrženou opravou a komentáři. **Kopírovat** a **Uložit jako soubor…** report vyexportují jako Markdown.
 
 Report se sdílí s ostatními autory přes **Sdílená data** větve (lišta v reportu i na kartě Publikovat). Po stažení se nálezy, komentáře a značky revize **sloučí** s vašimi (nic se neztratí; u téhož nálezu platí novější změna), pravidla a materiály se převezmou z větve. Když mezitím nahrál někdo jiný, **Stáhnout, sloučit a nahrát** udělá obojí.
 
