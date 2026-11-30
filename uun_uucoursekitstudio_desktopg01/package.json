@@ -1,6 +1,6 @@
 {
   "name": "uun-uucoursekitstudio-desktopg01",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "uuCourseKit Studio — desktop app for authoring uuCourseKit g02 course content with an AI model (Claude Code, Codex)",
