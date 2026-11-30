@@ -6,6 +6,8 @@ import { validateEntity } from "../courseModel/schemas.mjs";
 import { readModel, writeModel, readProject, readRemote, writeRemote } from "../courseStore.mjs";
 import { createSnapshot } from "../snapshots.mjs";
 import { saveLogo } from "../courseLogo.mjs";
+import { cachedImage } from "../assets.mjs";
+import { VARIANTS, SIZES } from "../courseBackground.mjs";
 
 /** Entities whose working copy differs from the last pull: [key]. All of them when there was no pull. */
 export function localChanges(model, remote) {
@@ -63,6 +65,15 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
 
   onProgress({ step: "logo" });
   const logo = client.getLogo ? await saveLogo(dir, client).catch(() => null) : null; // the look of the course tile; a failure does not stop the pull
+
+  // the background pictures of the course (uuStudyEngine shows them around the content), kept for the preview offline; a failure does not stop the pull
+  if (client.getBranchFile) {
+    onProgress({ step: "background" });
+    for (const v of VARIANTS) for (const s of SIZES) {
+      const oid = model.course?.[`${v}BackgroundImageMap`]?.[s];
+      if (oid) await cachedImage(dir, oid, () => client.getBranchFile(bid, oid)).catch(() => null);
+    }
+  }
 
   onProgress({ step: "write" });
   await writeModel(dir, model);

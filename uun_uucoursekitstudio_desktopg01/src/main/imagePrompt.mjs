@@ -38,3 +38,38 @@ export function topicPrompt(model, oid, { style = [], extra = "", lang } = {}) {
     "Show the idea with one clear visual metaphor that reads well even when small (the picture is shown at about 176 × 96 pixels). Plain pure white background (#FFFFFF) with nothing else on it — no frame, no shadow, no ground (it is made transparent afterwards); the drawing itself must not use white. Wide composition, the subject centred. No text, letters, numbers or logos in the picture.",
   ].filter(Boolean).join(" ");
 }
+
+// ---- the background of the course (uuStudyEngine shows it around the white content: course menu, lessons, tests) ----
+const BACKGROUND = /pozad|background/i;
+
+/**
+ * The rules for the background of the course: the items of a section about the background (## Pozadí kurzu) and the items of the
+ * graphics sections that speak of it or of the colours of the course; a heading or an item saying "pozadí"/"background" counts.
+ */
+export async function backgroundRules(dir) {
+  const out = [];
+  for (const md of [await readGlobalRules(path.dirname(dir)), await readRules(dir)]) {
+    let inBg = false, inGraphic = false;
+    for (const l of parseRules(md)) {
+      if (l.kind === "h2") { inBg = BACKGROUND.test(l.text); inGraphic = GRAPHIC.test(l.text); }
+      else if (l.kind === "item" && l.text.trim() && !/:\s*$/.test(l.text) && (inBg || (inGraphic && /pozad|background|barv|colou?r|palet/i.test(l.text)))) out.push(l.text.trim());
+    }
+  }
+  return out;
+}
+
+/** The prompt of the background picture of the course: its subject, the colours of the course, the rules and a wish of the author. */
+export function backgroundPrompt(model, { rules = [], colors = null, extra = "", lang } = {}) {
+  const l = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
+  const topics = Object.values(model.topic ?? {}).map((t) => plain(t.name, l)).filter(Boolean).slice(0, 12);
+  return [
+    `Full-screen background picture for the online course "${plain(model.course?.name, l)}" in a study app.`,
+    plain(model.course?.desc, l) && `The course is about: ${plain(model.course?.desc, l).replace(/[.!?]+$/, "")}.`,
+    topics.length && `Its topics include: ${topics.join("; ")}.`,
+    colors && `Unless the rules below say otherwise, use the colours of the course, ${colors.first} to ${colors.second}, as the dominant colours (a calm gradient feel).`,
+    "The app shows white cards with text in the middle of the screen over this picture, so: an abstract or softly illustrated scene that hints at the subject, low contrast, no busy details and no strong focal point in the centre, the interest towards the edges and corners (e.g. a drawing in one corner); it is cropped to any screen shape, so nothing important at the very edges. Unless the rules say otherwise, even mid or dark tones that white cards stand out against; a light background (e.g. light grey with a fine drawing) works too when the rules ask for it.",
+    extra && `Author's wish: ${extra}.`,
+    rules.length && `Follow the course rules for the background and pictures (they may be in another language): ${rules.join(" ")}`,
+    "No text, letters, numbers, logos, user interface or people's faces in the picture. Wide 3:2 composition.",
+  ].filter(Boolean).join(" ");
+}

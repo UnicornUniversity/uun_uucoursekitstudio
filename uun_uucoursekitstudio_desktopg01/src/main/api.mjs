@@ -28,7 +28,8 @@ import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setC
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
-import { topicPrompt, styleRules } from "./imagePrompt.mjs";
+import { topicPrompt, styleRules, backgroundRules, backgroundPrompt } from "./imagePrompt.mjs";
+import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor } from "./courseBackground.mjs";
 import { saveChatImages, readChatImage } from "./attachments.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
@@ -484,6 +485,79 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const project = await readProject(dir);
       const client = clientFor(project.course.baseUri);
       return toDataUrl(await cachedImage(dir, fileOid, () => client.getEntityFile(kind, project.course.bid, oid, fileOid)));
+    },
+    // ---- the background of the course (uuStudyEngine: full around the course, dimmed while studying) ----
+    /** Both variants as uuStudyEngine resolves them, with the picture of size l as a data URL (a new one first, else the one in uuCourseKit). */
+    "course:background": async (dir) => {
+      dir = await inRoot(dir);
+      const [model, logo] = await Promise.all([readModel(dir), readLogo(dir).catch(() => null)]);
+      const out = backgroundSummary(model.course, logo);
+      for (const v of BG_VARIANTS) {
+        const img = imageOf(model.course, v, "any");
+        out[v].url = null;
+        try {
+          if (img.kind === "new") out[v].url = toDataUrl(await readAsset(dir, img.file));
+          // a picture in uuCourseKit: from the cache only (kept by the pull); else the window asks for it (course:backgroundImage)
+          else if (img.kind === "remote") out[v].url = toDataUrl(await cachedImage(dir, img.fileOid, async () => { throw Object.assign(new Error("not cached"), { notCached: true }); }));
+        } catch (e) { if (e?.notCached) out[v].download = true; else out[v].error = L("Obrázek pozadí se nepodařilo načíst.", "The background picture could not be loaded."); }
+      }
+      out.rules = await backgroundRules(dir);
+      return out;
+    },
+    /** The picture of `variant` in uuCourseKit, downloaded once (then from the cache): a data URL, or null when there is none. */
+    "course:backgroundImage": async (dir, variant) => {
+      dir = await inRoot(dir);
+      const img = imageOf((await readModel(dir)).course, variant, "any");
+      if (img.kind !== "remote") return null;
+      const project = await readProject(dir);
+      return toDataUrl(await cachedImage(dir, img.fileOid, () => clientFor(project.course.baseUri).getBranchFile(project.course.bid, img.fileOid)));
+    },
+    /** Sets the colour config of `variant` (full | dimmed): { mainColor, textTone, gradient? }. */
+    "course:backgroundColors": async (dir, variant, config) => {
+      dir = await inRoot(dir);
+      if (!BG_VARIANTS.includes(variant)) throw new Error(`Unknown variant: ${variant}`);
+      const c = cleanColorConfig(config);
+      if (!c) throw new Error(L("Neplatná barva (zadejte ji jako #rrggbb).", "Invalid colour (enter it as #rrggbb)."));
+      const cur = (await readModel(dir)).course;
+      return api["course:mutate"](dir, "updateEntity", "course", { ...cur, [`${variant}BackgroundColorConfig`]: c });
+    },
+    /** A new background of both variants: mode "pattern" (drawn from the colours) or "model" (the image model by the rules + `extra`). */
+    "course:backgroundGenerate": async (dir, { mode = "pattern", extra = "", colors = {}, lang } = {}) => {
+      dir = await inRoot(dir);
+      const [model, logo] = await Promise.all([readModel(dir), readLogo(dir).catch(() => null)]);
+      if (mode === "model") {
+        if (!setup?.images) throw new Error(L("Generování obrázků není k dispozici.", "Picture generation is not available."));
+        setup.images.reset();
+      }
+      const r = await makeBackground({ dir, model, logo, images: setup?.images ?? null, mode, extra, colors, rules: mode === "model" ? await backgroundRules(dir) : [], lang });
+      if (!r.files) throw new Error(r.message);
+      await api["course:mutate"](dir, "updateEntity", "course", withBackground((await readModel(dir)).course, r));
+      return { ok: true, prompt: r.prompt ?? null, reused: Boolean(r.reused) };
+    },
+    /** The prompt the model would get (to show it before generating). */
+    "course:backgroundPrompt": async (dir, extra, lang) => {
+      dir = await inRoot(dir);
+      const [model, logo] = await Promise.all([readModel(dir), readLogo(dir).catch(() => null)]);
+      return backgroundPrompt(model, { rules: await backgroundRules(dir), colors: patternColors(model.course, logo), extra: String(extra ?? "").trim(), lang });
+    },
+    /** A background from a picture the author chooses: both variants made from it. Null when nothing was chosen. */
+    "course:backgroundPick": async (dir) => {
+      dir = await inRoot(dir);
+      const file = await pickImage();
+      if (!file) return null;
+      if (!setup?.images?.backgroundFrom) throw new Error(L("Úprava obrázků není k dispozici.", "Picture editing is not available."));
+      if (/\.svg$/i.test(file)) throw new Error(L("Pozadí musí být bitmapový obrázek (PNG, JPEG, WebP).", "The background must be a bitmap (PNG, JPEG, WebP)."));
+      const rel = await importImage(dir, file);
+      const r = await setup.images.backgroundFrom(dir, rel);
+      const g = cleanColorConfig((await readModel(dir)).course?.fullBackgroundColorConfig)?.gradient ?? null;
+      await api["course:mutate"](dir, "updateEntity", "course", withBackground((await readModel(dir)).course, { files: r.files, configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: g }) }));
+      return { ok: true };
+    },
+    /** Removes the picture of `variant` (full | dimmed | both) on publish; with `undo` takes a new (or removed) one back. */
+    "course:backgroundRemove": async (dir, variant = "both", undo = false) => {
+      dir = await inRoot(dir);
+      const cur = (await readModel(dir)).course;
+      return api["course:mutate"](dir, "updateEntity", "course", withoutBackground(cur, variant, { undo: Boolean(undo) }));
     },
     // ---- study materials ----
     "sources:list": async (dir) => listSources(await inRoot(dir)),

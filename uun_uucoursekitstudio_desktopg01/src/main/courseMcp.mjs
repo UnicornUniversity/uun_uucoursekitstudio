@@ -11,7 +11,9 @@ import { validateEntity, QUESTION_TYPES } from "./courseModel/schemas.mjs";
 import * as Edit from "./courseModel/edit.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
-import { topicPrompt, styleRules } from "./imagePrompt.mjs";
+import { topicPrompt, styleRules, backgroundRules } from "./imagePrompt.mjs";
+import { readLogo } from "./courseLogo.mjs";
+import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 
 export const SERVER = "course-studio";
@@ -23,7 +25,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "course_background_generate", "course_background_colors_set", "course_background_remove"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -129,6 +131,36 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       await change("updateEntity", `topic/${topicOid}`, { ...cur, image: r.file });
       return text({ ok: true, topicOid, path: r.file, reused: Boolean(r.reused) });
     })),
+    tool("course_background_get", "The background of the course as uuStudyEngine shows it: variant 'full' around the course (menu, topics), 'dimmed' while the student studies (lessons, tests). For each: image (none | remote = in uuCourseKit | new = waits for publish | removed), the colour config (mainColor, textTone light|dark = the colour of the text over it, gradient) and the look uuStudyEngine resolves (without a config the colours of the course logo). Also the rules for the background (section 'Pozadí kurzu' of the rules, colours in 'Grafika').", {},
+      guard(async () => {
+        const model = await readModel(dir), logo = await readLogo(dir).catch(() => null);
+        return text({ ...backgroundSummary(model.course, logo), logoColors: logo ? { primaryColor: logo.primaryColor ?? null, background: logo.background ?? null } : null, rules: await backgroundRules(dir) });
+      })),
+    tool("course_background_generate", "Make a new background of the course (both variants, sizes m/l/xl; uploaded when the author publishes). mode 'model': a picture by the OpenAI image model built from the background rules, the course and `extra` (a wish in English; only when picture generation is on in Settings). mode 'pattern': drawn by code — a calm gradient of two colours with soft shapes (no model, free); colours `first`/`second` (#rrggbb) or the course colours. The colour configs (fallback colour, text tone) are set to match. Before: read the rules (course_background_get); if there are none and the author did not say what they want, ask or propose rules for the section 'Pozadí kurzu' first.", {
+      mode: z.enum(["model", "pattern"]), extra: z.string().optional(), first: z.string().optional(), second: z.string().optional(), direction: z.enum(["bottomRight", "topRight"]).optional(),
+    }, guard(async ({ mode, extra, first, second, direction }) => {
+      const model = await readModel(dir), logo = await readLogo(dir).catch(() => null);
+      if (mode === "model" && !images) return text({ ok: false, message: "Picture generation is not available in this app." });
+      const r = await makeBackground({ dir, model, logo, images, mode, extra, colors: { first, second, direction }, rules: mode === "model" ? await backgroundRules(dir) : [], lang: langOf() });
+      if (!r.files) return text({ ok: false, message: r.message });
+      const ch = await change("updateEntity", "course", withBackground((await readModel(dir)).course, r));
+      return report(ch, { mode, files: r.files, colorConfigs: r.configs, reused: Boolean(r.reused) });
+    })),
+    tool("course_background_colors_set", "Set the colour config of a background variant ('full', 'dimmed' or 'both'): mainColor (#rrggbb, shown when there is no picture and while it loads), textTone ('light' text on a dark background, 'dark' on a light one; derived from mainColor when left out), gradient { firstColor, secondColor, direction bottomRight|topRight } (shown instead of the main colour when there is no picture). A picture, when there is one, is shown over these.", {
+      variant: z.enum(["full", "dimmed", "both"]), mainColor: z.string().optional(), textTone: z.enum(["light", "dark"]).optional(),
+      gradient: z.object({ firstColor: z.string(), secondColor: z.string(), direction: z.enum(["bottomRight", "topRight"]).optional() }).optional(),
+    }, guard(async ({ variant, mainColor, textTone, gradient }) => {
+      const cur = (await readModel(dir)).course, next = { ...cur };
+      for (const v of variant === "both" ? ["full", "dimmed"] : [variant]) {
+        const c = cleanColorConfig({ ...(cur[`${v}BackgroundColorConfig`] ?? {}), ...(mainColor ? { mainColor } : {}), ...(textTone ? { textTone } : {}), ...(gradient ? { gradient } : {}) });
+        if (!c) return fail("mainColor is missing or not a #rrggbb colour.");
+        next[`${v}BackgroundColorConfig`] = c;
+      }
+      return report(await change("updateEntity", "course", next), {});
+    })),
+    tool("course_background_remove", "Remove the background picture of a variant ('full', 'dimmed' or 'both') from the course on publish (uuStudyEngine then shows the gradient or the main colour). undo: true takes back a new picture or a removal that was not published yet.", {
+      variant: z.enum(["full", "dimmed", "both"]), undo: z.boolean().optional(),
+    }, guard(async ({ variant, undo }) => report(await change("updateEntity", "course", withoutBackground((await readModel(dir)).course, variant, { undo: Boolean(undo) })), {}))),
     tool("rules_update", "Change or delete a rule by its id (R-001 / G-001): new text, or empty text to delete it. Use when the author changes a decision.", { id: z.string().regex(/^[RG]-\d+$/), text: z.string() },
       guard(async ({ id, text: t }) => {
         const global = id.startsWith("G"), root = path.dirname(dir);

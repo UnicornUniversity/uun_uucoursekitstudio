@@ -14,6 +14,19 @@ What leaves your computer: the image description is sent to OpenAI. Each image i
 
 A generated picture is saved to the `assets` folder of the course and uploaded to uuCourseKit when you publish.
 
+## Course background
+
+uuStudyEngine shows the background from the course settings in uuCourseKit around the white content of the course. The **full** background is on the course pages (overview, topics), the **dimmed** one while studying lessons and tests. The picture is picked by the screen size (m, l, xl) and is shown over the gradient and the colour. Without colour settings the colours of the course logo are used.
+
+The **Course background** card on the Graphics tab shows both variants, their state (*picture in uuCourseKit*, *new · uploaded on publish*, *removed on publish*) and colours: the main colour, the text tone (light text on a dark background) and the gradient. A new background is always made in both variants and all sizes:
+
+- **Generate by the rules…** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. The dimmed variant is made from the picture (blurred and darker).
+- **Draw from the colours** – a calm gradient of the course colours with soft shapes, no model.
+- **Choose a picture…** – your own picture (PNG, JPEG, WebP), cut to 16 : 10.
+- **Remove pictures** – the pictures are removed on publish and uuStudyEngine shows the gradient or the colour; **Take back** undoes a change not published yet.
+
+The agent can do the same (the `course_background_*` tools), e.g. “propose rules for the background and generate it”. The preview and review of the course show the background as the student will see it. The background goes to uuCourseKit on **publish**.
+
 ## Picture style of the course
 
 The **Picture style of the course** card shows the rules about pictures (the **Grafika** section of the course rules). Without them the default style is used: clean flat illustration, soft colours, light background, no text. For a consistent look:

@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { toTile, TILE } from "./topicPicture.mjs";
+import { patternFiles, pictureFiles } from "./courseBackground.mjs";
 import { claudeEnv, codexEnv, codexPlugins, imageGen, loadPrerequisites } from "@uun/uustudio-core";
 
 const EXT = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" };
@@ -74,6 +75,16 @@ export function createSetup({ userDataDir, safeStorage, nativeImage = null, emit
     return { ...r, file: await fitTopicPicture(nativeImage, dir, r.file) };
   };
   images.fitTopic = (dir, rel, opts) => fitTopicPicture(nativeImage, dir, rel, opts);
+  /** The background of the course drawn by code (JPEG), both variants, all sizes. */
+  images.backgroundPattern = (dir, opts) => patternFiles(dir, opts, nativeImage);
+  /** The background from a picture in the course folder (generated, or chosen by the author): both variants, all sizes. */
+  images.backgroundFrom = async (dir, rel) => pictureFiles(dir, await readFile(path.join(dir, rel)), nativeImage);
+  /** A background picture generated wide (1536 × 1024), then made into both variants and all sizes. { files, colors } | { message }. */
+  images.backgroundPicture = async (dir, { prompt, name }) => {
+    const r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium" });
+    if (!r.file) return r;
+    return { ...r, ...(await images.backgroundFrom(dir, r.file)) };
+  };
   return {
     images,
     channels: {

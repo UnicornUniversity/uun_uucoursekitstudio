@@ -30,7 +30,7 @@ const guideMessage = (id, title, scope) => t(
   `Read the whole guide “${title}” (study material ${id}; with source_read, part by part, until you have read all of it) and propose rules for creating courses from it with scope '${scope}' (a course-rules block). Do not record or change anything; the app records the rules I pick.`,
 );
 
-const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
+const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), logo: t("Načítám logo", "Loading the logo"), background: t("Načítám pozadí", "Loading the background"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
 
 export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack, onOpenProject, onNewProject }) {
   const { dir } = project;

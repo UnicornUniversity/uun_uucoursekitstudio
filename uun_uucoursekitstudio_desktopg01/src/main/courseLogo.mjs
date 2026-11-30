@@ -10,7 +10,7 @@ const MAX_IMAGE = 2 * 1024 * 1024;
 
 export async function saveLogo(dir, client) {
   const info = await client.getLogo();
-  const logo = { title: info.title ?? null, subtitle: info.subtitle ?? null, spec: info.spec ?? null, background: info.background ?? null, imageUri: info.imageUri ?? null, image: null };
+  const logo = { title: info.title ?? null, subtitle: info.subtitle ?? null, spec: info.spec ?? null, background: info.background ?? null, primaryColor: info.primaryColor ?? null, textBackground: info.textBackground ?? null, imageUri: info.imageUri ?? null, image: null };
   if (info.imageUri) {
     try {
       const img = await client.getBinary(info.imageUri);
@@ -35,7 +35,7 @@ export async function readLogo(dir) {
     const type = Object.entries(EXT).find(([, e]) => logo.image.endsWith(`.${e}`))?.[0];
     if (data && type) imageUrl = `data:${type};base64,${data.toString("base64")}`;
   }
-  return { title: logo.title, subtitle: logo.subtitle, spec: logo.spec, background: logo.background, imageUrl };
+  return { title: logo.title, subtitle: logo.subtitle, spec: logo.spec, background: logo.background, primaryColor: logo.primaryColor ?? null, textBackground: logo.textBackground ?? null, imageUrl };
 }
 
 export const removeLogo = (dir) => rm(path.join(dir, STUDIO_DIR, "logo.json"), { force: true });

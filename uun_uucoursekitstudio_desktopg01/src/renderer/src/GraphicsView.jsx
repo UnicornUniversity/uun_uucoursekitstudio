@@ -1,4 +1,4 @@
-// The tab Graphics: what pictures the course has and needs — the pictures of the topics (generate the missing ones in the style of the
+// The tab Graphics: the background of the course (CourseBackground.jsx) and what pictures the course has and needs — the pictures of the topics (generate the missing ones in the style of the
 // course, one by one or all at once, or ask the agent), the style the pictures follow (rules about pictures), and the questions with
 // pictures as answers (T04 / T05) that miss some.
 import React from "react";
@@ -7,6 +7,7 @@ import { call, lsiText } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { TopicThumb, generateTopicPicture, PictureNote } from "./TopicImage.jsx";
+import BackgroundCard from "./CourseBackground.jsx";
 
 export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, onChanged, onRules }) {
   const toast = useToast();
@@ -61,6 +62,7 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
   const qMissing = (questions ?? []).filter((q) => q.missing > 0);
   return (
     <div className="graphics-view">
+      <BackgroundCard dir={dir} lang={lang} revision={revision} onChanged={onChanged} onRules={onRules} onAsk={onAsk} />
       <div className="cv-card gv-style">
         <div className="gv-head"><b>{t("Styl obrázků kurzu", "Picture style of the course")}</b><button type="button" onClick={onRules}>{t("Upravit v pravidlech", "Edit in the rules")}</button></div>
         {style == null ? <p className="mute">{t("Načítám…", "Loading…")}</p>

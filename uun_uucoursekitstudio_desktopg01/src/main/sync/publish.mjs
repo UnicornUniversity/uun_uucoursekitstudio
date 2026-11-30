@@ -8,6 +8,7 @@
 import { L as tr } from "../uiLang.mjs";
 import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
 import { fieldChanges } from "../snapshots.mjs";
+import { backgroundOps } from "../courseBackground.mjs";
 
 const isLocal = (oid) => /^local:/.test(String(oid ?? ""));
 const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
@@ -181,6 +182,13 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   if (updatedKeys.has("course") || creates.some((c) => c.kind === "block") || [local.course?.finalTestOid, ...(local.course?.trialTestOidList ?? [])].some((o) => newTests.has(o))) {
     add({ label: tr("Upravit nastavení kurzu", "Update course settings"), kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", L.course, { bid, idMap, configOid }) });
   }
+  // a new background of the course: one picture per variant and size (or its removal), each its own updateConfig
+  if (updatedKeys.has("course")) {
+    const VAR = { full: tr("plné", "full"), dimmed: tr("ztlumené", "dimmed") };
+    for (const b of backgroundOps(L.course, { bid, configOid })) {
+      add({ label: `${b.remove ? tr("Odebrat pozadí", "Remove background") : tr("Nahrát pozadí", "Upload background")} (${VAR[b.variant]}, ${b.size})`, kind: "course", key: "course", cmd: b.cmd, ...(b.file ? { file: b.file, field: b.field } : {}), dto: () => b.dto });
+    }
+  }
   // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first
   for (const kind of DELETE_ORDER) for (const c of push.filter((x) => x.action === "delete" && x.kind === kind)) {
     add({ label: label(tr("Uzavřít", "Close"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
@@ -198,7 +206,7 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
       const dto = op.dto(idMap);
       const r = op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
-        : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: "image" })
+        : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
         : await client.post(op.cmd, dto);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;

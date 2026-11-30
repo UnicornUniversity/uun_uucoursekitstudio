@@ -23,7 +23,7 @@ A course project is a folder in the projects root (`STUDIO_PROJECTS_DIR` or `~/D
       state.json                  the chats with the agent (entries, session ids of Claude / Codex)
       review.json                 entities marked as reviewed, with fingerprints
       audit.json, personas.json   the check of the course (runs, findings, answers) and its personas
-      logo.json, logo.<ext>       the course logo for the tile
+      logo.json, logo.<ext>       the course logo for the tile (with primaryColor, textBackground: the fallback colours of the background)
       images/<fileOid>.<ext>      cache of pictures already in uuCourseKit
       attachments/                screenshots pasted into the chat
       snapshots/<id>/             versions (same layout as the course + manifest.json)
@@ -74,3 +74,7 @@ Every change made by the window or the agent follows one pattern (`course:mutate
 3. **Execute** (`execute`): one call after another; the oid of each created entity goes into `idMap`; the first failure stops the run.
 
 `publishCourse` makes a `before-publish` snapshot first. After a failure it rewrites the model with the oids obtained so far (`applyIdMap`), so a retry continues instead of creating duplicates. After success it pulls again, so the working state equals the branch (changes left as `theirs` or `incoming` are taken from the branch). `previewPublish` does the compare and plan without writing and adds warnings (for example an answer of a new T04 / T05 question without a picture).
+
+## The background of the course
+
+`course.json` keeps `fullBackgroundImageMap` / `dimmedBackgroundImageMap` (`{ m, l, xl }` uuEbc file oids of the branch) and the colour configs `fullBackgroundColorConfig` / `dimmedBackgroundColorConfig`. The pull keeps the pictures in `.studio/images/<fileOid>` (`branch/ebc/file/getDataByOid`). A new background waits in the local field `course.backgroundFile` (`{ full: { m, l, xl } | { remove: true }, dimmed: … }`, files in `assets/`); publish sends the course settings and then one `branch/updateConfig` per variant and size (`background.variant`, `background.size` and the file part `background.data`; removal as `background: { variant, size, data: null }`). The upload was checked on a real branch on 2026-11-30: each picture lands in its variant and size of the image maps; the removal is not tried yet. How uuStudyEngine resolves the look is in `courseBackground.mjs` (`resolveLook`, after BackgroundProvider of uu_coursekitg02-core).
