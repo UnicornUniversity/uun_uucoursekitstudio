@@ -1,0 +1,79 @@
+# 4. Úpravy obsahu
+
+Všechno, co agent umí vytvořit, můžete upravit i sami. Editor otevřete kliknutím na položku ve stromu kurzu.
+
+## Jak editory fungují
+
+- Editor upravuje **koncept** a ukládá ho celý najednou: **Uložit (⌘S)**. **Zahodit změny** vrátí uložený stav.
+- Texty upravujete v [jazyce úprav](03-course-screen.md#jazyk-úprav). **Jiné jazyky** u pole ukáže, co je v ostatních jazycích.
+- Když položka neodpovídá datovému modelu uuCourseKit, editor ukáže u pole chybu (*Neodpovídá datovému modelu uuCourseKit*). Položka se přesto uloží jako rozpracovaná; publikovat půjde po opravě.
+- Každou uloženou změnu, přesun i smazání vrátíte **⌘Z** mimo textové pole ([Vracení změn](11-versions-and-publishing.md#vracení-změn)).
+- Uložená změna je jen v počítači; do uuCourseKit se dostane [publikací](11-versions-and-publishing.md#publikace).
+
+### Formátované texty
+
+Delší texty (zadání, řešení, popisy) jsou uu5string, formát obsahu uuCourseKit. Pole má tři pohledy:
+
+- **Vizuálně**: běžný editor formátovaného textu (tučné písmo, seznamy, odkazy, kód, ikony),
+- **Zdroj**: zdrojový uu5string vedle živého náhledu,
+- **Náhled**: text tak, jak ho ukáže uuCourseKit.
+
+Text s komponentami, které vizuální editor neumí (např. diagram uuBml), se otevře ve zdroji. Tlačítkem na liště vložíte **prázdný diagram uuBml** a **Upravit diagram** otevře editor diagramu přes celé okno. Krátké texty (odpovědi) mají vložený editor s přepínačem **Upravit zdroj** / **Upravit vizuálně**.
+
+## Nastavení kurzu
+
+**Nastavení kurzu** (nahoře ve stromu) obsahuje: **Název kurzu**, **Titulek**, **Popis**, **Úvod**, **Jazyky kurzu** (1–10 jazyků, do kterých lze obsah překládat), **Publikované jazyky** (které uvidí studenti), **Primární jazyk**, **Typ struktury** (Uzavřená, Otevřená, Se zkratkami), nastavení procvičování (**Otázek v procvičování**, **Délka procvičování (s)**), hranice **Minimum ke splnění (%)**, **Minimum na plný počet hvězd (%)**, **Počet hvězd**, texty před lekcí a před testy a autory (**Hlavní autoři**, **Další autoři**, **Technologičtí autoři**). Autora přidáte tlačítkem **Přidat autora** a vyhledáte v Plus4U People (jméno a uuIdentity se vyplní samy). V nastavení je také přehled **Testy kurzu** (viz [Testy](05-tests.md)).
+
+## Bloky a témata
+
+Editor bloku i tématu má **Název**, **Popis** a **Stav** a tlačítka **Přidat téma** (u bloku), **Přidat lekci** (u tématu), **Posunout nahoru**, **Posunout dolů** a **Smazat**. U bloku je místo pro **Checkpoint bloku** (test na konci bloku): buď otevře existující, nebo nabídne **Vytvořit checkpoint**. U tématu je **Obrázek tématu** (viz [Grafika](10-graphics.md)).
+
+Nový blok přidáte ve stromu tlačítkem **Přidat blok**. Smazání bloku nebo tématu smaže i vše pod ním, včetně kartiček a otázek, které nepoužívá žádná jiná lekce. Vrátíte ho ⌘Z nebo z verze.
+
+## Lekce
+
+Editor lekce má nahoře **Obsah lekce**: seznam kartiček a otázek v pořadí, v jakém je student projde.
+
+- **Přidat** ▾ nabídne **Kartička** (znalostní kartička: zadání a řešení k zapamatování) nebo **Otázka** jednoho z typů T01–T09.
+- U položky jsou **Nahoru**, **Dolů**, **Upravit** a odebrání. Položka se štítkem **sdílená** je i v jiné lekci nebo testu: **Odebrat z lekce (zůstane v ostatních)**. Jinak volíte **Odebrat z lekce** nebo **Odebrat z lekce a smazat**. Štítek **k opravě** označuje položku, která neodpovídá datovému modelu.
+
+Pod obsahem jsou pole lekce: **Název**, **Popis**, **Text na začátku lekce**, **Studijní materiál (odkaz)**, **Minimum ke splnění (%)**, **Minimum na plný počet hvězd (%)** a **Stav**.
+
+## Znalostní kartičky
+
+Kartička má **Název**, **Zadání (líc)**, **Řešení (rub)**, **Studijní materiál (odkaz)** a **Stav**. Student vidí líc, kartu otočí a přečte rub.
+
+Nad editorem kartičky i otázky je navigace lekce: **Zpět na obsah lekce**, **Předchozí položka** (⌥↑), seznam položek lekce a **Další položka** (⌥↓). Neuložené změny se při přechodu uloží. **Náhled** ukáže, jak položku uvidí student (i s neuloženými změnami); otázku si můžete **vyzkoušet jako student** a **Zkontrolovat** odpověď.
+
+## Otázky
+
+| Typ | Název | Co student dělá |
+| --- | --- | --- |
+| T01 | Výběr do mezery | doplní mezeru výběrem z možností |
+| T02 | Jedna správná odpověď | vybere jednu odpověď |
+| T03 | Více správných odpovědí | zaškrtne všechny správné |
+| T04 | Jeden správný obrázek | vybere jeden obrázek |
+| T05 | Více správných obrázků | vybere více obrázků |
+| T06 | Páry / trojice | spojí dvojice nebo trojice |
+| T07 | Seřazení | seřadí položky |
+| T08 | Pravda / nepravda | rozhodne, zda tvrzení platí |
+| T09 | Více mezer | doplní více mezer v textu |
+
+Každá otázka má **Název**, **Instrukci**, **Zadání**, **Odpovědi**, **Zpětnou vazbu – správně**, **Zpětnou vazbu – špatně**, **Zpětnou vazbu ve výsledku**, **Studijní materiál (odkaz)**, **Časový limit (s)** a **Stav**. Odpovědi se liší podle typu:
+
+- T01: v zadání napíšete `$1` na místo mezery; první možnost je správná. T09: mezery označíte `$1`, `$2`…; první možnost každé mezery je správná.
+- T02, T03: seznam odpovědí se značkou **Správná**; u T03 také **Odpovědi v jednom sloupci**, **Odpověď je povinná**.
+- T04, T05: obrázky odpovědí, každý zvlášť pro každý jazyk. **Vybrat obrázek** z disku nebo **Vygenerovat…** podle popisu (OpenAI, viz [Grafika](10-graphics.md)). Nové obrázky se nahrají do uuCourseKit při publikaci.
+- T06: **Páry** nebo **Trojice**; každý řádek je správná skupina, míchají se jen v rámci sloupců.
+- T07: pořadí v seznamu je správné pořadí; **Vodorovně** (např. skládání věty) a **Označení položek**.
+- T08: **Pravda** / **Nepravda** a **Vzhled odpovědí** (Text, Ikony, Emotikony).
+
+Do zadání můžete vložit i diagram uuBml.
+
+### Skryté otázky
+
+Zaškrtnutím **Skrytá otázka (jen v testech)** otázku schováte před studenty v lekci; uvidí ji jen v testu, který má [podíl skrytých otázek](05-tests.md#rozsahy-lekcí). Ve stromu má ikonu přeškrtnutého oka. Skryté otázky se hodí pro zkoušky, aby student nedostal otázky, které zná z lekcí. **Soutěžní otázka** je další příznak uuCourseKit.
+
+## Stavy položek
+
+Každý blok, téma, lekce, kartička, otázka a test má stav (pole **Stav** v editoru, pravé tlačítko ve stromu). Více v kapitole [Stavy](09-states.md).

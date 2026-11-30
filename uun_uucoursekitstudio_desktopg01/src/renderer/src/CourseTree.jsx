@@ -35,8 +35,27 @@ const ITEM_KIND = (it) => (it.type === "knowledgeCard" ? tr("ZK", "KC") : it.qty
 
 const KIND = { checkpoint: tr("Checkpoint", "Checkpoint"), finalTest: tr("Závěrečný test", "Final test"), trialTest: tr("Zkušební test", "Trial test"), exam: tr("Zkouška", "Exam"), other: tr("Test", "Test") };
 
-export default function CourseTree({ notes = {}, course = null, tree, tests = [], testIssues = {}, selected, item, onSelect, onSelectItem, lang, onAddBlock, onAddTest, onOpenTests, onSetState }) {
+const SECTIONS_KEY = "ckstudio.treeSections";
+/** The headings Structure and Tests collapse their section (remembered on this computer). */
+function useSections() {
+  const [shut, setShut] = useState(() => { try { return JSON.parse(localStorage.getItem(SECTIONS_KEY)) ?? {}; } catch { return {}; } });
+  const toggle = (id) => setShut((s) => { const n = { ...s, [id]: !s[id] }; try { localStorage.setItem(SECTIONS_KEY, JSON.stringify(n)); } catch { /* per viewer */ } return n; });
+  return [shut, toggle];
+}
+function SectionHead({ id, label, open, onToggle, extra = null }) {
+  return (
+    <div className="ct-head ct-sec">
+      <button type="button" className="ct-sectg" aria-expanded={open} aria-controls={`ct-sec-${id}`} title={open ? tr("Sbalit", "Collapse") : tr("Rozbalit", "Expand")} onClick={onToggle}>
+        <Ico name={open ? "chevD" : "chevR"} /><span>{label}</span>
+      </button>
+      {extra}
+    </div>
+  );
+}
+
+export default function CourseTree({ notes = {}, course = null, tree, tests = [], testIssues = {}, selected, item, onSelect, onSelectItem, lang, onAddBlock, onAddTest, onOpenTests, onOpenStructure, onSetState }) {
   const [closed, setClosed] = useState({});
+  const [shut, toggleSection] = useSections();
   const testRow = (te, depth) => {
     const tk = `test/${te.oid}`, bad = (testIssues[te.oid] ?? []).some((x) => x.severity === "error");
     const block = te.kind === "checkpoint" ? tree.blocks.find((b) => b.oid === te.blockOid) : null;
@@ -54,7 +73,9 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
     <div role="tree" aria-label={tr("Struktura kurzu", "Course structure")}>
       <Row depth={0} label={tr("Nastavení kurzu", "Course settings")} icon="settings" active={selected === "course"} onClick={() => onSelect("course")} />
       <Row depth={0} label={tr("Pravidla kurzu", "Course rules")} icon="book" active={selected === "rules"} onClick={() => onSelect("rules")} />
-      <div className="ct-head">{tr("Struktura", "Structure")}</div>
+      <SectionHead id="structure" label={tr("Struktura", "Structure")} open={!shut.structure} onToggle={() => toggleSection("structure")}
+        extra={onOpenStructure ? <button type="button" className="link ct-secopen" onClick={onOpenStructure} title={tr("Průchod kurzem: bloky, checkpointy a závěrečný test", "The course from start to end: blocks, checkpoints and the final test")}>{tr("Přehled", "Overview")}</button> : null} />
+      {!shut.structure && <div id="ct-sec-structure">
       {tree.blocks.map((b) => {
         const bk = `block/${b.oid}`;
         return (
@@ -92,10 +113,14 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
         );
       })}
       <button type="button" className="ct-row ct-add" onClick={onAddBlock}><span className="ct-tw"><Ico name="plus" /></span><span className="ct-label">{tr("Přidat blok", "Add block")}</span></button>
-      <div className="ct-head ct-headlink">{onOpenTests ? <button type="button" className="link" onClick={onOpenTests} title={tr("Přehled všech testů kurzu", "Overview of all tests of the course")}>{tr(`Testy (${tests.length})`, `Tests (${tests.length})`)}</button> : tr("Testy", "Tests")}</div>
+      </div>}
+      <SectionHead id="tests" label={tr(`Testy (${tests.length})`, `Tests (${tests.length})`)} open={!shut.tests} onToggle={() => toggleSection("tests")}
+        extra={onOpenTests ? <button type="button" className="link ct-secopen" onClick={onOpenTests} title={tr("Přehled všech testů kurzu", "Overview of all tests of the course")}>{tr("Přehled", "Overview")}</button> : null} />
+      {!shut.tests && <div id="ct-sec-tests">
       {tests.length === 0 && <p className="mute ct-empty">{tr("Kurz zatím nemá žádný test.", "The course has no test yet.")}</p>}
       {tests.map((te) => testRow(te, 0))}
       {onAddTest && course && <div className="ct-addwrap"><AddTestMenu course={course} lang={lang} onAddTest={onAddTest} className="ct-atm" /></div>}
+      </div>}
       {menu && <StateMenu at={menu} onPick={(state, withContent) => onSetState([menu.key], state, { withContent })} onClose={() => setMenu(null)} />}
       {tree.missing?.length > 0 && <p className="mute" style={{ padding: "6px 10px", color: "#e0a030" }}>{tr(`Chybí ${tree.missing.length} položek struktury.`, `Missing structure items: ${tree.missing.length}.`)}</p>}
     </div>

@@ -1,0 +1,76 @@
+# 4. The course on disk
+
+A course project is a folder in the projects root (`STUDIO_PROJECTS_DIR` or `~/Documents/uuCourseKit Studio`), linked to one branch of one uuCourseKit g02 course. Everything the author and the agent do changes only this folder; uuCourseKit changes only on **Publish**.
+
+## Project folder layout
+
+```
+<projects root>/
+  GLOBAL_RULES.md                 rules of all courses (G-001 …)
+  <course-slug>/
+    course.json                   the course settings (branchConfig)
+    rules.md                      rules of this course (R-001 …)
+    blocks/<oid>.json  topics/<oid>.json  lessons/<oid>.json
+    cards/<oid>.json   questions/<oid>.json  tests/<oid>.json
+    assets/                       new pictures (topic tiles, answers of T04 / T05) until they are uploaded
+    sources/
+      sources.json                the study materials and the lessons each covers
+      files/<id>-<name>           original files
+      text/<id>.md                extracted / downloaded text the agent reads
+    .studio/
+      project.json                name, createdAt, course { gateway, awid, baseUri, route, bid, url }
+      remote.json                 the state of the last pull: pulledAt, branch, courseName, entities { key: { hash, rev, id, … } }
+      state.json                  the chats with the agent (entries, session ids of Claude / Codex)
+      review.json                 entities marked as reviewed, with fingerprints
+      audit.json, personas.json   the check of the course (runs, findings, answers) and its personas
+      logo.json, logo.<ext>       the course logo for the tile
+      images/<fileOid>.<ext>      cache of pictures already in uuCourseKit
+      attachments/                screenshots pasted into the chat
+      snapshots/<id>/             versions (same layout as the course + manifest.json)
+```
+
+The folders of the kinds come from `KINDS` in `courseModel/normalize.mjs`. One entity = one JSON file named by its oid (`fileNameOf`); an entity created in the app has a local id `local:<12 hex>` until it is published, stored as `local-<12 hex>.json` (":" is not allowed on Windows). Keeping one file per entity makes changes small, diffs readable and lets the agent's tools and the editors write the same files without rewriting the course.
+
+Outside the course folders the app keeps, in Electron's `userData`: `plus4u-tokens.enc` (encrypted tokens), `settings.json`, `openai-key.bin` (encrypted), `update.json` (the updater) and `photos/` (cached photos of people).
+
+## Reading and writing
+
+`readModel(dir)` reads `course.json` and every `*.json` of the kind folders into `{ course, block, topic, lesson, knowledgeCard, question, test }` (maps oid → entity). The same function reads a snapshot folder. `writeJson` writes through a temporary file and `rename` (a crash never leaves half a file) and serializes writes of one file. `writeModel` writes a whole model and removes files of entities that are no longer in it (used by pull).
+
+Every change made by the window or the agent follows one pattern (`course:mutate` in `api.mjs`, `change()` in `courseMcp.mjs`): read the model, hash every entity, run an edit function of `courseModel/edit.mjs` on the model in memory, write only the entities whose hash changed and delete the ones that disappeared, then validate the changed ones and return `{ result, changed, removed, issues }`.
+
+## Local changes
+
+`localChanges(model, remote)` (in `sync/pull.mjs`) compares the hash of every entity with the hash stored in `remote.json` at the last pull: the keys that differ or disappeared are the local changes. `course:open` returns them, so the window can mark changed items and count them. Hashes use `stableStringify` (sorted keys), so formatting and key order do not count as changes.
+
+## Undo and redo
+
+`history.mjs` keeps, per course and in memory (100 steps), every `course:mutate` as `{ label, before, after }` where both map the touched keys to the entity or `null` (did not exist). Undo writes `before`, redo writes `after`. Before writing, `take()` checks that the entities are still exactly as the step left them; if the agent or a pull has changed them meanwhile, the whole history of that course is dropped and the user gets a message instead of an overwrite. The agent's own changes are not in the history: the author reverts them with a version (snapshot).
+
+## Versions (snapshots)
+
+`createSnapshot(dir, { label, kind })` copies `course.json`, `rules.md` and the kind folders into `.studio/snapshots/<ISO time>-<slug>/` with a `manifest.json` (`id`, `label`, `kind`, `createdAt`, `counts`). Kinds: `manual` (the Versions tab), `pull`, `before-pull`, `before-restore`, `before-publish`. `diffModels(a, b)` lists added, removed and changed entities with the changed fields (`fieldChanges`: top-level keys, LSI texts per language as `task.cs`). `restoreEntities(dir, id, keys)` makes a `before-restore` snapshot and then writes the chosen entities back (an entity missing in the snapshot is deleted). Snapshot ids are checked against `^[\w-]+$`.
+
+## Review marks
+
+`review.mjs` stores in `.studio/review.json` what the author marked as reviewed in the preview. A mark keeps a fingerprint of the entity without its `state`, so setting the state (for example publishing what was reviewed) does not undo the review, while any change of the content shows the mark as `changed`.
+
+## Pull
+
+`pull({ dir, client, onProgress })` (`sync/pull.mjs`):
+
+1. When the working state differs from the last pull, a `before-pull` snapshot keeps it (local changes are not merged: they are kept and can be restored).
+2. `fetchRemote`: `branch/load`, `branch/loadStructure`, `lesson/loadContentByBidAndOid` for every lesson (4 in parallel), `test/listByBid`; progress `pull:progress { step: branch | structure | lessons | tests | logo | write | done }`.
+3. `normalizeCourse` turns the dtoOut into the local model: technical attributes (`sys`, `awid`, `bid`, `id`, `commitTs`, `uuEbcData` …) are left out of the entity and the ones needed later go to `meta`; read names that differ from write names are mapped (`blockList` → `blockOidList`, `trialTestsOrder` → `trialTestOidList`, a card's `lessonList` → `lessonOidList`).
+4. Every entity is validated (problems are returned, not fatal); the logo is saved (`getLogo`, failure ignored).
+5. `writeModel`, then `remote.json` with the hash and meta of every entity, then a `pull` snapshot.
+
+## Publish
+
+`sync/publish.mjs`, three steps:
+
+1. **Compare** (`compare({ base, local, remote })`): three ways per entity — the last pull (`remote.json` hashes), the working state and the branch fetched now. Statuses: `create` (a local id), `update` (changed here), `incoming` (changed there), `delete` (deleted here), `conflict` (changed on both sides, or deleted on one side and changed on the other), `remoteDeleted` (deleted there, unchanged here). Each change lists its fields.
+2. **Plan** (`planOps`): the uuCmd calls in an order that respects references. Unresolved conflicts block the plan; the window resolves each as `mine` (push it; a `remoteDeleted` one is recreated) or `theirs` (leave it). Order: creates parents first (`block`, `topic`, `lesson`, `knowledgeCard`, `question`) without the ordering lists, with `setStateByBidAndOid` when the new entity has a state; then updates with the lists (`itemList`, `lessonOidList`, `topicOidList`); state changes (`setStateClosedByBidAndOid` for `closed`); pictures of T04 / T05 answers (`question/addImageByBidAndOid`); tests (they reference lessons and questions); links of blocks to checkpoints created now; `branch/updateConfig` for the course settings (block order, final test, trial tests); deletes last, children first, each as close + `deleteByBidAndOid` (uuCourseKit deletes only closed entities). A new topic picture goes with the create or update of the topic as the multipart field `image`. `toDtoIn` picks the writable attributes of each kind (`PICK`), drops nulls and empty LSI languages (`clean`) and replaces local ids by the oids already created (`resolveRefs`).
+3. **Execute** (`execute`): one call after another; the oid of each created entity goes into `idMap`; the first failure stops the run.
+
+`publishCourse` makes a `before-publish` snapshot first. After a failure it rewrites the model with the oids obtained so far (`applyIdMap`), so a retry continues instead of creating duplicates. After success it pulls again, so the working state equals the branch (changes left as `theirs` or `incoming` are taken from the branch). `previewPublish` does the compare and plan without writing and adds warnings (for example an answer of a new T04 / T05 question without a picture).

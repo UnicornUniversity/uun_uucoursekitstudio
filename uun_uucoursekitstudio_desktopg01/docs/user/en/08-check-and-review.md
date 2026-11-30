@@ -1,0 +1,70 @@
+# 8. Check and review
+
+You examine the quality of a course on the **Check** tab (the agent and automatic checks) and in the **preview** (yourself, as a student). The check changes nothing by itself: it proposes changes and you accept or reject them.
+
+## The Check tab
+
+The tab has three parts: **Fact review**, **Persona test** and **Test coverage** (the same table as in [Tests](05-tests.md#what-the-tests-examine)).
+
+A check runs lesson by lesson in the background; you can work elsewhere meanwhile. The card of a running check shows its scope, the progress (*lesson 3 of 12*) and what the agent is doing (*reading the lesson*, *checking on the web*, *recording a finding*…). The round **Stop the check** button ends it after the current step.
+
+## Fact review
+
+The agent goes through each lesson (cards and questions), checks the facts against the study materials and, for disputable claims, the web. It takes one agent request per lesson.
+
+1. Choose the **Scope** (Whole course, a block or a topic) and the **Model**.
+2. Optionally turn on **Verify disputable claims on the web (with sources)**.
+3. Click **Run fact review**.
+
+Findings have a category (*Not true*, *Outdated*, *Wrong answer key*, *Ambiguous*, *Weak distractor*, *Not taught in the lesson*, *Language and terms*, *Duplicate*…) and a severity (Error, Warning, Info). Filters above the list: **State** (Open, Resolved, All), **Severity** and **Origin** (Fact review, Automatic).
+
+### What to do with a finding
+
+A finding with a proposed fix shows what accepting changes: the changed fields (old struck through, new in green) or a new card. Sometimes the agent offers two options: **Add a card, keep the question** and **Change the question like this**; take one, or **Do both**.
+
+- **Accept fix**: writes the fix into the course (undo with ⌘Z).
+- **Propose a fix**: for a finding without a proposal, the agent checks only this item and prepares a fix. **Check again** does the same for a finding that may be solved already.
+- **Edit by hand**: opens the item in the editor.
+- **Discuss with the agent**: attaches the finding to a chat message; you write what you want and send it yourself.
+- **Not a problem** / **Agree, close it** / **Solved, close it**: closes the finding. **Reopen** brings it back.
+- For a duplicate question, **Remove this question**.
+
+Findings close themselves when you remove their item from the course. A finding whose item changed since the review is tagged **Item changed**. A **maybe solved** tag warns that you have since accepted a fix of a card in the same lesson.
+
+## Automatic checks
+
+Checks without a model run every time the tab opens and cost nothing. They find, for example:
+
+- a question that copies another one, or has the same task,
+- answers with the same text (for T01 and T02 the question then has two correct ones),
+- an “all / none of the above” answer,
+- a correct answer much longer than the others,
+- a T03 question where all answers are correct,
+- a short time limit for the length of the text, a question without feedback, a question in no lesson,
+- a card without a back, or with a very short one.
+
+## Persona test
+
+A **persona** is a model student: **Persona name**, **What the student knows**, **Goal in the course**, **Target levels (Bloom)** and the target success (**from** and **to** %). Add personas with **Add persona** and save them with **Save personas**.
+
+The persona answers blind (without the key) first **before studying**, then **after studying** the lesson's cards; correctness is computed from the key, not by a model. An evaluator rates the cognitive level (Bloom) and the difficulty for the persona (1–5). It takes three agent requests per lesson. Choose the scope, the **Persona model** and the **Evaluator model** and click **Run persona test**.
+
+The results: success per lesson (before and after, with the target band), levels and difficulty, and **Simulated tests** (400 draws of questions by the ranges: mean score, passes, excellent, time). Persona findings (*Too easy*, *Too hard*, *Level off target*…) are handled like review findings.
+
+## Preview and review
+
+**Preview** in the header (⌥⌘V, **Course → Preview and Review**) shows the course over the whole window as a student meets it in uuCourseKit: the course menu with topic tiles, the lessons of a topic, and a lesson item by item (flip a card, answer and check a question). It opens at what you have selected. In the top right are **Language**, the **View only** / **Review** switch and **Exit preview** (Esc). Move through a lesson with **Previous** and **Next** (← and →).
+
+In **Review** mode a panel for the item is shown alongside:
+
+- **✓ OK** marks the item as reviewed and goes to the next one (**R**); **Remove mark** removes the mark,
+- **Comment for the agent** on the item, the lesson or the topic (quick picks like *Wrong correct answer*, *Unclear wording*, *Typo / grammar*); comments go to the agent with your next message,
+- **Edit** opens the editor, and the preview remembers where you were.
+
+When a reviewed item changes later, it shows **⚠ Changed after review: check again**. The share of reviewed content is on the **Reviewed** tile in Overview, and reviewed items can be published in one step on [States](09-states.md).
+
+## Tests in the preview
+
+On the course page of the preview each block ends with its **checkpoint** and the course with its **final test** — where a student meets them. A missing test is shown dashed. **Open in the editor** closes the preview and opens the test.
+
+**Try the test** puts the test together by its rules, as uuCourseKit would: the mandatory questions of the test and its ranges, from each range its share of the questions and within it the share of hidden ones, at random and shuffled. The time limit of the test runs (for the whole test, or per question — when it runs out the question counts as unanswered). You answer like a student, without the key and without a second try. At the end you see the score against the pass threshold and, for each question, whether it was right. **Draw again** makes a new run; when the ranges have too few questions, the header says how many are missing.

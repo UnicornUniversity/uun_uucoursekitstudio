@@ -242,7 +242,7 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
               {SECTIONS.map((s, i) => <option key={s} value={i === 0 ? "" : s}>{s}</option>)}
               {scope === "course" && lessons.map((l) => { const n = lsiText(l.name, lang); const v = t(`Lekce: ${n}`, `Lesson: ${n}`); return <option key={l.oid} value={v}>{v}</option>; })}
             </select>
-            <button type="button" className="rc-addbtn" disabled={!newRule.trim()} onClick={add}>{t("Přidat", "Add")}</button>
+            <button type="button" className="primary rc-addbtn" disabled={!newRule.trim()} onClick={add}><Ico name="plus" />{t("Přidat", "Add")}</button>
           </div>
         )}
         {err && <p className="rc-err err">{err}</p>}

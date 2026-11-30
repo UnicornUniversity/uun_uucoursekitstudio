@@ -1,6 +1,7 @@
 // The chat with the agent, built like the chat of uu5Mock Studio (#chat, #log, .msg, details.steps, #working, .inputbox, the mode
 // menu, Eco, the model, the limits ring, the token line under an answer, the chat history).
 import React from "react";
+import { splitNextStep } from "./nextStep.js";
 import { useState, useEffect, useRef, useCallback } from "uu5g05";
 import { usageDelta, usageLabel, usageTitle, isBigRequest } from "@uun/uustudio-core/usage";
 import { windowsFor, resetText, levelOf, providerOf } from "@uun/uustudio-core/limitsView";
@@ -33,7 +34,9 @@ const labelOf = (tool) => {
   if (tool.name === "Read") { const f = String(tool.input?.file_path ?? "").split("/").pop(); return t(`Čtu ${f}`, `Reading ${f}`); }
   return tool.name;
 };
-const splitNext = (text) => { const m = /\n?<next-step>([\s\S]*?)<\/next-step>\s*$/.exec(text ?? ""); return m ? { body: text.slice(0, m.index).trimEnd(), next: m[1].trim() } : { body: text ?? "", next: null }; };
+// the <next-step> line of an answer goes to the message field (the hint of the empty field, Tab or → puts it there), never into the bubble;
+// while the answer streams in, a tag that has only started is hidden too
+const splitNext = splitNextStep;
 const sameDir = (a, b) => a && b && a.split(/[\\/]/).pop() === b.split(/[\\/]/).pop();
 
 /** "Default (recommended)" → "Default": the footer of the chat is narrow. */
@@ -129,7 +132,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   ref.current.entries = entries; ref.current.chatId = chatId;
 
   const persist = useCallback((list) => { if (ref.current.chatId) call("agent:saveEntries", dir, ref.current.chatId, list).then(() => onPlansChanged?.(), () => {}); }, [dir, onPlansChanged]);
-  const show = (chat) => { setChatId(chat.id); setPlanIdx(null); const list = rulesFromHistory(plansFromHistory(chat.entries ?? [])); setEntries(list); if (list !== chat.entries && chat.id) call("agent:saveEntries", dir, chat.id, list).catch(() => {}); };
+  const show = (chat) => { setChatId(chat.id); setPlanIdx(null); const list = rulesFromHistory(plansFromHistory(chat.entries ?? [])); setEntries(list); { /* the suggestion of this conversation, if its last word was the agent's */ const lastMsg = [...list].reverse().find((x) => ["user", "ai", "plan", "rules", "err"].includes(x.kind)); setSuggestion(lastMsg?.kind === "ai" ? lastMsg.next ?? "" : ""); } if (list !== chat.entries && chat.id) call("agent:saveEntries", dir, chat.id, list).catch(() => {}); };
   useMenuAction(async (id) => { if (id === "chat:new" && !busy) show(await call("agent:newChat", dir)); }, useRef, useEffect);
   useEffect(() => { call("agent:chats", dir).then((r) => show(r.current), (e) => toast(e.message, { err: true })); call("agent:models").then(setAgents, () => setAgents([])); }, [dir]);
   useEffect(() => { try { localStorage.setItem("ckstudio.eco", eco ? "1" : "0"); localStorage.setItem("ckstudio.model", model); } catch { /* per viewer */ } }, [eco, model]);
@@ -164,7 +167,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
         for (let i = 0; i < list.length; i++) if (list[i].kind === "steps") list[i] = { ...list[i], steps: list[i].steps.map((s) => (s.status === "run" ? { ...s, status: ev.type === "result" ? "ok" : "bad" } : s)) };
         if (ev.type === "result") {
           const ai = last()?.kind === "ai" ? last() : null;
-          if (ai) { const { body, next } = splitNext(ai.text); list[list.length - 1] = { ...ai, text: body, done: true }; setSuggestion(ev.isError ? "" : next ?? ""); }
+          if (ai) { const { body, next } = splitNext(ai.text); list[list.length - 1] = { ...ai, text: body, next: ev.isError ? null : next, done: true }; setSuggestion(ev.isError ? "" : next ?? ""); }
           if (ev.isError) list.push({ kind: "err", text: t(`Chyba: ${ev.text}`, `Error: ${ev.text}`) });
           if (ev.usage) {
             const prevE = [...list].reverse().find((e) => e.kind === "usage" && !e.perRequest);
@@ -349,7 +352,9 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
 
   const keyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
-    else if (e.key === "Tab" && !prompt && suggestion) { e.preventDefault(); setPrompt(suggestion); }
+    else if (!prompt && suggestion && !e.isComposing && ((e.key === "Tab" && !e.shiftKey) || e.key === "ArrowRight") && !e.metaKey && !e.ctrlKey && !e.altKey) { // the suggested next step into the field, to edit or send
+      e.preventDefault(); setPrompt(suggestion); const el = e.currentTarget; setTimeout(() => el.setSelectionRange(el.value.length, el.value.length));
+    }
   };
   async function openHist(e) {
     e.stopPropagation();
@@ -459,7 +464,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
         )}
         <div className="inputbox">
           <button id="attach" type="button" className="icon" title={t("Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu; snímek obrazovky vložte ⌘V", "Attach files (md, docx, html, txt) – or drag them into the chat; paste a screenshot with ⌘V")} aria-label={t("Přiložit soubory", "Attach files")} disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
-          <textarea id="prompt" rows={3} placeholder={finds.length ? t("Napište, co s nálezem udělat (např. „přidej kartičku, otázku nech“)…", "Write what to do with the finding (e.g. “add a card, keep the question”)…") : suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
+          <textarea id="prompt" rows={3} placeholder={finds.length ? t("Napište, co s nálezem udělat (např. „přidej kartičku, otázku nech“)…", "Write what to do with the finding (e.g. “add a card, keep the question”)…") : suggestion ? `${suggestion}   ⇥ Tab` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
           {busy
             ? <button id="stop" type="button" title={t("Zastavit", "Stop")} onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /></svg><span className="lbl">{t("Zastavit", "Stop")}</span></button>
             : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !shots.length && !noteList.length && !finds.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}

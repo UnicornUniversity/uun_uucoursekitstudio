@@ -4,7 +4,7 @@ import { L } from "./uiLang.mjs";
 import { reviewState, setReviewed } from "./review.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
-import { listProjects, createProject, projectsRoot } from "./projects.mjs";
+import { listProjects, createProject, projectsRoot, setProjectOrder } from "./projects.mjs";
 import { parseCourseUri } from "./courseUri.mjs";
 import { importImage, readAsset, toDataUrl, cachedImage } from "./assets.mjs";
 import path from "node:path";
@@ -15,7 +15,7 @@ import { hashOf } from "./courseModel/normalize.mjs";
 import { courseTree, entityMap } from "./courseModel/normalize.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
-import { courseStats } from "./courseModel/stats.mjs";
+import { courseStats, drawTest } from "./courseModel/stats.mjs";
 import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede } from "./audit.mjs";
 import { heuristicFindings } from "./auditHeuristics.mjs";
 import { createAuditRunner } from "./auditRunner.mjs";
@@ -92,7 +92,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -177,10 +177,6 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
 
   const api = {
     "app:info": async () => ({ root, ...appInfo() }),
-    /** A newer release on GitHub: { status: "available", version, url, asset } | { status: "current" | "off" | "error" }. */
-    "app:checkUpdate": () => checkUpdate(),
-    /** Opens a page or an installer of the GitHub repository of the app in the browser (nothing else). */
-    "app:openRelease": (url) => openRelease(url),
     "account:status": () => auth.status(),
     "account:login": () => auth.login(),
     "account:logout": () => auth.logout(),
@@ -212,6 +208,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "projects:reveal": async (dir) => { reveal(dir ? await inRoot(dir) : root); return true; },
     "projects:list": () => listProjects(root),
+    "projects:order": (dirs) => setProjectOrder(root, dirs), // the order of the courses on the dashboard (dragged)
     /** The name of a course and its branch from its address (for the name of a new project). */
     "projects:peek": async (courseUrl) => {
       const c = parseCourseUri(courseUrl);
@@ -290,6 +287,20 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       return { kind: testKindOf(model, oid), blockOid: blockOfTest(model, oid), blocks: (model.course.blockOidList ?? []).map((b) => ({ oid: b, name: model.block[b]?.name, testOid: model.block[b]?.testOid ?? null })),
         order: order.map((l) => ({ ...l, name: model.lesson[l.oid].name, topicName: model.topic[l.topicOid]?.name })), pools, questions,
         ranges: testRanges(model, oid, order).map(({ range, ...r }) => r), issues: checkTest(model, oid, order), shortfall: hiddenShortfall(model, oid) };
+    },
+    /**
+     * A run of a test for the author to try in the preview: the test's limits and the questions drawn by its rules (drawTest), each with
+     * its data so the preview can show it as the student sees it.
+     */
+    "course:drawTest": async (dir, oid) => {
+      const model = await readModel(await inRoot(dir)), t = model.test?.[oid];
+      if (!t) throw new Error(L("Test neexistuje.", "The test does not exist."));
+      const { questions, short } = drawTest(model, oid);
+      return {
+        oid, name: t.name, kind: testKindOf(model, oid), limitType: t.limitType ?? null, maxDuration: t.maxDuration ?? null, maxQuestionNumber: t.maxQuestionNumber ?? null,
+        minScoreToPass: t.minScoreToPass ?? null, minScoreToFullStar: t.minScoreToFullStar ?? null, short,
+        questions: questions.map((q) => ({ ...q, data: model.question[q.oid] })),
+      };
     },
     /** The numbers of the course for the overview: content per topic, types, states, hidden questions, coverage by tests and materials. */
     "course:stats": async (dir) => {

@@ -140,3 +140,38 @@ export function simulateTest(model, oid, answers, { runs = 400, seed = 7 } = {})
   }
   return { mean: sum / runs, pass: pass / runs, full: full / runs, seconds: secs / runs, answered, runs };
 }
+
+/**
+ * One run of a test as uuCourseKit would put it together, for the author to try it in the preview: the mandatory questions of the test
+ * and of its ranges, then from each range its share of maxQuestionNumber drawn at random — visible and hidden questions by the share of
+ * hidden ones. A range whose pool is too small gives what it has (`short` says by how much). Shuffled when the test shuffles.
+ * → { questions: [{ oid, lessonOid, range }], short }
+ */
+export function drawTest(model, oid, { random = Math.random } = {}) {
+  const t = model.test?.[oid];
+  if (!t) return { questions: [], short: 0 };
+  const order = lessonOrder(model), lessonOfQ = {};
+  for (const l of order) for (const it of model.lesson[l.oid]?.itemList ?? []) if (it.type === "question" && !lessonOfQ[it.oid]) lessonOfQ[it.oid] = l.oid;
+  const ok = (qo) => live(model.question?.[qo]);
+  const picked = new Map(), take = (qo, range) => { if (ok(qo) && !picked.has(qo)) picked.set(qo, { oid: qo, lessonOid: lessonOfQ[qo] ?? null, range }); };
+  const draw = (list, n) => { const a = list.filter((q) => !picked.has(q)); const out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(random() * a.length), 1)[0]); return out; };
+  for (const qo of t.mandatoryQuestionList ?? []) take(qo, null);
+  let short = 0;
+  (t.priorityRanges ?? []).forEach((r, i) => {
+    for (const qo of r.mandatoryQuestionList ?? []) take(qo, i);
+    const vis = [], hid = [], seen = new Set();
+    for (const lo of rangeLessons(model, r, order)) for (const it of model.lesson[lo]?.itemList ?? []) {
+      const q = model.question?.[it.oid];
+      if (it.type !== "question" || !live(q) || seen.has(it.oid)) continue;
+      seen.add(it.oid); (q.hiddenQuestion ? hid : vis).push(it.oid);
+    }
+    const total = Math.ceil(((t.maxQuestionNumber ?? 0) * (r.priority ?? 0)) / 100), nh = Math.ceil((total * (r.hiddenQuestionsShare ?? 0)) / 100);
+    const already = [...picked.values()].filter((p) => p.range === i).length, need = Math.max(0, total - already);
+    const h = draw(hid, Math.min(nh, need)), v = draw(vis, need - h.length);
+    const got = [...h, ...v]; got.forEach((qo) => take(qo, i));
+    short += Math.max(0, need - got.length);
+  });
+  let questions = [...picked.values()].slice(0, Math.max(t.maxQuestionNumber ?? picked.size, (t.mandatoryQuestionList ?? []).length));
+  if (t.shuffleQuestions !== false) { const a = [...questions]; questions = []; while (a.length) questions.push(a.splice(Math.floor(random() * a.length), 1)[0]); }
+  return { questions, short };
+}

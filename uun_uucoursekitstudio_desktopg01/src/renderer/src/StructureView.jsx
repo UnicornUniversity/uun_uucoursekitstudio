@@ -5,6 +5,7 @@ import { useState } from "uu5g05";
 import { lsiText } from "./api.js";
 import { setNote, notesList } from "./structureNotes.js";
 import { t as tr, plural } from "./i18n.js";
+import CourseFlow from "./CourseFlow.jsx";
 
 const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? tr("ZK", "KC") : it.qtype ?? "?");
 
@@ -67,11 +68,12 @@ function Head({ dir, k, meta, note, className, children }) {
 }
 
 /** `onSend(plan)` sends the comments to the agent (plan = in Plan mode); `onOpen(key)`, `onOpenItem(lessonOid, key)` open editors. */
-export default function StructureView({ dir, tree, lang, notes, onOpen, onOpenItem, onSend, canSend }) {
+export default function StructureView({ dir, tree, tests = [], testIssues = {}, lang, notes, onOpen, onOpenItem, onSend, canSend, onAddTest }) {
   const count = notesList(notes).length;
   let n = 0;
   return (
     <div className="sv">
+      {tree.blocks.length > 0 && <CourseFlow tree={tree} tests={tests} issues={testIssues} lang={lang} onOpen={onOpen} onAddTest={onAddTest} />}
       <div className="sv-bar">
         <span className="mute">{count ? tr(`${plural(count, ["komentář", "komentáře", "komentářů"], ["comment", "comments"])} pro agenta: pošlou se s příští zprávou v chatu, nebo hned tlačítkem.`, `${plural(count, ["komentář", "komentáře", "komentářů"], ["comment", "comments"])} for the agent: sent with your next chat message, or right away with a button.`) : tr("Bublinou u bloku, tématu, lekce, kartičky nebo otázky napíšete, co se tam má změnit. Agent dostane komentáře s příští zprávou.", "Use the bubble next to a block, topic, lesson, card or question to say what should change there. The agent gets the comments with your next message.")}</span>
         <span className="grow" />

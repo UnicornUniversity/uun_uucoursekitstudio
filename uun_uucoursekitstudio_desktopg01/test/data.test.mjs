@@ -202,3 +202,18 @@ test("concurrent writes of one file do not collide and the last one wins", async
   await Promise.all(Array.from({ length: 30 }, (_, i) => writeJson(f, { i })));
   assert.deepEqual(JSON.parse(await readFile(f, "utf8")), { i: 29 });
 });
+
+test("the courses keep the order set on the dashboard; a course linked since comes first", async () => {
+  const { mkdtemp, mkdir: mk } = await import("node:fs/promises");
+  const os = await import("node:os"), path = await import("node:path");
+  const { listProjects, setProjectOrder } = await import("../src/main/projects.mjs");
+  const { writeProject } = await import("../src/main/courseStore.mjs");
+  const root = await mkdtemp(path.join(os.tmpdir(), "ck-order-"));
+  for (const [n, at] of [["a", "2026-01-01"], ["b", "2026-02-01"], ["c", "2026-03-01"]]) { await mk(path.join(root, n)); await writeProject(path.join(root, n), { name: n, createdAt: `${at}T00:00:00Z`, course: {} }); }
+  assert.deepEqual((await listProjects(root)).map((p) => p.name), ["c", "b", "a"]); // no order yet: newest first
+  await setProjectOrder(root, ["a", "c", "b"].map((n) => path.join(root, n)));
+  assert.deepEqual((await listProjects(root)).map((p) => p.name), ["a", "c", "b"]);
+  await mk(path.join(root, "d")); await writeProject(path.join(root, "d"), { name: "d", createdAt: "2025-01-01T00:00:00Z", course: {} });
+  assert.deepEqual((await listProjects(root)).map((p) => p.name), ["d", "a", "c", "b"]);
+  assert.equal(await setProjectOrder(root, ["/elsewhere/x", path.join(root, "b")]), 1); // only folders of the projects folder
+});

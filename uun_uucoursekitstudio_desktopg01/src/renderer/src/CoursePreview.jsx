@@ -3,6 +3,8 @@
 // check) and, in the Review mode, a panel where the author marks what is right, comments on what should change (the comments of
 // structureNotes.js: they go to the agent) or opens the editor.
 import React from "react";
+import { TEST_KIND, testSummary } from "./TestSlots.jsx";
+import TestRun from "./TestRun.jsx";
 import { useState, useEffect, useRef, useCallback } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
@@ -61,7 +63,23 @@ function CommentBox({ dir, k, meta, note, placeholder = tr("Co tu upravit?", "Wh
 }
 
 /** `start` = where to open ({ view: home | topic | lesson, topicOid, lessonOid, index }); `onEdit(lessonOid, key)` opens an editor (the preview remembers where it was). */
-export default function CoursePreview({ start, dir, course, lang, languages, onLang, notes, onClose, onEdit }) {
+/**
+ * A test where the student meets it on the course page: the checkpoint at the end of its block, the final test at the end of the
+ * course. A click opens the test in the editor. A missing one is shown too (dashed), so the author sees the gap.
+ */
+function TestStop({ test, missing, onOpen, onTry, lang }) {
+  if (!test) return <div className="cp-test miss"><span className="cp-test-ico" aria-hidden="true">!</span><span className="cp-test-t"><small>{missing[0]}</small><span className="mute">{missing[1]}</span></span></div>;
+  return (
+    <div className={`cp-test ${test.kind}`}>
+      <span className="cp-test-ico" aria-hidden="true">{test.kind === "finalTest" ? "★" : "✓"}</span>
+      <span className="cp-test-t"><small>{TEST_KIND[test.kind]}</small><b>{lsiText(test.name, lang) || tr("(bez názvu)", "(untitled)")}</b><span className="mute">{testSummary(test)}</span></span>
+      <button type="button" onClick={() => onOpen(test.oid)} title={tr("Otevřít test v editoru", "Open the test in the editor")}>{tr("Otevřít v editoru", "Open in the editor")}</button>
+      <button type="button" className="primary" onClick={() => onTry(test.oid)} title={tr("Vylosovat otázky podle pravidel testu a projít ho jako student", "Draw the questions by the rules of the test and take it as a student")}>{tr("Vyzkoušet test", "Try the test")}</button>
+    </div>
+  );
+}
+
+export default function CoursePreview({ start, dir, course, lang, languages, onLang, notes, onClose, onEdit, onOpenTest }) {
   const tree = course.tree;
   const toast = useToast();
   const [at, setAt] = useState(() => start ?? { view: "home" }); // opens at what is selected in the editors (CourseScreen previewStart)
@@ -126,6 +144,7 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
       <button type="button" onClick={() => setAt({ view: "home" })}>{tr("Přehled kurzu", "Course overview")}</button>
       {topic && <><span>›</span><button type="button" onClick={() => setAt({ view: "topic", topicOid: topic.oid })}>{lsiText(topic.name, lang)}</button></>}
       {at.view === "lesson" && lessonInfo && <><span>›</span><b>{lsiText(lessonInfo.name, lang)}</b></>}
+      {at.view === "test" && <><span>›</span><b>{lsiText(course.tests?.find((x) => x.oid === at.testOid)?.name, lang) || "Test"}</b></>}
     </nav>
   );
 
@@ -165,11 +184,19 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
                     );
                   })}
                 </div>
+                <TestStop test={(course.tests ?? []).find((x) => x.kind === "checkpoint" && x.blockOid === b.oid)} missing={[tr("Checkpoint bloku", "Checkpoint of the block"), tr("Blok zatím nemá checkpoint.", "The block has no checkpoint yet.")]} onOpen={onOpenTest} onTry={(oid) => setAt({ view: "test", testOid: oid })} lang={lang} />
               </section>
             ))}
+            {tree.blocks.length > 0 && (
+              <section className="cp-block cp-final">
+                <TestStop test={(course.tests ?? []).find((x) => x.kind === "finalTest")} missing={[tr("Závěrečný test", "Final test"), tr("Kurz zatím nemá závěrečný test.", "The course has no final test yet.")]} onOpen={onOpenTest} onTry={(oid) => setAt({ view: "test", testOid: oid })} lang={lang} />
+              </section>
+            )}
             {!tree.blocks.length && <p className="mute">{tr("Kurz zatím nemá strukturu.", "The course has no structure yet.")}</p>}
           </div>
         )}
+
+        {at.view === "test" && <TestRun dir={dir} oid={at.testOid} lang={lang} onOpenTest={onOpenTest} onBack={() => setAt({ view: "home" })} />}
 
         {at.view === "topic" && topic && (
           <div className="cp-topic">

@@ -1,0 +1,66 @@
+# 11. Verze a publikace
+
+## Vracení změn
+
+**⌘Z** mimo textové pole (nebo **Úpravy → Zpět**) vrátí poslední vaši změnu kurzu: uložení editoru, přesun, smazání, změnu stavu, přijatou opravu z kontroly. **⇧⌘Z** (**Úpravy → Znovu**) ji zopakuje. Aplikace vždy řekne, co vrátila (*Vráceno: …*).
+
+- V textovém poli ⌘Z vrací psaní, ne změny kurzu.
+- Historie platí pro otevřený kurz, dokud běží aplikace.
+- Když agent nebo nové stažení mezitím změnili tytéž položky, vracení se zastaví, aby jejich změny nepřepsalo. Pak použijte [verze](#verze).
+
+## Verze
+
+Záložka **Verze** (nebo **Kurz → Verze**) ukazuje uložené verze celého kurzu. Verze vznikají:
+
+| Druh | Kdy |
+| --- | --- |
+| **Stažení z uuCourseKit** | po každém stažení kurzu |
+| **Před stažením** | před stažením, které přepíše lokální změny |
+| **Před publikací** | před každou publikací |
+| **Před obnovením** | před obnovením položek z verze |
+| **Ruční verze** | když ji uložíte sami |
+
+Ruční verzi uložíte nahoře: napište **Popis verze** (např. *Před úpravou lekce 3*) a klikněte na **Uložit verzi**. Hodí se před větší prací agenta.
+
+U verze je počet lekcí, kartiček a otázek a tlačítko **Porovnat s aktuálním**. Porovnání vypíše položky **změněno**, **jen ve verzi** a **jen v aktuálním stavu**, u změněných i pole. Zaškrtněte položky, které chcete vrátit, a klikněte na **Obnovit vybrané z této verze**. Položky se nahradí stavem z verze; ty, které ve verzi nejsou, se odeberou. Aktuální stav se předtím uloží jako verze **Před obnovením**, takže i obnovení jde vrátit.
+
+## Nové stažení
+
+**Kurz → Stáhnout z uuCourseKit** (⇧⌘R) načte aktuální stav větve a **přepíše** pracovní stav. Lokální změny jsou pak ve verzi **Před stažením**. Neodeslané změny proto nejdřív publikujte, nebo je po stažení obnovte z verze.
+
+## Publikace
+
+Publikace odešle lokální změny do větve kurzu v uuCourseKit. Otevřete ji tlačítkem **Publikovat** v hlavičce (číslo na něm je počet lokálních změn), **Kurz → Publikovat do uuCourseKit…** (⇧⌘P) nebo záložkou **Publikace**. Musíte být přihlášení do Plus4U.
+
+### Co se odešle
+
+Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev v uuCourseKit teď (*Porovnávám s uuCourseKit…*). Pak ukáže skupiny:
+
+- **Nové – vytvoří se v uuCourseKit**,
+- **Změněné – uloží se do uuCourseKit**,
+- **Smazané – smažou se v uuCourseKit**,
+- **Konflikty – změněno tady i v uuCourseKit**,
+- **Změny v uuCourseKit – stáhnou se po publikaci** a **Smazané v uuCourseKit**,
+- **Upozornění** a seznam **Operace v uuCourseKit** (volání v pořadí, v jakém proběhnou).
+
+**Zkontrolovat znovu** porovnání zopakuje. Když se kurz od uuCourseKit neliší, uvidíte *Kurz je stejný jako v uuCourseKit. Není co publikovat.*
+
+### Konflikty
+
+Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Která verze platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.
+
+### Publikování
+
+1. Klikněte na **Publikovat**.
+2. Potvrzovací dialog řekne, kolik operací se zapíše do větve (nových, změněných, smazaných). **Smazání v uuCourseKit nejde vrátit.**
+3. Po potvrzení aplikace uloží verzi **Před publikací**, provede operace jednu po druhé (*Publikuji…*) a nakonec kurz znovu stáhne (*Stahuji výsledek z uuCourseKit…*).
+
+Operace jdou ve správném pořadí: nadřazené položky před podřízenými, testy po lekcích a otázkách, nový checkpoint se s blokem propojí, jakmile vznikne. Nové obrázky témat a odpovědí se nahrají spolu s položkami. Položky, které uuCourseKit maže, se nejdřív uzavřou a pak smažou.
+
+### Když se publikace zastaví
+
+Selže-li operace, publikace se zastaví (*Publikace se zastavila*) a ukáže, kolik operací proběhlo a kde nastala chyba. Vytvořené položky už mají id z uuCourseKit, takže další publikace naváže tam, kde skončila. Stav před publikací najdete ve **Verzích**.
+
+## Otevřít kurz v uuCourseKit
+
+**Kurz → Otevřít v uuCourseKit** (nebo v nabídce přepínače kurzu) otevře propojenou větev kurzu v prohlížeči.

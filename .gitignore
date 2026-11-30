@@ -9,3 +9,6 @@ out/
 coverage/
 .claude/launch.json
 src/renderer/dist/
+
+# native modules are built by scripts/build-native.mjs
+uun_uucoursekitstudio_desktopg01/native/*/build/

@@ -4,12 +4,13 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, nativeImage, ne
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { createPlus4uAuth, checkGithub, githubRepo } from "@uun/uustudio-core";
+import { createPlus4uAuth } from "@uun/uustudio-core";
 import { configureCore, APP_NAME } from "./appConfig.mjs";
 import { createApi } from "./api.mjs";
 import { listProjects, projectsRoot } from "./projects.mjs";
 import { buildMenuTemplate } from "./menu.mjs";
 import { createAppUpdater } from "./appUpdate.mjs";
+import { installHelpSearch } from "./helpSearch.mjs";
 import { createSetup } from "./setup.mjs";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
@@ -81,12 +82,6 @@ app.whenReady().then(async () => {
     setup,
     reveal: (p) => shell.showItemInFolder(p),
     appInfo: () => ({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform }),
-    // the releases on GitHub (only in the packaged app, or with STUDIO_UPDATE_CHECK=1)
-    checkUpdate: async () => (app.isPackaged || process.env.STUDIO_UPDATE_CHECK ? checkGithub({
-      current: app.getVersion(),
-      fetchJson: async (url) => { const r = await net.fetch(url, { headers: { Accept: "application/vnd.github+json", "User-Agent": "uuCourseKit-Studio" }, signal: AbortSignal.timeout(15000) }); return { status: r.status, json: r.ok ? await r.json() : null }; },
-    }) : { status: "off" }),
-    openRelease: (url) => { if (typeof url === "string" && url.startsWith(`https://github.com/${githubRepo()}/`)) { shell.openExternal(url); return true; } return false; },
     openPath: (p) => shell.openPath(p),
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },
     pickImage: async () => (await dialog.showOpenDialog(win, { title: L("Vybrat obrázek", "Choose a picture"), properties: ["openFile"], filters: [{ name: L("Obrázky", "Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
@@ -96,6 +91,16 @@ app.whenReady().then(async () => {
   // the app updates itself from the releases on GitHub (appUpdate.mjs)
   const updater = createAppUpdater({ app, net, shell, emit: (ch, payload) => win?.webContents.send(ch, payload), file: path.join(app.getPath("userData"), "update.json") });
   Object.assign(api, updater.channels);
+  // Help → User Guide…: the Markdown chapters of docs/user/<cs|en> (shown in HelpDialog.jsx); docs/dev stays in the repository
+  const DOCS = path.resolve(import.meta.dirname, "../../docs");
+  api["help:docs"] = async (lang) => {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const dir = path.join(DOCS, "user", lang === "en" ? "en" : "cs");
+    const names = (await readdir(dir)).filter((n) => /^[\w.-]+\.md$/.test(n));
+    return Promise.all(names.map(async (file) => ({ file, text: await readFile(path.join(dir, file), "utf8") })));
+  };
+  // a link in the guide (https only, in the browser)
+  api["help:openUrl"] = (url) => { if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Only https links can be opened."); shell.openExternal(url); return true; };
   updater.start();
   for (const [channel, fn] of Object.entries(api)) {
     ipcMain.handle(channel, async (_e, ...args) => {
@@ -108,7 +113,15 @@ app.whenReady().then(async () => {
   ipcMain.handle("app:menuContext", async (_e, dir) => { currentProject = typeof dir === "string" ? dir : null; await rebuildMenu(); return { ok: true, data: null }; });
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: "Unicorn", ...(process.platform !== "darwin" ? { iconPath: ICON } : {}) });
   await rebuildMenu();
-  ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; setUiLang(uiLang); await rebuildMenu(); return { ok: true, data: null }; });
+  // the user guide in the search field of the macOS Help menu: a Help Topic picked there opens the guide at that section
+  const helpSearch = () => {
+    try {
+      const r = installHelpSearch({ appPath: app.getAppPath(), lang: uiLang, onAction: (action) => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("menu:action", action); } });
+      if (r !== true && process.platform === "darwin") console.warn(`Help search: ${r}`);
+    } catch (e) { console.warn(`Help search: ${e.message}`); }
+  };
+  helpSearch();
+  ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; setUiLang(uiLang); await rebuildMenu(); helpSearch(); return { ok: true, data: null }; });
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
   createWindow();
   // debugging aid: STUDIO_SCRIPT=<file.mjs> runs `export default async ({ win, js, capture, wait }) => …` after the window has loaded

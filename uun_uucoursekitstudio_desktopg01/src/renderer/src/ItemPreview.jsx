@@ -190,7 +190,8 @@ function solutionOf(q) {
 }
 
 /** `reveal`: open with the right answer marked (the review), the author can still try it. */
-export function QuestionPreview({ q, dir, lang, reveal = false }) {
+/** `exam`: a question of a test run — no answer key and no second try; `onChecked(ok)` tells the test how it went. */
+export function QuestionPreview({ q, dir, lang, reveal = false, exam = false, onChecked }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000) + 1);
   const [answer, setAnswer] = useState(null);
   const [checked, setChecked] = useState(false);
@@ -220,10 +221,13 @@ export function QuestionPreview({ q, dir, lang, reveal = false }) {
       <div className="ip-actions">
         {showKey ? <span className="ip-keynote">{t("Vyznačena správná odpověď", "The right answer is marked")}</span> : q.timeLimit ? <span className="mute">{t(`Časový limit ${q.timeLimit} s`, `Time limit ${q.timeLimit} s`)}</span> : null}
         <span className="grow" />
-        {showKey ? <button type="button" onClick={again}>{t("Vyzkoušet jako student", "Try as a student")}</button>
-          : <button type="button" className="ip-show" onClick={() => setShowKey(true)}>{t("Ukázat řešení", "Show answer")}</button>}
-        {!showKey && (checked ? <button type="button" onClick={again}><Ico name="undo" />{t("Znovu", "Again")}</button>
-          : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Zkontrolovat", "Check")}</button>)}
+        {exam ? (!checked && <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => { setChecked(true); onChecked?.(isCorrect(q, q.type === "T07" ? answer ?? shuffled((q.answerList ?? []).length, seed) : answer)); }}>{t("Odpovědět", "Answer")}</button>)
+          : <>
+            {showKey ? <button type="button" onClick={again}>{t("Vyzkoušet jako student", "Try as a student")}</button>
+              : <button type="button" className="ip-show" onClick={() => setShowKey(true)}>{t("Ukázat řešení", "Show answer")}</button>}
+            {!showKey && (checked ? <button type="button" onClick={again}><Ico name="undo" />{t("Znovu", "Again")}</button>
+              : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Zkontrolovat", "Check")}</button>)}
+          </>}
       </div>
     </div>
   );

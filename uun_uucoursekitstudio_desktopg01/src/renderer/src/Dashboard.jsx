@@ -23,18 +23,34 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
 
   const load = useCallback(() => call("projects:list").then(setProjects, (e) => { setProjects([]); toast(e.message, { err: true }); }), [toast]);
   useEffect(() => { load(); call("app:info").then((i) => setRoot(i.root), () => {}); }, [load]);
-  // a newer version on GitHub (the packaged app asks once per start); "Later" hides that version
-  const [update, setUpdate] = useState(null);
-  useEffect(() => {
-    call("app:checkUpdate").then((u) => {
-      let later = null; try { later = localStorage.getItem("ckstudio.updateLater"); } catch { /* per viewer */ }
-      if (u?.status === "available" && u.version !== later) setUpdate(u);
-    }, () => {});
-  }, []);
   useEffect(() => { try { localStorage.setItem("ckstudio.dashView", view); } catch { /* per-viewer convenience */ } }, [view]);
 
   const shown = useMemo(() => (projects ?? []).filter((p) => (filter === "all" || (filter === "pulled" ? p.pulledAt : !p.pulledAt)) && (!query || `${p.name} ${lsiText(p.courseName)}`.toLowerCase().includes(query.toLowerCase()))), [projects, filter, query]);
   const open = (p) => onOpen({ dir: p.dir, name: p.name });
+  // the order of the courses: drag a tile (or a row) before or after another one, or ⌥← / ⌥→ (⌥↑ / ⌥↓ in the list) on a focused tile;
+  // the order is kept in the projects folder (projects:order) and the File menu follows it
+  const [drag, setDrag] = useState(null); // { dir, over, after }
+  const reorder = async (from, to, after) => {
+    if (!projects || from === to) return;
+    const list = projects.filter((p) => p.dir !== from), moved = projects.find((p) => p.dir === from);
+    const i = list.findIndex((p) => p.dir === to); if (!moved || i < 0) return;
+    list.splice(after ? i + 1 : i, 0, moved);
+    setProjects(list);
+    try { await call("projects:order", list.map((p) => p.dir)); call("app:menuContext", null).catch(() => {}); } catch (e) { toast(e.message, { err: true }); load(); }
+  };
+  const step = (p, d) => { const i = shown.indexOf(p), other = shown[i + d]; if (other) reorder(p.dir, other.dir, d > 0); };
+  const dragProps = (p) => ({
+    draggable: true,
+    onDragStart: (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.name); setDrag({ dir: p.dir }); },
+    onDragEnd: () => setDrag(null),
+    onDragOver: (e) => {
+      if (!drag || drag.dir === p.dir) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = "move";
+      const r = e.currentTarget.getBoundingClientRect(), after = view === "list" ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+      if (drag.over !== p.dir || drag.after !== after) setDrag({ ...drag, over: p.dir, after });
+    },
+    onDrop: (e) => { e.preventDefault(); if (drag) reorder(drag.dir, p.dir, drag.after); setDrag(null); },
+  });
   const folderName = root.split(/[\\/]/).filter(Boolean).pop() || root;
 
   return (
@@ -58,14 +74,6 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
             <AccountButton account={account} onChange={onAccountChange} />
           </div>
         </header>
-        {update && (
-          <div id="updates"><div id="appupdate">
-            <span id="au-text">{t(`Je k dispozici verze ${update.version}`, `Version ${update.version} is available`)}</span>
-            <button id="au-download" type="button" onClick={() => call("app:openRelease", update.asset?.url ?? update.url)}>{t("Stáhnout", "Download")}</button>
-            <button type="button" onClick={() => call("app:openRelease", update.url)}>{t("Poznámky", "Release notes")}</button>
-            <button type="button" onClick={() => { try { localStorage.setItem("ckstudio.updateLater", update.version); } catch { /* per viewer */ } setUpdate(null); }}>{t("Později", "Later")}</button>
-          </div></div>
-        )}
         <div className="dash-updates"><UpdateStrips /></div>
         <div id="dash-scroll"><main id="dash-main">
           <section id="dash-recent" style={{ marginTop: 8 }}>
@@ -84,8 +92,9 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
               {projects == null ? <p className="dc-none mute">{t("Načítám…", "Loading…")}</p> : shown.length === 0 ? (
                 <p className="dc-none mute">{projects.length ? t("Žádný kurz neodpovídá filtru.", "No course matches the filter.") : t("Zatím tu není žádný kurz. Propojte kurz z uuCourseKit: vložte jeho adresu s parametrem ?bid= (větev kurzu). Kurz se stáhne do počítače a můžete s ním pracovat i offline.", "No courses yet. Link a course from uuCourseKit: paste its address with the ?bid= parameter (the course branch). The course is downloaded to your computer and you can work with it offline too.")}</p>
               ) : shown.map((p) => (
-                <div key={p.dir} className="dcw">
-                  <button type="button" className="dc" onClick={() => open(p)} title={p.dir}>
+                <div key={p.dir} className={`dcw${drag?.dir === p.dir ? " dragging" : ""}${drag?.over === p.dir ? (drag.after ? " drop-after" : " drop-before") : ""}`} {...dragProps(p)}>
+                  <button type="button" className="dc" onClick={() => open(p)} title={t(`${p.dir}\nPořadí změníte přetažením (nebo ⌥ + šipka).`, `${p.dir}\nDrag to change the order (or ⌥ + arrow).`)}
+                    onKeyDown={(e) => { if (!e.altKey) return; const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); step(p, d); } }}>
                     <div className="dc-pic">{p.logo ? <CourseTile logo={p.logo} fallbackTitle={lsiText(p.courseName) || p.name} /> : <span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span>}</div>
                     <div className="dc-meta">
                       <b>{p.name}</b>

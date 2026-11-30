@@ -1,0 +1,61 @@
+# 6. The agent
+
+The agent is your Claude Code (or Codex) with tools for working with the course. It reads the structure, lessons, rules and study materials and creates or edits content through the same tools and the same data model checks as the editors.
+
+## The chat
+
+The chat is docked to the left of the content and is available once the course is downloaded. **Agent → Show / Hide Agent** (⇧⌘L) hides and shows it. The buttons in the chat header:
+
+- **New conversation** (⇧⌘N): the previous one stays in history,
+- **Conversation history**: switch to an older conversation, **Delete conversation** (the course content stays unchanged),
+- **Agent plans** (⌥⌘P), see [Plans](#plans),
+- **Floating window / docked panel**: the chat as a separate window you move by its header and resize by its edges,
+- **Minimize chat**: the floating chat becomes a round bubble.
+
+Write what the agent should do and press Enter (Shift+Enter is a new line). For example:
+
+- *“Propose a course structure based on the study materials.”*
+- *“Create lesson content: 3 cards and 6 questions of different types.”*
+- *“Translate the selected lesson into Czech.”*
+
+At the end of an answer the agent suggests the **next step**: it appears greyed out in the empty message field (e.g. “Add 6 questions to the lesson   ⇥ Tab”). **Tab** or **→** puts it into the field to edit or send; type something else and it is not used. The conversation remembers the suggestion when you open it again. The agent knows what you have open (a lesson, card, question, test), so “this lesson” or “the selected question” is enough.
+
+While it works, the chat shows what the agent is doing (*Reading a lesson*, *Adding a question*, *Setting a test range*…). **Stop** interrupts it. The tree and the open editor reload by themselves after the agent's changes.
+
+## Modes, Eco and the model
+
+Under the message field are the options of this request:
+
+- **Mode**: **Agent** creates and edits the course content directly; **Plan** proposes the structure and content first and changes nothing until you approve the plan.
+- **Eco**: the agent thinks less, changes only what you ask for and answers briefly (saves tokens).
+- **Model**: the Claude models (Default, Opus, Sonnet, Haiku) and, when Codex is installed, its models.
+- **Subscription limits**: the ring shows the usage of your subscription (like `/usage` in Claude Code); a click shows the limit windows and when they reset. A line under each answer shows the tokens it used.
+
+## Attachments
+
+You can attach to a message:
+
+- **files** (md, docx, html, txt): with **Attach files** or by dragging them into the chat. The files are added to the study materials of the course and to the message,
+- **study materials**: the **Materials** button in the chat lists the course materials, **Attach** adds one to the message; **Manage materials…** opens the Materials tab,
+- a **picture** (a screenshot): paste it with ⌘V or drop it (up to 10 MB); the agent looks at it,
+- a **link** to a uuBookKit book or a uuManagementKit document in the message: the app offers its pages to download, downloads them with your sign-in and attaches them as a material.
+
+Comments on the structure ([The course screen](03-course-screen.md#structure-and-comments-for-the-agent)), comments from the preview and check findings sent with **Discuss with the agent** go with the message too. Attachments are shown above the message field; the cross removes them.
+
+## Plans
+
+In **Plan** mode the agent answers with a plan: the proposed structure (blocks → topics → lessons → cards and questions), a summary and possibly questions. The plan opens over the whole window:
+
+- **Read**: the structure as a grid of lesson cards. Drag lessons, cards, questions, topics and blocks with the mouse; the bubble adds a comment for the agent.
+- **Edit**: an outline with fields: names, lesson goals, item types, what the plan does with each part of the course (keep, new, modify, delete), adding and removing.
+- **Summary and questions**: the agent's summary and its questions with options (**Other…** for your own answer). **Update plan from answers** sends the answers and the agent revises the plan.
+
+At the bottom are **Revise** (sends the plan back with your comments and a general note: **Send for revision**), **Discard plan**, **Agent's proposal** (drops your edits) and **Carry out plan**, after edits **Carry out edited plan**. The agent then carries the plan out in Agent mode. Esc or the cross closes the plan.
+
+While a plan waits for approval, the header shows **Plan to approve**. All plans of the course from all conversations (proposals, approved, superseded, discarded) are in **Agent → Agent Plans…** (⌥⌘P).
+
+## What the agent may do and how to undo it
+
+- The agent changes the course files only through its tools, with the same data model checks as the editors. It does not write to uuCourseKit: changes are sent when you [publish](11-versions-and-publishing.md#publishing).
+- Rules that follow from your requests are recorded by the agent in the course rules ([Rules](07-rules-and-materials.md#rules)).
+- Before a bigger task for the agent, save a [manual version](11-versions-and-publishing.md#versions). The agent's changes are undone by restoring items from a version; ⌘Z undoes only your own changes and stops when the agent has changed the same items meanwhile.

@@ -23,3 +23,14 @@ test("Windows / Linux: no app menu, Settings in File", () => {
   assert.ok(t[0].submenu.some((i) => i.label === "Nastavení…"));
   assert.equal(find(t, "Publikovat do uuCourseKit…").enabled, true);
 });
+
+test("File has the dashboard and Close Course; Help has the guide and the tour", () => {
+  const sent = [];
+  const t = buildMenuTemplate({ platform: "darwin", lang: "en", current: "/x", send: (id) => sent.push(id) });
+  const dash = find(t, "Dashboard");
+  assert.equal(dash.accelerator, "Shift+CmdOrCtrl+D"); assert.equal(dash.enabled, true);
+  assert.equal(find(t, "Close Course").accelerator, "Shift+CmdOrCtrl+W");
+  for (const label of ["User Guide…", "Welcome Tour…"]) find(t, label).click();
+  assert.deepEqual(sent, ["app:help", "app:tour"]);
+  assert.equal(find(t, "Technical Documentation…"), undefined); // docs/dev lives in the repository only
+});

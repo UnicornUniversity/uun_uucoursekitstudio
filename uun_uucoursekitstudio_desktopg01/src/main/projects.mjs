@@ -1,5 +1,5 @@
 // Course projects: one folder per course in ~/Documents/uuCourseKit Studio (STUDIO_PROJECTS_DIR overrides it).
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseCourseUri, formatCourseUri } from "./courseUri.mjs";
@@ -28,7 +28,26 @@ export async function listProjects(root = projectsRoot()) {
     const r = await readRemote(dir).catch(() => null);
     out.push({ dir, name: p.name, course: p.course, createdAt: p.createdAt, pulledAt: r?.pulledAt ?? null, courseName: r?.courseName ?? null, logo: await readLogo(dir).catch(() => null) });
   }
-  return out.sort((a, b) => String(b.pulledAt ?? b.createdAt).localeCompare(String(a.pulledAt ?? a.createdAt)));
+  // the order the author set on the dashboard (.order.json, folder names); courses not in it (linked since) come first, newest first
+  const order = await readOrder(root), at = (p) => order.indexOf(path.basename(p.dir));
+  return out.sort((a, b) => {
+    const ia = at(a), ib = at(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0 || ib >= 0) return ia >= 0 ? 1 : -1;
+    return String(b.pulledAt ?? b.createdAt).localeCompare(String(a.pulledAt ?? a.createdAt));
+  });
+}
+
+const ORDER_FILE = ".order.json";
+async function readOrder(root) {
+  try { const v = JSON.parse(await readFile(path.join(root, ORDER_FILE), "utf8")); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
+}
+/** The order of the courses on the dashboard: `dirs` = the project folders in the new order (only folders of `root` are kept). */
+export async function setProjectOrder(root, dirs) {
+  const names = (Array.isArray(dirs) ? dirs : []).filter((d) => typeof d === "string" && path.dirname(d) === root).map((d) => path.basename(d));
+  await mkdir(root, { recursive: true });
+  await writeFile(path.join(root, ORDER_FILE), JSON.stringify([...new Set(names)], null, 2));
+  return names.length;
 }
 
 /** A new project linked to a course branch. `courseUrl` is the address of the course in uuCourseKit (with ?bid=). */

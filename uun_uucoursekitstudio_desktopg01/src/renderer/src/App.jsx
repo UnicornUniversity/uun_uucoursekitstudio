@@ -9,6 +9,8 @@ import Dashboard from "./Dashboard.jsx";
 import CourseScreen from "./CourseScreen.jsx";
 import SettingsDialog from "./SettingsDialog.jsx";
 import RulesDialog from "./RulesDialog.jsx";
+import HelpDialog from "./HelpDialog.jsx";
+import Tour, { tourSeen } from "./Tour.jsx";
 
 /** "Check for Updates…" of the menu: asks GitHub and tells the result (inside the toast provider). */
 function MenuUpdateCheck() {
@@ -27,10 +29,18 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [createRequest, setCreateRequest] = useState(0); // "Link a course…" from the menu
   const [globalRules, setGlobalRules] = useState(false); // rules of all courses opened from the menu with no course open
+  const [help, setHelp] = useState(null); // { at? } — Help → User Guide…
+  const [tour, setTour] = useState(false); // the welcome tour: by itself on the first run, then from Help → Welcome Tour…
+  useEffect(() => { if (!tourSeen()) { const id = setTimeout(() => setTour(true), 600); return () => clearTimeout(id); } }, []);
   useEffect(() => { announceUiLang(); }, []); // the menu in the language of the app
   useEffect(() => { call("app:menuContext", project?.dir ?? null).catch(() => {}); }, [project?.dir]);
   useMenuAction(async (id) => {
     if (id === "settings:open") setSettings(true);
+    else if (id === "app:help") { setTour(false); setHelp({}); }
+    else if (id === "app:tour") { setHelp(null); setTour(true); }
+    // a Help Topic picked in the search field of the macOS Help menu (main/helpSearch.mjs)
+    else if (id.startsWith("help:open:")) { const [file, anchor = ""] = id.slice("help:open:".length).split("#"); setTour(false); setHelp({ at: { file, anchor }, n: Date.now() }); }
+    else if (id.startsWith("help:search:")) { setTour(false); setHelp({ search: id.slice("help:search:".length), n: Date.now() }); }
     else if (id === "rules:global" && !project) setGlobalRules(true);
     else if (id === "project:close") setProject(null);
     else if (id === "project:new") { setProject(null); setCreateRequest((n) => n + 1); }
@@ -59,6 +69,8 @@ export default function App() {
         {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} onOpenProject={setProject} onNewProject={() => { setProject(null); setCreateRequest((n) => n + 1); }} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
         {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
         {settings && <SettingsDialog theme={theme} onClose={() => setSettings(false)} />}
+        {help && <HelpDialog key={help.n ?? 0} at={help.at} search={help.search} onClose={() => setHelp(null)} />}
+        {tour && <Tour onClose={() => setTour(false)} />}
       </ToastProvider>
     </BackgroundProvider>
     </AppBackgroundProvider>

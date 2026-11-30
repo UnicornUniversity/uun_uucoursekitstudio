@@ -1,0 +1,70 @@
+# 8. Kontrola a revize
+
+Kvalitu kurzu prověříte na záložce **Kontrola** (agent a automatické kontroly) a v **náhledu** (vy sami, očima studenta). Kontrola sama nic nemění: změny navrhuje a vy je přijímáte nebo odmítáte.
+
+## Záložka Kontrola
+
+Záložka má tři části: **Věcná revize**, **Test personou** a **Pokrytí testy** (stejná tabulka jako v [Testech](05-tests.md#co-testy-zkoušejí)).
+
+Kontrola běží lekci po lekci na pozadí; můžete mezitím pracovat jinde. Karta běžící kontroly ukazuje rozsah, průběh (*lekce 3 z 12*) a co agent právě dělá (*čte lekci*, *ověřuje na webu*, *zapisuje nález*…). Kulaté tlačítko **Zastavit kontrolu** ji ukončí po rozpracovaném kroku.
+
+## Věcná revize
+
+Agent projde každou lekci (kartičky a otázky), ověří fakta proti studijním materiálům a u sporných tvrzení i na webu. Za každou lekci jde jeden požadavek agenta.
+
+1. Zvolte **Rozsah** (Celý kurz, blok nebo téma) a **Model**.
+2. Volitelně zapněte **Sporná tvrzení ověřit na webu (se zdroji)**.
+3. Klikněte na **Spustit věcnou revizi**.
+
+Nálezy mají kategorii (*Nepravdivé tvrzení*, *Zastaralé*, *Špatný klíč odpovědí*, *Nejednoznačné*, *Slabý distraktor*, *Lekce to neučí*, *Jazyk a terminologie*, *Duplicita*…) a závažnost (Chyba, Varování, Informace). Filtry nad seznamem: **Stav** (Otevřené, Vyřešené, Vše), **Závažnost** a **Původ** (Věcná revize, Automatické).
+
+### Co s nálezem
+
+Nález s návrhem opravy ukáže, co se po přijetí změní: změněná pole (staré přeškrtnuté, nové zeleně) nebo novou kartičku. Někdy agent nabídne dvě možnosti: **Přidat kartičku, otázka zůstane** a **Upravit otázku takto**; vyberte jednu, nebo **Provést obojí**.
+
+- **Přijmout opravu**: zapíše opravu do kurzu (vrátíte ⌘Z).
+- **Navrhnout opravu**: u nálezu bez návrhu agent prověří jen tuto položku a připraví opravu. **Ověřit znovu** udělá totéž u nálezu, který už možná neplatí.
+- **Upravit ručně**: otevře položku v editoru.
+- **Probrat s agentem**: přiloží nález ke zprávě v chatu; napíšete, co chcete, a odešlete sami.
+- **Není to chyba** / **Souhlasím, uzavřít** / **Už vyřešeno, uzavřít**: nález se uzavře. **Znovu otevřít** ho vrátí.
+- U duplicitní otázky **Odebrat tuto otázku**.
+
+Nálezy se samy uzavírají, když položku z kurzu odeberete. Nález, jehož položka se od revize změnila, má štítek **Položka změněna**. Štítek **možná vyřešeno** upozorní, že jste mezitím přijali opravu kartičky ve stejné lekci.
+
+## Automatické kontroly
+
+Kontroly bez modelu běží při každém otevření záložky a nic nestojí. Najdou například:
+
+- otázku, která je kopií jiné, nebo má stejné zadání,
+- odpovědi se stejným textem (u T01 a T02 tak otázka má dvě správné),
+- odpověď typu „všechny / žádná z uvedených“,
+- správnou odpověď výrazně delší než ostatní,
+- otázku T03, kde jsou správné všechny odpovědi,
+- krátký časový limit vůči délce textu, otázku bez zpětné vazby, otázku mimo lekce,
+- kartičku bez rubu nebo s velmi krátkým rubem.
+
+## Test personou
+
+**Persona** je modelový student: **Název persony**, **Co student umí a neumí**, **Cíl v kurzu**, **Cílové úrovně (Bloom)** a cílová úspěšnost (**od** a **do** %). Persony přidáte tlačítkem **Přidat personu** a uložíte **Uložit persony**.
+
+Persona odpovídá naslepo (bez klíče) nejdřív **před studiem**, pak **po studiu** kartiček lekce; správnost se počítá z klíče, ne modelem. Hodnotitel určí kognitivní úroveň (Bloom) a obtížnost pro personu (1–5). Na lekci jdou tři požadavky agenta. Zvolte rozsah, **Model persony** a **Model hodnotitele** a spusťte **Spustit test personou**.
+
+Výsledky: úspěšnost po lekcích (před a po, s cílovým pásmem), úrovně a obtížnost a **Simulace testů** (400 losování otázek podle rozsahů: průměrné skóre, kolik splní, kolik výborně, čas). Nálezy persony (*Příliš snadné*, *Příliš těžké*, *Úroveň mimo cíl*…) se řeší stejně jako nálezy revize.
+
+## Náhled a revize
+
+**Náhled** v hlavičce (⌥⌘V, **Kurz → Náhled a revize**) ukáže kurz přes celé okno tak, jak ho student uvidí v uuCourseKit: menu kurzu s dlaždicemi témat, lekce tématu a lekci položku po položce (kartičku otočíte, otázku zodpovíte a zkontrolujete). Otevře se u toho, co máte vybrané. Vpravo nahoře je **Jazyk**, přepínač **Jen prohlížet** / **Revidovat** a **Ukončit náhled** (Esc). V lekci listujete **Předchozí** a **Další** (← a →).
+
+V režimu **Revidovat** je vedle panel revize položky:
+
+- **✓ V pořádku** označí položku jako zrevidovanou a jde na další (**R**); **Zrušit značku** značku odebere,
+- **Komentář pro agenta** k položce, lekci nebo tématu (rychlé volby jako *Chybná správná odpověď*, *Nejasné zadání*, *Překlep / gramatika*); komentáře se pošlou agentovi s příští zprávou,
+- **Upravit** otevře editor a náhled si pamatuje, kde jste byli.
+
+Když se zrevidovaná položka později změní, ukáže **⚠ Změněno po revizi: projděte znovu**. Podíl zrevidovaného obsahu je na dlaždici **Zrevidováno** v Přehledu a zrevidované položky můžete jedním krokem publikovat ve [Stavech](09-states.md).
+
+## Testy v náhledu
+
+Na úvodní stránce náhledu je za každým blokem jeho **checkpoint** a na konci kurzu **závěrečný test** – tam, kde na ně narazí student. Chybějící test je vyznačený čárkovaně. **Otevřít v editoru** zavře náhled a otevře test.
+
+**Vyzkoušet test** sestaví test podle jeho pravidel, jako by ho skládal uuCourseKit: povinné otázky testu a rozsahů, z každého rozsahu jeho podíl z počtu otázek a v něm podíl skrytých otázek, náhodně a zamíchané. Běží časový limit testu (celkový, nebo na každou otázku – po vypršení se otázka počítá jako nezodpovězená). Otázky odpovídáte jako student, bez řešení a bez druhého pokusu. Na konci uvidíte skóre proti hranici splnění a u každé otázky, jestli byla správně. **Losovat znovu** sestaví nový průchod; když rozsahy nemají dost otázek, hlavička napíše, kolik jich chybí.

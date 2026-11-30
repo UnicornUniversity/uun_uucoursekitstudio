@@ -1,0 +1,79 @@
+# 4. Editing content
+
+Everything the agent can create you can edit yourself too. Click an item in the course tree to open its editor.
+
+## How the editors work
+
+- An editor edits a **draft** and saves it as a whole: **Save (⌘S)**. **Discard changes** returns to the saved state.
+- You edit texts in the [editing language](03-course-screen.md#the-editing-language). **Other languages** next to a field shows what the other languages hold.
+- When an item does not match the uuCourseKit data model, the editor shows an error at the field (*Doesn’t match the uuCourseKit data model*). The item is still saved as a draft; it can be published once fixed.
+- Every saved change, move and delete is undone with **⌘Z** outside a text field ([Undo](11-versions-and-publishing.md#undo)).
+- A saved change lives on your computer only; it reaches uuCourseKit when you [publish](11-versions-and-publishing.md#publishing).
+
+### Formatted texts
+
+Longer texts (tasks, solutions, descriptions) are uu5strings, the content format of uuCourseKit. The field has three views:
+
+- **Visual**: a regular rich text editor (bold, lists, links, code, icons),
+- **Source**: the uu5string source next to a live preview,
+- **Preview**: the text as uuCourseKit shows it.
+
+A text with components the visual editor does not handle (e.g. a uuBml diagram) opens in the source. A toolbar button inserts an **empty uuBml diagram** and **Edit diagram** opens the diagram editor over the whole window. Short texts (answers) have an inline editor with **Edit source** / **Edit visually**.
+
+## Course settings
+
+**Course settings** (at the top of the tree) hold: **Course name**, **Title**, **Description**, **Introduction**, **Course languages** (1–10 languages the content can be translated into), **Published languages** (the ones students see), **Primary language**, **Structure type** (Closed, Open, With shortcuts), practice settings (**Questions in practice**, **Practice duration (s)**), the thresholds **Minimum to pass (%)**, **Minimum for full stars (%)**, **Number of stars**, the texts before a lesson and before tests, and the authors (**Lead authors**, **Other authors**, **Technology authors**). Add an author with **Add author** and search Plus4U People (the name and uuIdentity are filled in). The settings also show **Tests of the course** (see [Tests](05-tests.md)).
+
+## Blocks and topics
+
+The editor of a block or topic has **Name**, **Description** and **State** and the buttons **Add topic** (block), **Add lesson** (topic), **Move up**, **Move down** and **Delete**. A block has a slot for the **Checkpoint of the block** (the test at the end of the block): it opens the existing one or offers **Create checkpoint**. A topic has a **Topic picture** (see [Graphics](10-graphics.md)).
+
+Add a new block with **Add block** in the tree. Deleting a block or topic deletes everything under it too, including cards and questions no other lesson uses. Undo it with ⌘Z or from a version.
+
+## Lessons
+
+The lesson editor starts with **Lesson content**: the cards and questions in the order the student goes through them.
+
+- **Add** ▾ offers **Card** (a knowledge card: a task and solution to remember) or a **Question** of one of the types T01–T09.
+- Each item has **Up**, **Down**, **Edit** and removal. An item tagged **shared** is also in another lesson or test: **Remove from lesson (stays in the others)**. Otherwise you choose **Remove from lesson** or **Remove from lesson and delete**. The **needs fixing** tag marks an item that does not match the data model.
+
+Below the content are the fields of the lesson: **Name**, **Description**, **Text at the start of the lesson**, **Study material (link)**, **Minimum to pass (%)**, **Minimum for full stars (%)** and **State**.
+
+## Knowledge cards
+
+A card has a **Name**, **Task (front)**, **Solution (back)**, **Study material (link)** and **State**. The student sees the front, flips the card and reads the back.
+
+Above the editor of a card or question is the lesson navigation: **Back to lesson content**, **Previous item** (⌥↑), the list of lesson items and **Next item** (⌥↓). Unsaved changes are saved as you move on. **Preview** shows how a student will see the item (unsaved changes included); you can **Try as a student** and **Check** the answer.
+
+## Questions
+
+| Type | Name | What the student does |
+| --- | --- | --- |
+| T01 | Fill in the gap | fills a gap by choosing from options |
+| T02 | One correct answer | chooses one answer |
+| T03 | Multiple correct answers | checks all correct answers |
+| T04 | One correct picture | chooses one picture |
+| T05 | Multiple correct pictures | chooses several pictures |
+| T06 | Pairs / triples | matches pairs or triples |
+| T07 | Ordering | puts items in order |
+| T08 | True / false | decides whether the statement is true |
+| T09 | Multiple gaps | fills several gaps in the text |
+
+Every question has a **Name**, **Instruction**, **Task**, **Answers**, **Feedback – correct**, **Feedback – wrong**, **Feedback in the result**, **Study material (link)**, **Time limit (s)** and **State**. The answers depend on the type:
+
+- T01: write `$1` in place of the gap in the task; the first option is correct. T09: mark the gaps `$1`, `$2` …; the first option of each gap is correct.
+- T02, T03: a list of answers with a **Correct** mark; T03 also has **Answers in one column** and **Answer required**.
+- T04, T05: pictures as answers, each separately for each language. **Choose picture** from disk or **Generate…** from a description (OpenAI, see [Graphics](10-graphics.md)). New pictures are uploaded to uuCourseKit on publish.
+- T06: **Pairs** or **Triples**; each row is a correct group, shuffled only within columns.
+- T07: the order in the list is the correct order; **Horizontal** (e.g. building a sentence) and **Item labels**.
+- T08: **True** / **False** and **Answer style** (Text, Icons, Emoticons).
+
+You can also insert a uuBml diagram into the task.
+
+### Hidden questions
+
+Tick **Hidden question (tests only)** to hide a question from students in the lesson; they get it only in a test with a [share of hidden questions](05-tests.md#lesson-ranges). In the tree it has a crossed-out eye icon. Hidden questions suit exams, so students don't get questions they know from the lessons. **Competition question** is another flag of uuCourseKit.
+
+## States of items
+
+Every block, topic, lesson, card, question and test has a state (the **State** field in the editor, a right click in the tree). More in [States](09-states.md).

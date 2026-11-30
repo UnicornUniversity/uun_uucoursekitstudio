@@ -69,7 +69,7 @@ export default function UpdateStrips() {
   const [err, setErr] = useState("");
   async function installApp() {
     setErr("");
-    if (!s.app.canReplace) { call("update:open", s.app.url).catch(() => {}); return; }
+    if (!s.app.canReplace) { setErr(t("Aplikace se tu nemůže aktualizovat sama (běží mimo složku Aplikace nebo do ní nemá právo zapisovat).", "The app can’t update itself here (it runs outside Applications or can’t write there).")); return; }
     set({ appProgress: 0 });
     try { await call("update:install"); } catch (e) { set({ appProgress: null }); setErr(e.message); }
   }
@@ -92,7 +92,7 @@ export default function UpdateStrips() {
           <span id="au-text">{s.appProgress != null ? (s.appProgress >= 100 ? t(`Instaluji verzi ${s.app.version}… aplikace se restartuje`, `Installing ${s.app.version}… the app restarts`) : t(`Stahuji verzi ${s.app.version}… ${s.appProgress} %`, `Downloading ${s.app.version}… ${s.appProgress}%`)) : err ? err : t(`Je k dispozici verze ${s.app.version}`, `Version ${s.app.version} is available`)}</span>
           {s.appProgress == null && (
             <>
-              <button id="au-download" type="button" onClick={installApp} title={s.app.canReplace ? t("Stáhnout, nainstalovat a restartovat", "Download, install and restart") : t("Otevřít stránku ke stažení", "Open the download page")}>{s.app.canReplace ? t("Aktualizovat", "Update") : t("Stáhnout", "Download")}</button>
+              <button id="au-download" type="button" onClick={installApp} title={t("Stáhnout, nainstalovat a restartovat", "Download, install and restart")}>{t("Aktualizovat", "Update")}</button>
               <button id="au-notes" type="button" onClick={() => call("update:open", s.app.url).catch(() => {})} title={t("Poznámky k vydání na GitHubu", "Release notes on GitHub")}>{t("Novinky", "Notes")}</button>
               <button id="au-later" type="button" onClick={() => { call("update:later", s.app.version).catch(() => {}); set({ app: null }); }}>{t("Později", "Later")}</button>
             </>

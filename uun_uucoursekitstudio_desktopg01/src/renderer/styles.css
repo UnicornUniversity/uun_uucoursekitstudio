@@ -1419,3 +1419,189 @@ body[data-glass] :is(.sw,.ef-seg){background:var(--glass-thin);border-color:var(
 /* the title of a header that drags the window drags it too (".drag *" turns dragging off for every child; the title fills the free space) */
 .drag :is(h1,h2,.crumb,.grow),#dash-top > h1{-webkit-app-region:drag}
 .drag h1 button,.drag h1 a,.drag h1 select{-webkit-app-region:no-drag}
+
+/* the welcome tour (Tour.jsx): the shapes of uu5Mock Studio's tour (vendor CSS) plus a filled orange pill and a search mark */
+#tour .t-orange-f{fill:#e8590c}#tour .t-mark{fill:rgba(255,200,0,.55)}
+/* the sections of the course tree (Structure, Tests) collapse on their heading */
+.ct-sec{display:flex;align-items:center;gap:6px;padding-right:8px}
+.ct-sectg{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:2px 4px 2px 0;margin-left:-2px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer;border-radius:6px}
+.ct-sectg:hover{color:var(--fg)}
+.ct-sectg .ico{width:12px;height:12px}
+.ct-secopen{margin-left:auto;font:inherit;font-size:11px;letter-spacing:.02em;text-transform:none;font-weight:500}
+/* a test tile in columns that line up from row to row: kind | name | summary | result (the name and summary are cut, never wrapped) */
+button.tsl-t{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1.15fr) 104px;gap:10px;align-items:center}
+.tsl-t>.grow{display:none}
+button.tsl-t>.ct-tk{justify-self:start;margin-right:0}
+button.tsl-t>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.tsl-t>.mute{text-align:left}
+button.tsl-t>:last-child{justify-self:end;min-width:72px;justify-content:flex-end}
+.tsl{grid-template-columns:minmax(130px,20%) 1fr}
+/* the course from start to end (CourseFlow.jsx): a rail with a dot per step, blocks and their tests one under another */
+.cf-rail{list-style:none;margin:6px 0 0;padding:0;position:relative}
+.cf-rail::before{content:"";position:absolute;left:13px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.cf-step{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center;padding:5px 0}
+.cf-dot{position:relative;z-index:1;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--panel);border:2px solid var(--line);color:var(--mute)}
+.cf-step.block .cf-dot{background:var(--acc);border-color:var(--acc);color:#fff}
+.cf-step.test .cf-dot{width:20px;height:20px;margin-left:4px;font-size:10px;border-color:#0f8f8f;color:#0f8f8f}
+.cf-step.final .cf-dot{border-color:var(--acc);color:var(--acc)}
+.cf-step.miss .cf-dot{border-style:dashed;border-color:#c98500;color:#c98500}
+.cf-step .tsl{grid-template-columns:150px 1fr}
+.cf-extra .tsl{grid-template-columns:1fr}
+.cf-block{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--acc) 4%,transparent)}
+.cf-bname{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.cf-bname b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-bname .mute{font-size:12px;white-space:nowrap}
+.cf-bname:hover b{color:var(--acc)}
+.cf-topics{display:flex;flex-wrap:wrap;gap:6px}
+.cf-topic{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);font:inherit;font-size:12px;cursor:pointer}
+.cf-topic small{color:var(--mute)}
+.cf-topic:hover{border-color:var(--acc)}
+.cf-extra{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px}
+.cf-extra .tsl{grid-template-columns:1fr}.cf-extra .tsl-l{display:none}
+.sv>.cf{margin-bottom:14px}
+/* the tab bar: the views of the course, a divider, then one tab for what is open on its own (a tree item, Versions, Publishing) with × */
+.cv-tabsep{flex:none;width:1px;align-self:stretch;margin:5px 4px;background:var(--line)}
+.cv-ctx{flex:none;display:inline-flex;align-items:center;border-radius:999px;max-width:340px;min-width:0}
+.cv-tabs .cv-ctx>button{border:0;background:none;color:var(--mute);border-radius:999px}
+.cv-tabs .cv-ctx>button:first-child{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:300px;padding:5px 4px 5px 12px}
+.cv-ctx>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-ctx>button:first-child .ico{width:14px;height:14px;flex:none}
+.cv-tabs .cv-ctx>.cv-ctx-x{padding:4px 7px 4px 4px;line-height:0}
+.cv-ctx-x .ico{width:12px;height:12px}
+.cv-ctx-x:hover{color:var(--fg)}
+.cv-ctx.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.cv-ctx.on>button{color:var(--fg)}.cv-ctx.on>button:first-child{font-weight:600}
+body[data-glass] .cv-ctx.on{background:var(--glass-thick);box-shadow:var(--glass-shadow-sm),inset 0 1px 0 var(--glass-hi)}
+.ed-form>.od-h.wide{grid-column:1/-1;margin:0 0 -4px}
+/* the views scroll in their own bar when the window is narrow; the tab of what is open stays beside them, always visible */
+.cv-tabrow{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;align-self:flex-start}
+.cv-tabrow>.cv-tabs:first-child{min-width:0;flex:0 1 auto}
+.cv-tabrow>.cv-ctxs{flex:0 1 auto;min-width:0;max-width:45%;-webkit-mask-image:none;mask-image:none;padding-inline:3px;overflow:visible}
+.cv-ctxs .cv-ctx{max-width:100%}
+.cv-ctxs .cv-ctx>button:first-child{max-width:none}
+
+/* ---- the course menu (#projmenu): the open course, its things, uuCourseKit, other courses, all courses ---- */
+#dash-top #projmenu{width:320px;padding:6px;gap:0;max-height:min(560px,70vh)}
+#dash-top #projmenu .pm-course{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+#projmenu .pm-av{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:700;font-size:14px}
+#projmenu .pm-av.sm{width:22px;height:22px;border-radius:6px;font-size:11px}
+#projmenu .pm-cn{min-width:0;display:flex;flex-direction:column;gap:2px}
+#projmenu .pm-cn b{font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#projmenu .pm-cn small{font-size:11.5px;color:var(--mute)}
+#projmenu .pm-grp{display:flex;flex-direction:column;padding:4px 0;border-top:1px solid var(--line)}
+#projmenu .pm-h{padding:5px 10px 3px;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#dash-top #projmenu .pm-grp>button{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:6px 10px;min-height:32px;border-radius:7px}
+#projmenu .pm-grp>button>.ico{width:16px;height:16px;flex:none;color:var(--mute)}
+#projmenu .pm-grp>button>span:not(.pm-av){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#projmenu .pm-grp>button:disabled{opacity:.45}
+#projmenu .pm-n{flex:none;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--bg);color:var(--mute);font-size:11px;font-weight:600;text-align:center}
+#projmenu kbd{flex:none;font:11px system-ui;color:var(--mute)}
+#projmenu .pm-none{margin:2px 10px 6px;font-size:12px;color:var(--mute)}
+
+/* ---- a page (an item from the tree, Versions, Publishing): back to the view + where it is in the course ---- */
+.cv-crumbs{display:flex;align-items:center;gap:10px;min-width:0;margin-top:-4px;font-size:12.5px}
+.cv-back{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:3px 10px 3px 7px;font:inherit;cursor:pointer}
+.cv-back .ico{width:14px;height:14px}
+.cv-back:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.cv-crumbs ol{display:flex;align-items:center;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0;min-width:0}
+.cv-crumbs li{display:inline-flex;align-items:center;min-width:0}
+.cv-crumbs li+li::before{content:"›";color:var(--mute);margin:0 6px}
+.cv-crumbs li button{border:0;background:none;padding:2px 4px;border-radius:6px;color:var(--mute);font:inherit;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-crumbs li button small{margin-right:4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.8}
+.cv-crumbs li button:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.cv-crumbs li b{font-weight:600;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- the head of an editor: kicker + name, the tools of the item, the state of the changes ---- */
+.ed-head{gap:10px;align-items:center}
+.ed-title{display:flex;flex-direction:column;gap:2px;min-width:0;flex:0 1 auto}
+.ed-kicker{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.ed-title .cv-h2{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-tools{display:flex;align-items:center;gap:6px}
+.ed-tools>button:not(.icon){height:32px;padding:0 12px;border-radius:999px}
+.ed-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.ed-seg>button.icon{border:0;border-radius:0;width:32px;height:30px;display:grid;place-items:center;padding:0;background:none}
+.ed-seg>button.icon+button.icon{border-left:1px solid var(--line)}
+.ed-seg>button.icon:hover{background:var(--bg)}
+.ed-seg .ico,.ed-del .ico{width:15px;height:15px}
+.ed-head button.ed-del{width:32px;height:32px;display:grid;place-items:center;padding:0;border-radius:999px;color:var(--mute)}
+.ed-head button.ed-del:hover{color:#d43c3c;border-color:color-mix(in srgb,#d43c3c 45%,var(--line));background:color-mix(in srgb,#d43c3c 8%,transparent)}
+.ed-save{display:flex;align-items:center;gap:6px;padding-left:10px;margin-left:2px;border-left:1px solid var(--line);min-height:32px}
+.ed-state{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:0 4px}
+.ed-state.saved{color:#1e9e5a}.ed-state .ico{width:14px;height:14px}
+.ed-head button.quiet{border-color:transparent;background:none;color:var(--mute)}
+.ed-head button.quiet:hover{color:var(--fg);background:var(--bg)}
+#dash-top #projmenu .pm-grp>button>span.pm-av.sm{flex:0 0 22px;width:22px;min-width:22px}
+#projmenu kbd{border:0;background:none;padding:0;box-shadow:none}
+.cv-crumbs ol{flex-wrap:nowrap;overflow:hidden}
+.cv-crumbs li{flex:0 1 auto}
+.cv-crumbs li:last-child{flex:0 1 auto;min-width:60px}
+.cv-crumbs li button{max-width:180px}
+.cv-crumbs li b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* dashboard: the courses are reordered by dragging; a line shows where the course goes */
+#dash-grid .dcw{position:relative}
+#dash-grid .dcw.dragging{opacity:.4}
+#dash-grid .dcw.drop-before::before,#dash-grid .dcw.drop-after::after{content:"";position:absolute;z-index:2;background:var(--acc);border-radius:2px;pointer-events:none}
+#dash-grid:not(.list) .dcw.drop-before::before{left:-9px;top:6px;bottom:6px;width:3px}
+#dash-grid:not(.list) .dcw.drop-after::after{right:-9px;top:6px;bottom:6px;width:3px}
+#dash-grid.list .dcw.drop-before::before{top:-4px;left:6px;right:6px;height:3px}
+#dash-grid.list .dcw.drop-after::after{bottom:-4px;left:6px;right:6px;height:3px}
+
+/*
+ * ---- one button system for the whole app ----
+ * Shape: actions are pills, 32 px high (icon buttons are 32 px circles); an icon goes before the label where it helps to recognise it.
+ * Kinds:  primary — the one action that completes the task of a view, card or dialog (Save, Publish, Create, Accept); at most one per area.
+ *         default (secondary) — tools and other actions: outlined on the panel colour.
+ *         quiet — going back from something: Cancel, Discard, Drop; text only, it gets a background on hover.
+ *         danger — filled red only inside a confirmation; elsewhere deleting is a quiet trash icon that turns red on hover.
+ *         link — words inside a sentence or a heading.
+ * Labels: a verb first; "…" when the button opens a dialog or asks something more.
+ * :where() keeps the specificity of a plain `button`, so the special controls (tabs, segmented switches, tree rows, tiles) keep their own look.
+ */
+button:where(:not([class]), [class=""], .primary, .quiet, .danger){display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border-radius:999px;white-space:nowrap;line-height:1}
+button:where(:not([class]), [class=""]){background:var(--panel);border:1px solid var(--line);color:var(--fg)}
+button:where(:not([class]), [class=""]):hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+button.quiet{background:none;border-color:transparent;color:var(--mute)}
+button.quiet:hover:not(:disabled){color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+button:where(:not([class]), [class=""], .primary, .quiet, .danger) .ico{width:15px;height:15px;flex:none}
+:where(.cv-main, .card, #dash-main, .dlg, #coursepreview, #plancanvas) button.icon:where(:not(.dlg-x)){width:32px;height:32px;padding:0;border-radius:999px;display:inline-grid;place-items:center}
+/* delete as a quiet trash icon everywhere (rows of a lesson, editor heads): red only on hover */
+button.icon.ed-del{color:var(--mute)}
+button.icon.ed-del:hover:not(:disabled){color:#d43c3c;background:color-mix(in srgb,#d43c3c 8%,transparent)}
+.le-tools button.icon{width:28px;height:28px;border:0;background:none;color:var(--mute)}
+.le-tools button.icon:hover:not(:disabled){color:var(--fg);background:var(--bg)}
+.le-tools .ico{width:15px;height:15px}
+/* the preview of the course page: the checkpoint at the end of each block, the final test at the end of the course */
+.cp-test{display:flex;align-items:center;gap:14px;width:100%;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);font:inherit;text-align:left;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+button.cp-test{cursor:pointer;transition:box-shadow .15s,transform .15s}
+button.cp-test:hover{box-shadow:0 10px 26px rgba(0,0,0,.14);transform:translateY(-1px)}
+.cp-test-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;font-weight:700;color:#0f8f8f;background:color-mix(in srgb,#0f8f8f 12%,transparent)}
+.cp-test.finalTest .cp-test-ico{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.cp-test-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cp-test-t small{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.cp-test-t b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-test-t .mute{font-size:12.5px}
+.cp-test .cp-tbtn{flex:none;margin:0;padding:7px 16px}
+.cp-test.miss{border-style:dashed;box-shadow:none;background:none}
+.cp-test.miss .cp-test-ico{color:#c98500;background:color-mix(in srgb,#c98500 12%,transparent)}
+.cp-final{margin-top:8px}
+.cp-test>button{flex:none}
+/* a trial run of a test in the preview (TestRun.jsx) */
+.cp-run{display:flex;flex-direction:column;gap:14px;max-width:860px;margin:0 auto;width:100%}
+.cp-run-head{display:flex;align-items:center;gap:14px}
+.cp-run-clock{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-variant-numeric:tabular-nums;font-weight:600}
+.cp-run-clock .ico{width:15px;height:15px}
+.cp-run-clock.low{color:#d43c3c;border-color:color-mix(in srgb,#d43c3c 45%,var(--line))}
+.cp-run-n{color:var(--mute);font-variant-numeric:tabular-nums}
+.cp-run-bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.cp-run-bar i{display:block;height:100%;background:var(--acc);transition:width .2s}
+.cp-run-act{display:flex;align-items:center;gap:8px}
+.cp-run-res{display:flex;align-items:center;gap:18px}
+.cp-run-res>div{display:flex;flex-direction:column;gap:2px}
+.cp-run-score{font-size:34px;font-variant-numeric:tabular-nums}
+.cp-run-res.ok .cp-run-score{color:#1e9e5a}.cp-run-res.bad .cp-run-score{color:#d43c3c}
+.cp-run-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.cp-run-list li{display:flex;gap:10px;padding:6px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+.cp-run-list li>span:first-child{width:16px;text-align:center;font-weight:700}
+.cp-run-list li.ok>span:first-child{color:#1e9e5a}.cp-run-list li.bad>span:first-child{color:#d43c3c}.cp-run-list li.none{opacity:.7}
+.cp-run-act .grow,.cp-run-head .grow{flex:1}
+
+.cv-crumbs li button{height:auto;border:0;background:none}

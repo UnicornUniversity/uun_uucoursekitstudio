@@ -33,7 +33,8 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
           ? projects.map((p) => ({ label: p.name, type: "radio", checked: p.dir === current, click: () => send(`project:open:${p.dir}`) }))
           : [{ label: L("(zatím žádné kurzy)", "(no courses yet)"), enabled: false }],
       },
-      item(L("Všechny kurzy", "All Courses"), "project:close", { accelerator: "Shift+CmdOrCtrl+D", enabled: has }),
+      item(L("Dashboard (všechny kurzy)", "Dashboard"), "project:close", { accelerator: "Shift+CmdOrCtrl+D", enabled: has }),
+      item(L("Zavřít kurz", "Close Course"), "project:close", { accelerator: "Shift+CmdOrCtrl+W", enabled: has }),
       sep,
       item(L("Pravidla pro všechny kurzy…", "Rules for All Courses…"), "rules:global"),
       sep,
@@ -87,7 +88,7 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
   };
 
   const windowMenu = { label: L("Okno", "Window"), submenu: [{ role: "minimize", label: L("Minimalizovat", "Minimize") }, ...(mac ? [{ role: "zoom", label: L("Zvětšit okno", "Zoom") }, sep, { role: "front", label: L("Vše do popředí", "Bring All to Front") }] : [{ role: "close", label: L("Zavřít", "Close") }])] };
-  const help = { label: L("Nápověda", "Help"), role: "help", submenu: [item(L("Zkontrolovat aktualizace…", "Check for Updates…"), "update:check"), ...(mac ? [] : [sep, item(L(`O aplikaci ${appName}`, `About ${appName}`), "app:about")])] };
+  const help = { label: L("Nápověda", "Help"), role: "help", submenu: [item(L("Uživatelská příručka…", "User Guide…"), "app:help", { accelerator: "CmdOrCtrl+Shift+/" }), item(L("Úvodní prohlídka…", "Welcome Tour…"), "app:tour"), sep, item(L("Zkontrolovat aktualizace…", "Check for Updates…"), "update:check"), ...(mac ? [] : [sep, item(L(`O aplikaci ${appName}`, `About ${appName}`), "app:about")])] };
 
   return [...(mac ? [appMenu] : []), file, edit, course, chat, view, windowMenu, help];
 }

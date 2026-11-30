@@ -27,7 +27,7 @@ export function TestSlot({ label, test, issues, lang, onOpen, onCreate, createLa
     <div className={`tsl${test ? "" : " empty"}`}>
       <span className="tsl-l">{label}</span>
       {test ? (
-        <button type="button" className="tsl-t" onClick={() => onOpen(`test/${test.oid}`)}>
+        <button type="button" className="tsl-t" title={`${lsiText(test.name, lang)}\n${testSummary(test)}`} onClick={() => onOpen(`test/${test.oid}`)}>
           <span className={`ct-tk ${test.kind}`}>{TEST_KIND[test.kind]}</span>
           <b>{lsiText(test.name, lang) || t("(bez názvu)", "(untitled)")}</b>
           <span className="mute">{testSummary(test)}</span>
@@ -82,7 +82,7 @@ export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test",
   const pick = (kind, blockOid) => { setOpen(false); onAddTest(kind, blockOid); };
   return (
     <span className={`atm ${className}`}>
-      <button type="button" className="primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{label}<Ico name="chevD" /></button>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{label}<Ico name="chevD" /></button>
       {open && (
         <div className="atm-menu" role="menu">
           {free.length > 0 && <div className="ct-menuh">{t("Checkpoint bloku", "Block checkpoint")}</div>}

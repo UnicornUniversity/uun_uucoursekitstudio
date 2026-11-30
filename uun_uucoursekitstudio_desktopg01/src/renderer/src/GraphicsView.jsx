@@ -80,7 +80,7 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
         {busy?.total ? <span className="gv-prog"><span className="st run" />{t(`Pracuji ${Math.min(busy.done + 1, busy.total)}/${busy.total}…`, `Working ${Math.min(busy.done + 1, busy.total)}/${busy.total}…`)}</span> : null}
         {untidy.length > 0 && <button type="button" disabled={Boolean(busy)} onClick={tidy} title={t("Bílé pozadí zprůhlední a obrázky ořízne na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje", "Makes the white background transparent and cuts the pictures to the drawing in the tile shape (176 × 96); nothing is generated again")}>{t(`Průhledné pozadí a tvar dlaždice (${untidy.length})`, `Transparent and tile-shaped (${untidy.length})`)}</button>}
         <button type="button" disabled={Boolean(busy) || !missing.length} onClick={() => onAsk(t("Vygeneruj obrázky všem tématům, která obrázek nemají (topic_image_generate), ve stylu kurzu.", "Generate pictures for all topics without one (topic_image_generate), in the course style."))}>{t("Požádat agenta", "Ask the agent")}</button>
-        <button type="button" className="primary" disabled={Boolean(busy) || !missing.length} onClick={() => generate(missing)} title={t("Každé téma jeden obrázek přes OpenAI (zapíná se v Nastavení)", "One picture per topic with OpenAI (turned on in Settings)")}>{t(`Vygenerovat chybějící (${missing.length})`, `Generate missing (${missing.length})`)}</button>
+        <button type="button" className="primary" disabled={Boolean(busy) || !missing.length} onClick={() => generate(missing)} title={t("Každé téma jeden obrázek přes OpenAI (zapíná se v Nastavení)", "One picture per topic with OpenAI (turned on in Settings)")}><Ico name="sparkle" />{t(`Vygenerovat chybějící (${missing.length})`, `Generate missing (${missing.length})`)}</button>
       </div>
 
       <div className="gv-grid">
@@ -103,7 +103,7 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
               </div>
             ) : (
               <div className="gv-acts">
-                <button type="button" disabled={Boolean(busy)} onClick={() => setWish({ oid: tp.oid, text: "" })}>{tp.image || tp.imageOid ? t("Přegenerovat…", "Regenerate…") : t("Vygenerovat…", "Generate…")}</button>
+                <button type="button" disabled={Boolean(busy)} onClick={() => setWish({ oid: tp.oid, text: "" })}><Ico name="sparkle" />{tp.image || tp.imageOid ? t("Přegenerovat…", "Regenerate…") : t("Vygenerovat…", "Generate…")}</button>
                 <button type="button" className="icon" title={t("Upravit zadání a obrázek v editoru tématu", "Edit the prompt and picture in the topic editor")} aria-label={t("Otevřít téma", "Open the topic")} onClick={() => onOpen(`topic/${tp.oid}`)}><Ico name="open" /></button>
               </div>
             )}

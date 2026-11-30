@@ -20,22 +20,45 @@ export const QUESTION_LABEL = {
 };
 
 /** The frame of every editor: title, save bar, issues. */
-function Frame({ title, draft, children, actions, top }) {
+/**
+ * The head of an editor: what it is (a small kicker: Lesson, Card…) and its name; on the right the tools of the item (add, move,
+ * preview, delete — quiet, icons where the meaning is clear) and, apart from them, the state of the changes: "Saved ✓" as plain
+ * text, or Discard + Save while there is something to save.
+ */
+function Frame({ title, kicker, draft, children, actions, top }) {
   return (
     <>
       {top}
       <div className="ed-head">
-        <h2 className="cv-h2">{title}</h2>
+        <div className="ed-title">{kicker && <span className="ed-kicker">{kicker}</span>}<h2 className="cv-h2">{title}</h2></div>
         <span className="grow" />
-        {actions}
-        {draft.dirty && <button type="button" onClick={draft.revert}>{t("Zahodit změny", "Discard changes")}</button>}
-        <button type="button" className="primary" disabled={!draft.dirty || draft.saving} onClick={draft.save} title={t("Uložit (⌘S)", "Save (⌘S)")}>{draft.saving ? t("Ukládám…", "Saving…") : draft.dirty ? t("Uložit", "Save") : t("Uloženo", "Saved")}</button>
+        {actions && <div className="ed-tools">{actions}</div>}
+        <div className="ed-save" aria-live="polite">
+          {draft.saving ? <span className="ed-state mute">{t("Ukládám…", "Saving…")}</span>
+            : draft.dirty ? <>
+              <button type="button" className="quiet" onClick={draft.revert}>{t("Zahodit", "Discard")}</button>
+              <button type="button" className="primary" onClick={draft.save} title={t("Uložit (⌘S)", "Save (⌘S)")}>{t("Uložit", "Save")}</button>
+            </>
+            : <span className="ed-state saved" title={t("Všechny změny jsou uložené", "All changes are saved")}><Ico name="check" />{t("Uloženo", "Saved")}</span>}
+        </div>
       </div>
       <Issues validation={draft.validation} />
       {children}
     </>
   );
 }
+
+/** Move an item up / down in its parent: one pair of buttons. */
+function MoveButtons({ onMove }) {
+  return (
+    <span className="ed-seg" role="group" aria-label={t("Pořadí", "Order")}>
+      <button type="button" className="icon" title={t("Posunout nahoru", "Move up")} aria-label={t("Posunout nahoru", "Move up")} onClick={() => onMove(-1)}><Ico name="chevU" /></button>
+      <button type="button" className="icon" title={t("Posunout dolů", "Move down")} aria-label={t("Posunout dolů", "Move down")} onClick={() => onMove(1)}><Ico name="chevD" /></button>
+    </span>
+  );
+}
+/** Delete: a quiet icon that turns red on hover (it always asks first, and ⌘Z undoes it). */
+const DeleteButton = ({ label, onClick }) => <button type="button" className="icon ed-del" title={label} aria-label={label} onClick={onClick}><Ico name="trash" /></button>;
 
 function useEditor(dir, key, onChanged) {
   const toast = useToast();
@@ -68,20 +91,22 @@ export function CourseEditor({ dir, lang, onChanged, course, onAddTest, onOpenTe
   );
   return (
     <Frame title={t("Nastavení kurzu", "Course settings")} draft={d}>
-      {course && <div className="cv-card"><h3 className="od-h">{t("Testy kurzu", "Tests of the course")}</h3><TestMap course={course} lang={lang} onOpen={onOpenTest} onAddTest={onAddTest} only="course" /></div>}
       <div className="cv-card ed-form">
+        <h3 className="od-h wide">{t("Základní údaje", "Basics")}</h3>
         <LsiText label={t("Název kurzu", "Course name")} value={c.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <LsiText label={t("Titulek", "Title")} value={c.title} lang={lang} onChange={(v) => d.set({ title: v })} wide />
         <Uu5Field label={t("Popis", "Description")} value={c.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
         <Uu5Field label={t("Úvod", "Introduction")} value={c.intro} lang={lang} onChange={(v) => d.set({ intro: v })} rows={3} />
       </div>
       <div className="cv-card ed-form">
+        <h3 className="od-h wide">{t("Jazyky a struktura", "Languages and structure")}</h3>
         <div className="ef wide"><span className="ef-label">{t("Jazyky kurzu", "Course languages")}</span><div className="ef-chips">{KNOWN_LANGS.map((l) => <button key={l} type="button" className={langs.includes(l) ? "on" : ""} onClick={() => toggleIn("languages", l)}>{l}</button>)}</div><span className="ef-help">{t("Do kterých jazyků lze obsah překládat (1–10).", "Languages the content can be translated into (1–10).")}</span></div>
         <div className="ef wide"><span className="ef-label">{t("Publikované jazyky", "Published languages")}</span><div className="ef-chips">{langs.map((l) => <button key={l} type="button" className={(c.publishedLanguages ?? []).includes(l) ? "on" : ""} onClick={() => toggleIn("publishedLanguages", l)}>{l}</button>)}{stalePublished.map((l) => <button key={l} type="button" className="bad" title={t(`${l} není mezi jazyky kurzu: kliknutím odeberete`, `${l} is not a course language: click to remove`)} onClick={() => toggleIn("publishedLanguages", l)}>{l} ✕</button>)}</div><span className="ef-help">{t("Ve kterých jazycích kurz uvidí studenti.", "Languages students will see the course in.")}</span></div>
         <Select label={t("Primární jazyk", "Primary language")} value={c.primaryLanguage} onChange={(v) => d.set({ primaryLanguage: v })} options={[[null, "—"], ...langs.map((l) => [l, l])]} />
         <Select label={t("Typ struktury", "Structure type")} value={c.structureType} onChange={(v) => d.set({ structureType: v })} options={[[null, "—"], ["closed", t("Uzavřená (closed)", "Closed")], ["open", t("Otevřená (open)", "Open")], ["shortcut", t("Se zkratkami (shortcut)", "With shortcuts")]]} />
       </div>
       <div className="cv-card ed-form">
+        <h3 className="od-h wide">{t("Procvičování v lekcích", "Practice in lessons")}</h3>
         <NumberField label={t("Otázek v procvičování", "Questions in practice")} value={c.activityQuestionNumber} min={0} max={100} onChange={(v) => d.set({ activityQuestionNumber: v })} />
         <NumberField label={t("Délka procvičování (s)", "Practice duration (s)")} value={c.activityMaxDuration} min={10} max={3600} onChange={(v) => d.set({ activityMaxDuration: v })} />
         <NumberField label={t("Minimum ke splnění (%)", "Minimum to pass (%)")} value={c.activityMinScoreToPass} min={0} max={100} onChange={(v) => d.set({ activityMinScoreToPass: v })} />
@@ -89,6 +114,7 @@ export function CourseEditor({ dir, lang, onChanged, course, onAddTest, onOpenTe
         <NumberField label={t("Počet hvězd", "Number of stars")} value={c.activityMaxStars} min={3} max={5} onChange={(v) => d.set({ activityMaxStars: v })} />
       </div>
       <div className="cv-card ed-form">
+        <h3 className="od-h wide">{t("Texty před lekcí a testem", "Texts before a lesson and a test")}</h3>
         <Uu5Field label={t("Text před začátkem lekce", "Text before a lesson starts")} value={c.lessonStartDescription} lang={lang} onChange={(v) => d.set({ lessonStartDescription: v })} rows={2} />
         <Uu5Field label={t("Text před testem s limitem na celý test", "Text before a test with a limit for the whole test")} value={c.testLimitStartDescription} lang={lang} onChange={(v) => d.set({ testLimitStartDescription: v })} rows={2} />
         <Uu5Field label={t("Text před testem s limitem na otázku", "Text before a test with a limit per question")} value={c.testQuestionLimitStartDescription} lang={lang} onChange={(v) => d.set({ testQuestionLimitStartDescription: v })} rows={2} />
@@ -102,6 +128,7 @@ export function CourseEditor({ dir, lang, onChanged, course, onAddTest, onOpenTe
         <Text label="uuFls base URI" value={c.uuFlsBaseUri} onChange={(v) => d.set({ uuFlsBaseUri: v || null })} placeholder="https://uuapp.plus4u.net/uu-fls-maing01/…" wide />
         <Text label="uuFls product key" value={c.uuFlsProductKey} onChange={(v) => d.set({ uuFlsProductKey: v || null })} />
       </div>
+      {course && <div className="cv-card"><h3 className="od-h">{t("Testy kurzu", "Tests of the course")}</h3><p className="mute ts-hint">{t("Checkpointy bloků najdete u bloků, všechny testy na kartě Testy.", "Block checkpoints are with their blocks, all tests on the Tests tab.")}</p><TestMap course={course} lang={lang} onOpen={onOpenTest} onAddTest={onAddTest} only="course" /></div>}
     </Frame>
   );
 }
@@ -134,11 +161,10 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect, cou
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
   const child = kind === "block" ? ["addTopic", t("Přidat téma", "Add topic"), "topic"] : kind === "topic" ? ["addLesson", t("Přidat lekci", "Add lesson"), "lesson"] : null;
   return (
-    <Frame title={`${KIND_LABEL[kind]}: ${lsiText(d.data.name, lang)}`} draft={d} actions={<>
-      <button type="button" className="icon" title={t("Posunout nahoru", "Move up")} aria-label={t("Posunout nahoru", "Move up")} onClick={() => mutate("move", kind, oid, -1)}>↑</button>
-      <button type="button" className="icon" title={t("Posunout dolů", "Move down")} aria-label={t("Posunout dolů", "Move down")} onClick={() => mutate("move", kind, oid, 1)}>↓</button>
+    <Frame kicker={KIND_LABEL[kind]} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} actions={<>
       {child && <button type="button" onClick={async () => { const r = await mutate(child[0], oid, { lang }); if (r) onSelect(`${child[2]}/${r.result}`); }}><Ico name="plus" />{child[1]}</button>}
-      <button type="button" className="danger" onClick={() => setConfirm(true)}>{t("Smazat", "Delete")}</button>
+      <MoveButtons onMove={(dir1) => mutate("move", kind, oid, dir1)} />
+      <DeleteButton label={kind === "block" ? t("Smazat blok", "Delete block") : t("Smazat téma", "Delete topic")} onClick={() => setConfirm(true)} />
     </>}>
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
@@ -175,7 +201,7 @@ function AddItemMenu({ onPick }) {
   const pick = (v) => { setOpen(false); onPick(v); };
   return (
     <div className="addmenu">
-      <button type="button" className="primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{t("Přidat", "Add")}<Ico name="chevD" /></button>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{t("Přidat", "Add")}<Ico name="chevD" /></button>
       {open && (
         <div className="addmenu-list" role="menu">
           <button type="button" role="menuitem" onClick={() => pick("card")}><span className="li-kind knowledgeCard">{t("Kartička", "Card")}</span><span><b>{t("Znalostní kartička", "Knowledge card")}</b><span className="mute">{t("Zadání a řešení k zapamatování", "A task and solution to remember")}</span></span></button>
@@ -199,10 +225,9 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); await loadContent(); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
   return (
-    <Frame title={t(`Lekce: ${lsiText(d.data.name, lang)}`, `Lesson: ${lsiText(d.data.name, lang)}`)} draft={d} actions={<>
-      <button type="button" className="icon" title={t("Posunout nahoru", "Move up")} aria-label={t("Posunout nahoru", "Move up")} onClick={() => mutate("move", "lesson", oid, -1)}>↑</button>
-      <button type="button" className="icon" title={t("Posunout dolů", "Move down")} aria-label={t("Posunout dolů", "Move down")} onClick={() => mutate("move", "lesson", oid, 1)}>↓</button>
-      <button type="button" className="danger" onClick={() => setConfirm(true)}>{t("Smazat", "Delete")}</button>
+    <Frame kicker={t("Lekce", "Lesson")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} actions={<>
+      <MoveButtons onMove={(dir1) => mutate("move", "lesson", oid, dir1)} />
+      <DeleteButton label={t("Smazat lekci", "Delete lesson")} onClick={() => setConfirm(true)} />
     </>}>
       <div className="cv-card">
         <div className="ed-head" style={{ marginBottom: 8 }}>
@@ -223,9 +248,9 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
                 {it.shared && <span className="dc-tag" title={t("Položka je i v jiné lekci nebo testu", "The item is also in another lesson or test")}>{t("sdílená", "shared")}</span>}
                 {!it.validation.ok && <span className="dc-tag plan" title={it.validation.issues?.map((x) => `${x.path}: ${x.message}`).join("\n")}>{t("k opravě", "needs fixing")}</span>}
                 <span className="le-tools">
-                  <button type="button" className="icon" aria-label={t("Nahoru", "Up")} title={t("Nahoru", "Up")} disabled={i === 0} onClick={() => mutate("move", it.type, it.oid, -1, { lessonOid: oid })}>↑</button>
-                  <button type="button" className="icon" aria-label={t("Dolů", "Down")} title={t("Dolů", "Down")} disabled={i === content.items.length - 1} onClick={() => mutate("move", it.type, it.oid, 1, { lessonOid: oid })}>↓</button>
-                  <button type="button" className="icon" aria-label={t("Odebrat z lekce", "Remove from lesson")} title={it.shared ? t("Odebrat z lekce (zůstane v ostatních)", "Remove from lesson (stays in the others)") : t("Odebrat z lekce a smazat", "Remove from lesson and delete")} onClick={() => mutate("unlinkItem", oid, it.oid)}><Ico name="cross" /></button>
+                  <button type="button" className="icon" aria-label={t("Nahoru", "Up")} title={t("Nahoru", "Up")} disabled={i === 0} onClick={() => mutate("move", it.type, it.oid, -1, { lessonOid: oid })}><Ico name="chevU" /></button>
+                  <button type="button" className="icon" aria-label={t("Dolů", "Down")} title={t("Dolů", "Down")} disabled={i === content.items.length - 1} onClick={() => mutate("move", it.type, it.oid, 1, { lessonOid: oid })}><Ico name="chevD" /></button>
+                  <button type="button" className="icon ed-del" aria-label={t("Odebrat z lekce", "Remove from lesson")} title={it.shared ? t("Odebrat z lekce (zůstane v ostatních)", "Remove from lesson (stays in the others)") : t("Odebrat z lekce a smazat", "Remove from lesson and delete")} onClick={() => mutate("unlinkItem", oid, it.oid)}><Ico name="trash" /></button>
                 </span>
               </div>
             ))}
@@ -293,7 +318,7 @@ export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   return (
-    <Frame title={t(`Kartička: ${lsiText(d.data.name, lang)}`, `Card: ${lsiText(d.data.name, lang)}`)} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame kicker={t("Kartička", "Card")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
@@ -413,7 +438,7 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const q = d.data;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
-    <Frame title={t(`Otázka ${q.type}: ${lsiText(q.name, lang)}`, `Question ${q.type}: ${lsiText(q.name, lang)}`)} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame kicker={t(`Otázka ${q.type}`, `Question ${q.type}`)} title={lsiText(q.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {preview && <ItemPreview kind="question" data={q} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
@@ -473,8 +498,8 @@ export function TestEditor({ dir, oid, lang, onChanged, onSelect }) {
   const errors = (info?.issues ?? []);
   const cats = [[null, "—"], ["checkpoint", t("Checkpoint", "Checkpoint")], ["finalTest", t("Závěrečný test", "Final test")], ["finalExam", t("Závěrečná zkouška", "Final exam")], ["prerequisiteTest", t("Vstupní test", "Prerequisite test")], ["scanTest", t("Rozřazovací test", "Placement test")]];
   return (
-    <Frame title={`${kind ? TEST_KIND_LABEL[kind] : "Test"}: ${lsiText(te.name, lang)}`} draft={d}
-      actions={<button type="button" onClick={() => setConfirmDel(true)}><Ico name="trash" />{t("Smazat test", "Delete test")}</button>}>
+    <Frame kicker={kind ? TEST_KIND_LABEL[kind] : "Test"} title={lsiText(te.name, lang) || t("(bez názvu)", "(untitled)")} draft={d}
+      actions={<DeleteButton label={t("Smazat test", "Delete test")} onClick={() => setConfirmDel(true)} />}>
       {confirmDel && <Confirm title={t("Smazat test?", "Delete the test?")} detail={t("Test se odpojí od bloku / kurzu a smaže. Vrátit lze ⌘Z.", "The test is unlinked from its block / course and deleted. Undo with ⌘Z.")} okText={t("Smazat", "Delete")} danger onCancel={() => setConfirmDel(false)} onOk={async () => { setConfirmDel(false); await mutate("removeTest", oid); onSelect?.(null); }} />}
       {errors.length > 0 && (
         <div className={`cv-card ${errors.some((x) => x.severity === "error") ? "cv-warn" : ""} tc-issues`}>

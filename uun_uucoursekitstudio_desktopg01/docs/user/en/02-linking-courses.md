@@ -1,0 +1,57 @@
+# 2. Linking and downloading a course
+
+## The course list
+
+After the start you see **Courses**. On the left are the app's brand, the **All courses** navigation and the **Projects folder** with a **Show** button (opens it in Finder). On the right are **Your courses**:
+
+- **Search courses…** filters by the project and course names,
+- the filters **All**, **Downloaded** and **Not downloaded**,
+- the **Grid** / **List** switch.
+
+Each course has a tile (from the Visual settings of the course in uuCourseKit, otherwise the first letter of its name), the project name, the course name and a **downloaded …** or **not downloaded yet** tag. A click opens the course.
+
+Strips offering an update of the app or of the plugins may appear under the header (see [Updates](12-settings-and-updates.md#updates)).
+
+## Linking a course
+
+1. Open the course in uuCourseKit and copy its address from the browser. It must contain the **`?bid=`** parameter: it selects the **course branch** you will work with. For example `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`.
+2. Click **Link course** in the course list (or **File → Link a Course…**, ⌘N).
+3. Paste the address into **Course address**. As soon as it is valid, the app loads the course and branch names from uuCourseKit (for example *Course “IoT Essentials”, branch …*). Without a Plus4U sign-in the name is not loaded; enter it manually.
+4. **Project name** is filled with the course name (for a branch other than `master` with the branch name too). You can change it.
+5. Click **Link**. The course appears in the list and opens.
+
+An address that is not a uuCourseKit g02 course with `?bid=` is refused (*The address must be a uuCourseKit g02 course with the ?bid= parameter (branch).*).
+
+## Downloading the course
+
+A linked course is empty at first. On the course screen click **Download course** in the top right (you must be signed in to Plus4U). The line under the header shows the progress: *Loading branch*, *Loading structure*, *Loading lessons*, *Loading tests*, *Saving*. At the end the app tells how many lessons, cards, questions and tests it downloaded.
+
+After the download:
+
+- the **course tree** and all the tabs appear,
+- a **Download from uuCourseKit** version is created (see [Versions](11-versions-and-publishing.md#versions)),
+- the **Overview** tab tells whether all items match the uuCourseKit data model. Items that don't are listed.
+
+The course is now on your computer and you can work with it **offline** too. Nothing is written to uuCourseKit until you publish.
+
+## Downloading again
+
+**Course → Pull from uuCourseKit** (⇧⌘R) or **Download again from uuCourseKit** in the course menu loads the current state of the branch. Careful: the download **overwrites** the working state of the course. Local changes are not lost; they are kept in the **Before download** version, from which you can restore them. If you have changes not sent yet, [publish](11-versions-and-publishing.md#publishing) them first.
+
+## Where courses live
+
+Each course is a folder in the **projects folder**, by default `~/Documents/uuCourseKit Studio`. The course folder holds:
+
+- `course.json` and the folders `blocks`, `topics`, `lessons`, `cards`, `questions`, `tests` (one JSON file per item),
+- `rules.md` (course rules), `sources/` (study materials), `assets/` (new pictures),
+- the hidden `.studio/` folder (the link, the state of the last download, versions, agent chats, the check, the review).
+
+The projects folder also holds `GLOBAL_RULES.md`, the rules for all courses. Open the folder with **File → Show the Courses Folder in Finder**, the folder of the open course with **File → Show the Course in Finder**.
+
+## Switching courses
+
+On the course screen the **course switcher** (course name ▾) is in the header. Its menu holds the actions of the open course (see [The course screen](03-course-screen.md#the-header)) and, under **Courses**, the other courses, **All courses** and **Link a course…**. You can also open a course from **File → Open Course**. Go back to the list with **File → Dashboard** (⇧⌘D) or **File → Close Course** (⇧⌘W).
+
+## The order of the courses
+
+Drag a tile on the dashboard (a row in the list view) before or after another one; a blue line shows where the course goes. With the keyboard: ⌥ + an arrow on the focused tile. The order is saved in the projects folder (the file `.order.json`) and File › Open Course follows it. A newly linked course appears at the start.

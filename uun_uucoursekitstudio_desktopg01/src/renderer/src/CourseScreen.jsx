@@ -160,14 +160,42 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     count();
     return on("rules:changed", (p) => { if (sameCourse(p.dir)) { count(); setRulesRev((n) => n + 1); } });
   }, [dir]);
-  const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : "structure"); };
+  const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : lastView.current); };
   const openRules = () => { planHandle?.close(); setPreviewOpen(false); select("rules"); };
   const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
-  const tabLabel = item ? KIND_LABEL[item.key.split("/")[0]] : selected?.startsWith("test/") ? t("Detail testu", "Test detail") : selected === "rules" ? t("Pravidla", "Rules") : KIND_LABEL[selected?.split("/")[0]] ?? t("Detail", "Details");
+  // Navigation (reviewed for UX): the tab bar switches the VIEWS of the whole course (always the same, in the same order). What is
+  // opened on its own — an item picked in the tree, Versions, Publishing — is a PAGE: no view is highlighted then, and a breadcrumb
+  // above the page says where it is in the course (each step opens that item) with "← <view>" to go back to the view it came from.
+  const views = [["overview", t("Přehled", "Overview")], ...(pulled ? [["structure", `${t("Struktura", "Structure")}${Object.keys(notes).length ? ` (${Object.keys(notes).length})` : ""}`], ["tests", `${t("Testy", "Tests")}${course?.tests?.length ? ` (${course.tests.length})` : ""}`], ["audit", t("Kontrola", "Check")], ["states", t("Stavy", "States")], ["graphics", t("Grafika", "Graphics")]] : []), ["sources", t("Materiály", "Materials")]];
+  const lastView = useRef("overview");
+  if (views.some(([id]) => id === tab)) lastView.current = tab;
+  const viewLabel = (id) => (views.find(([v]) => v === id)?.[1] ?? t("Přehled", "Overview")).replace(/\s*\(\d+\)$/, "");
+  /** The way to an item in the course: [{ key, kind, name }] from the block down (a checkpoint starts at its block). */
+  const crumbsOf = (key) => {
+    const [kind, oid] = String(key ?? "").split("/"), nm = (x) => lsiText(x?.name, editLang) || t("(bez názvu)", "(untitled)");
+    const out = [];
+    for (const b of course?.tree?.blocks ?? []) {
+      const bc = { key: `block/${b.oid}`, kind: "block", name: nm(b) };
+      if (kind === "block" && b.oid === oid) return [bc];
+      if (kind === "test") { const te = course.tests?.find((x) => x.oid === oid); if (te?.blockOid === b.oid) return [bc, { key, kind, name: nm(te) }]; }
+      for (const tp of b.topics) {
+        const tc = { key: `topic/${tp.oid}`, kind: "topic", name: nm(tp) };
+        if (kind === "topic" && tp.oid === oid) return [bc, tc];
+        for (const l of tp.lessons) {
+          const lc = { key: `lesson/${l.oid}`, kind: "lesson", name: nm(l) };
+          if (kind === "lesson" && l.oid === oid) return item ? [bc, tc, lc, { key: item.key, kind: item.key.split("/")[0], name: nm((l.items ?? []).find((it) => `${it.type}/${it.oid}` === item.key)) }] : [bc, tc, lc];
+        }
+      }
+    }
+    if (kind === "test") { const te = course?.tests?.find((x) => x.oid === oid); return [{ key: "tests", kind: "view", name: viewLabel("tests") }, { key, kind, name: nm(te) }]; }
+    return out;
+  };
+  const page = tab === "versions" ? [{ key: "versions", name: t("Verze", "Versions") }] : tab === "publish" ? [{ key: "publish", name: t("Publikace", "Publishing") }]
+    : tab !== "entity" || !selected ? null : selected === "course" && !item ? [{ key: "course", name: t("Nastavení kurzu", "Course settings") }] : selected === "rules" ? [{ key: "rules", name: t("Pravidla kurzu", "Course rules") }] : crumbsOf(selected);
+  const goBack = () => setTab(lastView.current);
   // a tab bar that scrolls keeps the open tab in view
-  useEffect(() => { document.querySelector(".cs .cv-tabs > button.on")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab, selected]);
-  const tabs = [["overview", t("Přehled", "Overview")], ...(pulled ? [["structure", `${t("Struktura", "Structure")}${Object.keys(notes).length ? ` (${Object.keys(notes).length})` : ""}`]] : []), ...(selected ? [["entity", tabLabel]] : []), ...(pulled ? [["tests", `${t("Testy", "Tests")}${course?.tests?.length ? ` (${course.tests.length})` : ""}`], ["audit", t("Kontrola", "Check")], ["states", t("Stavy", "States")], ["graphics", t("Grafika", "Graphics")]] : []), ["sources", t("Materiály", "Materials")], ["versions", t("Verze", "Versions")], ["publish", t("Publikace", "Publishing")]];
+  useEffect(() => { document.querySelector(".cs .cv-tabs > .on")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab, selected]);
   // what the author has open, for the agent ("this lesson", "the selected question")
   const context = (() => {
     if (item) return `${KIND_LABEL[item.key.split("/")[0]]} ${item.key} in lesson/${item.lessonOid}`;
@@ -247,19 +275,32 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </button>
               {projMenu && (
                 // one menu for the course: what to do with this course, then the other courses
-                <div id="projmenu" role="menu">
-                  <div className="pm-h">{t("Tento kurz", "This course")}</div>
-                  <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><span>{t("Nastavení kurzu…", "Course settings…")}</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><span>{t("Pravidla", "Rules")}</span>{rulesCount ? <b className="pm-n" title={t(`${rulesCount} pravidel`, `${rulesCount} rules`)}>{rulesCount}</b> : <small>{t("žádná", "none")}</small>}</button>
-                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><span>{t("Studijní materiály", "Study materials")}</span>{srcCount ? <b className="pm-n" title={t(`${srcCount} materiálů`, `${srcCount} materials`)}>{srcCount}</b> : srcCount === 0 ? <small>{t("žádné", "none")}</small> : null}</button>
-                  <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><span>{t("Verze", "Versions")}</span></button>
-                  <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><span>{pulled ? t("Stáhnout znovu z uuCourseKit", "Download again from uuCourseKit") : t("Stáhnout kurz z uuCourseKit", "Download course from uuCourseKit")}</span><small>⇧⌘R</small></button>
-                  {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><span>{t("Otevřít v uuCourseKit", "Open in uuCourseKit")}</span></button>}
-                  <hr />
-                  <div className="pm-h">{t("Kurzy", "Courses")}</div>
-                  {projMenu.map((p) => <button key={p.dir} type="button" role="menuitem" className={p.dir === dir ? "cur" : ""} onClick={() => { setProjMenu(null); if (p.dir !== dir) onOpenProject?.(p); }}><span>{lsiText(p.courseName) || p.name}</span>{p.dir === dir && <small>{t("otevřený", "open")}</small>}</button>)}
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><span>{t("Všechny kurzy", "All courses")}</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><span>{t("Propojit kurz…", "Link a course…")}</span></button>
+                <div id="projmenu" role="menu" aria-label={t("Kurz", "Course")}>
+                  {/* the open course: its name in full and where it comes from */}
+                  <div className="pm-course">
+                    <span className="pm-av" aria-hidden="true">{(name || "?").trim()[0]?.toUpperCase()}</span>
+                    <span className="pm-cn"><b title={name}>{name}</b><small>{pulled ? t(`staženo ${formatTs(course?.remote?.pulledAt)}`, `downloaded ${formatTs(course?.remote?.pulledAt)}`) : t("zatím nestaženo", "not downloaded yet")}{course?.localChanges?.length ? t(` · ${course.localChanges.length} změn`, ` · ${course.localChanges.length} changes`) : ""}</small></span>
+                  </div>
+                  <div className="pm-grp">
+                    <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><Ico name="settings" /><span>{t("Nastavení kurzu", "Course settings")}</span></button>
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><Ico name="book" /><span>{t("Pravidla kurzu", "Course rules")}</span>{rulesCount ? <b className="pm-n">{rulesCount}</b> : <small>{t("žádná", "none")}</small>}</button>
+                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><Ico name="layers" /><span>{t("Studijní materiály", "Study materials")}</span>{srcCount ? <b className="pm-n">{srcCount}</b> : srcCount === 0 ? <small>{t("žádné", "none")}</small> : null}</button>
+                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><Ico name="history" /><span>{t("Verze", "Versions")}</span></button>
+                  </div>
+                  <div className="pm-grp">
+                    <div className="pm-h">uuCourseKit</div>
+                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><Ico name="download" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
+                    {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><Ico name="open" /><span>{t("Otevřít v uuCourseKit", "Open in uuCourseKit")}</span></button>}
+                  </div>
+                  <div className="pm-grp">
+                    <div className="pm-h">{t("Přepnout kurz", "Switch course")}</div>
+                    {projMenu.filter((p) => p.dir !== dir).map((p) => <button key={p.dir} type="button" role="menuitem" onClick={() => { setProjMenu(null); onOpenProject?.(p); }}><span className="pm-av sm" aria-hidden="true">{(lsiText(p.courseName) || p.name || "?").trim()[0]?.toUpperCase()}</span><span>{lsiText(p.courseName) || p.name}</span></button>)}
+                    {projMenu.length <= 1 && <p className="pm-none">{t("Jiný kurz zatím nemáte propojený.", "You have no other course linked yet.")}</p>}
+                  </div>
+                  <div className="pm-grp pm-foot">
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><Ico name="grid" /><span>{t("Všechny kurzy", "All courses")}</span><kbd>⇧⌘D</kbd></button>
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><Ico name="plus" /><span>{t("Propojit kurz…", "Link a course…")}</span></button>
+                  </div>
                 </div>
               )}
             </div>
@@ -306,7 +347,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </button>
             </div>
             <div id="course-tree">
-              {course && pulled ? <CourseTree notes={notes} course={course} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} onOpenTests={() => { setItem(null); setTab("tests"); }} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
+              {course && pulled ? <CourseTree notes={notes} course={course} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} onOpenTests={() => { setItem(null); setTab("tests"); }} onOpenStructure={() => { setItem(null); setTab("structure"); }} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
             </div>
           </aside>
         )}
@@ -325,14 +366,27 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             </div>
           )}
           {pulling && <div className="cv-progress"><span className="st run" />{STEP_LABEL[pulling.step] ?? pulling.step}{pulling.total ? ` ${pulling.done}/${pulling.total}` : ""}…</div>}
-          <div className="cv-tabs" role="tablist">
-            {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
+          <div className="cv-tabs" role="tablist" aria-label={t("Pohledy na kurz", "Views of the course")}>
+            {views.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={(text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); }} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onAsk={(attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); }} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {page && (
+            <nav className="cv-crumbs" aria-label={t("Kde jste", "Where you are")}>
+              <button type="button" className="cv-back" title={t(`Zpět na ${viewLabel(lastView.current)}`, `Back to ${viewLabel(lastView.current)}`)} onClick={goBack}><Ico name="back" /><span>{viewLabel(lastView.current)}</span></button>
+              <ol>
+                {page.map((c, i) => (
+                  <li key={c.key}>
+                    {i < page.length - 1 && c.kind ? <button type="button" title={c.kind !== "view" ? `${KIND_LABEL[c.kind]}: ${c.name}` : c.name} onClick={() => (c.kind === "view" ? setTab(c.key) : c.kind === "lesson" && item ? select(c.key) : select(c.key))}>{c.name}</button>
+                      : <b aria-current="page">{c.name}</b>}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={(text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); }} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onAsk={(attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); }} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
         </div></div>
         </div>
       </section>
-      {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} />}
+      {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>
   );
 }

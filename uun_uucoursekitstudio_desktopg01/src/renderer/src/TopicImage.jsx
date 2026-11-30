@@ -6,6 +6,7 @@ import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { useToast } from "./ui.jsx";
 import { t } from "./i18n.js";
+import { Ico } from "./ui.jsx";
 import { setNote, useNotes } from "./structureNotes.js";
 
 /** The data URL of the picture of a topic: the new one first, else the one in uuCourseKit; null while loading or without a picture. */
@@ -81,10 +82,10 @@ export default function TopicImageField({ dir, topic, lang, onChange }) {
         <div className="tp-side">
           <p className="mute">{topic.image ? t("Nový obrázek, nahraje se při publikaci.", "New picture, uploaded when you publish.") : topic.imageOid ? t("Obrázek, který je v uuCourseKit.", "The picture in uuCourseKit.") : t("Téma zatím nemá obrázek. Na dlaždici v kurzu se ukazuje obrázek tématu.", "The topic has no picture yet. The tile of the topic in the course shows it.")}</p>
           <div className="tp-tools">
-            <button type="button" className="primary" disabled={busy} onClick={prompt == null ? openGenerate : () => setPrompt(null)}>{t("Vygenerovat…", "Generate…")}</button>
-            <button type="button" disabled={busy} onClick={pick}>{t("Vybrat soubor…", "Choose file…")}</button>
-            {topic.image && !/-tile\.png$/.test(topic.image) && <button type="button" disabled={busy} title={t("Bílé pozadí zprůhlední a obrázek ořízne na kresbu ve tvaru dlaždice (176 × 96)", "Makes the white background transparent and cuts the picture to the drawing in the tile shape (176 × 96)")} onClick={async () => { setBusy(true); try { onChange(await call("assets:topicFit", dir, topic.image)); toast(t("Obrázek je upravený pro dlaždici. Uložte téma.", "The picture is fitted to the tile. Save the topic.")); } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); } }}>{t("Průhledné pozadí a tvar dlaždice", "Transparent and tile-shaped")}</button>}
-            {topic.image && <button type="button" disabled={busy} onClick={() => onChange(null)}>{t("Zrušit nový obrázek", "Drop the new picture")}</button>}
+            <button type="button" disabled={busy} onClick={prompt == null ? openGenerate : () => setPrompt(null)}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
+            <button type="button" disabled={busy} onClick={pick}><Ico name="upload" />{t("Vybrat soubor…", "Choose file…")}</button>
+            {topic.image && !/-tile\.png$/.test(topic.image) && <button type="button" disabled={busy} title={t("Bílé pozadí zprůhlední a obrázek ořízne na kresbu ve tvaru dlaždice (176 × 96)", "Makes the white background transparent and cuts the picture to the drawing in the tile shape (176 × 96)")} onClick={async () => { setBusy(true); try { onChange(await call("assets:topicFit", dir, topic.image)); toast(t("Obrázek je upravený pro dlaždici. Uložte téma.", "The picture is fitted to the tile. Save the topic.")); } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); } }}><Ico name="crop" />{t("Průhledné pozadí a tvar dlaždice", "Transparent and tile-shaped")}</button>}
+            {topic.image && <button type="button" className="quiet" disabled={busy} title={t("Vrátí obrázek, který je v uuCourseKit", "Goes back to the picture in uuCourseKit")} onClick={() => onChange(null)}>{t("Zahodit nový obrázek", "Discard the new picture")}</button>}
           </div>
           <PictureNote dir={dir} oid={topic.oid} name={lsiText(topic.name, lang)} />
         </div>

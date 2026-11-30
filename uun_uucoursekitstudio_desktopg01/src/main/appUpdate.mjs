@@ -1,10 +1,11 @@
 // The app updates itself from the releases on GitHub, as uu5Mock Studio: a check at start and every 6 hours (and Check for Updates…
 // in the menu); a newer version is offered in a strip; Update downloads the zip of the release, checks it (size, sha256, bundle id,
 // version), and a script swaps the app bundle after the app quits and opens the new one. Without a way to replace itself (not
-// packaged, not macOS, a read-only place) the strip offers the download page instead.
+// packaged, not macOS, no write access to Applications) the strip says so; the app never sends the user to download a file.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { checkGithub, githubRepo, compareVersions, selfUpdate } from "@uun/uustudio-core";
 
 const SIX_HOURS = 6 * 3600 * 1000;
@@ -22,21 +23,27 @@ export function createAppUpdater({ app, net, shell, emit, file }) {
   /** The newer version found earlier and not postponed ("Later"), or null. */
   const known = () => { const s = load(), u = s.update; return u && compareVersions(version(), u.version) < 0 && s.later !== u.version ? u : null; };
   /**
-   * The bundle to replace. A downloaded app that still has the quarantine mark runs translocated (macOS starts it from a random
-   * read-only place, …/AppTranslocation/…): then the real copy is the one in Applications with the same name and bundle id.
+   * Where the update goes: { target, fresh }. A downloaded app that still has the quarantine mark runs translocated (macOS starts
+   * it from a random read-only place, …/AppTranslocation/…), and an app started from the disk image runs from /Volumes: then the
+   * real copy is the one in Applications with the same name and bundle id, and without one the update is installed into
+   * /Applications as a new app (`fresh`). Null outside a packaged macOS bundle.
    */
-  const installedBundle = () => {
+  const installTarget = () => {
     const b = selfUpdate.bundlePath(process.execPath);
-    if (!b || !/\/AppTranslocation\//.test(b)) return b;
+    if (!b || process.platform !== "darwin") return null;
+    if (!/\/AppTranslocation\//.test(b) && !b.startsWith("/Volumes/")) return { target: b, fresh: false };
     for (const dir of ["/Applications", path.join(os.homedir(), "Applications")]) {
       const p = path.join(dir, path.basename(b));
-      try { if (fs.readFileSync(path.join(p, "Contents", "Info.plist"), "utf8").includes(`<string>${BUNDLE_ID}</string>`)) return p; } catch { /* not there */ }
+      try { if (fs.readFileSync(path.join(p, "Contents", "Info.plist"), "utf8").includes(`<string>${BUNDLE_ID}</string>`)) return { target: p, fresh: false }; } catch { /* not there */ }
     }
-    return null;
+    return { target: path.join("/Applications", path.basename(b)), fresh: true };
   };
-  const canReplace = () => {
-    const b = installedBundle();
-    return b ? selfUpdate.canSelfUpdate({ packaged: app.isPackaged, execPath: path.join(b, "Contents", "MacOS", path.basename(process.execPath)) }) : false;
+  const writable = (p) => { try { fs.accessSync(p, fs.constants.W_OK); return true; } catch { return false; } };
+  const canReplace = async () => {
+    const t = installTarget();
+    if (!t || !app.isPackaged) return false;
+    if (t.fresh) return writable(path.dirname(t.target));
+    return selfUpdate.canSelfUpdate({ packaged: app.isPackaged, execPath: path.join(t.target, "Contents", "MacOS", path.basename(process.execPath)) });
   };
 
   async function check({ manual = false } = {}) {
@@ -58,13 +65,18 @@ export function createAppUpdater({ app, net, shell, emit, file }) {
     if (!repoUrl(u.zip.url)) throw new Error("The update is not from the repository of the app.");
     if (!(await canReplace())) throw new Error("The app cannot replace itself here. Download the installer instead.");
     installing = true;
-    const work = fs.mkdtempSync(path.join(os.tmpdir(), "uucoursekit-update-")), bundle = installedBundle(), stageDir = path.join(path.dirname(bundle), `.uucoursekit-update-${process.pid}`);
+    const { target: bundle, fresh } = installTarget();
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "uucoursekit-update-")), stageDir = path.join(path.dirname(bundle), `.uucoursekit-update-${process.pid}`);
     try {
       const zip = path.join(work, u.zip.name);
       await selfUpdate.downloadTo(zip, u.zip.url, { fetchFn: net.fetch, size: u.zip.size, sha256: selfUpdate.digestHex(u.zip.digest), onProgress: (percent) => emit("update:event", { type: "progress", percent }) });
       emit("update:event", { type: "installing", version: u.version });
       const staged = await selfUpdate.unpackAndCheck(zip, stageDir, { bundleId: BUNDLE_ID, version: u.version });
-      selfUpdate.startSwap({ target: bundle, staged, stageDir });
+      if (fresh) {
+        // nothing to replace: the new app goes into Applications now, and a small script opens it once this one has quit
+        fs.renameSync(staged, bundle); fs.rmSync(stageDir, { recursive: true, force: true });
+        spawn("/bin/sh", ["-c", 'i=0; while kill -0 "$1" 2>/dev/null; do i=$((i+1)); [ "$i" -gt 150 ] && exit 1; sleep 0.2; done; xattr -dr com.apple.quarantine "$2" 2>/dev/null; exec open "$2"', "sh", String(process.pid), bundle], { detached: true, stdio: "ignore" }).unref();
+      } else selfUpdate.startSwap({ target: bundle, staged, stageDir });
       setTimeout(() => app.quit(), 400);
       return { ok: true };
     } catch (e) {

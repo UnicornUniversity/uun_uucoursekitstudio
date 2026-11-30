@@ -1,0 +1,50 @@
+# 13. Klávesové zkratky a nabídky
+
+## Zkratky
+
+| Zkratka | Co dělá |
+| --- | --- |
+| ⌘N | Propojit kurz |
+| ⇧⌘D | Dashboard (všechny kurzy) |
+| ⇧⌘W | Zavřít kurz |
+| ⌘, | Nastavení |
+| ⌥⌘R | Pravidla kurzu |
+| ⌥⌘V | Náhled a revize |
+| ⇧⌘R | Stáhnout z uuCourseKit |
+| ⇧⌘P | Publikovat do uuCourseKit |
+| ⇧⌘N | Nová konverzace s agentem |
+| ⇧⌘L | Zobrazit / skrýt agenta |
+| ⌥⌘P | Plány agenta |
+| ⌘S | Uložit otevřený editor (v Markdownu pravidel uložit pravidla) |
+| ⌘Z, ⇧⌘Z | Zpět, znovu: v textovém poli psaní, jinak poslední změna kurzu |
+| ⌥↑, ⌥↓ | Předchozí, další položka lekce v editoru kartičky nebo otázky |
+| →, ← | Rozbalit, sbalit položku stromu |
+| Enter, Shift+Enter | Odeslat zprávu, nový řádek |
+| Tab | V prázdném poli zprávy převzít navržený text |
+| ⌘V | Vložit obrázek do zprávy; na záložce Materiály přidat vložený odkaz |
+| ←, → | V náhledu předchozí a další položka lekce |
+| R | V náhledu (režim Revidovat) označit položku jako v pořádku a jít dál |
+| ↑, ↓ | V prohlížeči otázek předchozí a další otázka |
+| ⇧⌘/ | Uživatelská příručka |
+| ⌘0, ⌘+, ⌘− | Skutečná velikost, zvětšit, zmenšit |
+| Esc | Zavřít dialog, plán, náhled nebo nabídku |
+
+## Nabídky
+
+- **uuCourseKit Studio** (macOS): O aplikaci, **Zkontrolovat aktualizace…**, **Nastavení…** (⌘,), Skrýt, Ukončit.
+- **Soubor**: **Propojit kurz…** (⌘N), **Otevřít kurz** (seznam kurzů), **Dashboard (všechny kurzy)** (⇧⌘D), **Zavřít kurz** (⇧⌘W), **Pravidla pro všechny kurzy…**, **Zobrazit kurz ve Finderu**, **Zobrazit složku kurzů ve Finderu**, Zavřít okno. Na Windows a Linuxu také Nastavení… a Konec.
+- **Úpravy**: **Zpět**, **Znovu** (psaní, nebo poslední změna kurzu), Vyjmout, Kopírovat, Vložit, Vložit bez formátování, Vybrat vše.
+- **Kurz**: **Nastavení kurzu**, **Pravidla…** (⌥⌘R), **Studijní materiály**, **Náhled a revize** (⌥⌘V), **Verze**, **Stáhnout z uuCourseKit** (⇧⌘R), **Publikovat do uuCourseKit…** (⇧⌘P), **Otevřít v uuCourseKit**.
+- **Agent**: **Nová konverzace** (⇧⌘N), **Zobrazit / skrýt agenta** (⇧⌘L), **Plány agenta…** (⌥⌘P).
+- **Zobrazení**: Skutečná velikost, Zvětšit, Zmenšit, Celá obrazovka.
+- **Okno**: Minimalizovat, Zvětšit okno, Vše do popředí.
+- **Nápověda**: **Uživatelská příručka…** (⇧⌘/), **Úvodní prohlídka…**, **Zkontrolovat aktualizace…**.
+
+Položky nabídky Kurz a Agent jsou dostupné, jen když je otevřený kurz.
+
+## Nabídky na obrazovce
+
+- **Přepínač kurzu** (název kurzu ▾ v hlavičce): akce kurzu a ostatní kurzy ([Obrazovka kurzu](03-course-screen.md#hlavička)).
+- **Pravé tlačítko** na položce stromu: stav položky (**Jen tato položka**, **Včetně obsahu**).
+- **Přidat** ▾ v editoru lekce: kartička nebo otázka T01–T09.
+- **Přidat test** ▾ ve stromu a na záložce Testy.
