@@ -23,9 +23,12 @@ Karta **Pozadí kurzu** na záložce Grafika ukazuje obě varianty, jejich stav 
 - **Vygenerovat podle pravidel…** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
 - **Nakreslit z barev** – klidný přechod barev kurzu s jemnými tvary, bez modelu.
 - **Vybrat obrázek…** – vlastní obrázek (PNG, JPEG, WebP), ořízne se na 16 : 10.
+- **Převzít z kurzu…** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.
+- **Nahrát…** u plné nebo ztlumené varianty – vlastní obrázek jen pro tu variantu, použije se tak, jak je.
+- **Ztlumené při studiu** – buď klidnější vlastní obrázek (rozmazaný a tmavší), nebo **stejný obrázek jako plné** (hodí se pro světlé klidné pozadí, např. šedé s kresbou v rohu). Platí pro nově vytvořené pozadí.
 - **Odebrat obrázky** – při publikaci se obrázky odeberou a uuStudyEngine ukáže přechod nebo barvu; **Vrátit změnu** vezme nepublikovanou změnu zpět.
 
-Totéž umí agent (nástroje `course_background_*`), např. „navrhni pravidla pro pozadí a vygeneruj ho“. Náhled a revize kurzu ukazují pozadí tak, jak ho uvidí student. Do uuCourseKit se pozadí nahraje při **publikaci**.
+Totéž umí agent (nástroje `course_background_*`), např. „navrhni pravidla pro pozadí a vygeneruj ho“. Náhled a revize kurzu ukazují pozadí tak, jak ho uvidí student: obsah leží přímo na pozadí, texty mimo karty mají barvu podle tónu textu. Do uuCourseKit se pozadí nahraje při **publikaci**.
 
 ## Styl obrázků kurzu
 

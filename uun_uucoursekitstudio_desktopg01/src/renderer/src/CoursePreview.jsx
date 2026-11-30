@@ -142,7 +142,8 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
   // the background of the course as uuStudyEngine shows it: full on the course pages, dimmed while studying (lessons, tests)
   const look = bgInfo?.full?.look;
   const heroStyle = look?.mainColor ? { "--hero": look.gradient?.firstColor ?? look.mainColor, "--hero2": look.gradient?.secondColor ?? look.mainColor, color: look.textTone === "dark" ? "#1b1f24" : "#fff" } : undefined;
-  const pageBg = bgInfo ? backgroundStyle(bgInfo[at.view === "home" || at.view === "topic" ? "full" : "dimmed"]) : undefined;
+  const pageVariant = bgInfo?.[at.view === "home" || at.view === "topic" ? "full" : "dimmed"];
+  const pageBg = pageVariant ? backgroundStyle(pageVariant) : undefined;
   const crumbs = (
     <nav className="cp-crumbs" aria-label={tr("Kde jste", "You are here")}>
       <button type="button" onClick={() => setAt({ view: "home" })}>{tr("Přehled kurzu", "Course overview")}</button>
@@ -153,7 +154,7 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
   );
 
   return (
-    <section id="coursepreview" className={`mode-${mode}${pageBg ? " has-bg" : ""}`} style={pageBg} aria-label={mode === "review" ? tr("Revize kurzu", "Course review") : tr("Náhled kurzu", "Course preview")}>
+    <section id="coursepreview" className={`mode-${mode}${pageBg ? ` has-bg bg-${pageVariant.look?.textTone === "dark" ? "dark" : "light"}` : ""}`} style={pageBg} aria-label={mode === "review" ? tr("Revize kurzu", "Course review") : tr("Náhled kurzu", "Course preview")}>
       {/* as the presenting mode of uu5Mock Studio: the whole window, the controls float in the top right corner */}
       <div id="fsctl">
         <span className="cp-total" title={tr("Zrevidované kartičky a otázky kurzu", "Reviewed cards and questions of the course")}><Progress p={total} /></span>

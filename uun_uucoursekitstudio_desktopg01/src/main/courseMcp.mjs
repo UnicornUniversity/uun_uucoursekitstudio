@@ -25,7 +25,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "course_background_generate", "course_background_colors_set", "course_background_remove"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -71,7 +71,7 @@ function testCheckOf(model, oid) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, images = null, fetchLink = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, images = null, fetchLink = null, copyBackground = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
@@ -136,15 +136,23 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
         const model = await readModel(dir), logo = await readLogo(dir).catch(() => null);
         return text({ ...backgroundSummary(model.course, logo), logoColors: logo ? { primaryColor: logo.primaryColor ?? null, background: logo.background ?? null } : null, rules: await backgroundRules(dir) });
       })),
-    tool("course_background_generate", "Make a new background of the course (both variants, sizes m/l/xl; uploaded when the author publishes). mode 'model': a picture by the OpenAI image model built from the background rules, the course and `extra` (a wish in English; only when picture generation is on in Settings). mode 'pattern': drawn by code — a calm gradient of two colours with soft shapes (no model, free); colours `first`/`second` (#rrggbb) or the course colours. The colour configs (fallback colour, text tone) are set to match. Before: read the rules (course_background_get); if there are none and the author did not say what they want, ask or propose rules for the section 'Pozadí kurzu' first.", {
-      mode: z.enum(["model", "pattern"]), extra: z.string().optional(), first: z.string().optional(), second: z.string().optional(), direction: z.enum(["bottomRight", "topRight"]).optional(),
-    }, guard(async ({ mode, extra, first, second, direction }) => {
+    tool("course_background_generate", "Make a new background of the course (both variants, sizes m/l/xl; uploaded when the author publishes). mode 'model': a picture by the OpenAI image model built from the background rules, the course and `extra` (a wish in English; only when picture generation is on in Settings). mode 'pattern': drawn by code — a calm gradient of two colours with soft shapes (no model, free); colours `first`/`second` (#rrggbb) or the course colours. The colour configs (fallback colour, text tone) are set to match. dimmed 'soft' (default): the dimmed variant is a quieter picture of its own (blurred and darker); 'same': the full picture is used while studying too (fits a light, calm picture, e.g. light grey with a drawing in a corner; use it when the rules ask for one picture). Before: read the rules (course_background_get); if there are none and the author did not say what they want, ask or propose rules for the section 'Pozadí kurzu' first.", {
+      mode: z.enum(["model", "pattern"]), dimmed: z.enum(["soft", "same"]).optional(), extra: z.string().optional(), first: z.string().optional(), second: z.string().optional(), direction: z.enum(["bottomRight", "topRight"]).optional(),
+    }, guard(async ({ mode, dimmed, extra, first, second, direction }) => {
       const model = await readModel(dir), logo = await readLogo(dir).catch(() => null);
       if (mode === "model" && !images) return text({ ok: false, message: "Picture generation is not available in this app." });
-      const r = await makeBackground({ dir, model, logo, images, mode, extra, colors: { first, second, direction }, rules: mode === "model" ? await backgroundRules(dir) : [], lang: langOf() });
+      const r = await makeBackground({ dir, model, logo, images, mode, extra, colors: { first, second, direction }, rules: mode === "model" ? await backgroundRules(dir) : [], lang: langOf(), dimmed: dimmed ?? "soft" });
       if (!r.files) return text({ ok: false, message: r.message });
       const ch = await change("updateEntity", "course", withBackground((await readModel(dir)).course, r));
       return report(ch, { mode, files: r.files, colorConfigs: r.configs, reused: Boolean(r.reused) });
+    })),
+    tool("course_background_copy", "Take over the background of another uuCourseKit course: its pictures (both variants, all sizes) and its colour configs, set on this course and uploaded on publish. courseUrl = the address of that course in uuCourseKit with ?bid= (e.g. https://uuapp.plus4u.net/uu-coursekit-maing02/<awid>/courseMenu?bid=<bid>); an address of uuStudyEngine does not work — ask the author for the uuCourseKit one.", {
+      courseUrl: z.string(),
+    }, guard(async ({ courseUrl }) => {
+      if (!copyBackground) return text({ ok: false, message: "Taking over a background is not available here." });
+      const r = await copyBackground(courseUrl);
+      onChange(["course"]);
+      return text({ ok: true, source: r.source });
     })),
     tool("course_background_colors_set", "Set the colour config of a background variant ('full', 'dimmed' or 'both'): mainColor (#rrggbb, shown when there is no picture and while it loads), textTone ('light' text on a dark background, 'dark' on a light one; derived from mainColor when left out), gradient { firstColor, secondColor, direction bottomRight|topRight } (shown instead of the main colour when there is no picture). A picture, when there is one, is shown over these.", {
       variant: z.enum(["full", "dimmed", "both"]), mainColor: z.string().optional(), textTone: z.enum(["light", "dark"]).optional(),

@@ -78,12 +78,12 @@ export function createSetup({ userDataDir, safeStorage, nativeImage = null, emit
   /** The background of the course drawn by code (JPEG), both variants, all sizes. */
   images.backgroundPattern = (dir, opts) => patternFiles(dir, opts, nativeImage);
   /** The background from a picture in the course folder (generated, or chosen by the author): both variants, all sizes. */
-  images.backgroundFrom = async (dir, rel) => pictureFiles(dir, await readFile(path.join(dir, rel)), nativeImage);
+  images.backgroundFrom = async (dir, rel, opts) => pictureFiles(dir, await readFile(path.join(dir, rel)), nativeImage, opts);
   /** A background picture generated wide (1536 × 1024), then made into both variants and all sizes. { files, colors } | { message }. */
-  images.backgroundPicture = async (dir, { prompt, name }) => {
+  images.backgroundPicture = async (dir, { prompt, name, variants }) => {
     const r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium" });
     if (!r.file) return r;
-    return { ...r, ...(await images.backgroundFrom(dir, r.file)) };
+    return { ...r, ...(await images.backgroundFrom(dir, r.file, { variants })) };
   };
   return {
     images,

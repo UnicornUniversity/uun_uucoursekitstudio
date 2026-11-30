@@ -46,7 +46,7 @@ The window (`coursePlan.js`) cuts the plan blocks out of the answer and shows th
 | `card_add`, `question_add`, `entity_update`, `item_move`, `item_remove` | content of lessons |
 | `state_set` | states of many entities at once |
 | `test_add`, `test_update`, `test_remove`, `test_range_set`, `test_ranges_auto`, `test_check`, `question_set_hidden` | tests, ranges, hidden questions |
-| `course_background_get`, `course_background_generate`, `course_background_colors_set`, `course_background_remove` | the course background of uuStudyEngine (`courseBackground.mjs`): read both variants and the rules, make a new one (mode `model` by the rules, `pattern` drawn by code), set the colour configs, remove the pictures on publish |
+| `course_background_get`, `course_background_generate`, `course_background_copy`, `course_background_colors_set`, `course_background_remove` | the course background of uuStudyEngine (`courseBackground.mjs`): read both variants and the rules, make a new one (mode `model` by the rules, `pattern` drawn by code; `dimmed` `same` keeps one picture for both variants), take over the background of another course, set the colour configs, remove the pictures on publish |
 | `image_generate`, `topic_image_generate` | pictures (OpenAI, only when on in Settings): answers of T04 / T05, topic tiles in the course style |
 | `sources_list`, `source_read`, `sources_search`, `coverage_set`, `source_add_link` | study materials; `source_add_link` exists only when the app can download links with the author's sign-in |
 | `rules_get`, `rules_add`, `rules_update` | rules of the course / all courses (allowed in Plan mode) |

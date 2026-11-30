@@ -47,7 +47,7 @@ const STATE = {
   removed: () => t("odebere se při publikaci", "removed on publish"),
 };
 
-function Variant({ name, hint, v, onColors, busy }) {
+function Variant({ name, hint, v, onColors, onPick, busy }) {
   const c = v.config ?? { mainColor: v.look.mainColor, textTone: v.look.textTone, ...(v.look.gradient ? { gradient: v.look.gradient } : {}) };
   const set = (patch) => onColors({ ...c, ...patch });
   const g = c.gradient;
@@ -60,6 +60,7 @@ function Variant({ name, hint, v, onColors, busy }) {
       <div className="bg-meta">
         <b>{name}</b><small className="mute">{hint}</small>
         <span className={`bg-state ${v.image}`}>{STATE[v.image]?.()}{v.download ? ` · ${t("stahuji…", "downloading…")}` : ""}{v.error ? ` · ${v.error}` : ""}</span>
+        <button type="button" className="bg-pick" disabled={busy} onClick={onPick} title={t("Vlastní obrázek jen pro tuto variantu, použije se tak, jak je", "Your own picture for this variant only, used as it is")}><Ico name="upload" />{t("Nahrát…", "Upload…")}</button>
         {!v.config && <small className="mute">{v.look.source === "logo" ? t("Barvy podle loga kurzu (nastavení barev chybí).", "Colours from the course logo (no colour settings).") : t("Výchozí barva uuCourseKit.", "The default colour of uuCourseKit.")}</small>}
       </div>
       <div className="bg-colors">
@@ -90,6 +91,11 @@ export default function BackgroundCard({ dir, lang, revision, onChanged, onRules
   const [busy, setBusy] = useState(null); // what is being done
   const [wish, setWish] = useState(null); // the wish for the model, before generating
   const [prompt, setPrompt] = useState(null);
+  const [copy, setCopy] = useState(null); // the address of the course to take the background from
+  // the dimmed variant (studying): a quieter picture of its own, or the same picture as the full one (e.g. a light, calm picture)
+  const [dimmed, setDimmed] = useState(() => { try { return localStorage.getItem("ckstudio.bgDimmed") ?? "soft"; } catch { return "soft"; } });
+  useEffect(() => { try { localStorage.setItem("ckstudio.bgDimmed", dimmed); } catch { /* per viewer */ } }, [dimmed]);
+  const pickFor = (variant) => run("pick", () => call("course:backgroundPick", dir, { variant }), t("Obrázek nastaven; do uuCourseKit se nahraje při publikaci.", "Picture set; uploaded to uuCourseKit when you publish."));
 
   async function run(label, fn, done) {
     setBusy(label);
@@ -106,20 +112,20 @@ export default function BackgroundCard({ dir, lang, revision, onChanged, onRules
   }, [pending]);
   const view = bg && pending ? { ...bg, [pending.variant]: { ...bg[pending.variant], config: pending.config, look: { ...bg[pending.variant].look, ...pending.config, gradient: pending.config.gradient ?? null } } } : bg;
 
-  const generate = (extra) => run("model", () => call("course:backgroundGenerate", dir, { mode: "model", extra, lang }), t("Pozadí vygenerováno; do uuCourseKit se nahraje při publikaci.", "Background generated; uploaded to uuCourseKit when you publish."));
+  const generate = (extra) => run("model", () => call("course:backgroundGenerate", dir, { mode: "model", extra, lang, dimmed }), t("Pozadí vygenerováno; do uuCourseKit se nahraje při publikaci.", "Background generated; uploaded to uuCourseKit when you publish."));
   const hasPicture = bg && ["remote", "new"].some((k) => bg.full.image === k || bg.dimmed.image === k);
   return (
     <div className="cv-card bg-card">
       <div className="gv-head">
         <b>{t("Pozadí kurzu", "Course background")}</b>
         <span className="grow" />
-        {busy && <span className="gv-prog"><span className="st run" />{busy === "model" ? t("Generuji obrázek…", "Generating the picture…") : t("Pracuji…", "Working…")}</span>}
+        {busy && <span className="gv-prog"><span className="st run" />{busy === "model" ? t("Generuji obrázek…", "Generating the picture…") : busy === "copy" ? t("Stahuji pozadí kurzu…", "Downloading the course background…") : t("Pracuji…", "Working…")}</span>}
       </div>
       <p className="mute bg-intro">{t("uuStudyEngine ukazuje pozadí kolem bílého obsahu: plné na stránkách kurzu, ztlumené při studiu lekcí a testů. Obrázek má přednost před přechodem a barvou.", "uuStudyEngine shows the background around the white content: full on the course pages, dimmed while studying lessons and tests. A picture is shown over the gradient and the colour.")}</p>
       {!view ? <p className="mute">{t("Načítám…", "Loading…")}</p> : (
         <div className="bg-vars">
-          <Variant name={t("Plné", "Full")} hint={t("přehled kurzu, témata", "course overview, topics")} v={view.full} busy={Boolean(busy)} onColors={(config) => setPending({ variant: "full", config })} />
-          <Variant name={t("Ztlumené", "Dimmed")} hint={t("lekce a testy", "lessons and tests")} v={view.dimmed} busy={Boolean(busy)} onColors={(config) => setPending({ variant: "dimmed", config })} />
+          <Variant name={t("Plné", "Full")} hint={t("přehled kurzu, témata", "course overview, topics")} v={view.full} busy={Boolean(busy)} onPick={() => pickFor("full")} onColors={(config) => setPending({ variant: "full", config })} />
+          <Variant name={t("Ztlumené", "Dimmed")} hint={t("lekce a testy", "lessons and tests")} v={view.dimmed} busy={Boolean(busy)} onPick={() => pickFor("dimmed")} onColors={(config) => setPending({ variant: "dimmed", config })} />
         </div>
       )}
       <div className="bg-rules">
@@ -127,6 +133,20 @@ export default function BackgroundCard({ dir, lang, revision, onChanged, onRules
         {bg?.rules?.length ? <ul>{bg.rules.map((r, i) => <li key={i}>{r}</li>)}</ul> : <span className="mute"> {t("zatím žádná (oddíl „Pozadí kurzu“; barvy berou v úvahu i oddíl „Grafika“).", "none yet (section “Pozadí kurzu”; colours in the section “Grafika” count too).")}</span>}
         <button type="button" onClick={onRules}>{t("Upravit v pravidlech", "Edit in the rules")}</button>
       </div>
+      <label className="bg-dimmed">{t("Ztlumené při studiu:", "Dimmed while studying:")}
+        <select className="field" value={dimmed} disabled={Boolean(busy)} onChange={(e) => setDimmed(e.target.value)} title={t("Platí pro nové pozadí (vygenerované, nakreslené i z vybraného obrázku)", "Applies to a new background (generated, drawn or from a chosen picture)")}>
+          <option value="soft">{t("klidnější vlastní obrázek (rozmazaný, tmavší)", "a quieter picture of its own (blurred, darker)")}</option>
+          <option value="same">{t("stejný obrázek jako plné", "the same picture as the full one")}</option>
+        </select>
+      </label>
+      {copy != null && (
+        <div className="bg-copy">
+          <input className="field" autoFocus value={copy} placeholder={t("Adresa kurzu v uuCourseKit s ?bid=…", "Address of the course in uuCourseKit with ?bid=…")} onChange={(e) => setCopy(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") setCopy(null); if (e.key === "Enter" && copy.trim()) { const u = copy.trim(); setCopy(null); run("copy", () => call("course:backgroundCopy", dir, u), t("Pozadí převzato; do uuCourseKit se nahraje při publikaci.", "Background taken over; uploaded to uuCourseKit when you publish.")); } }} />
+          <button type="button" onClick={() => setCopy(null)}>{t("Zrušit", "Cancel")}</button>
+          <button type="button" className="primary" disabled={!copy.trim()} onClick={() => { const u = copy.trim(); setCopy(null); run("copy", () => call("course:backgroundCopy", dir, u), t("Pozadí převzato; do uuCourseKit se nahraje při publikaci.", "Background taken over; uploaded to uuCourseKit when you publish.")); }}>{t("Převzít", "Take over")}</button>
+        </div>
+      )}
       {wish != null ? (
         <div className="gv-wish">
           <textarea className="field" autoFocus rows={2} value={wish} placeholder={t("Co má pozadí ukazovat? (nepovinné, jinak podle pravidel a obsahu kurzu)", "What should the background show? (optional; else by the rules and the content of the course)")}
@@ -141,8 +161,9 @@ export default function BackgroundCard({ dir, lang, revision, onChanged, onRules
       ) : (
         <div className="bg-acts">
           <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => setWish("")} title={t("Obrázek přes OpenAI podle pravidel a obsahu kurzu (zapíná se v Nastavení); ztlumená varianta se z něj odvodí", "A picture with OpenAI by the rules and the content of the course (turned on in Settings); the dimmed variant is made from it")}><Ico name="sparkle" />{t("Vygenerovat podle pravidel…", "Generate by the rules…")}</button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => run("pattern", () => call("course:backgroundGenerate", dir, { mode: "pattern" }), t("Pozadí nakresleno z barev kurzu.", "Background drawn from the course colours."))} title={t("Klidný přechod barev kurzu (nastavení barev, jinak logo) s jemnými tvary; bez modelu, zdarma", "A calm gradient of the course colours (colour settings, else the logo) with soft shapes; no model, free")}>{t("Nakreslit z barev", "Draw from the colours")}</button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => run("pick", () => call("course:backgroundPick", dir), t("Pozadí nastaveno z obrázku.", "Background set from the picture."))}><Ico name="upload" />{t("Vybrat obrázek…", "Choose a picture…")}</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => run("pattern", () => call("course:backgroundGenerate", dir, { mode: "pattern", dimmed }), t("Pozadí nakresleno z barev kurzu.", "Background drawn from the course colours."))} title={t("Klidný přechod barev kurzu (nastavení barev, jinak logo) s jemnými tvary; bez modelu, zdarma", "A calm gradient of the course colours (colour settings, else the logo) with soft shapes; no model, free")}>{t("Nakreslit z barev", "Draw from the colours")}</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => run("pick", () => call("course:backgroundPick", dir, { dimmed }), t("Pozadí nastaveno z obrázku.", "Background set from the picture."))} title={t("Jeden obrázek pro obě varianty (ztlumená podle volby výše)", "One picture for both variants (the dimmed one as chosen above)")}><Ico name="upload" />{t("Vybrat obrázek…", "Choose a picture…")}</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => setCopy("")} title={t("Stáhnout obrázky i barvy pozadí z jiného kurzu v uuCourseKit", "Download the background pictures and colours from another course in uuCourseKit")}><Ico name="download" />{t("Převzít z kurzu…", "Take over from a course…")}</button>
           {onAsk && <button type="button" disabled={Boolean(busy)} onClick={() => onAsk(t("Navrhni pozadí kurzu podle pravidel (course_background_get). Když pravidla pro pozadí chybí, navrhni je a po mém souhlasu je zapiš do oddílu Pozadí kurzu; pak pozadí vygeneruj (course_background_generate).", "Propose the course background by the rules (course_background_get). If there are no rules for the background, propose them and record them in the section Pozadí kurzu once I agree; then generate the background (course_background_generate)."))}>{t("Požádat agenta", "Ask the agent")}</button>}
           <span className="grow" />
           {bg?.pending && <button type="button" disabled={Boolean(busy)} onClick={() => run("undo", () => call("course:backgroundRemove", dir, "both", true), t("Změna pozadí vrácena.", "Background change taken back."))}><Ico name="undo" />{t("Vrátit změnu", "Take back")}</button>}

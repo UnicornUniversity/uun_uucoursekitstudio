@@ -23,9 +23,12 @@ The **Course background** card on the Graphics tab shows both variants, their st
 - **Generate by the rules…** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. The dimmed variant is made from the picture (blurred and darker).
 - **Draw from the colours** – a calm gradient of the course colours with soft shapes, no model.
 - **Choose a picture…** – your own picture (PNG, JPEG, WebP), cut to 16 : 10.
+- **Take over from a course…** – paste the address of another course in uuCourseKit (with `?bid=`); the app downloads its background pictures and colours and sets them on the open course.
+- **Upload…** at the full or dimmed variant – your own picture for that variant only, used as it is.
+- **Dimmed while studying** – either a quieter picture of its own (blurred and darker) or **the same picture as the full one** (fits a light, calm background, e.g. grey with a drawing in a corner). Applies to a new background.
 - **Remove pictures** – the pictures are removed on publish and uuStudyEngine shows the gradient or the colour; **Take back** undoes a change not published yet.
 
-The agent can do the same (the `course_background_*` tools), e.g. “propose rules for the background and generate it”. The preview and review of the course show the background as the student will see it. The background goes to uuCourseKit on **publish**.
+The agent can do the same (the `course_background_*` tools), e.g. “propose rules for the background and generate it”. The preview and review of the course show the background as the student will see it: the content lies right on it, the texts outside the cards take the text tone. The background goes to uuCourseKit on **publish**.
 
 ## Picture style of the course
 

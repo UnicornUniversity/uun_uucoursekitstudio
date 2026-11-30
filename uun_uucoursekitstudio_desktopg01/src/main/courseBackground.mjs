@@ -233,10 +233,11 @@ async function saveAsset(dir, tag, variant, size, buf, ext) {
  * The background drawn by code in both variants and all sizes: { files: { full: { m, l, xl }, dimmed: … }, colors }. JPEG through
  * Electron's `nativeImage` when there is one (smaller), else PNG.
  */
-export async function patternFiles(dir, { first, second, direction, seed }, nativeImage = null) {
-  const tag = randomBytes(3).toString("hex"), files = { full: {}, dimmed: {} };
+export async function patternFiles(dir, { first, second, direction, seed, variants = VARIANTS }, nativeImage = null) {
+  const tag = randomBytes(3).toString("hex"), files = {};
   const colors = {};
-  for (const variant of VARIANTS) {
+  for (const variant of variants) {
+    files[variant] = {};
     for (const size of SIZES) {
       const [width, height] = SIZE_PX[size];
       const px = drawPattern({ width, height, first, second, direction, seed, dimmed: variant === "dimmed" });
@@ -253,7 +254,7 @@ export async function patternFiles(dir, { first, second, direction, seed }, nati
  * the dimmed variant is the same picture softly blurred and darkened toward its own colour, quieter for studying. Needs `nativeImage`.
  * `variants`: which to make (both by default). { files, colors }.
  */
-export async function pictureFiles(dir, data, nativeImage, { variants = VARIANTS } = {}) {
+export async function pictureFiles(dir, data, nativeImage, { variants = VARIANTS, soften = true } = {}) {
   if (!nativeImage) throw new Error("Pictures can only be prepared in the app.");
   let img = nativeImage.createFromBuffer(data);
   const s = img.getSize();
@@ -266,13 +267,13 @@ export async function pictureFiles(dir, data, nativeImage, { variants = VARIANTS
   const avg = [avgBgr[2], avgBgr[1], avgBgr[0]];
   const dimTo = mix(avg, [0, 0, 0], luminance(avg) < 0.36 ? 0.35 : 0.15);
   colors.full = toHex(avg);
-  colors.dimmed = toHex(mix(avg, dimTo, 0.6));
+  colors.dimmed = variants.includes("dimmed") ? toHex(mix(avg, dimTo, 0.6)) : colors.full;
   for (const variant of variants) {
     files[variant] = {};
     for (const size of SIZES) {
       const [width, height] = SIZE_PX[size];
       let out;
-      if (variant === "full") out = img.resize({ width, height, quality: "best" });
+      if (variant === "full" || !soften) out = img.resize({ width, height, quality: "best" });
       else {
         // blur: down to a small picture and back up (smooth), then toward the darker own colour
         const soft = img.resize({ width: Math.round(width / 28), height: Math.round(height / 28), quality: "good" }).resize({ width, height, quality: "best" });
@@ -296,19 +297,29 @@ const plainName = (v) => String((v && typeof v === "object" ? Object.values(v).f
  * `images` = the picture helpers of the app (setup.images): backgroundPattern / backgroundPicture. Returns { files, configs, prompt? }
  * to apply with withBackground, or { message } when the model could not make it.
  */
-export async function makeBackground({ dir, model, logo, images = null, mode = "pattern", extra = "", colors = {}, rules = [], lang } = {}) {
+export async function makeBackground({ dir, model, logo, images = null, mode = "pattern", extra = "", colors = {}, rules = [], lang, dimmed = "soft" } = {}) {
   const pc = patternColors(model.course, logo, colors);
+  const variants = dimmed === "same" ? ["full"] : VARIANTS;
   if (mode === "pattern") {
-    const opts = { ...pc, seed: plainName(model.course?.name) };
+    const opts = { ...pc, seed: plainName(model.course?.name), variants };
     const r = images?.backgroundPattern ? await images.backgroundPattern(dir, opts) : await patternFiles(dir, opts);
-    return { files: r.files, colors: pc, configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: { firstColor: pc.first, secondColor: pc.second, direction: pc.direction } }) };
+    return sameDimmed({ files: r.files, colors: pc, configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: { firstColor: pc.first, secondColor: pc.second, direction: pc.direction } }) }, dimmed);
   }
   if (!images?.backgroundPicture) return { message: "Picture generation is not available in this app." };
   const prompt = backgroundPrompt(model, { rules, colors: pc, extra: String(extra ?? "").trim(), lang });
-  const r = await images.backgroundPicture(dir, { prompt, name: "pozadi" });
+  const r = await images.backgroundPicture(dir, { prompt, name: "pozadi", variants });
   if (!r.files) return { message: r.message ?? "The picture was not generated.", prompt };
   const g = cleanColorConfig(model.course?.fullBackgroundColorConfig)?.gradient ?? null;
-  return { files: r.files, prompt, reused: Boolean(r.reused), configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: g }) };
+  return sameDimmed({ files: r.files, prompt, reused: Boolean(r.reused), configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: g }) }, dimmed);
+}
+
+/**
+ * `dimmed` "same": the dimmed variant is the full picture itself (as some courses have it: a light picture that does not disturb
+ * studying), with the same colours; "soft" (default): a quieter picture of its own (blurred and darker, or drawn quieter).
+ */
+export function sameDimmed(r, dimmed = "soft") {
+  if (dimmed !== "same" || !r?.files?.full) return r;
+  return { ...r, files: { ...r.files, dimmed: { ...r.files.full } }, configs: r.configs ? { ...r.configs, dimmed: structuredClone(r.configs.full) } : r.configs };
 }
 
 /** The course with new background files (and the colour configs that go with them), waiting for publish. */
@@ -338,4 +349,45 @@ export function backgroundSummary(course, logo) {
     out[v] = { image: img.kind, config, look: resolveLook(config, logo, v) };
   }
   return { ...out, pending: Boolean(course?.backgroundFile && Object.keys(course.backgroundFile).length) };
+}
+
+// ---- the background of another course ----------------------------------------------------------------------------------
+const EXT_OF = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+
+/**
+ * Takes over the background of another course branch: its pictures of both variants and all sizes (a missing size gets the nearest
+ * one; a variant without pictures stays as it is here) and its colour configs, else colours from its logo. `client` = a uuCourseKit
+ * client of the other course (loadBranch, getBranchFile, getLogo). { files, configs, source: { full, dimmed } } to apply with
+ * withBackground; { message } when the course has no background of its own.
+ */
+export async function copyBackground(dir, { client, bid }) {
+  const branch = await client.loadBranch(bid);
+  const cfg = branch?.data?.branchConfig?.data ?? branch?.branchConfig?.data ?? branch?.data?.branchConfig ?? {};
+  const logo = client.getLogo ? await client.getLogo().catch(() => null) : null;
+  const tag = randomBytes(3).toString("hex"), files = {}, source = {};
+  for (const variant of VARIANTS) {
+    const map = cfg[`${variant}BackgroundImageMap`] ?? {};
+    const got = {};
+    for (const size of SIZES) {
+      const oid = map[size] || map.default;
+      if (!oid) continue;
+      const img = await client.getBranchFile(bid, oid);
+      const ext = EXT_OF[img.type];
+      if (!ext) throw new Error(`Unexpected type of the background picture: ${img.type || "(none)"}`);
+      got[size] = await saveAsset(dir, tag, variant, size, img.data, ext);
+    }
+    const have = SIZES.filter((s) => got[s]);
+    source[variant] = have.length ? "picture" : "none";
+    if (!have.length) continue;
+    // a size the course does not have: the nearest one it has (uuStudyEngine would show nothing there)
+    files[variant] = Object.fromEntries(SIZES.map((s, i) => [s, got[s] ?? got[have.reduce((b, x) => (Math.abs(SIZES.indexOf(x) - i) < Math.abs(SIZES.indexOf(b) - i) ? x : b))]]));
+  }
+  const configs = {};
+  for (const variant of VARIANTS) {
+    const own = cleanColorConfig(cfg[`${variant}BackgroundColorConfig`]);
+    if (own) configs[variant] = own;
+    else if (files[variant] && logo) { const look = resolveLook(null, logo, variant); configs[variant] = cleanColorConfig({ mainColor: look.mainColor, textTone: look.textTone, gradient: look.gradient }); }
+  }
+  if (!Object.keys(files).length && !Object.keys(configs).length) return { message: "The course has no background of its own (no pictures, no colours)." };
+  return { files, configs, source };
 }

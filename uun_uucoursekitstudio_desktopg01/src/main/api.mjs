@@ -29,7 +29,7 @@ import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, prev
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { topicPrompt, styleRules, backgroundRules, backgroundPrompt } from "./imagePrompt.mjs";
-import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor } from "./courseBackground.mjs";
+import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor, sameDimmed, copyBackground } from "./courseBackground.mjs";
 import { saveChatImages, readChatImage } from "./attachments.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
@@ -73,6 +73,7 @@ function changeLabel(op, args) {
 /** GET of a uuCmd of any Plus4U application with the user's token. */
 /** Set by createApi: the agent adds a link (uuBookKit, uuManagementKit, web) and the app downloads it with the author's sign-in. */
 let linkFetcher = null;
+let backgroundCopier = null; // the agent takes over the background of another course through the same channel as the window
 
 /** Plus4U People: the search of people for the authors of a course. */
 const PEOPLE_BASE = "https://uuapp.plus4u.net/uu-plus4upeople-maing01/56ac93ddb0034de8b8e4f4b829ff7d0f";
@@ -93,7 +94,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -117,6 +118,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     emit("course:changed", { dir, keys: [] });
     return saved;
   }
+  backgroundCopier = (dir, url) => api["course:backgroundCopy"](dir, url);
   linkFetcher = async (dir, url, title) => {
     const known = (await listSources(dir)).find((x) => x.url === url);
     const src = known ?? await addLinkSource(dir, url, { title });
@@ -522,14 +524,14 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       return api["course:mutate"](dir, "updateEntity", "course", { ...cur, [`${variant}BackgroundColorConfig`]: c });
     },
     /** A new background of both variants: mode "pattern" (drawn from the colours) or "model" (the image model by the rules + `extra`). */
-    "course:backgroundGenerate": async (dir, { mode = "pattern", extra = "", colors = {}, lang } = {}) => {
+    "course:backgroundGenerate": async (dir, { mode = "pattern", extra = "", colors = {}, lang, dimmed = "soft" } = {}) => {
       dir = await inRoot(dir);
       const [model, logo] = await Promise.all([readModel(dir), readLogo(dir).catch(() => null)]);
       if (mode === "model") {
         if (!setup?.images) throw new Error(L("Generování obrázků není k dispozici.", "Picture generation is not available."));
         setup.images.reset();
       }
-      const r = await makeBackground({ dir, model, logo, images: setup?.images ?? null, mode, extra, colors, rules: mode === "model" ? await backgroundRules(dir) : [], lang });
+      const r = await makeBackground({ dir, model, logo, images: setup?.images ?? null, mode, extra, colors, rules: mode === "model" ? await backgroundRules(dir) : [], lang, dimmed });
       if (!r.files) throw new Error(r.message);
       await api["course:mutate"](dir, "updateEntity", "course", withBackground((await readModel(dir)).course, r));
       return { ok: true, prompt: r.prompt ?? null, reused: Boolean(r.reused) };
@@ -540,18 +542,38 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const [model, logo] = await Promise.all([readModel(dir), readLogo(dir).catch(() => null)]);
       return backgroundPrompt(model, { rules: await backgroundRules(dir), colors: patternColors(model.course, logo), extra: String(extra ?? "").trim(), lang });
     },
-    /** A background from a picture the author chooses: both variants made from it. Null when nothing was chosen. */
-    "course:backgroundPick": async (dir) => {
+    /** A background from a picture the author chooses: both variants made from it (`dimmed` "same": the picture itself). Null when nothing was chosen. */
+    "course:backgroundPick": async (dir, { dimmed = "soft", variant = null } = {}) => {
       dir = await inRoot(dir);
       const file = await pickImage();
       if (!file) return null;
       if (!setup?.images?.backgroundFrom) throw new Error(L("Úprava obrázků není k dispozici.", "Picture editing is not available."));
       if (/\.svg$/i.test(file)) throw new Error(L("Pozadí musí být bitmapový obrázek (PNG, JPEG, WebP).", "The background must be a bitmap (PNG, JPEG, WebP)."));
       const rel = await importImage(dir, file);
-      const r = await setup.images.backgroundFrom(dir, rel);
+      // one variant only (the author has a picture for it): taken as it is, the other variant stays
+      if (variant === "full" || variant === "dimmed") {
+        const r = await setup.images.backgroundFrom(dir, rel, { variants: [variant], soften: false });
+        const cur = (await readModel(dir)).course;
+        const color = r.colors[variant] ?? r.colors.full;
+        const old = cleanColorConfig(cur?.[`${variant}BackgroundColorConfig`]);
+        await api["course:mutate"](dir, "updateEntity", "course", withBackground(cur, { files: r.files, configs: { [variant]: configsFor({ fullColor: color, gradient: old?.gradient ?? null }).full } }));
+        return { ok: true };
+      }
+      const r = await setup.images.backgroundFrom(dir, rel, { variants: dimmed === "same" ? ["full"] : undefined });
       const g = cleanColorConfig((await readModel(dir)).course?.fullBackgroundColorConfig)?.gradient ?? null;
-      await api["course:mutate"](dir, "updateEntity", "course", withBackground((await readModel(dir)).course, { files: r.files, configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: g }) }));
+      await api["course:mutate"](dir, "updateEntity", "course", withBackground((await readModel(dir)).course, sameDimmed({ files: r.files, configs: configsFor({ fullColor: r.colors.full, dimmedColor: r.colors.dimmed, gradient: g }) }, dimmed)));
       return { ok: true };
+    },
+    /** Takes over the background (pictures and colours) of another uuCourseKit course given by its address with ?bid=. */
+    "course:backgroundCopy": async (dir, url) => {
+      dir = await inRoot(dir);
+      let src;
+      try { src = parseCourseUri(url); } catch { throw new Error(L("Vložte adresu kurzu v uuCourseKit (…/uu-coursekit-maing02/…?bid=…).", "Paste the address of a course in uuCourseKit (…/uu-coursekit-maing02/…?bid=…).")); }
+      if (!src.bid) throw new Error(L("Adresa kurzu musí obsahovat větev (?bid=…).", "The course address must name the branch (?bid=…)."));
+      const r = await copyBackground(dir, { client: clientFor(src.baseUri), bid: src.bid });
+      if (!r.files && !r.configs) throw new Error(L("Kurz nemá vlastní pozadí (obrázky ani barvy).", "The course has no background of its own (no pictures, no colours)."));
+      await api["course:mutate"](dir, "updateEntity", "course", withBackground((await readModel(dir)).course, r));
+      return { ok: true, source: r.source };
     },
     /** Removes the picture of `variant` (full | dimmed | both) on publish; with `undo` takes a new (or removed) one back. */
     "course:backgroundRemove": async (dir, variant = "both", undo = false) => {

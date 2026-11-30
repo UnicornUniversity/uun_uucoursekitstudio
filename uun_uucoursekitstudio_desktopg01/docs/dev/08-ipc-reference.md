@@ -57,7 +57,7 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `course:questions` | `dir, { type, hidden, state }` → questions in course order with lesson and topic names |
 | `course:logo` | `dir` → the logo for the tile |
 | `course:background`, `course:backgroundImage` | `dir` → both variants of the background as uuStudyEngine resolves them (`{ full, dimmed: { image, config, look, url, download? }, pending, rules }`); `course:backgroundImage(dir, variant)` downloads a picture of uuCourseKit not in the cache |
-| `course:backgroundColors(dir, variant, config)`, `course:backgroundGenerate(dir, { mode, extra, colors, lang })`, `course:backgroundPrompt(dir, extra, lang)`, `course:backgroundPick(dir)`, `course:backgroundRemove(dir, variant, undo)` | change the background (undoable changes of the course settings; the pictures wait in `course.backgroundFile` until publish) |
+| `course:backgroundColors(dir, variant, config)`, `course:backgroundGenerate(dir, { mode, extra, colors, lang, dimmed })`, `course:backgroundPrompt(dir, extra, lang)`, `course:backgroundPick(dir, { dimmed, variant })`, `course:backgroundCopy(dir, courseUrl)`, `course:backgroundRemove(dir, variant, undo)` | change the background (undoable changes of the course settings; the pictures wait in `course.backgroundFile` until publish) |
 | `course:pull` | `dir` → `{ pulledAt, counts, logo, issues, localChangesKept, beforeSnapshot, snapshot }`; progress `pull:progress` |
 | `course:rules`, `course:setRules` | `dir` (, `text`) → `rules.md` as text |
 | `review:get`, `review:set` | `dir` (, `key, ok`) → `{ [key]: "ok" | "changed" }` |

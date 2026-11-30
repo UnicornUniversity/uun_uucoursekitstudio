@@ -1632,7 +1632,16 @@ button.cp-test:hover{box-shadow:0 10px 26px rgba(0,0,0,.14);transform:translateY
 .bg-rules button{margin-left:auto}
 .bg-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bg-prompt{margin:0;white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
-/* the preview with the background of the course: the content on white sheets, as in uuStudyEngine */
-#coursepreview.has-bg{background-attachment:fixed}
-#coursepreview.has-bg .cp-body > *{background:var(--canvas);border-radius:18px;padding:22px 26px;box-shadow:0 10px 34px rgba(0,0,0,.22);margin-top:4px}
-#coursepreview.has-bg .cp-body{padding-bottom:22px}
+/* the preview with the background of the course, as in uuStudyEngine: the content right on the background (the cards keep their own
+   surface), the texts on the background in the tone of the course (bg-light = light text on a dark background) */
+#coursepreview.has-bg{--on-bg:#fff;--on-bg-mute:rgba(255,255,255,.78);--on-bg-shadow:0 1px 3px rgba(0,0,0,.35)}
+#coursepreview.has-bg.bg-dark{--on-bg:#1b1f24;--on-bg-mute:rgba(27,31,36,.72);--on-bg-shadow:0 1px 2px rgba(255,255,255,.5)}
+#coursepreview.has-bg :is(.cp-block > h3,.cp-thead h2,.cp-crumbs b,.cp-nav){color:var(--on-bg);text-shadow:var(--on-bg-shadow)}
+#coursepreview.has-bg :is(.cp-block > h3 small,.cp-thead .mute,.cp-crumbs){color:var(--on-bg-mute);text-shadow:var(--on-bg-shadow)}
+#coursepreview.has-bg .cp-crumbs button{color:var(--on-bg);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--on-bg) 40%,transparent);text-underline-offset:3px}
+.bg-pick{height:26px;padding:0 10px;font-size:12px;margin-left:auto}
+.bg-pick .ico{width:13px;height:13px}
+.bg-dimmed{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+.bg-dimmed select{width:auto;height:28px;font-size:12.5px}
+.bg-copy{display:flex;gap:8px;align-items:center}
+.bg-copy input{flex:1;min-width:0}

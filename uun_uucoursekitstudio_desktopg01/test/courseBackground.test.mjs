@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
-import { resolveLook, cleanColorConfig, imageOf, backgroundOps, drawPattern, encodePng, patternColors, makeBackground, withBackground, withoutBackground, backgroundSummary, textToneOn, parseHex } from "../src/main/courseBackground.mjs";
+import { resolveLook, cleanColorConfig, imageOf, backgroundOps, drawPattern, encodePng, patternColors, makeBackground, withBackground, withoutBackground, backgroundSummary, copyBackground, textToneOn, parseHex } from "../src/main/courseBackground.mjs";
 import { backgroundRules, backgroundPrompt } from "../src/main/imagePrompt.mjs";
 import { planOps, compare, execute } from "../src/main/sync/publish.mjs";
 import { normalizeCourse, entityMap, hashOf } from "../src/main/courseModel/normalize.mjs";
@@ -142,10 +142,39 @@ test("pull keeps the background pictures for the preview; the agent sets colours
   const s = await call("course_background_colors_set", { variant: "dimmed", mainColor: "#102030" });
   assert.equal(s.json.ok, true);
   assert.deepEqual((await readModel(p.dir)).course.dimmedBackgroundColorConfig, { mainColor: "#102030", textTone: "light" });
+  assert.ok(tools.some((x) => x.name === "course_background_copy"));
   const d = (await call("course_background_generate", { mode: "pattern", first: "#2a6f86", second: "#4bb0c2" })).json;
   assert.equal(d.ok, true);
   const c = (await readModel(p.dir)).course;
   assert.ok(c.backgroundFile.full.xl && c.backgroundFile.dimmed.m);
   assert.equal(c.fullBackgroundColorConfig.gradient.firstColor, "#2a6f86");
   assert.equal((await call("course_background_generate", { mode: "model" })).json.ok, false); // no picture generation in the tests
+});
+
+test("the dimmed variant can be the same picture as the full one", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "ckbgs-"));
+  const r = await makeBackground({ dir, model: { course: { name: { cs: "Kurz" } } }, logo: LOGO, mode: "pattern", dimmed: "same" });
+  assert.deepEqual(r.files.dimmed, r.files.full);
+  assert.deepEqual(r.configs.dimmed, r.configs.full);
+  assert.equal((await (await import("node:fs/promises")).readdir(path.join(dir, "assets"))).filter((x) => x.includes("dimmed")).length, 0); // nothing drawn for it
+});
+
+test("the background of another course is taken over: pictures by size (missing ones from the nearest), its colours", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "ckbgc-"));
+  const png = encodePng(2, 2, Buffer.alloc(16, 120));
+  const asked = [];
+  const client = {
+    loadBranch: async (bid) => ({ data: { branchConfig: { data: { fullBackgroundImageMap: { m: "a".repeat(24), l: "b".repeat(24), xl: null }, dimmedBackgroundImageMap: { m: null, l: null, xl: null }, fullBackgroundColorConfig: { mainColor: "#eeeeee", textTone: "dark" } } } }, bid }),
+    getBranchFile: async (bid, oid) => { asked.push([bid, oid]); return { type: "image/png", data: png }; },
+    getLogo: async () => LOGO,
+  };
+  const r = await copyBackground(dir, { client, bid: BID });
+  assert.deepEqual(asked.map((a) => a[1]), ["a".repeat(24), "b".repeat(24)]);
+  assert.equal(r.files.full.xl, r.files.full.l); // xl missing there: the nearest size
+  assert.equal(r.files.dimmed, undefined); // no dimmed pictures there: this course keeps its own
+  assert.deepEqual(r.configs.full, { mainColor: "#eeeeee", textTone: "dark" });
+  assert.deepEqual(r.source, { full: "picture", dimmed: "none" });
+  assert.ok((await readFile(path.join(dir, r.files.full.m))).equals(png));
+  const none = await copyBackground(dir, { client: { ...client, loadBranch: async () => ({ data: { branchConfig: { data: {} } } }), getLogo: null } , bid: BID });
+  assert.match(none.message, /no background/);
 });
