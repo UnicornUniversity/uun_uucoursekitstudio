@@ -20,9 +20,9 @@ uuStudyEngine ukazuje kolem bílého obsahu kurzu pozadí z nastavení kurzu v u
 
 Karta **Pozadí kurzu** na záložce Grafika ukazuje obě varianty, jejich stav (*obrázek v uuCourseKit*, *nový · nahraje se při publikaci*, *odebere se při publikaci*) a barvy: hlavní barvu, tón textu (světlý text na tmavém pozadí) a přechod. Nové pozadí vznikne vždy v obou variantách a všech velikostech:
 
-- **Vygenerovat podle pravidel…** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
+- **Vygenerovat podle pravidel…** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
 - **Nakreslit z barev** – klidný přechod barev kurzu s jemnými tvary, bez modelu.
-- **Vybrat obrázek…** – vlastní obrázek (PNG, JPEG, WebP), ořízne se na 16 : 10.
+- **Vybrat obrázek…** – vlastní obrázek (PNG, JPEG, WebP), ořízne se od středu na tvar každé velikosti (m na výšku pro telefony, l a xl 16 : 9).
 - **Převzít z kurzu…** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.
 - **Nahrát…** u plné nebo ztlumené varianty – vlastní obrázek jen pro tu variantu, použije se tak, jak je.
 - **Ztlumené při studiu** – buď klidnější vlastní obrázek (rozmazaný a tmavší), nebo **stejný obrázek jako plné** (hodí se pro světlé klidné pozadí, např. šedé s kresbou v rohu). Platí pro nově vytvořené pozadí.

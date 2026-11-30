@@ -20,9 +20,9 @@ uuStudyEngine shows the background from the course settings in uuCourseKit aroun
 
 The **Course background** card on the Graphics tab shows both variants, their state (*picture in uuCourseKit*, *new · uploaded on publish*, *removed on publish*) and colours: the main colour, the text tone (light text on a dark background) and the gradient. A new background is always made in both variants and all sizes:
 
-- **Generate by the rules…** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. The dimmed variant is made from the picture (blurred and darker).
+- **Generate by the rules…** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. Two pictures are generated: a wide one for large screens and a tall one for phones. The dimmed variant is made from the picture (blurred and darker).
 - **Draw from the colours** – a calm gradient of the course colours with soft shapes, no model.
-- **Choose a picture…** – your own picture (PNG, JPEG, WebP), cut to 16 : 10.
+- **Choose a picture…** – your own picture (PNG, JPEG, WebP), cut from its centre to the shape of each size (m portrait for phones, l and xl 16 : 9).
 - **Take over from a course…** – paste the address of another course in uuCourseKit (with `?bid=`); the app downloads its background pictures and colours and sets them on the open course.
 - **Upload…** at the full or dimmed variant – your own picture for that variant only, used as it is.
 - **Dimmed while studying** – either a quieter picture of its own (blurred and darker) or **the same picture as the full one** (fits a light, calm background, e.g. grey with a drawing in a corner). Applies to a new background.

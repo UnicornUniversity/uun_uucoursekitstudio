@@ -80,10 +80,17 @@ export function createSetup({ userDataDir, safeStorage, nativeImage = null, emit
   /** The background from a picture in the course folder (generated, or chosen by the author): both variants, all sizes. */
   images.backgroundFrom = async (dir, rel, opts) => pictureFiles(dir, await readFile(path.join(dir, rel)), nativeImage, opts);
   /** A background picture generated wide (1536 × 1024), then made into both variants and all sizes. { files, colors } | { message }. */
+  /**
+   * A background picture generated wide (1536 × 1024) for the large screens and tall (1024 × 1536) for phones (size m, portrait in
+   * uuStudyEngine), then made into both variants and all sizes. Without the tall one (e.g. the limit of pictures) m is cut from the
+   * wide one. { files, colors } | { message }.
+   */
   images.backgroundPicture = async (dir, { prompt, name, variants }) => {
     const r = await images.generate(dir, { prompt, name, size: "1536x1024", quality: "medium" });
     if (!r.file) return r;
-    return { ...r, ...(await images.backgroundFrom(dir, r.file, { variants })) };
+    const tall = await images.generate(dir, { prompt: `${prompt} This version: a tall 2:3 portrait composition for a phone screen, the same scene, style and colours.`, name: `${name}-telefon`, size: "1024x1536", quality: "medium" });
+    const portrait = tall.file ? await readFile(path.join(dir, tall.file)) : null;
+    return { ...r, reused: Boolean(r.reused && (!tall.file || tall.reused)), ...(await pictureFiles(dir, await readFile(path.join(dir, r.file)), nativeImage, { variants, portrait })) };
   };
   return {
     images,

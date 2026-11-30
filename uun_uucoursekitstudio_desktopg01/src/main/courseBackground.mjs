@@ -13,8 +13,11 @@ import { backgroundPrompt } from "./imagePrompt.mjs";
 
 export const VARIANTS = ["full", "dimmed"];
 export const SIZES = ["m", "l", "xl"];
-/** The sizes of the pictures the app makes (16:10; shown with `background-size: cover`, so any shape works). */
-export const SIZE_PX = { m: [1280, 800], l: [1920, 1200], xl: [2560, 1600] };
+/**
+ * The sizes of the pictures, as uuCourseKit's own backgrounds have them: m for phones and small screens (portrait), l and xl wide
+ * (16:9). uuStudyEngine shows them with `background-size: cover`.
+ */
+export const SIZE_PX = { m: [992, 1764], l: [1360, 765], xl: [1920, 1080] };
 export const DEFAULT_COLOR = "#083da8";
 const DIRECTIONS = ["bottomRight", "topRight"];
 
@@ -250,18 +253,21 @@ export async function patternFiles(dir, { first, second, direction, seed, varian
 }
 
 /**
- * The background made from one picture (`data`: a generated one or one the author chose): cut to 16:10 and scaled to m / l / xl;
- * the dimmed variant is the same picture softly blurred and darkened toward its own colour, quieter for studying. Needs `nativeImage`.
- * `variants`: which to make (both by default). { files, colors }.
+ * The background made from one picture (`data`: a generated one or one the author chose): cut to the shape of each size from its
+ * centre and scaled (m portrait, l / xl 16:9); `portrait` (optional) is a picture of its own for m (phones), so a wide picture is not
+ * cut to a narrow strip. The dimmed variant is the same picture softly blurred and darkened toward its own colour, quieter for
+ * studying (`soften` false: as it is). Needs `nativeImage`. `variants`: which to make (both by default). { files, colors }.
  */
-export async function pictureFiles(dir, data, nativeImage, { variants = VARIANTS, soften = true } = {}) {
+export async function pictureFiles(dir, data, nativeImage, { variants = VARIANTS, soften = true, portrait = null } = {}) {
   if (!nativeImage) throw new Error("Pictures can only be prepared in the app.");
-  let img = nativeImage.createFromBuffer(data);
-  const s = img.getSize();
-  if (!s.width || !s.height) throw new Error("The picture cannot be read.");
-  const ratio = 16 / 10;
-  const cw = Math.min(s.width, Math.round(s.height * ratio)), ch = Math.min(s.height, Math.round(cw / ratio));
-  img = img.crop({ x: Math.floor((s.width - cw) / 2), y: Math.floor((s.height - ch) / 2), width: cw, height: ch });
+  const load = (buf) => { const i = nativeImage.createFromBuffer(buf); const z = i.getSize(); if (!z.width || !z.height) throw new Error("The picture cannot be read."); return i; };
+  const img = load(data), tall = portrait ? load(portrait) : null;
+  /** The picture cut from its centre to the shape of width × height (cover). */
+  const cover = (src, width, height) => {
+    const s = src.getSize(), ratio = width / height;
+    const cw = Math.min(s.width, Math.round(s.height * ratio)), ch = Math.min(s.height, Math.round(cw / ratio));
+    return src.crop({ x: Math.floor((s.width - cw) / 2), y: Math.floor((s.height - ch) / 2), width: cw, height: ch });
+  };
   const tag = randomBytes(3).toString("hex"), files = {}, colors = {};
   const avgBgr = averageColor(img.resize({ width: 32, height: 20, quality: "good" }).toBitmap());
   const avg = [avgBgr[2], avgBgr[1], avgBgr[0]];
@@ -272,11 +278,12 @@ export async function pictureFiles(dir, data, nativeImage, { variants = VARIANTS
     files[variant] = {};
     for (const size of SIZES) {
       const [width, height] = SIZE_PX[size];
+      const src = cover(size === "m" && tall ? tall : img, width, height);
       let out;
-      if (variant === "full" || !soften) out = img.resize({ width, height, quality: "best" });
+      if (variant === "full" || !soften) out = src.resize({ width, height, quality: "best" });
       else {
         // blur: down to a small picture and back up (smooth), then toward the darker own colour
-        const soft = img.resize({ width: Math.round(width / 28), height: Math.round(height / 28), quality: "good" }).resize({ width, height, quality: "best" });
+        const soft = src.resize({ width: Math.round(width / 28), height: Math.round(height / 28), quality: "good" }).resize({ width, height, quality: "best" });
         const px = soft.toBitmap();
         blendToward(px, [dimTo[2], dimTo[1], dimTo[0]], 0.45); // BGRA
         out = nativeImage.createFromBitmap(px, { width, height });
