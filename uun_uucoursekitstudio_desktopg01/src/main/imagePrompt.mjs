@@ -41,10 +41,12 @@ export function topicPrompt(model, oid, { style = [], extra = "", lang } = {}) {
 
 // ---- the background of the course (uuStudyEngine shows it around the white content: course menu, lessons, tests) ----
 const BACKGROUND = /pozad|background/i;
+const COURSE_LOOK = /pozadí (celého )?kurzu|pozadí stránek|course background|background of the course|barvy kurzu|barva kurzu|course colou?rs?|colou?rs? of the course|palet/i;
 
 /**
  * The rules for the background of the course: the items of a section about the background (## Pozadí kurzu) and the items of the
- * graphics sections that speak of it or of the colours of the course; a heading or an item saying "pozadí"/"background" counts.
+ * graphics sections that speak of the background of the course or of its colours ("pozadí kurzu", "barvy kurzu", "paleta"); rules
+ * about other pictures (a white background of topic icons, of answers) are left out.
  */
 export async function backgroundRules(dir) {
   const out = [];
@@ -52,7 +54,7 @@ export async function backgroundRules(dir) {
     let inBg = false, inGraphic = false;
     for (const l of parseRules(md)) {
       if (l.kind === "h2") { inBg = BACKGROUND.test(l.text); inGraphic = GRAPHIC.test(l.text); }
-      else if (l.kind === "item" && l.text.trim() && !/:\s*$/.test(l.text) && (inBg || (inGraphic && /pozad|background|barv|colou?r|palet/i.test(l.text)))) out.push(l.text.trim());
+      else if (l.kind === "item" && l.text.trim() && !/:\s*$/.test(l.text) && (inBg || (inGraphic && COURSE_LOOK.test(l.text)))) out.push(l.text.trim());
     }
   }
   return out;

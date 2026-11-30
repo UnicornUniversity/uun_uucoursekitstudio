@@ -178,3 +178,11 @@ test("the background of another course is taken over: pictures by size (missing 
   const none = await copyBackground(dir, { client: { ...client, loadBranch: async () => ({ data: { branchConfig: { data: {} } } }), getLogo: null } , bid: BID });
   assert.match(none.message, /no background/);
 });
+
+test("rules about other pictures (white background of topic icons) are not rules of the course background", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckbgq-"));
+  const dir = path.join(root, "kurz");
+  await (await import("node:fs/promises")).mkdir(dir);
+  await writeFile(path.join(root, "GLOBAL_RULES.md"), "# G\n\n## Grafika a média\n\n- G-068 Obrázky v jedné otázce mají jednotný styl a bílé pozadí.\n- G-073 Obrázky témat jsou jednobarevné tyrkysové liniové ikony na bílém pozadí.\n- G-074 Barvy kurzu: tmavě modrá a tyrkysová.\n");
+  assert.deepEqual(await backgroundRules(dir), ["Barvy kurzu: tmavě modrá a tyrkysová."]);
+});
