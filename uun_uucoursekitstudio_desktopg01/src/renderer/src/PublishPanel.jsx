@@ -6,6 +6,7 @@ import { call, on, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { ShareCard } from "./ShareData.jsx";
+import { HandOverCard } from "./ChangePack.jsx";
 
 const LIST_MAX = 8; // rows of a group shown before "Show all"
 const GROUPS = [
@@ -17,7 +18,7 @@ const GROUPS = [
   ["remoteDeleted", t("Smazané v uuCourseKit", "Deleted in uuCourseKit")],
 ];
 
-export default function PublishPanel({ dir, lang, account, onAccountChange, onDone }) {
+export default function PublishPanel({ dir, lang, account, onAccountChange, onDone, onReviewChanges }) {
   const [preview, setPreview] = useState(null);
   const [shareRev, setShareRev] = useState(0);
   const [openAll, setOpenAll] = useState({}); // the groups of changes shown in full
@@ -66,6 +67,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
         <button type="button" className="primary" disabled={loading || running || !toSend || preview?.blocked?.length > 0} onClick={() => setConfirm(true)}>{running ? t("Publikuji…", "Publishing…") : `${t("Publikovat", "Publish")}${toSend ? ` (${toSend})` : ""}`}</button>
       </div>
       {preview?.target && <p className="mute" style={{ margin: 0, fontSize: 12 }}>{t(`Cíl: větev ${preview.target.bid} kurzu ${preview.target.awid}. Před publikací se uloží verze „Před publikací“.`, `Target: branch ${preview.target.bid} of course ${preview.target.awid}. A “Before publishing” version is saved before publishing.`)}</p>}
+      <HandOverCard dir={dir} revision={`${shareRev}:${preview?.changes?.length ?? ""}`} onReview={onReviewChanges} />
       <ShareCard dir={dir} revision={shareRev} />
       {(loading || running) && <div className="cv-progress"><span className="st run" />{running ? (progress?.step === "publish" ? `${progress.label ?? t("Publikuji", "Publishing")} (${progress.done + 1}/${progress.total})` : progress?.step === "refresh" || progress?.step === "lessons" ? t("Stahuji výsledek z uuCourseKit…", "Downloading the result from uuCourseKit…") : t("Publikuji…", "Publishing…")) : progress?.step === "lessons" ? t(`Porovnávám s uuCourseKit (${progress.done}/${progress.total})…`, `Comparing with uuCourseKit (${progress.done}/${progress.total})…`) : t("Porovnávám s uuCourseKit…", "Comparing with uuCourseKit…")}</div>}
       {result && !result.ok && result.failed && (

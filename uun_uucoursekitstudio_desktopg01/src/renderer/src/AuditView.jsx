@@ -10,6 +10,8 @@ import CoverageMatrix from "./CoverageMatrix.jsx";
 
 import { CAT, ORIGIN, SEV, STATUS, findingText, findingLabel } from "./reviewText.js";
 import ReviewReport, { Comments, ProposalEditor } from "./ReviewReport.jsx";
+import { FIELD, fieldList, plain, Answers, Diff } from "./ChangeDiff.jsx";
+import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 /** What the agent is doing, in words (never the names of its tools). */
 const STEP = {
   lesson_get: t("čte lekci", "reading the lesson"), entity_get: t("čte položku", "reading an item"), course_outline: t("čte strukturu kurzu", "reading the course structure"),
@@ -21,23 +23,6 @@ const STEP = {
 const stepText = (tool) => STEP[tool] ?? (/^ToolSearch$/.test(tool) ? t("připravuje se", "getting ready") : t("pracuje", "working"));
 const BLOOM = ["remember", "understand", "apply", "analyze", "evaluate", "create"];
 const BLOOM_CS = { remember: t("zapamatovat", "remember"), understand: t("porozumět", "understand"), apply: t("aplikovat", "apply"), analyze: t("analyzovat", "analyze"), evaluate: t("hodnotit", "evaluate"), create: t("tvořit", "create") };
-
-/** The fields of an item in words: the front and back of a card, the task and answers of a question… */
-const FIELD = {
-  name: t("název", "name"), instruction: t("instrukce", "instruction"), answerList: t("odpovědi", "answers"), correctAnswerIndexList: t("správné odpovědi", "correct answers"),
-  correctAnswer: t("správně je", "correct is"), successFeedback: t("zpětná vazba – správně", "feedback – correct"), errorFeedback: t("zpětná vazba – špatně", "feedback – wrong"),
-  resultFeedback: t("zpětná vazba ve výsledku", "feedback in the result"), timeLimit: t("časový limit", "time limit"), studyMaterial: t("studijní materiál", "study material"), solution: t("rub kartičky", "back of the card"),
-};
-const fieldName = (k, isCard) => (k === "task" ? (isCard ? t("líc kartičky", "front of the card") : t("zadání", "task")) : FIELD[k] ?? k);
-const fieldList = (keys, isCard) => keys.map((k) => fieldName(k, isCard)).join(", ");
-
-/** A readable text of any value of an entity (uu5string → text), for the diff of a proposal. */
-const plain = (v, lang) => {
-  if (v == null) return "—";
-  if (Array.isArray(v)) return v.map((x, i) => `${i + 1}. ${plain(x, lang)}`).join("\n");
-  if (typeof v === "object") { const keys = Object.keys(v); if (keys.length && keys.every((k) => /^[a-z]{2}(-[a-z]{2})?$/.test(k))) return plain(v[lang] ?? Object.values(v).find(Boolean), lang); return keys.map((k) => `${k}: ${plain(v[k], lang)}`).join("; "); }
-  return String(v).replace(/<uu5string\s*\/>/g, "").replace(/uu5String="((?:\\.|[^"\\])*)"/g, (_, x) => ` ${x} `).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-};
 
 /** What accepting does, in one sentence, then the new card and the changed fields (old struck through, new in green). */
 function Proposal({ finding, entity, lang, name, lessonName, onAccept }) {
@@ -72,48 +57,6 @@ function CardPreview({ card }) {
       <b>{card.name}</b>
       <div className="au-cside"><span className="au-dk">{t("líc", "front")}</span><span>{plain(card.task, "cs")}</span></div>
       <div className="au-cside"><span className="au-dk">{t("rub", "back")}</span><span>{plain(card.solution, "cs")}</span></div>
-    </div>
-  );
-}
-/**
- * The answers of a question with what is correct, by its type (as uuCourseKit stores it): T01/T02/T04 the first is correct, T03/T05
- * correctAnswerIndexList, T06 the rows are the right pairs, T07 the list is the right order, T09 the first option of each gap.
- */
-function Answers({ q, lang }) {
-  const list = q.answerList ?? [];
-  const txt = (a) => (a && typeof a === "object" && !Array.isArray(a) && ("desc" in a || "imageOid" in a) ? `[${t("obrázek", "picture")}] ${plain(a.desc, lang)}` : plain(a, lang));
-  const mark = (ok) => <span className={`au-ok${ok ? " yes" : ""}`} aria-label={ok ? t("správně", "correct") : t("špatně", "wrong")}>{ok ? "✓" : "✗"}</span>;
-  switch (q.type) {
-    case "T03": case "T05": return <ul className="au-ans">{list.map((a, i) => <li key={i}>{mark((q.correctAnswerIndexList ?? []).includes(i))}{txt(a)}</li>)}</ul>;
-    case "T06": return <ul className="au-ans">{list.map((row, i) => <li key={i}><span className="au-ok yes">✓</span>{row.map((x) => plain(x, lang)).join(" ↔ ")}</li>)}<li className="mute">{t("Každý řádek je správná dvojice.", "Each row is a correct pair.")}</li></ul>;
-    case "T07": return <ol className="au-ans ord">{list.map((a, i) => <li key={i}><span className="au-ok yes">{i + 1}.</span>{txt(a)}</li>)}<li className="mute">{t("Toto je správné pořadí.", "This is the correct order.")}</li></ol>;
-    case "T09": return <ul className="au-ans">{list.map((gap, gi) => <li key={gi} className="au-gap"><span className="au-dk">${gi + 1}</span>{gap.map((o, i) => <span key={i} className={`au-opt1${i === 0 ? " yes" : ""}`}>{i === 0 ? "✓ " : ""}{plain(o, lang)}</span>)}</li>)}</ul>;
-    case "T08": return null;
-    default: return <ul className="au-ans">{list.map((a, i) => <li key={i}>{mark(i === 0)}{txt(a)}</li>)}</ul>;
-  }
-}
-
-function Diff({ proposal, entity, lang }) {
-  const type = proposal.type ?? entity?.type, isCard = !type;
-  // the answers and their key are shown together: a change of the key alone shows the answers with the new key
-  const answersChanged = "answerList" in proposal || "correctAnswerIndexList" in proposal;
-  const rows = Object.entries(proposal).filter(([k]) => !(answersChanged && k === "correctAnswerIndexList") && !(answersChanged && k === "answerList"));
-  return (
-    <div className="au-diff">
-      {answersChanged && type && (
-        <div className="au-drow">
-          <span className="au-dk">{FIELD.answerList}</span>
-          <span className="au-old au-oldans">{entity ? <Answers q={entity} lang={lang} /> : "…"}</span>
-          <span className="au-new"><Answers q={{ ...(entity ?? {}), type, ...proposal }} lang={lang} /></span>
-        </div>
-      )}
-      {rows.map(([k, v]) => (
-        <div key={k} className="au-drow">
-          <span className="au-dk">{fieldName(k, isCard)}</span>
-          <span className="au-old">{entity ? (k === "correctAnswer" ? (entity[k] ? t("pravda", "true") : t("nepravda", "false")) : plain(entity[k], lang)) : "…"}</span>
-          <span className="au-new">{k === "correctAnswer" ? (v ? t("pravda", "true") : t("nepravda", "false")) : plain(v, lang)}</span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -159,6 +102,7 @@ function Resolution({ f, names, lang, onOpen }) {
 
 export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, dir, onChanged, selected, onSelect }) {
   const [editing, setEditing] = useState(false);
+  const [peek, setPeek] = useState(false); // the whole item as the student sees it
   const [open, setOpen] = useState(Boolean(fresh));
   useEffect(() => { if (fresh) setOpen(true); }, [fresh]); // a proposal that has just arrived opens by itself
   useEffect(() => { if (open && f.proposal && !entity) loadEntity(f.key); }, [open]);
@@ -183,6 +127,14 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
       {open && (
         <div className="au-fb">
           <div className="au-claim">{f.claim}</div>
+          {f.status !== "gone" && (entity !== undefined || loadEntity) ? (
+            <button type="button" className="link au-peekbtn" onClick={() => { if (!entity) loadEntity?.(f.key); setPeek(!peek); }} aria-expanded={peek}>
+              <Ico name="eye" />{peek ? t("Skrýt náhled", "Hide the preview") : name?.type ? t("Zobrazit celou otázku", "Show the whole question") : t("Zobrazit celou kartičku", "Show the whole card")}
+            </button>
+          ) : null}
+          {peek && (entity
+            ? <div className="cp-sheet ip-body uu5-content au-peek" key={`${f.key}#${lang}`}>{name?.type ? <QuestionPreview q={{ ...entity, oid: f.key.split("/")[1] }} dir={dir} lang={lang} reveal /> : <StudentCard card={entity} lang={lang} />}</div>
+            : <p className="mute">{t("Načítám…", "Loading…")}</p>)}
           {f.explanation && <div className="mute">{f.explanation}</div>}
           {f.sources?.length > 0 && <div className="au-src">{f.sources.map((s, i) => <a key={i} href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a>)}</div>}
           {f.cardFixed && f.agentNote !== "noFix" && (
@@ -311,7 +263,7 @@ function TestSim({ stats, lang }) {
   );
 }
 
-export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, hasAgent = true, agentsKnown = true }) {
+export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, hasAgent = true, agentsKnown = true, onReviewChanges }) {
   const toast = useToast();
   const [mode, setMode] = useState("report");
   const [data, setData] = useState(null);
@@ -407,7 +359,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
         {[["report", t("Report", "Report")], ["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
       </div>
 
-      {mode === "report" && <ReviewReport dir={dir} lang={lang} revision={revision} names={data.names} lessonName={lessonName} entities={entities} loadEntity={loadEntity} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={onAsk} onReload={reload} onRun={hasAgent ? () => setMode("fact") : null} />}
+      {mode === "report" && <ReviewReport dir={dir} lang={lang} revision={revision} names={data.names} lessonName={lessonName} entities={entities} loadEntity={loadEntity} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={onAsk} onReload={reload} onRun={hasAgent ? () => setMode("fact") : null} onReviewChanges={onReviewChanges} />}
 
       {mode !== "coverage" && mode !== "report" && busy && progress && (() => {
         // one card for a running check: what runs and where, the progress, the current step; the only Stop is the round button

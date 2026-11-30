@@ -7,9 +7,11 @@ import { Ico } from "./ui.jsx";
 import { t } from "./i18n.js";
 
 const SEEN_KEY = "ckstudio.tourSeen";
-/** Whether the tour was shown on this computer (it opens by itself only once). */
-export const tourSeen = () => { try { return Boolean(localStorage.getItem(SEEN_KEY)); } catch { return true; } };
-const markSeen = () => { try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* per viewer */ } };
+// raised when the tour gets new cards: it then opens by itself once more (2: the review report, the review of changes, sharing)
+const TOUR_VERSION = "2";
+/** Whether this version of the tour was shown on this computer (it opens by itself only once per version). */
+export const tourSeen = () => { try { return localStorage.getItem(SEEN_KEY) === TOUR_VERSION; } catch { return true; } };
+const markSeen = () => { try { localStorage.setItem(SEEN_KEY, TOUR_VERSION); } catch { /* per viewer */ } };
 
 const S = (inner) => <svg viewBox="0 0 440 190" role="img" aria-hidden="true" className="tr-svg" dangerouslySetInnerHTML={{ __html: inner }} />;
 const frame = (x, y, w, h, cls = "t-card") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" class="${cls}"/>`;
@@ -37,8 +39,8 @@ const CARDS = () => [
   },
   {
     title: t("Agent píše s vámi", "The agent writes with you"),
-    text: t("Napište agentovi (Claude Code nebo Codex), co má udělat: navrhnout strukturu ze studijních materiálů, napsat lekci, přeložit ji. Větší práci nejdřív naplánuje; plán si projdete a schválíte. Eco (lístek pod zprávou) šetří tokeny u drobných úprav.",
-      "Tell the agent (Claude Code or Codex) what to do: propose a structure from the study materials, write a lesson, translate it. Bigger work starts with a plan you review and approve. Eco (the leaf under the message box) saves tokens on small tweaks."),
+    text: t("Napište agentovi (Claude Code nebo Codex), co má udělat: navrhnout strukturu ze studijních materiálů, napsat lekci, přeložit ji. Větší práci nejdřív naplánuje; plán si projdete a schválíte. Eco (lístek pod zprávou) šetří tokeny u drobných úprav. Bez agenta na počítači aplikace funguje dál, jen se skryje, co agenta potřebuje.",
+      "Tell the agent (Claude Code or Codex) what to do: propose a structure from the study materials, write a lesson, translate it. Bigger work starts with a plan you review and approve. Eco (the leaf under the message box) saves tokens on small tweaks. Without an agent on the computer the app still works; only what needs the agent is hidden."),
     art: S(`${frame(14, 14, 200, 162)}<rect x="28" y="28" width="150" height="26" rx="13" class="t-fill"/>${line(40, 38, 110, "t-line s")}
       ${frame(60, 64, 140, 44, "t-card t-sel")}${line(72, 76, 100)}${line(72, 90, 70, "t-line s")}
       ${frame(28, 122, 172, 42, "t-card t-focus")}<text x="40" y="148" class="t-text">${t("Napiš lekci o…", "Write a lesson on…")}</text>
@@ -51,10 +53,26 @@ const CARDS = () => [
     art: S(`${[["CP", 0], [t("ZÁVĚR", "FINAL"), 1], [t("ZKOUŠKA", "EXAM"), 2]].map(([k, i]) => `${frame(14, 18 + i * 54, 412, 44)}${pill(26, 29 + i * 54, 84, k, i === 2 ? "t-orange-f" : "t-accent")}${line(124, 32 + i * 54, 130)}${line(124, 46 + i * 54, 200, "t-line s")}${i === 2 ? `<text x="402" y="${46 + i * 54}" text-anchor="end" class="t-text">!</text>` : check(392, 44 + i * 54)}`).join("")}`),
   },
   {
-    title: t("Kontrola obsahu", "Checking the content"),
-    text: t("Karta Kontrola projde lekce proti studijním materiálům a navrhne opravy, které přijmete nebo odmítnete (⌘Z vrací). Automatické kontroly bez modelu najdou duplicitní otázky a jiné chyby. Test persony ukáže, jak by kurzem prošel student.",
-      "The Check tab reviews the lessons against the study materials and proposes fixes you accept or reject (⌘Z undoes). Automatic checks without a model find duplicate questions and other mistakes. The persona test shows how a student would get through the course."),
+    title: t("Kontrola obsahu a report revize", "Checking the content and the review report"),
+    text: t("Karta Kontrola projde lekce proti studijním materiálům a navrhne opravy, které přijmete, upravíte nebo odmítnete (⌘Z vrací). Automatické kontroly bez modelu najdou duplicitní otázky a jiné chyby. Report ukáže, kolik lekcí a položek je zrevidovaných, co se od kontroly změnilo a které nálezy a komentáře zbývají; vyexportujete ho do Markdownu nebo předáte agentovi.",
+      "The Check tab reviews the lessons against the study materials and proposes fixes you accept, edit or reject (⌘Z undoes). Automatic checks without a model find duplicate questions and other mistakes. The Report shows how many lessons and items are reviewed, what changed since the check and which findings and comments are left; export it to Markdown or pass it to the agent."),
     art: S(`${frame(14, 14, 412, 162)}${[0, 1, 2].map((k) => `<rect x="28" y="${30 + k * 46}" width="384" height="36" rx="7" class="t-fill"/><circle cx="46" cy="${48 + k * 46}" r="7" class="${k === 1 ? "t-num" : "t-accent"}"/>${line(62, 40 + k * 46, 180)}${line(62, 52 + k * 46, 120, "t-line s")}${pill(330, 37 + k * 46, 70, t("Přijmout", "Accept"))}`).join("")}`),
+  },
+  {
+    title: t("Co se v kurzu změnilo", "What changed in the course"),
+    text: t("Po úpravách (vašich i agenta) nebo po stažení ze serveru projdete jen to, co se změnilo: položku po položce, s původní hodnotou přeškrtnutě a novou zeleně, i s nálezy kontroly. Otevřete to odkazem „lokální změny“ v hlavičce kurzu, z Reportu nebo z Verzí.",
+      "After edits (yours or the agent’s) or a download from the server, go through only what changed: item by item, the old value struck through and the new one in green, with the findings of the check. Open it with the “local changes” link in the course header, from the Report or from Versions."),
+    art: S(`${frame(14, 14, 130, 162)}${[0, 1, 2, 3].map((k) => `${k < 2 ? check(24, 40 + k * 34) : `<circle cx="31" cy="${36 + k * 34}" r="3" class="t-accent"/>`}${line(46, 30 + k * 34, 80, k === 2 ? "t-line" : "t-line s")}`).join("")}<rect x="20" y="92" width="118" height="30" rx="6" class="t-fill"/>
+      ${frame(158, 14, 268, 162)}${line(172, 30, 120)}<rect x="172" y="50" width="240" height="40" rx="6" class="t-fill"/><path d="M182 70h90" class="t-arrow"/>
+      <rect x="172" y="100" width="240" height="22" rx="5" class="t-accent"/>${pill(172, 140, 90, t("Další →", "Next →"))}`),
+  },
+  {
+    title: t("Spolupráce s kolegy", "Working with colleagues"),
+    text: t("Pravidla, materiály, nálezy s komentáři a značky revize sdílíte přes přílohy větve v uuCourseKit; při stažení se sloučí s vašimi. Nemůžete-li publikovat sami, na kartě Publikovat změny „Předáte kolegovi“: ten je převezme (konflikty rozhodne po položkách), projde a publikuje.",
+      "Rules, materials, findings with comments and review marks are shared through the attachments of the branch in uuCourseKit; on download they merge with yours. If you cannot publish yourself, “Hand over” the changes on the Publish tab: a colleague takes them over (deciding conflicts item by item), reviews and publishes them."),
+    art: S(`${frame(14, 40, 120, 110)}<circle cx="74" cy="76" r="16" class="t-fill"/>${line(44, 104, 60)}${line(44, 120, 40, "t-line s")}
+      ${arrow(144, 80)}${frame(196, 50, 50, 90, "t-card t-sel")}<text x="221" y="100" text-anchor="middle" class="t-text">zip</text>${arrow(256, 110)}
+      ${frame(306, 40, 120, 110)}<circle cx="366" cy="76" r="16" class="t-fill"/>${pill(318, 112, 96, t("Převzít", "Take over"))}`),
   },
   {
     title: t("Náhled, verze a publikace", "Preview, versions and publishing"),

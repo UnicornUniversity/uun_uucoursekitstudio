@@ -61,6 +61,22 @@ The operations run in the right order: parents before children, tests after less
 
 If an operation fails, publishing stops (*Publishing stopped*) and shows how many operations completed and where the error happened. Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in **Versions**.
 
+## Changes in the course
+
+**Changes in the course** show only what changed, item by item in the order of the course. For each change you see how the student sees it, **what changed** (the old value struck through, the new one in green) and the open findings of the check on the item. Open them:
+
+- with the **local changes: N** link in the course header or the **Changes to review** card in the Report (Check tab),
+- after a download from uuCourseKit with **Review them** in the message (what came from the server),
+- on **Versions** with **Review changes since**.
+
+At the top you pick which changes: **Unpublished changes**, **What came from the server**, **Taken over from a colleague** or **Since a version**. The arrows (or **Next**) move between changes. You can comment on a change, open it in the editor or **put it back** (the previous state stays in Versions). The review of the content is done on the Check tab and in the preview.
+
+## Handing changes over to a colleague
+
+When you cannot publish the changes yourself, choose **Hand over…** on the **Publish** tab, write a note and **Upload the changes to the branch**. The changes (cards, questions, structure, new pictures) go to the attachments of the branch in uuCourseKit with the comments and review marks; nothing is written into the course.
+
+When the colleague opens the course they are offered **Take over…**. They see what is taken over, what they already have the same and where the **conflicts** are (they changed the item too) – for those they pick **Mine** or **Theirs**. A version “Before taking changes” is saved first. Then they review the changes (**Taken over from a colleague**) and publish. You then see that they published your changes, and you download the course.
+
 ## Open the course in uuCourseKit
 
 **Course → Open in uuCourseKit** (or in the course switcher menu) opens the linked course branch in the browser.

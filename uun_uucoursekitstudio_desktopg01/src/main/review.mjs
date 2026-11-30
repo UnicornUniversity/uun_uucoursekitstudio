@@ -11,6 +11,8 @@ const hash = (v) => createHash("sha1").update(JSON.stringify(v ?? null)).digest(
 export const fingerprint = (e) => hash(e && typeof e === "object" ? { ...e, state: undefined } : e);
 const holds = (fp, e) => fp === fingerprint(e) || fp === hash(e); // marks made before the state was left out
 
+/** The raw marks: { [key]: { fp, at } } (also of entities that are gone: a removal can be marked as reviewed too). */
+export const readMarks = async (dir) => (await readRaw(dir)).marks;
 async function readRaw(dir) {
   try { const v = JSON.parse(await readFile(path.join(dir, STUDIO_DIR, FILE), "utf8")); return v && typeof v.marks === "object" ? v : { marks: {} }; } catch { return { marks: {} }; }
 }
@@ -22,10 +24,10 @@ export async function reviewState(dir, entities) {
   return out;
 }
 
-/** Marks (ok = true) or unmarks one entity as reviewed. */
-export async function setReviewed(dir, key, entity, ok) {
+/** Marks (ok = true) or unmarks one entity as reviewed; `by` { name, uuIdentity } is who reviewed it (shared with the colleagues). */
+export async function setReviewed(dir, key, entity, ok, by = null) {
   const raw = await readRaw(dir);
-  if (ok) raw.marks[key] = { fp: fingerprint(entity), at: new Date().toISOString() }; else delete raw.marks[key];
+  if (ok) raw.marks[key] = { fp: fingerprint(entity), at: new Date().toISOString(), ...(by?.uuIdentity || by?.name ? { by } : {}) }; else delete raw.marks[key];
   await mkdir(path.join(dir, STUDIO_DIR), { recursive: true });
   await writeFile(path.join(dir, STUDIO_DIR, FILE), JSON.stringify(raw, null, 2));
 }

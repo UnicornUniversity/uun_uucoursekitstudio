@@ -232,7 +232,7 @@ body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-
 /* ---------- a smaller window ---------- */
 .cv-kv{grid-template-columns:minmax(100px,170px) minmax(0,1fr)}
 .cv-kv > *{min-width:0;overflow-wrap:anywhere}
-.cv-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none;padding-inline:6px;scroll-padding-inline:16px;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
+.cv-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none;padding-inline:6px;scroll-padding-inline:16px}
 .cv-tabs::after{content:"";flex:none;width:3px} /* the end padding of a scrolled flex row */
 .cv-tabs::-webkit-scrollbar{display:none}
 .cv-tabs button{flex:none}
@@ -1846,3 +1846,82 @@ button.cp-test:hover{box-shadow:0 10px 26px rgba(0,0,0,.14);transform:translateY
 .rr-share-list button{justify-content:flex-start}
 .rr-share-list .mute{white-space:normal;line-height:1.35}
 .rr-share-list button > .ico{flex:none;width:16px;height:16px;margin-top:2px;color:var(--mute)}
+
+/* ---- the review of changes (ChangeReview.jsx) ---- */
+#changereview{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;gap:12px;background:var(--canvas);padding:22px 28px 16px;overflow:hidden}
+.crv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-left:70px}
+.crv-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.crv-title b{font-size:18px}
+.crv-title select{width:auto}
+.crv-prog{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}
+.crv-prog i{display:inline-block;width:90px;height:6px;border-radius:3px;background:linear-gradient(90deg,#1e9e5a var(--p),color-mix(in srgb,var(--fg) 10%,transparent) var(--p))}
+.crv-note{margin:0;white-space:pre-wrap}
+.crv-empty{display:flex;align-items:center;gap:10px;margin:0}
+.crv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:16px}
+.crv-list{overflow:auto;border-right:1px solid var(--line);padding-right:10px}
+.crv-gh{font-size:11.5px;font-weight:650;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;margin:10px 0 4px}
+.crv-it{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.crv-it:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.crv-it.on{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.crv-ok{flex:none;width:14px;text-align:center;color:var(--mute)}
+.crv-it.ok .crv-ok{color:#1e9e5a}
+.crv-n{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.crv-n,.crv-n small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.crv-ch{flex:none;font-size:11px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.crv-ch.added{color:#1e9e5a}.crv-ch.removed{color:#d14343}.crv-ch.changed{color:#c27712}
+.crv-main{overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:6px}
+.crv-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.crv-sheet{max-width:760px}
+.crv-sheet.removed{opacity:.6}
+.au-diff.removed .au-old{text-decoration:line-through}
+.crv-cbox textarea{width:100%}
+.crv-act{position:sticky;bottom:0;background:var(--canvas);padding:8px 0}
+@media (max-width:820px){.crv-body{grid-template-columns:1fr}.crv-list{max-height:30vh;border-right:0}}
+.rr-changes{display:flex;flex-direction:column;gap:6px}
+.rr-changes .od-h{margin:0 0 4px}
+.rr-chrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
+/* ---- handing changes over (ChangePack.jsx) ---- */
+.hp-card{display:flex;flex-direction:column;gap:10px}
+.hp-card>.cv-row>.ico{flex:none;color:var(--acc)}
+.hp-sub{font-size:12.5px;margin:2px 0 0}
+.hp-form{display:flex;flex-direction:column;gap:8px}
+.hp-form textarea{width:100%;resize:vertical}
+.hp-rev{display:flex;align-items:center;gap:10px}
+.hp-rev.warn>.ico{color:#c27712}
+#takedlg{width:min(860px,94vw)}
+.tk-list{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.tk-conf{border:1px solid color-mix(in srgb,#d98a1c 45%,transparent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.tk-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid var(--line)}
+/* the label column of a change wide enough for "zpětná vazba ve výsledku"; one value (a new / removed item) takes the rest of the row */
+.au-drow{grid-template-columns:minmax(150px,190px) 1fr 1fr}
+.au-drow.one{grid-template-columns:minmax(150px,190px) 1fr}
+.au-dk{overflow-wrap:anywhere}
+.crv-finds{display:flex;flex-direction:column;gap:6px}
+.crv-finds .od-h{margin:6px 0 2px}
+/* the views of the course stay at hand on a long page (Publish, Check…): the tab bar sticks to the top of the pane */
+.cv-tabsbar{position:sticky;top:0;z-index:8;margin:-10px 0 -8px;padding:10px 0 8px;display:flex;background:var(--canvas)}
+body[data-glass] .cv-tabsbar{background:var(--glass-wash),var(--canvas);background-attachment:fixed}
+.cv-tabsbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;pointer-events:none;background:linear-gradient(var(--canvas),transparent);opacity:.9}
+body[data-glass] .cv-tabsbar::after{opacity:.5}
+/* the review of changes: Close at the right edge */
+.crv-head .grow{flex:1}
+.crv-ok.other{color:var(--acc)!important}
+.crv-by{font-size:12px;color:#1e9e5a}
+.crv-by.other{color:var(--acc)}
+.hp-warn{color:#c27712}
+.au-peekbtn{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:12.5px}
+.au-peekbtn .ico{width:14px;height:14px}
+.au-peek{max-width:760px;margin:4px 0 6px}
+/* the course page over the background picture of the course: the content sits on a surface of the app (as the course menu of
+   uuCourseKit), so the tiles, headings and the missing tests read well and the picture stays around it */
+#coursepreview.has-bg :is(.cp-home,.cp-topic){background:color-mix(in srgb,var(--canvas) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:24px;padding:28px 30px 34px;box-shadow:0 18px 60px rgba(0,0,0,.35);margin-top:48px;margin-bottom:28px}
+#coursepreview.has-bg .cp-home{padding-top:28px}
+#coursepreview.has-bg :is(.cp-home,.cp-topic) :is(.cp-block > h3,.cp-thead h2,.cp-crumbs b,.cp-nav){color:var(--fg);text-shadow:none}
+#coursepreview.has-bg :is(.cp-home,.cp-topic) :is(.cp-block > h3 small,.cp-thead .mute,.cp-crumbs){color:var(--mute);text-shadow:none}
+#coursepreview.has-bg :is(.cp-home,.cp-topic) .cp-crumbs button{color:var(--fg)}
+#coursepreview.has-bg .cp-test.miss{background:color-mix(in srgb,var(--panel) 60%,transparent)}
+/* scrolling the course page over its background: the content runs up to the top edge of the window and fades out there (no hard
+   cut of the surface below the title bar) */
+#coursepreview.has-bg{padding-top:0}
+#coursepreview.has-bg .cp-body{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 64px);mask-image:linear-gradient(to bottom,transparent 0,#000 64px)}
+#coursepreview.has-bg :is(.cp-home,.cp-topic){margin-top:84px}

@@ -14,7 +14,7 @@ const KIND_TEXT = {
 };
 const CHANGE_TEXT = { added: t("jen v aktuálním stavu", "only in the current state"), removed: t("jen ve verzi", "only in the version"), changed: t("změněno", "changed") }; // seen from the version
 
-export default function SnapshotsPanel({ dir, onRestored }) {
+export default function SnapshotsPanel({ dir, onRestored, onReviewChanges }) {
   const [list, setList] = useState(null);
   const [label, setLabel] = useState("");
   const [open, setOpen] = useState(null);
@@ -42,6 +42,7 @@ export default function SnapshotsPanel({ dir, onRestored }) {
                   <b>{s.label && s.kind === "manual" ? s.label : KIND_TEXT[s.kind] ?? s.kind}</b>
                   <div className="mute" style={{ fontSize: 12 }}>{formatTs(s.createdAt)} · {t(`${s.counts.lesson} lekcí, ${s.counts.knowledgeCard} kartiček, ${s.counts.question} otázek`, `${plural(s.counts.lesson, [], ["lesson", "lessons"])}, ${plural(s.counts.knowledgeCard, [], ["card", "cards"])}, ${plural(s.counts.question, [], ["question", "questions"])}`)}</div>
                 </div>
+                {onReviewChanges && <button type="button" onClick={() => onReviewChanges(`snapshot/${s.id}`)} title={t("Projít změny od této verze položku po položce, s obsahem před a po", "Review the changes since this version item by item, with the content before and after")}>{t("Projít změny od této verze", "Review changes since")}</button>}
                 <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("Skrýt rozdíly", "Hide differences") : t("Porovnat s aktuálním", "Compare with current")}</button>
               </div>
               {open === s.id && <SnapshotDiff dir={dir} id={s.id} onRestored={() => { load(); onRestored?.(); }} />}

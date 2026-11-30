@@ -30,14 +30,33 @@ function AnswerPicture({ dir, qOid, answer, lang }) {
   return url ? <img src={url} alt={plainText(answer.desc, lang)} /> : <span className="mute">{local || remote ? t("Načítám…", "Loading…") : t("Bez obrázku", "No picture")}</span>;
 }
 
+/**
+ * The pieces of a task around its gaps ($1…$n). A task of plain text with simple formatting is cut as uu5string; a task wrapped in bricks
+ * (Uu5Bricks.Section, a rich text block…) cannot be cut inside a tag, so its text is cut instead: [{ text, uu5 }].
+ */
+const TAG = /<\/?[A-Za-z][\w.]*(?:\s+[\w-]+(?:=(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s>]+))?)*\s*\/?>/g;
+/** The text of a uu5string with bricks: every tag goes (with its attributes, even a style with ">" in it), nested uu5String texts stay. */
+function richText(s) {
+  return String(s ?? "").replace(TAG, (tag) => {
+    const inner = [...tag.matchAll(/uu5String="((?:\\.|[^"\\])*)"/g)].map((m) => richText(m[1].replace(/\\"/g, '"'))).join(" ");
+    return inner ? ` ${inner} ` : " ";
+  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+}
+function gapParts(task, lang, re) {
+  const raw = String(getLsi(task, lang)).replace(/^<uu5string\s*\/>/, "");
+  if (!/<[A-Z][\w.]*[\s/>]/.test(raw)) return raw.split(re).map((p) => ({ text: p, uu5: true }));
+  return richText(raw).split(re).map((p) => ({ text: p, uu5: false }));
+}
+const GapText = ({ part }) => (part.uu5 ? <Uu5Preview text={`<uu5string/>${part.text}`} bare inline /> : part.text);
+
 /** Task with $1…$n replaced by selects (T01, T09). */
 function Cloze({ task, options, picks, setPick, checked, lang, seed }) {
-  const parts = String(getLsi(task, lang)).replace(/^<uu5string\s*\/>/, "").split(/(\$\d+)/);
+  const parts = gapParts(task, lang, /(\$\d+)/);
   return (
     <div className="ip-cloze">
-      {parts.map((p, i) => {
-        const m = /^\$(\d+)$/.exec(p);
-        if (!m) return p ? <span key={i}><Uu5Preview text={`<uu5string/>${p}`} bare inline /></span> : null;
+      {parts.map((part, i) => {
+        const p = part.text, m = /^\$(\d+)$/.exec(p);
+        if (!m) return p ? <span key={i}><GapText part={part} /></span> : null;
         const g = Number(m[1]) - 1, opts = options[g] ?? [];
         const order = shuffled(opts.length, seed + g);
         const state = checked ? (picks[g] === 0 ? "ok" : "bad") : "";
@@ -60,13 +79,13 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
   switch (q.type) {
     case "T01": {
       // as uuCourseKit shows it: an empty box in the sentence, the options as tiles below; a picked option fills the box
-      const parts = String(getLsi(q.task, lang)).replace(/^<uu5string\s*\/>/, "").split(/(\$1)/);
+      const parts = gapParts(q.task, lang, /(\$1)/);
       return (
         <>
           <div className="ip-cloze ip-task">
-            {parts.map((p, i) => (p === "$1"
+            {parts.map((part, i) => (part.text === "$1"
               ? <span key={i} className={`ip-slot ${answer != null ? "full" : ""} ${checked ? (answer === 0 ? "ok" : "bad") : ""}`} aria-label={t("Mezera", "Gap")}>{answer != null ? plainText(al[answer], lang) : "\u00a0"}</span>
-              : p ? <span key={i}><Uu5Preview text={`<uu5string/>${p}`} bare inline /></span> : null))}
+              : part.text ? <span key={i}><GapText part={part} /></span> : null))}
           </div>
           <div className={`ip-answers ${q.answersInOneColumn ? "one" : ""}`}>
             {order.map((i) => (

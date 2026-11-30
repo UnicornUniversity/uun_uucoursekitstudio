@@ -1,7 +1,9 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
 import { L } from "./uiLang.mjs";
-import { reviewState, setReviewed } from "./review.mjs";
+import { reviewState, setReviewed, readMarks, fingerprint } from "./review.mjs";
+import { changesFor } from "./changes.mjs";
+import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
 import { listProjects, createProject, projectsRoot, setProjectOrder } from "./projects.mjs";
@@ -180,6 +182,17 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     return s?.uuIdentity ? { name: s.name ?? null, uuIdentity: s.uuIdentity } : { name: null, uuIdentity: null };
   }
   const itemNames = (entities) => Object.fromEntries(Object.entries(entities).filter(([k]) => /^(question|knowledgeCard)\//.test(k)).map(([k, e]) => [k, { name: e.name, type: e.type ?? null, hidden: Boolean(e.hiddenQuestion), lessons: k.startsWith("question/") ? (e.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e.lessonOidList ?? [] }]));
+  /** After a publish: the pack this project took over (still the one in the branch) is marked as published. */
+  async function closeTakenPack(dir) {
+    const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), kept = await readPacks(dir);
+    const f = (await ebc.files()).get(packKey(c.bid));
+    if (!f || !kept.taken || kept.taken !== f.binaryCode) return null;
+    const m = await markPublished((await ebc.getData(f.oid)).data, { by: await whoAmI() });
+    await ebc.update({ fileOid: f.oid, name: "changes.zip" }, { data: m.buf, name: "changes.zip", type: "application/zip" });
+    const now = (await ebc.files()).get(packKey(c.bid));
+    await writePacks(dir, { ...kept, taken: now?.binaryCode ?? null, cache: now ? { binaryCode: now.binaryCode, manifest: m.manifest } : null });
+    return { published: true };
+  }
   const latestPersona = (a) => [...a.runs].reverse().find((r) => r.kind === "persona" && a.answers[r.personaId])?.personaId ?? Object.keys(a.answers)[0] ?? null;
 
   async function openCourse(dir) {
@@ -249,8 +262,10 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "review:set": async (dir, key, ok) => {
       dir = await inRoot(dir);
       const e = entityMap(await readModel(dir))[key];
-      if (!e) throw new Error(`Not found: ${key}`);
-      await setReviewed(dir, key, e, Boolean(ok));
+      // a removed item of the review of changes: its removal is what is marked (the fingerprint of nothing)
+      const by = await whoAmI();
+      if (!e) { await setReviewed(dir, key, null, Boolean(ok), by); return reviewState(dir, entityMap(await readModel(dir))); }
+      await setReviewed(dir, key, e, Boolean(ok), by);
       return reviewState(dir, entityMap(await readModel(dir)));
     },
     "course:logo": async (dir) => readLogo(await inRoot(dir)).catch(() => null),
@@ -803,8 +818,63 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (r.ok) {
         emit("publish:progress", { dir, step: "share" });
         try { r.share = await api["share:upload"](dir); } catch (e) { r.share = { error: String(e?.message ?? e) }; }
+        // the changes taken over from another author are published now: the pack in the branch says so (the sender sees it)
+        try { r.pack = await closeTakenPack(dir); } catch (e) { r.pack = { error: String(e?.message ?? e) }; }
       }
       return r;
+    },
+    // ---- unpublished changes handed to another author through the attachments of the branch (changePack.mjs) ----
+    /** The pack of changes in the branch: { remote, manifest, mine, taken, dismissed, local } (manifest without the content). */
+    "changes:packState": async (dir) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid);
+      const f = (await ebc.files()).get(packKey(c.bid)) ?? null, kept = await readPacks(dir);
+      const local = await changesFor(dir, "unpublished").then((x) => x.changes.length, () => null);
+      if (!f) return { remote: null, local };
+      let manifest = kept.cache?.binaryCode === f.binaryCode ? kept.cache.manifest : null;
+      if (!manifest) { manifest = (await readPack((await ebc.getData(f.oid)).data)).manifest; await writePacks(dir, { ...kept, cache: { binaryCode: f.binaryCode, manifest } }); }
+      const { items = [], ...m } = manifest;
+      return { remote: { mts: f.binaryMts ?? f.sys?.mts ?? null }, manifest: { ...m, count: items.length }, mine: kept.uploaded === f.binaryCode, taken: kept.taken === f.binaryCode, dismissed: kept.dismissed === f.binaryCode, local };
+    },
+    /** Uploads the unpublished changes as a pack for another author (with a note), and the shared data (comments, review marks). */
+    "changes:packUpload": async (dir, { note = "" } = {}) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid);
+      const p = await packChanges(dir, { from: await whoAmI(), note });
+      if (!p) throw new Error(L("Kurz nemá žádné nepublikované změny.", "The course has no unpublished changes."));
+      const f = (await ebc.files()).get(packKey(c.bid)), binary = { data: p.buf, name: "changes.zip", type: "application/zip" };
+      if (f) await ebc.update({ fileOid: f.oid, name: "changes.zip" }, binary); else await ebc.create({ searchKey: packKey(c.bid), name: "changes.zip" }, binary);
+      const now = (await ebc.files()).get(packKey(c.bid));
+      await writePacks(dir, { ...(await readPacks(dir)), uploaded: now?.binaryCode ?? null, cache: now ? { binaryCode: now.binaryCode, manifest: p.manifest } : null });
+      let share = null;
+      try { share = await api["share:upload"](dir); } catch (e) { share = { error: String(e?.message ?? e) }; }
+      return { items: p.manifest.items.length, share };
+    },
+    /** What taking the pack over would do: the items with the action (apply | same | conflict) and both versions for the conflicts. */
+    "changes:packPlan": async (dir) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
+      if (!f) throw new Error(L("Ve větvi nejsou žádné předané změny.", "The branch has no handed-over changes."));
+      const pack = await readPack((await ebc.getData(f.oid)).data);
+      const remote = await readRemote(dir);
+      return { manifest: { ...pack.manifest, items: undefined, count: pack.manifest.items.length }, newerBase: Boolean(remote?.pulledAt && pack.manifest.basePulledAt && remote.pulledAt < pack.manifest.basePulledAt), items: (await planTake(dir, pack)).map((x) => (x.action === "conflict" ? x : { ...x, mine: undefined, theirs: undefined })) };
+    },
+    /** Takes the pack over (resolutions { key: "mine" | "theirs" } for the conflicts). */
+    "changes:packTake": async (dir, resolutions = {}) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
+      if (!f) throw new Error(L("Ve větvi nejsou žádné předané změny.", "The branch has no handed-over changes."));
+      const r = await applyPack(dir, await readPack((await ebc.getData(f.oid)).data), resolutions);
+      await writePacks(dir, { ...(await readPacks(dir)), taken: f.binaryCode });
+      history.clear?.(dir);
+      emit("course:changed", { dir, keys: [] });
+      return r;
+    },
+    "changes:packDismiss": async (dir) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course, f = (await ebcFor(c.baseUri, c.bid).files()).get(packKey(c.bid));
+      if (f) await writePacks(dir, { ...(await readPacks(dir)), dismissed: f.binaryCode });
+      return true;
     },
     // ---- the studio data shared through the attachments of the course branch (branchShare.mjs) ----
     "share:state": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return shareState(dir, ebcFor(c.baseUri, c.bid), c.bid); },
@@ -830,6 +900,27 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "snapshots:list": async (dir) => listSnapshots(await inRoot(dir)),
     "snapshots:create": async (dir, label) => createSnapshot(await inRoot(dir), { label, kind: "manual" }),
     /** Diff of snapshot `from` to `to` (a snapshot id, or "working" for the current state). */
+    /**
+     * The changes of a scope with the content before and after (changes.mjs), in the order of the course: each with the lessons it is in
+     * and whether it is reviewed (a review mark of this very content; for a removed item, a mark of its removal).
+     */
+    "changes:list": async (dir, scope = "unpublished") => {
+      dir = await inRoot(dir);
+      const r = await changesFor(dir, scope), model = await readModel(dir), marks = await readMarks(dir), me = await whoAmI();
+      // reviewed by this person (also a mark made without a sign-in on this computer) or by a colleague
+      const mine = (by) => (by?.uuIdentity ? by.uuIdentity === me.uuIdentity : !me.uuIdentity || !by);
+      const order = new Map(lessonOrder(model).map((l, i) => [l.oid, i]));
+      const lessonsOf = (c) => { const e = c.after ?? c.before; if (c.kind === "lesson") return [c.oid]; if (c.kind === "question") return (e?.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid); if (c.kind === "knowledgeCard") return e?.lessonOidList ?? []; return []; };
+      const RANK = { course: 0, block: 1, topic: 2, lesson: 3, knowledgeCard: 4, question: 4, test: 9 };
+      const changes = r.changes.map((c) => {
+        const lessons = lessonsOf(c), m = marks[c.key];
+        const reviewed = Boolean(m && m.fp === fingerprint(c.after ?? null));
+        const pos = c.after && c.kind !== "lesson" && lessons[0] ? (model.lesson[lessons[0]]?.itemList ?? []).findIndex((it) => it.oid === c.oid) : -1;
+        return { ...c, lessons, reviewed, ...(reviewed ? { reviewedAt: m.at ?? null, reviewedBy: m.by ?? null, reviewedByMe: mine(m.by) } : {}), sort: [order.get(lessons[0]) ?? 1e6, RANK[c.kind] ?? 5, pos] };
+      }).sort((a, b) => a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1] || a.sort[2] - b.sort[2]).map(({ sort, ...c }) => c);
+      const count = (ch) => changes.filter((c) => c.change === ch).length;
+      return { ...r, changes, counts: { total: changes.length, added: count("added"), removed: count("removed"), changed: count("changed"), reviewed: changes.filter((c) => c.reviewed).length, reviewedByMe: changes.filter((c) => c.reviewed && c.reviewedByMe).length, reviewedByOthers: changes.filter((c) => c.reviewed && !c.reviewedByMe).length } };
+    },
     "snapshots:diff": async (dir, from, to = "working") => {
       dir = await inRoot(dir);
       const load = (id) => (id === "working" ? readModel(dir) : readSnapshotModel(dir, id));

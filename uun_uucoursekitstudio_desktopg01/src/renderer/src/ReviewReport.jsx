@@ -49,7 +49,30 @@ function Meter({ label, value, total, sub, tone = "" }) {
   );
 }
 
-export default function ReviewReport({ dir, lang, revision, names, lessonName, entities, loadEntity, onAccept, onStatus, onOpen, onAsk, onReload, onRun }) {
+/** The changes waiting for a review: the unpublished ones and what the last download brought, with how many are reviewed. */
+function ChangesCard({ dir, revision, onReviewChanges }) {
+  const [st, setSt] = useState({});
+  useEffect(() => {
+    for (const scope of ["unpublished", "incoming", "taken"]) call("changes:list", dir, scope).then((d) => setSt((x) => ({ ...x, [scope]: d })), () => setSt((x) => ({ ...x, [scope]: null })));
+  }, [dir, revision]);
+  const rows = [["unpublished", t("Nepublikované změny", "Unpublished changes")], ["taken", t("Převzaté od kolegy", "Taken over from a colleague")], ["incoming", t("Co přišlo ze serveru", "What came from the server")]].filter(([s]) => st[s]?.counts?.total);
+  if (!rows.length) return null;
+  return (
+    <section className="cv-card rr-changes">
+      <h3 className="od-h">{t("Změny v kurzu", "Changes in the course")}</h3>
+      {rows.map(([s, label]) => { const c = st[s].counts; return (
+        <div key={s} className="rr-chrow">
+          <b>{label}</b>
+          <span className="mute">{t(`${c.total} položek · nové ${c.added} · změněné ${c.changed} · odebrané ${c.removed}`, `${c.total} items · new ${c.added} · changed ${c.changed} · removed ${c.removed}`)}</span>
+          <span className="grow" />
+          <button type="button" onClick={() => onReviewChanges?.(s)}>{t("Projít změny", "Browse changes")}</button>
+        </div>
+      ); })}
+    </section>
+  );
+}
+
+export default function ReviewReport({ dir, lang, revision, names, lessonName, entities, loadEntity, onAccept, onStatus, onOpen, onAsk, onReload, onRun, onReviewChanges }) {
   const toast = useToast();
   const [r, setR] = useState(null);
   const [tick, setTick] = useState(0);
@@ -97,6 +120,7 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
 
   return (
     <>
+      {onReviewChanges && <ChangesCard dir={dir} revision={`${revision}:${tick}`} onReviewChanges={onReviewChanges} />}
       <section className="cv-card rr-sum">
         <div className="rr-head">
           <h3 className="od-h">{t("Stav revize kurzu", "Review state of the course")}</h3>

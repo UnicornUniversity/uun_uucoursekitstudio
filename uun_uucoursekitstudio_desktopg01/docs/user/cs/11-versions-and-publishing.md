@@ -61,6 +61,22 @@ Operace jdou ve správném pořadí: nadřazené položky před podřízenými, 
 
 Selže-li operace, publikace se zastaví (*Publikace se zastavila*) a ukáže, kolik operací proběhlo a kde nastala chyba. Vytvořené položky už mají id z uuCourseKit, takže další publikace naváže tam, kde skončila. Stav před publikací najdete ve **Verzích**.
 
+## Změny v kurzu
+
+**Změny v kurzu** ukážou jen to, co se změnilo, položku po položce v pořadí kurzu. U každé změny uvidíte, jak ji uvidí student, **co se změnilo** (původní hodnota přeškrtnutě, nová zeleně) a otevřené nálezy kontroly k položce. Otevřete je:
+
+- odkazem **lokální změny: N** v hlavičce kurzu nebo kartou **Změny k revizi** v Reportu (záložka Kontrola),
+- po stažení z uuCourseKit odkazem **Projít změny** v hlášce (co přišlo ze serveru),
+- v **Verzích** tlačítkem **Projít změny od této verze**.
+
+Nahoře zvolíte, které změny: **Nepublikované změny**, **Co přišlo ze serveru**, **Převzaté od kolegy** nebo **Od zvolené verze**. Šipkami (nebo **Další**) přecházíte mezi změnami. Ke změně můžete napsat komentář, otevřít ji v editoru nebo ji **vrátit** (předchozí stav zůstane ve Verzích). Revizi obsahu děláte na záložce Kontrola a v náhledu.
+
+## Předání změn kolegovi k publikaci
+
+Když změny nemůžete publikovat sami, na kartě **Publikovat** zvolte **Předat kolegovi…**, napište poznámku a **Nahrajte změny do větve**. Změny (karty, otázky, struktura, nové obrázky) se uloží do příloh větve v uuCourseKit spolu s komentáři a značkami revize; do kurzu se nic nezapíše.
+
+Kolegovi se po otevření kurzu nabídne **Převzít…**. Uvidí, co se převezme, co už má stejné a kde jsou **konflikty** (položku změnil i on) – u nich zvolí **Moje** nebo **Převzaté**. Před převzetím se uloží verze „Před převzetím změn“. Pak změny projde (**Převzaté od kolegy**) a publikuje. Vám se potom ukáže, že změny publikoval, a kurz si stáhnete.
+
 ## Otevřít kurz v uuCourseKit
 
 **Kurz → Otevřít v uuCourseKit** (nebo v nabídce přepínače kurzu) otevře propojenou větev kurzu v prohlížeči.

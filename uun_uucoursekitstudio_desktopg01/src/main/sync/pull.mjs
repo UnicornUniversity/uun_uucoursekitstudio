@@ -1,10 +1,12 @@
 // Pull: loads the linked course branch from uuCourseKit into the working state of the project.
 // Local changes are not merged yet (that comes with publish, phase 5): when the working state differs from the last pull,
-// a "before-pull" snapshot keeps it, so nothing is lost and entities can be restored from it.
+// a "before-pull" snapshot keeps it, so nothing is lost and entities can be restored from it. The "pull" snapshot is the base of the
+// local changes (remote.json baseSnapshot); what changed since the previous base is kept in .studio/incoming.json (changes.mjs).
 import { normalizeCourse, entityMap, hashOf } from "../courseModel/normalize.mjs";
 import { validateEntity } from "../courseModel/schemas.mjs";
 import { readModel, writeModel, readProject, readRemote, writeRemote } from "../courseStore.mjs";
 import { createSnapshot } from "../snapshots.mjs";
+import { baseSnapshotId, recordIncoming } from "../changes.mjs";
 import { saveLogo } from "../courseLogo.mjs";
 import { cachedImage } from "../assets.mjs";
 import { VARIANTS, SIZES } from "../courseBackground.mjs";
@@ -44,7 +46,7 @@ export async function fetchRemote(client, bid, onProgress = () => {}) {
   return normalizeCourse({ branch, structure, lessonContents, tests });
 }
 
-export async function pull({ dir, client, onProgress = () => {}, now = () => new Date() }) {
+export async function pull({ dir, client, onProgress = () => {}, now = () => new Date(), trackIncoming = true }) {
   const project = await readProject(dir);
   if (!project?.course?.bid) throw new Error("The project is not linked to a course branch.");
   const { bid } = project.course;
@@ -52,6 +54,7 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   const working = await readModel(dir);
   const remoteBefore = await readRemote(dir);
   const changed = remoteBefore ? localChanges(working, remoteBefore) : [];
+  const baseBefore = await baseSnapshotId(dir, remoteBefore).catch(() => null); // to tell what this pull brings from uuCourseKit
   let beforeSnapshot = null;
   if (changed.length) beforeSnapshot = (await createSnapshot(dir, { kind: "before-pull", label: `local changes before pull (${changed.length})`, now: now() })).id;
 
@@ -80,9 +83,12 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   const pulledAt = now().toISOString();
   const entities = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, { ...(meta[k] ?? {}), hash: hashOf(e) }]));
   const courseName = model.course?.name ?? meta.course?.branch?.name ?? null;
-  await writeRemote(dir, { baseUri: project.course.baseUri, awid: project.course.awid, bid, pulledAt, courseName, branch: meta.course?.branch ?? null, entities });
+  // the snapshot of what was pulled is the base of the local changes (their content before), remote.json points to it
   const snapshot = await createSnapshot(dir, { kind: "pull", label: "pull", now: now() });
+  await writeRemote(dir, { baseUri: project.course.baseUri, awid: project.course.awid, bid, pulledAt, courseName, branch: meta.course?.branch ?? null, entities, baseSnapshot: snapshot.id });
+  // after a publish the "new" content is what this author published: not something that came from uuCourseKit
+  const incoming = trackIncoming ? await recordIncoming(dir, baseBefore, snapshot.id, pulledAt).catch(() => null) : null;
   const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
   onProgress({ step: "done" });
-  return { pulledAt, counts, logo: Boolean(logo), issues, localChangesKept: changed.length, beforeSnapshot, snapshot: snapshot.id };
+  return { pulledAt, counts, logo: Boolean(logo), issues, localChangesKept: changed.length, beforeSnapshot, snapshot: snapshot.id, incoming: incoming?.keys.length ?? 0 };
 }

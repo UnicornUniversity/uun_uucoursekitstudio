@@ -273,6 +273,6 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
     return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap };
   }
   onProgress({ step: "refresh" });
-  const pulled = await pull({ dir, client, onProgress, now });
+  const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false });
   return { ok: true, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues };
 }

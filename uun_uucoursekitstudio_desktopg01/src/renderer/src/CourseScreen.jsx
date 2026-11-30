@@ -17,12 +17,14 @@ import PlanCanvas from "./PlanCanvas.jsx";
 import ChatPanel from "./ChatPanel.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
 import { ShareOffer } from "./ShareData.jsx";
+import { TakeOffer } from "./ChangePack.jsx";
 import PublishPanel from "./PublishPanel.jsx";
 import StructureView from "./StructureView.jsx";
 import StatesView from "./StatesView.jsx";
 import GraphicsView from "./GraphicsView.jsx";
 import { stateLabel } from "./states.jsx";
 import CoursePreview from "./CoursePreview.jsx";
+import ChangeReview from "./ChangeReview.jsx";
 import { useNotes } from "./structureNotes.js";
 import { t, plural } from "./i18n.js";
 import { useAgentAvailable } from "./agentAvailability.js";
@@ -68,6 +70,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   useEffect(() => { refreshPlans(); }, [refreshPlans]);
   const openPlan = (p) => { setChatOpen(true); setPlanReq({ chatId: p.chatId, index: p.index, n: Date.now() }); };
   const [previewOpen, setPreviewOpen] = useState(false); // the preview and review of the course over the window
+  const [changeReview, setChangeReview] = useState(null); // the review of changes over the window: { scope }
+  const reviewChanges = (scope = "unpublished") => { planHandle?.close(); setPreviewOpen(false); setChangeReview({ scope, n: Date.now() }); };
   const [plansReq, setPlansReq] = useState(null); // open the list of plans in the chat (menu Agent ▸ Plány)
   const [sendReq, setSendReq] = useState(null); // send the comments on the structure: { plan, n }
   const notes = useNotes(dir);
@@ -112,6 +116,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     try {
       const r = await call("course:pull", dir);
       setLastPull(r);
+      if (r.incoming) setTimeout(() => toast(<>{t(`Ze serveru přišlo ${r.incoming} změn.`, `${r.incoming} changes came from the server.`)} <button type="button" className="link" onClick={() => reviewChanges("incoming")}>{t("Projít změny", "Review them")}</button></>, { ms: 10000 }), 6200);
       toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
         `Course downloaded: ${r.counts.lesson} lessons, ${r.counts.knowledgeCard} cards, ${r.counts.question} questions, ${r.counts.test} tests.${r.localChangesKept ? ` Local changes (${r.localChangesKept}) are kept in the version “Before download”.` : ""}`), { ms: 6000 });
       await load();
@@ -394,11 +399,12 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         )}
         <div id="dash-scroll"><div className="cv-main">
           {course && <ShareOffer key={`${dir}:${course.remote?.pulledAt ?? ""}`} dir={dir} signedIn={Boolean(account?.signedIn)} pulled={pulled} />}
+          {course && <TakeOffer key={`take:${dir}:${course.remote?.pulledAt ?? ""}`} dir={dir} signedIn={Boolean(account?.signedIn)} pulled={pulled} onReview={reviewChanges} onTaken={() => { setRevision((r) => r + 1); load(); }} />}
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">
               {t("větev", "branch")} {course.project?.course?.bid} · {pulled ? t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`) : t("zatím nestaženo", "not downloaded yet")}
-              {course.localChanges.length > 0 && t(` · lokální změny: ${course.localChanges.length}`, ` · local changes: ${course.localChanges.length}`)}
+              {course.localChanges.length > 0 && <> · <button type="button" className="link" onClick={() => reviewChanges("unpublished")} title={t("Projít nepublikované změny s obsahem před a po", "Review the unpublished changes with the content before and after")}>{t(`lokální změny: ${course.localChanges.length}`, `local changes: ${course.localChanges.length}`)}</button></>}
               </span>
               {languages.length > 1 && (
                 <span className="ef-seg" role="radiogroup" aria-label={t("Jazyk úprav", "Editing language")} title={t("Jazyk, ve kterém upravujete texty", "The language in which you edit texts")}>
@@ -408,8 +414,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             </div>
           )}
           {pulling && <div className="cv-progress"><span className="st run" />{STEP_LABEL[pulling.step] ?? pulling.step}{pulling.total ? ` ${pulling.done}/${pulling.total}` : ""}…</div>}
+          {/* the views stay at hand on a long page: a strip with the background of the window sticks to the top */}
+          <div className="cv-tabsbar">
           <div className="cv-tabs" role="tablist" aria-label={t("Pohledy na kurz", "Views of the course")}>
-            {views.map(([id, label, badge]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}{badge && <span className={`cv-tab-n${badge.warn ? " warn" : ""}${badge.note ? " note" : ""}`} title={badge.title} aria-label={badge.title}>{badge.note && <span aria-hidden="true">💬</span>}{badge.n}</span>}</button>)}
+              {views.map(([id, label, badge]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}{badge && <span className={`cv-tab-n${badge.warn ? " warn" : ""}${badge.note ? " note" : ""}`} title={badge.title} aria-label={badge.title}>{badge.note && <span aria-hidden="true">💬</span>}{badge.n}</span>}</button>)}
+            </div>
           </div>
           {page && (
             <nav className="cv-crumbs" aria-label={t("Kde jste", "Where you are")}>
@@ -424,10 +433,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </ol>
             </nav>
           )}
-          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} />}
+          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} onReviewChanges={reviewChanges} />}
         </div></div>
         </div>
       </section>
+      {changeReview && course && pulled && <ChangeReview key={changeReview.n} dir={dir} course={course} lang={editLang} scope={changeReview.scope} onClose={() => { setChangeReview(null); setRevision((r) => r + 1); }} onEdit={(lessonOid, key) => { setChangeReview(null); if (key) openItem(lessonOid, key); else select(`lesson/${lessonOid}`); }} onChanged={() => { setRevision((r) => r + 1); load(); }} />}
       {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>
   );
