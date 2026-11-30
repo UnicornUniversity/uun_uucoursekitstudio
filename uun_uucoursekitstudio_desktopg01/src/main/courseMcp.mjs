@@ -9,6 +9,8 @@ import { readModel, writeEntity, deleteEntity, RULES_FILE } from "./courseStore.
 import { courseTree, entityMap, hashOf } from "./courseModel/normalize.mjs";
 import { validateEntity, QUESTION_TYPES } from "./courseModel/schemas.mjs";
 import * as Edit from "./courseModel/edit.mjs";
+import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
+import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
 import { topicPrompt, styleRules } from "./imagePrompt.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 
@@ -21,7 +23,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -54,6 +56,16 @@ function uu5Problems(entity) {
   return out;
 }
 
+/** The check of one test for the agent (English messages, no names of lessons needed: oids). */
+function testCheckOf(model, oid) {
+  return {
+    kind: testKindOf(model, oid), blockOid: blockOfTest(model, oid),
+    ranges: testRanges(model, oid).map((r) => ({ index: r.index, startPoint: r.range.startPoint, endPoint: r.range.endPoint, priority: r.range.priority, hiddenQuestionsShare: r.range.hiddenQuestionsShare ?? 0, lessons: r.lessons.length, takes: r.need, available: r.pool })),
+    problems: checkTest(model, oid).map((x) => `${x.severity}: ${x.message.en}`),
+    missingHidden: hiddenShortfall(model, oid),
+  };
+}
+
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
@@ -84,12 +96,13 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     tool("course_outline", "The course: its settings (name, languages, structure type), and the tree of blocks → topics → lessons with oids and the number of cards and questions in each lesson, plus the tests. Start here.", {},
       guard(async () => {
         const model = await readModel(dir), tree = courseTree(model), lang = langOf();
-        const items = (l) => (l.itemList ?? []).reduce((a, i) => ((a[i.type] = (a[i.type] ?? 0) + 1), a), {});
+        const items = (l) => (l.itemList ?? []).reduce((a, i) => { const k = i.type === "question" && model.question[i.oid]?.hiddenQuestion ? "hidden" : i.type; a[k] = (a[k] ?? 0) + 1; return a; }, {});
         return text({
           course: { name: model.course?.name, languages: model.course?.languages, primaryLanguage: model.course?.primaryLanguage, publishedLanguages: model.course?.publishedLanguages, structureType: model.course?.structureType, editingLanguage: lang },
           states: Edit.stateSummary(model),
-          blocks: tree.blocks.map((b) => ({ oid: b.oid, name: lsi(b.name, lang), state: b.state ?? "initial", topics: b.topics.map((t) => ({ oid: t.oid, name: lsi(t.name, lang), state: t.state ?? "initial", lessons: t.lessons.map((l) => ({ oid: l.oid, name: lsi(l.name, lang), state: l.state ?? "initial", cards: items(l).knowledgeCard ?? 0, questions: items(l).question ?? 0 })) })) })),
-          tests: Object.values(model.test).map((t) => ({ oid: t.oid, name: lsi(t.name, lang), category: t.category, state: t.state ?? "initial" })),
+          blocks: tree.blocks.map((b) => ({ oid: b.oid, name: lsi(b.name, lang), state: b.state ?? "initial", topics: b.topics.map((t) => ({ oid: t.oid, name: lsi(t.name, lang), state: t.state ?? "initial", lessons: t.lessons.map((l) => ({ oid: l.oid, name: lsi(l.name, lang), state: l.state ?? "initial", cards: items(l).knowledgeCard ?? 0, questions: items(l).question ?? 0, hiddenQuestions: items(l).hidden ?? 0 })) })), checkpointOid: b.testOid ?? null })),
+          tests: Object.values(model.test).map((t) => ({ oid: t.oid, name: lsi(t.name, lang), kind: testKindOf(model, t.oid), blockOid: blockOfTest(model, t.oid), state: t.state ?? "initial", limitType: t.limitType, maxQuestionNumber: t.maxQuestionNumber, maxDuration: t.maxDuration, hideTest: Boolean(t.hideTest), ranges: (t.priorityRanges ?? []).length, problems: checkTest(model, t.oid).filter((x) => x.severity !== "info").map((x) => x.message.en) })),
+          testProblems: checkTests(model).course.map((x) => x.message.en),
         });
       })),
     tool("rules_get", "The rules the author keeps: of this course (scope 'course': target group, language, tone, length of lessons, preferred question types …) or of all courses (scope 'global'). Follow them.", { scope: z.enum(["course", "global"]).optional() },
@@ -168,10 +181,12 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     }, guard(async ({ lessonOid, name, task, solution, index, lang }) => { const r = await change("addCard", lessonOid, { name, task, solution, index, lang: lang || langOf() }); return report(r, { oid: r.result, key: `knowledgeCard/${r.result}` }); })),
     tool("question_add", `Add a question to a lesson. type: ${Object.entries(QUESTION_TYPES).map(([t, d]) => `${t} ${d}`).join("; ")}. data = the attributes of the question (name, instruction, task, answerList, correctAnswerIndexList, correctAnswer …) as LSI maps in the editing language, see the reference in the instructions. Missing attributes come from a template.`, {
       lessonOid: ref, type: z.enum(Object.keys(QUESTION_TYPES)), data: z.record(z.string(), z.any()).optional(), index: z.number().int().optional(), lang: z.string().optional(),
-    }, guard(async ({ lessonOid, type, data, index, lang }) => {
+      hidden: z.boolean().optional().describe("true = a hidden question: only in tests with a share of hidden questions, never shown in the lesson"),
+    }, guard(async ({ lessonOid, type, data, index, lang, hidden }) => {
       const l = lang || langOf();
       const r = await change("addQuestion", lessonOid, type, { lang: l, index });
       const key = `question/${r.result}`;
+      if (hidden) data = { ...(data ?? {}), hiddenQuestion: true, isForCompetition: false };
       if (data && Object.keys(data).length) {
         const cur = entityMap(await readModel(dir))[key];
         const r2 = await change("updateEntity", key, { ...cur, ...data, type });
@@ -179,6 +194,43 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       }
       return report(r, { oid: r.result, key });
     })),
+    tool("test_add", "Add a test. kind: checkpoint (the test of a block, blockOid required; replaces its checkpoint), finalTest (the final test of the course), trialTest (a practice test among the trial tests), exam (a hidden test reached by its link, time limited, 30 % hidden questions). It gets the settings of its kind and ranges by topics (shares by the number of questions); change them with test_update / test_range_set. Returns the oid and the check of the test.", {
+      kind: z.enum(["checkpoint", "finalTest", "trialTest", "exam"]), blockOid: ref.optional(), name: z.string().optional(), lang: z.string().optional(),
+      settings: z.record(z.string(), z.any()).optional().describe("attributes to set right away, e.g. { maxQuestionNumber: 25, maxDuration: 1800 }"),
+    }, guard(async ({ kind, blockOid, name, lang, settings }) => {
+      if (kind === "checkpoint" && !blockOid) return fail("blockOid is required for a checkpoint.");
+      const r = await change("addTest", { kind, blockOid, name, lang: lang || langOf(), settings });
+      return report(r, { oid: r.result, key: `test/${r.result}`, check: testCheckOf(await readModel(dir), r.result) });
+    })),
+    tool("test_update", "Change the settings of a test: patch of name, desc, limitType (questionLimit = a fixed number of questions | testLimit = a time limit, typical for an exam), maxQuestionNumber (1–100), maxDuration (seconds, 60–18000), wrongAnswersShare, minScoreToPass, minScoreToFullStar, hideTest, displayActivityLog, shuffleRanges, evaluateRanges, priorityRanges (whole list). kind moves the test to another kind (checkpoint needs blockOid). Returns the check of the test (shares summing to 100 %, enough visible and hidden questions in each range …).", {
+      oid: ref, patch: z.record(z.string(), z.any()).optional(), kind: z.enum(["checkpoint", "finalTest", "trialTest", "exam"]).optional(), blockOid: ref.optional(),
+    }, guard(async ({ oid, patch, kind, blockOid }) => {
+      let r = { changed: [], removed: [], problems: {} };
+      if (kind) r = await change("setTestKind", oid, kind, { blockOid });
+      if (patch && Object.keys(patch).length) {
+        const cur = entityMap(await readModel(dir))[`test/${oid}`];
+        if (!cur) return fail(`Not found: test/${oid}`);
+        const r2 = await change("updateEntity", `test/${oid}`, { ...cur, ...patch });
+        r = { ...r2, changed: [...new Set([...r.changed, ...r2.changed])], problems: { ...r.problems, ...r2.problems } };
+      }
+      return report(r, { key: `test/${oid}`, check: testCheckOf(await readModel(dir), oid) });
+    })),
+    tool("test_range_set", "Set one range of a test (index from 0; index = the number of ranges adds a new one, at most 10). data: startPoint / endPoint (lesson oids, in the order of the course), priority (% of the test's questions from this range; all ranges sum to 100), hiddenQuestionsShare (% of the range's questions that are hidden questions), mandatoryQuestionList / questionList (at most 10 question oids each), shuffleQuestions, label, minScoreToPass / minScoreToFullStar (with evaluateRanges). remove: true deletes the range.", {
+      oid: ref, index: z.number().int().min(0).max(9), data: z.record(z.string(), z.any()).optional(), remove: z.boolean().optional(),
+    }, guard(async ({ oid, index, data, remove }) => {
+      const r = remove ? await change("removeTestRange", oid, index) : await change("setTestRange", oid, index, data ?? {});
+      return report(r, { key: `test/${oid}`, check: testCheckOf(await readModel(dir), oid) });
+    })),
+    tool("test_ranges_auto", "Split the lessons of a test into ranges by topics (at most 10) with shares by the number of questions; keeps the hidden share of the first range. lessonOids limits the lessons (default: the block of a checkpoint, else the whole course).", {
+      oid: ref, lessonOids: z.array(ref).optional(),
+    }, guard(async ({ oid, lessonOids }) => report(await change("autoRanges", oid, { lessons: lessonOids }), { key: `test/${oid}`, check: testCheckOf(await readModel(dir), oid) }))),
+    tool("test_remove", "Delete a test and its links (block checkpoint, final test, trial tests). Ask the author first.", { oid: ref },
+      guard(async ({ oid }) => report(await change("removeTest", oid), {}))),
+    tool("test_check", "The check of a test: its kind, each range with its lessons, how many visible / hidden questions the test takes from it and how many there are, problems, and the hidden questions missing per lesson. Without oid: the problems of the tests of the whole course.", { oid: ref.optional() },
+      guard(async ({ oid }) => { const model = await readModel(dir); return text(oid ? testCheckOf(model, oid) : checkTests(model)); })),
+    tool("question_set_hidden", "Make questions hidden (hidden: true — students never see them in the lesson; only tests with a share of hidden questions show them) or visible again. A hidden question stays in its lesson so it belongs to the ranges of tests. A hidden question cannot be a competition question.", {
+      oids: z.array(ref).min(1), hidden: z.boolean().optional(),
+    }, guard(async ({ oids, hidden }) => report(await change("setHidden", oids, hidden !== false), {}))),
     tool("item_move", "Move a card or question within a lesson by delta places.", { lessonOid: ref, oid: ref, delta: z.number().int() },
       guard(async ({ lessonOid, oid, delta }) => {
         const model = await readModel(dir), it = model.lesson[lessonOid]?.itemList?.find((i) => i.oid === oid);

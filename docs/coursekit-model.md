@@ -107,3 +107,9 @@ URL: `https://{gateway}/uu-coursekit-maing02/{awid}/{cmd}`, POST pro zápis, GET
 ## Pořadí zápisu při publikaci (z referencí)
 
 1. bloky (`topicOidList` později) → 2. témata (`lessonOidList` později) → 3. lekce (bez `itemList`) → 4. kartičky (`lessonOidList`) a otázky (`usageList`) → 5. obrázky (`addImageByBidAndOid`, `topic.image`) → 6. `lesson.itemList`, `topic.lessonOidList`, `block.topicOidList`, `branchConfig.blockOidList` → 7. testy (`priorityRanges` odkazují lekce a otázky) → 8. `finalTestOid`, `trialTestsOrder`.
+
+## Testy ve Studiu (druhy a skryté otázky)
+
+Ověřeno na kurzu IoT Essentials (2026-11-30): checkpoint bloku má `category: checkpoint`, `questionLimit`, 20 otázek, 40 min, `wrongAnswersShare` 30, splnění 60 %, výborně 90 %. Certifikační zkouška BIOT: `category: null`, `hideTest: true`, `limitType: testLimit`, `maxDuration: 900`, `maxQuestionNumber: 30`, `minScoreToPass: 1`, `shuffleRanges: true`, jeden rozsah přes celý kurz s `hiddenQuestionsShare: 30`. Skrytá otázka (`question.hiddenQuestion: true`) zůstává v `itemList` své lekce (tím patří do rozsahu testu), ale student ji v lekci nevidí; nejde kombinovat s `isForCompetition`.
+
+Publikace: test se vytváří po lekcích a otázkách; `block.testOid` nového checkpointu se pošle druhým `block/updateByBidAndOid` po `test/createToBid`, `finalTestOid` a `trialTestsOrder` v `branch/updateConfig` na konci.

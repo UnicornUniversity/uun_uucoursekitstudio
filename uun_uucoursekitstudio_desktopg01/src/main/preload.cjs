@@ -8,8 +8,9 @@ const CHANNELS = new Set([
   "agent:models", "agent:limits", "agent:chats", "agent:newChat", "agent:switchChat", "agent:deleteChat", "agent:plans", "agent:saveEntries", "agent:send", "agent:stop",
   "publish:preview", "publish:run", "assets:pickImage", "assets:read", "assets:remote",
   "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:preview", "sources:remove", "sources:setCoverage",
+  "course:testInfo", "course:stats", "course:questions", "audit:get", "audit:run", "audit:stop", "audit:setStatus", "audit:accept", "audit:clear", "audit:personas", "audit:setPersonas",
 ]);
-const EVENTS = new Set(["update:event", "auth:signing", "pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed", "setup:progress"]);
+const EVENTS = new Set(["update:event", "auth:signing", "pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed", "setup:progress", "audit:progress"]);
 
 contextBridge.exposeInMainWorld("studio", {
   async call(channel, ...args) {

@@ -14,6 +14,12 @@ import * as Edit from "./courseModel/edit.mjs";
 import { hashOf } from "./courseModel/normalize.mjs";
 import { courseTree, entityMap } from "./courseModel/normalize.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
+import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
+import { courseStats } from "./courseModel/stats.mjs";
+import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede } from "./audit.mjs";
+import { heuristicFindings } from "./auditHeuristics.mjs";
+import { createAuditRunner } from "./auditRunner.mjs";
+import { checkTest, checkTests, testRanges, hiddenShortfall, lessonOrder } from "./courseModel/testCheck.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
@@ -33,7 +39,7 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  * auth: { status(), login(), logout(), tokenFor(uri, { interactive }) } (plus4uAuth of the core)
  * emit(channel, payload): sends an event to the window (pull progress)
  */
-const MUTATIONS = new Set(["setStates", "addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity"]);
+const MUTATIONS = new Set(["setStates", "addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity", "addTest", "removeTest", "setTestKind", "setTrialTests", "setTestRange", "removeTestRange", "autoRanges", "setHidden"]);
 const KIND_CS = { course: "kurzu", block: "bloku", topic: "tématu", lesson: "lekce", knowledgeCard: "kartičky", question: "otázky", test: "testu" };
 const KIND_EN = { course: "course", block: "block", topic: "topic", lesson: "lesson", knowledgeCard: "card", question: "question", test: "test" };
 const kindOf = (kind) => L(KIND_CS[kind] ?? "položky", KIND_EN[kind] ?? "item");
@@ -53,6 +59,12 @@ function changeLabel(op, args) {
     case "removeStructure": return L(`Smazání ${kindOf(kind)}`, `Delete ${kindOf(kind)}`);
     case "updateEntity": return L(`Úprava ${kindOf(kind)}`, `Edit ${kindOf(kind)}`);
     case "setStates": return L("Změna stavu", "Change of state");
+    case "addTest": return L("Přidání testu", "Add test");
+    case "removeTest": return L("Smazání testu", "Delete test");
+    case "setTestKind": return L("Změna druhu testu", "Change kind of test");
+    case "setTrialTests": return L("Pořadí zkušebních testů", "Order of trial tests");
+    case "setTestRange": case "removeTestRange": case "autoRanges": return L("Úprava rozsahů testu", "Edit test ranges");
+    case "setHidden": return args[1] === false ? L("Zviditelnění otázek", "Make questions visible") : L("Skrytí otázek", "Hide questions");
     default: return L("Změna", "Change");
   }
 }
@@ -80,7 +92,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), checkUpdate = async () => ({ status: "off" }), openRelease = () => false, openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -133,16 +145,34 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     return d;
   }
 
+  /** Per lesson: open findings of the review and the success of the persona (filled in by the audit). */
+  async function lessonExtrasOf(dir, model) {
+    const a = await readAudit(dir), entities = entityMap(model), out = {};
+    const lessonsOf = (key) => { const [kind, oid] = key.split("/"); const e = model[kind]?.[oid]; return kind === "question" ? (e?.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e?.lessonOidList ?? []; };
+    const open = [...withStatus(a.findings, entities).filter((f) => f.status === "open"), ...heuristicFindings(model, model.course?.primaryLanguage ?? "cs").filter((f) => f.severity !== "info" && !a.dismissed[f.id])];
+    for (const f of open) for (const lo of lessonsOf(f.key)) (out[lo] ??= {}).findings = (out[lo].findings ?? 0) + 1;
+    if (a.runs.length || Object.keys(a.answers).length) for (const lo of Object.keys(model.lesson)) (out[lo] ??= {}).findings ??= 0;
+    const persona = latestPersona(a);
+    if (persona) for (const [lo, v] of Object.entries(personaSuccess(a.answers[persona], model))) if (v.after != null) (out[lo] ??= {}).success = v.after;
+    return out;
+  }
+  const latestPersona = (a) => [...a.runs].reverse().find((r) => r.kind === "persona" && a.answers[r.personaId])?.personaId ?? Object.keys(a.answers)[0] ?? null;
+
   async function openCourse(dir) {
     dir = await inRoot(dir);
     const [project, model, remote] = await Promise.all([readProject(dir), readModel(dir), readRemote(dir)]);
     const tree = courseTree(model);
     const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
     const invalid = Object.entries(entityMap(model)).filter(([k, e]) => !validateEntity(k.split("/")[0], e).ok).map(([k]) => k);
-    const tests = Object.values(model.test).map((t) => ({ oid: t.oid, name: t.name, category: t.category ?? null, state: t.state ?? null }));
+    const tests = Object.values(model.test).map((t) => ({ oid: t.oid, name: t.name, category: t.category ?? null, state: t.state ?? null, kind: testKindOf(model, t.oid), blockOid: blockOfTest(model, t.oid), hideTest: Boolean(t.hideTest),
+      limitType: t.limitType ?? null, maxQuestionNumber: t.maxQuestionNumber ?? null, maxDuration: t.maxDuration ?? null, minScoreToPass: t.minScoreToPass ?? null, minScoreToFullStar: t.minScoreToFullStar ?? null,
+      hiddenShare: (t.priorityRanges ?? []).reduce((a, r) => a + ((r.priority ?? 0) * (r.hiddenQuestionsShare ?? 0)) / 100, 0) }));
+    const trialOrder = model.course?.trialTestOidList ?? [];
+    tests.sort((a, b) => ["finalTest", "checkpoint", "trialTest", "exam", "other"].indexOf(a.kind) - ["finalTest", "checkpoint", "trialTest", "exam", "other"].indexOf(b.kind) || trialOrder.indexOf(a.oid) - trialOrder.indexOf(b.oid));
+    const testIssues = checkTests(model);
     const states = Edit.stateSummary(model);
     const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons.map((l) => ({ oid: l.oid, name: l.name }))));
-    return { dir, project, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid };
+    return { dir, project, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid, testIssues };
   }
 
   const api = {
@@ -242,6 +272,115 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       history.record(dir, changeLabel(op, args), Object.fromEntries(touched.map((k) => [k, prev[k] ?? null])), Object.fromEntries(touched.map((k) => [k, after[k] ?? null])));
       const issues = Object.fromEntries(changed.map((k) => [k, validateEntity(k.split("/")[0], after[k])]).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.issues]));
       return { result, changed, removed, issues };
+    },
+    /**
+     * A test as the editor needs it: its kind, block, ranges with their lessons, pools and needs, and its problems. `draft` (the test
+     * being edited, not saved yet) is checked in place of the saved one.
+     */
+    "course:testInfo": async (dir, oid, draft) => {
+      const model = await readModel(await inRoot(dir));
+      if (draft) model.test[oid] = { ...draft, oid };
+      if (!model.test[oid]) throw new Error(L("Test neexistuje.", "The test does not exist."));
+      const order = lessonOrder(model);
+      const pools = Object.fromEntries(order.map((l) => {
+        const items = (model.lesson[l.oid].itemList ?? []).filter((it) => it.type === "question" && model.question[it.oid] && model.question[it.oid].state !== "closed").map((it) => model.question[it.oid]);
+        return [l.oid, { visible: items.filter((q) => !q.hiddenQuestion).length, hidden: items.filter((q) => q.hiddenQuestion).length }];
+      }));
+      const questions = Object.fromEntries(Object.values(model.question).map((q) => [q.oid, { name: q.name, type: q.type, hidden: Boolean(q.hiddenQuestion), lessons: (q.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) }]));
+      return { kind: testKindOf(model, oid), blockOid: blockOfTest(model, oid), blocks: (model.course.blockOidList ?? []).map((b) => ({ oid: b, name: model.block[b]?.name, testOid: model.block[b]?.testOid ?? null })),
+        order: order.map((l) => ({ ...l, name: model.lesson[l.oid].name, topicName: model.topic[l.topicOid]?.name })), pools, questions,
+        ranges: testRanges(model, oid, order).map(({ range, ...r }) => r), issues: checkTest(model, oid, order), shortfall: hiddenShortfall(model, oid) };
+    },
+    /** The numbers of the course for the overview: content per topic, types, states, hidden questions, coverage by tests and materials. */
+    "course:stats": async (dir) => {
+      dir = await inRoot(dir);
+      const model = await readModel(dir);
+      const [sources, review, extras] = await Promise.all([listSources(dir).catch(() => []), reviewState(dir, entityMap(model)).catch(() => ({})), lessonExtrasOf(dir, model)]);
+      const audit = await readAudit(dir), persona = latestPersona(audit);
+      return { ...courseStats(model, { sources: sources.map(({ id, title, kind, lessonOids }) => ({ id, title, kind, lessonOids })), review, lessonExtras: extras, answers: persona ? audit.answers[persona] : null }), persona };
+    },
+    // ---- the check of the course (fact review, persona test) ----
+    "audit:get": async (dir) => {
+      dir = await inRoot(dir);
+      // a run the runner no longer knows (the app was closed while it ran) is over: it cannot be stopped any more
+      const live = audits.running(dir);
+      await updateAudit(dir, (x) => {
+        for (const r of x.runs) if (r.status === "running" && r.id !== live) Object.assign(r, { status: "interrupted", endedAt: r.endedAt ?? new Date().toISOString() });
+        if (!live) supersede(x.findings); // one open proposal per item and problem (also tidies what older versions left)
+      });
+      const [model, a, personas] = await Promise.all([readModel(dir), readAudit(dir), readPersonas(dir)]);
+      const entities = entityMap(model), lang = model.course?.primaryLanguage ?? "cs";
+      const auto = heuristicFindings(model, lang).map((f) => (a.dismissed[f.id] ? { ...f, status: a.dismissed[f.id] === "replaced" ? "replaced" : "rejected" } : f));
+      const names = Object.fromEntries(Object.entries(entities).filter(([k]) => /^(question|knowledgeCard)\//.test(k)).map(([k, e]) => [k, { name: e.name, type: e.type ?? null, hidden: Boolean(e.hiddenQuestion), lessons: k.startsWith("question/") ? (e.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e.lessonOidList ?? [] }]));
+      const success = Object.fromEntries(Object.keys(a.answers).map((p) => [p, personaSuccess(a.answers[p], model)]));
+      // a card of the lesson fixed after a "not covered" finding was made: the finding may be solved already (the author or the agent checks it)
+      const lessonsOfKey = (key) => names[key]?.lessons ?? [];
+      const cardFixes = a.findings.filter((f) => f.status === "accepted" && f.acceptedAt && (f.result?.createdCard || String(f.result?.updated ?? "").startsWith("knowledgeCard/")))
+        .map((f) => ({ at: f.acceptedAt, card: f.result.createdCard ?? f.result.updated, lessons: [f.result.lessonOid, ...lessonsOfKey(f.result.createdCard ?? f.result.updated)].filter(Boolean) }));
+      const findings = withStatus(a.findings, entities).map((f) => {
+        if (f.status !== "open" && f.status !== "stale") return f;
+        if (f.category !== "notCovered" || !f.key.startsWith("question/")) return f;
+        const fix = cardFixes.filter((c) => c.at > f.at && c.lessons.some((lo) => lessonsOfKey(f.key).includes(lo))).at(-1);
+        return fix ? { ...f, cardFixed: { key: fix.card, name: names[fix.card]?.name ?? null, at: fix.at } } : f;
+      });
+      return { runs: a.runs.slice(-30), findings: [...findings, ...auto], personas, answers: a.answers, success, names, running: audits.running(dir), progress: audits.progress?.(dir) ?? null };
+    },
+    "audit:run": async (dir, opts = {}) => audits.start(await inRoot(dir), opts),
+    "audit:stop": async (dir) => audits.stop(await inRoot(dir)),
+    /** Rejects or reopens a finding (status rejected | open); a check without a model is dismissed by its id. */
+    "audit:setStatus": async (dir, id, status) => {
+      dir = await inRoot(dir);
+      return updateAudit(dir, (a) => {
+        if (String(id).startsWith("auto:")) { if (status === "rejected") a.dismissed[id] = true; else delete a.dismissed[id]; return true; }
+        const f = a.findings.find((x) => x.id === id);
+        if (!f) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
+        f.status = status === "rejected" ? "rejected" : "open";
+        if (f.status === "rejected") f.rejectedAt = new Date().toISOString(); else delete f.rejectedAt;
+        return true;
+      });
+    },
+    /** Applies the proposal of a finding to its entity (an undoable change of the course) and marks the finding accepted. */
+    "audit:accept": async (dir, id, edited, choice = "all") => { // choice: "proposal" | "newCard" | "all" (a finding may offer both)
+      const d = await inRoot(dir);
+      const f = (await readAudit(d)).findings.find((x) => x.id === id);
+      if (!f?.proposal && !f?.newCard && !edited) throw new Error(L("Nález nemá návrh opravy.", "The finding has no proposed fix."));
+      const model = await readModel(d), cur = entityMap(model)[f.key];
+      if (!cur && !f.newCard) throw new Error(L("Položka už v kurzu není.", "The item is no longer in the course."));
+      const result = {}, keys = [];
+      const useCard = f.newCard && choice !== "proposal", useEdit = (edited ?? f.proposal) && choice !== "newCard";
+      if (useCard) { // a new card right before the item it should teach
+        const lo = model.lesson[f.newCard.lessonOid] ? f.newCard.lessonOid : f.data?.lessonOid;
+        if (!model.lesson[lo]) throw new Error(L("Lekce pro novou kartičku už v kurzu není.", "The lesson of the new card is no longer in the course."));
+        const at = (model.lesson[lo].itemList ?? []).findIndex((it) => `${it.type}/${it.oid}` === f.key);
+        const lang = model.course?.primaryLanguage ?? model.course?.languages?.[0] ?? "cs";
+        const r = await api["course:mutate"](dir, "addCard", lo, { lang, name: f.newCard.name, task: f.newCard.task, solution: f.newCard.solution, index: at < 0 ? undefined : at });
+        result.createdCard = `knowledgeCard/${r.result}`; result.lessonOid = lo; keys.push(result.createdCard);
+      }
+      if (useEdit && cur) {
+        await api["course:mutate"](dir, "updateEntity", f.key, { ...cur, ...(edited ?? f.proposal) });
+        result.updated = f.key; result.fields = Object.keys(edited ?? f.proposal); keys.push(f.key);
+      }
+      await updateAudit(d, (a) => { const x = a.findings.find((y) => y.id === id); if (x) Object.assign(x, { status: "accepted", acceptedAt: new Date().toISOString(), result }); });
+      emit("course:changed", { dir, keys });
+      return result;
+    },
+    "audit:clear": async (dir, { origin } = {}) => updateAudit(await inRoot(dir), (a) => { a.findings = origin ? a.findings.filter((f) => f.origin !== origin) : []; if (!origin || origin === "persona") a.answers = {}; return true; }),
+    "audit:personas": async (dir) => readPersonas(await inRoot(dir)),
+    "audit:setPersonas": async (dir, list) => writePersonas(await inRoot(dir), list),
+    /** Questions with the full data for browsing, filtered: { type: "T09", hidden: true|false, state } — in the order of the course. */
+    "course:questions": async (dir, filter = {}) => {
+      const model = await readModel(await inRoot(dir));
+      const out = [], seen = new Set();
+      for (const l of lessonOrder(model)) for (const it of model.lesson[l.oid].itemList ?? []) {
+        const q = model.question[it.oid];
+        if (it.type !== "question" || !q || seen.has(it.oid) || q.state === "closed") continue;
+        if (filter.type && q.type !== filter.type) continue;
+        if (filter.hidden != null && Boolean(q.hiddenQuestion) !== Boolean(filter.hidden)) continue;
+        if (filter.state && (q.state ?? "initial") !== filter.state) continue;
+        seen.add(it.oid);
+        out.push({ data: q, lessonOid: l.oid, lessonName: model.lesson[l.oid].name, topicName: model.topic[l.topicOid]?.name ?? null });
+      }
+      return out;
     },
     "course:undo": (dir) => travel(dir, "undo"),
     "course:redo": (dir) => travel(dir, "redo"),

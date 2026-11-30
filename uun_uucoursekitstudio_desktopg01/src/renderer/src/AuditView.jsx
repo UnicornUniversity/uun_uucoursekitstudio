@@ -1,0 +1,518 @@
+// The Check tab: the fact review of the course (findings with proposed fixes the author accepts or rejects), the test with a persona
+// (blind answers before and after studying, level and difficulty, a simulation of the tests) and the coverage of lessons by tests.
+// The runs go lesson by lesson in the background (auditRunner.mjs); the course changes only when the author accepts a proposal.
+import React from "react";
+import { useState, useEffect, useCallback } from "uu5g05";
+import { call, on, lsiText } from "./api.js";
+import { Ico, Confirm, useToast } from "./ui.jsx";
+import { t, plural } from "./i18n.js";
+import CoverageMatrix from "./CoverageMatrix.jsx";
+
+const CAT = {
+  factual: t("Nepravdivé tvrzení", "Not true"), outdated: t("Zastaralé", "Outdated"), wrongAnswer: t("Špatný klíč odpovědí", "Wrong answer key"), ambiguous: t("Nejednoznačné", "Ambiguous"),
+  weakDistractor: t("Slabý distraktor", "Weak distractor"), notCovered: t("Lekce to neučí", "Not taught in the lesson"), language: t("Jazyk a terminologie", "Language and terms"), duplicate: t("Duplicita", "Duplicate"),
+  tooEasy: t("Příliš snadné", "Too easy"), tooHard: t("Příliš těžké", "Too hard"), bloom: t("Úroveň mimo cíl", "Level off target"), time: t("Čas", "Time"), other: t("Ostatní", "Other"),
+};
+const ORIGIN = { fact: t("Věcná revize", "Fact review"), persona: t("Persona", "Persona"), auto: t("Automatická kontrola", "Automatic check") };
+const SEV = { error: t("Chyba", "Error"), warning: t("Varování", "Warning"), info: t("Informace", "Info") };
+const STATUS = { gone: t("Položka odebrána", "Item removed"), replaced: t("Nahrazeno návrhem opravy", "Replaced by a proposed fix"), open: t("Otevřené", "Open"), stale: t("Položka změněna", "Item changed"), accepted: t("Přijato", "Accepted"), rejected: t("Zamítnuto", "Rejected"), running: t("běží", "running"), done: t("dokončeno", "done"), stopped: t("zastaveno", "stopped"), failed: t("chyba", "failed"), interrupted: t("přerušeno (aplikace byla zavřena)", "interrupted (the app was closed)") };
+/** What the agent is doing, in words (never the names of its tools). */
+const STEP = {
+  lesson_get: t("čte lekci", "reading the lesson"), entity_get: t("čte položku", "reading an item"), course_outline: t("čte strukturu kurzu", "reading the course structure"),
+  sources_list: t("prohlíží studijní materiály", "looking at the study materials"), source_read: t("čte studijní materiál", "reading a study material"), sources_search: t("hledá ve studijních materiálech", "searching the study materials"),
+  WebSearch: t("ověřuje na webu", "checking on the web"), WebFetch: t("čte zdroj na webu", "reading a web source"),
+  audit_finding_add: t("zapisuje nález", "recording a finding"), audit_lesson_done: t("dokončuje lekci", "finishing the lesson"),
+  persona_answer: t("persona odpovídá", "the persona is answering"), difficulty_rate: t("hodnotí obtížnost", "rating the difficulty"),
+};
+const stepText = (tool) => STEP[tool] ?? (/^ToolSearch$/.test(tool) ? t("připravuje se", "getting ready") : t("pracuje", "working"));
+const BLOOM = ["remember", "understand", "apply", "analyze", "evaluate", "create"];
+const BLOOM_CS = { remember: t("zapamatovat", "remember"), understand: t("porozumět", "understand"), apply: t("aplikovat", "apply"), analyze: t("analyzovat", "analyze"), evaluate: t("hodnotit", "evaluate"), create: t("tvořit", "create") };
+
+/** The fields of an item in words: the front and back of a card, the task and answers of a question… */
+const FIELD = {
+  name: t("název", "name"), instruction: t("instrukce", "instruction"), answerList: t("odpovědi", "answers"), correctAnswerIndexList: t("správné odpovědi", "correct answers"),
+  correctAnswer: t("správně je", "correct is"), successFeedback: t("zpětná vazba – správně", "feedback – correct"), errorFeedback: t("zpětná vazba – špatně", "feedback – wrong"),
+  resultFeedback: t("zpětná vazba ve výsledku", "feedback in the result"), timeLimit: t("časový limit", "time limit"), studyMaterial: t("studijní materiál", "study material"), solution: t("rub kartičky", "back of the card"),
+};
+const fieldName = (k, isCard) => (k === "task" ? (isCard ? t("líc kartičky", "front of the card") : t("zadání", "task")) : FIELD[k] ?? k);
+const fieldList = (keys, isCard) => keys.map((k) => fieldName(k, isCard)).join(", ");
+
+/** A readable text of any value of an entity (uu5string → text), for the diff of a proposal. */
+const plain = (v, lang) => {
+  if (v == null) return "—";
+  if (Array.isArray(v)) return v.map((x, i) => `${i + 1}. ${plain(x, lang)}`).join("\n");
+  if (typeof v === "object") { const keys = Object.keys(v); if (keys.length && keys.every((k) => /^[a-z]{2}(-[a-z]{2})?$/.test(k))) return plain(v[lang] ?? Object.values(v).find(Boolean), lang); return keys.map((k) => `${k}: ${plain(v[k], lang)}`).join("; "); }
+  return String(v).replace(/<uu5string\s*\/>/g, "").replace(/uu5String="((?:\\.|[^"\\])*)"/g, (_, x) => ` ${x} `).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+};
+
+/** What accepting does, in one sentence, then the new card and the changed fields (old struck through, new in green). */
+function Proposal({ finding, entity, lang, name, lessonName, onAccept }) {
+  const f = finding;
+  if (!f.proposal && !f.newCard) return null;
+  if (f.proposal && f.newCard && onAccept) return <ProposalChoice f={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} />;
+  const what = name?.type ? t(`otázka „${lsiText(name?.name, lang)}“`, `the question “${lsiText(name?.name, lang)}”`) : t(`kartička „${lsiText(name?.name, lang)}“`, `the card “${lsiText(name?.name, lang)}”`);
+  const effect = [
+    f.newCard && t(`do lekce „${lessonName(f.newCard.lessonOid)}“ přibude nová kartička „${f.newCard.name}“ (před ${name?.type ? "otázku" : "položku"})`, `a new card “${f.newCard.name}” is added to the lesson “${lessonName(f.newCard.lessonOid)}” (before the ${name?.type ? "question" : "item"})`),
+    f.proposal && t(`upraví se ${what}: ${fieldList(Object.keys(f.proposal), !name?.type)}`, `${what} is changed: ${fieldList(Object.keys(f.proposal), !name?.type)}`),
+  ].filter(Boolean).join(t(" a ", " and "));
+  return (
+    <>
+      <div className="au-effect"><Ico name="check" /><span>{t("Po přijetí: ", "On accepting: ")}{effect}.</span></div>
+      {f.newCard && (
+        <div className="au-card">
+          <div className="au-ctag">{t("Nová kartička", "New card")}</div>
+          <b>{f.newCard.name}</b>
+          <div className="au-cside"><span className="au-dk">{t("líc", "front")}</span><span>{plain(f.newCard.task, lang)}</span></div>
+          <div className="au-cside"><span className="au-dk">{t("rub", "back")}</span><span>{plain(f.newCard.solution, lang)}</span></div>
+        </div>
+      )}
+      {f.proposal && <Diff proposal={f.proposal} entity={entity} lang={lang} />}
+    </>
+  );
+}
+
+function CardPreview({ card }) {
+  return (
+    <div className="au-card">
+      <div className="au-ctag">{t("Nová kartička", "New card")}</div>
+      <b>{card.name}</b>
+      <div className="au-cside"><span className="au-dk">{t("líc", "front")}</span><span>{plain(card.task, "cs")}</span></div>
+      <div className="au-cside"><span className="au-dk">{t("rub", "back")}</span><span>{plain(card.solution, "cs")}</span></div>
+    </div>
+  );
+}
+/**
+ * The answers of a question with what is correct, by its type (as uuCourseKit stores it): T01/T02/T04 the first is correct, T03/T05
+ * correctAnswerIndexList, T06 the rows are the right pairs, T07 the list is the right order, T09 the first option of each gap.
+ */
+function Answers({ q, lang }) {
+  const list = q.answerList ?? [];
+  const txt = (a) => (a && typeof a === "object" && !Array.isArray(a) && ("desc" in a || "imageOid" in a) ? `[${t("obrázek", "picture")}] ${plain(a.desc, lang)}` : plain(a, lang));
+  const mark = (ok) => <span className={`au-ok${ok ? " yes" : ""}`} aria-label={ok ? t("správně", "correct") : t("špatně", "wrong")}>{ok ? "✓" : "✗"}</span>;
+  switch (q.type) {
+    case "T03": case "T05": return <ul className="au-ans">{list.map((a, i) => <li key={i}>{mark((q.correctAnswerIndexList ?? []).includes(i))}{txt(a)}</li>)}</ul>;
+    case "T06": return <ul className="au-ans">{list.map((row, i) => <li key={i}><span className="au-ok yes">✓</span>{row.map((x) => plain(x, lang)).join(" ↔ ")}</li>)}<li className="mute">{t("Každý řádek je správná dvojice.", "Each row is a correct pair.")}</li></ul>;
+    case "T07": return <ol className="au-ans ord">{list.map((a, i) => <li key={i}><span className="au-ok yes">{i + 1}.</span>{txt(a)}</li>)}<li className="mute">{t("Toto je správné pořadí.", "This is the correct order.")}</li></ol>;
+    case "T09": return <ul className="au-ans">{list.map((gap, gi) => <li key={gi} className="au-gap"><span className="au-dk">${gi + 1}</span>{gap.map((o, i) => <span key={i} className={`au-opt1${i === 0 ? " yes" : ""}`}>{i === 0 ? "✓ " : ""}{plain(o, lang)}</span>)}</li>)}</ul>;
+    case "T08": return null;
+    default: return <ul className="au-ans">{list.map((a, i) => <li key={i}>{mark(i === 0)}{txt(a)}</li>)}</ul>;
+  }
+}
+
+function Diff({ proposal, entity, lang }) {
+  const type = proposal.type ?? entity?.type, isCard = !type;
+  // the answers and their key are shown together: a change of the key alone shows the answers with the new key
+  const answersChanged = "answerList" in proposal || "correctAnswerIndexList" in proposal;
+  const rows = Object.entries(proposal).filter(([k]) => !(answersChanged && k === "correctAnswerIndexList") && !(answersChanged && k === "answerList"));
+  return (
+    <div className="au-diff">
+      {answersChanged && type && (
+        <div className="au-drow">
+          <span className="au-dk">{FIELD.answerList}</span>
+          <span className="au-old au-oldans">{entity ? <Answers q={entity} lang={lang} /> : "…"}</span>
+          <span className="au-new"><Answers q={{ ...(entity ?? {}), type, ...proposal }} lang={lang} /></span>
+        </div>
+      )}
+      {rows.map(([k, v]) => (
+        <div key={k} className="au-drow">
+          <span className="au-dk">{fieldName(k, isCard)}</span>
+          <span className="au-old">{entity ? (k === "correctAnswer" ? (entity[k] ? t("pravda", "true") : t("nepravda", "false")) : plain(entity[k], lang)) : "…"}</span>
+          <span className="au-new">{k === "correctAnswer" ? (v ? t("pravda", "true") : t("nepravda", "false")) : plain(v, lang)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Two ways to fix one problem: add a card (the question stays) or change the item. Each option has its own button; both can be taken. */
+function ProposalChoice({ f, entity, lang, name, lessonName, onAccept }) {
+  const isQ = Boolean(name?.type);
+  return (
+    <div className="au-opts">
+      <div className="au-optsh">{t("Agent navrhuje dvě možnosti – vyberte jednu (nebo obě):", "The agent proposes two options – pick one (or both):")}</div>
+      <div className="au-opt">
+        <div className="au-opth"><span className="au-optn">1</span><b>{t("Přidat kartičku, otázka zůstane", "Add a card, keep the question")}</b><span className="mute">{t(`do lekce „${lessonName(f.newCard.lessonOid)}“, před ${isQ ? "otázku" : "položku"}`, `to “${lessonName(f.newCard.lessonOid)}”, before the ${isQ ? "question" : "item"}`)}</span></div>
+        <CardPreview card={f.newCard} />
+        <div><button type="button" className="primary" onClick={() => onAccept(f, "newCard")}><Ico name="plus" />{t("Přidat tuto kartičku", "Add this card")}</button></div>
+      </div>
+      <div className="au-opt">
+        <div className="au-opth"><span className="au-optn">2</span><b>{isQ ? t("Upravit otázku", "Change the question") : t("Upravit kartičku", "Change the card")}</b><span className="mute">{fieldList(Object.keys(f.proposal), !isQ)}</span></div>
+        <Diff proposal={f.proposal} entity={entity} lang={lang} />
+        <div><button type="button" className="primary" onClick={() => onAccept(f, "proposal")}><Ico name="check" />{isQ ? t("Upravit otázku takto", "Change the question like this") : t("Upravit kartičku takto", "Change the card like this")}</button></div>
+      </div>
+      <div className="au-optsf"><button type="button" className="link" onClick={() => onAccept(f, "all")}>{t("Provést obojí", "Do both")}</button></div>
+    </div>
+  );
+}
+
+/** How a finding was settled: accepted (when, what changed), not a problem (when), replaced by a newer proposal. */
+function Resolution({ f, names, lang, onOpen }) {
+  const when = (ts) => (ts ? new Date(ts).toLocaleString() : "");
+  if (f.status === "accepted") {
+    const r = f.result ?? {};
+    return (
+      <div className="au-res ok"><Ico name="check" /><span>{t(`Přijato ${when(f.acceptedAt)}`, `Accepted ${when(f.acceptedAt)}`)}
+        {r.createdCard && <> · {t("přidána kartička", "card added")} <button type="button" className="link" onClick={() => onOpen({ key: r.createdCard, lessonOid: r.lessonOid })}>{t("zobrazit", "show")}</button></>}
+        {r.updated && <> · {t("upraveno", "changed")}: {(r.fields ?? []).join(", ")} <button type="button" className="link" onClick={() => onOpen({ key: r.updated })}>{t("zobrazit", "show")}</button></>}
+      </span></div>
+    );
+  }
+  if (f.status === "rejected") return <div className="au-res"><span>{t(`Označeno „Není to chyba“${f.rejectedAt ? ` ${when(f.rejectedAt)}` : ""}.`, `Marked “Not a problem”${f.rejectedAt ? ` ${when(f.rejectedAt)}` : ""}.`)}</span></div>;
+  if (f.status === "gone") return <div className="au-res"><span>{t("Položka už v kurzu není (byla odebrána) – nález se uzavřel sám.", "The item is no longer in the course (it was removed) – the finding closed itself.")}</span></div>;
+  if (f.status === "replaced") return <div className="au-res"><span>{t("Nahrazeno novějším návrhem opravy.", "Replaced by a newer proposed fix.")}</span></div>;
+  return null;
+}
+
+function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing }) {
+  const [open, setOpen] = useState(Boolean(fresh));
+  useEffect(() => { if (fresh) setOpen(true); }, [fresh]); // a proposal that has just arrived opens by itself
+  useEffect(() => { if (open && f.proposal && !entity) loadEntity(f.key); }, [open]);
+  const hasFix = Boolean(f.proposal || f.newCard);
+  return (
+    <div className={`au-f sev-${f.severity} st-${f.status}${fresh ? " fresh" : ""}`}>
+      <button type="button" className="au-fh" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Ico name={open ? "chevD" : "chevR"} />
+        <span className={`au-sev ${f.severity}`}>{SEV[f.severity]}</span>
+        <span className="au-cat">{CAT[f.category] ?? f.category}</span>
+        <span className="au-name">{name?.type ? <span className="ct-kind question" title={t("Otázka", "Question")}>{name.type}</span> : name ? <span className="ct-kind knowledgeCard" title={t("Znalostní kartička", "Knowledge card")}>{t("ZK", "KC")}</span> : null}{name?.hidden && <Ico name="hidden" />}{lsiText(name?.name, lang) || f.key}</span>
+        <span className="grow" />
+        <span className="au-origin mute">{ORIGIN[f.origin]}</span>
+        {f.status !== "open" && <span className={`au-status ${f.status}`}>{STATUS[f.status]}</span>}
+        {fresh && <span className="au-freshtag">{t("nový návrh", "new proposal")}</span>}
+        {f.cardFixed && f.status !== "accepted" && <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>}
+        {fixing && <span className="au-fixing"><span className="au-spin" aria-hidden="true" />{t("připravuji opravu…", "preparing a fix…")}</span>}
+        {!fresh && hasFix && f.status === "open" && <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span>}
+      </button>
+      {open && (
+        <div className="au-fb">
+          <div className="au-claim">{f.claim}</div>
+          {f.explanation && <div className="mute">{f.explanation}</div>}
+          {f.sources?.length > 0 && <div className="au-src">{f.sources.map((s, i) => <a key={i} href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a>)}</div>}
+          {f.cardFixed && f.agentNote !== "noFix" && (
+            <div className="au-agentsays">
+              <b>{t("Nález už možná neplatí", "The finding may be solved already")}</b>
+              <span>{t(`Po jeho vzniku jste přijali opravu kartičky „${lsiText(f.cardFixed.name, lang)}“ ve stejné lekci. Pokud otázku teď kryje, nález uzavřete; „Ověřit znovu“ to nechá posoudit agentem.`, `After it was made you accepted a fix of the card “${lsiText(f.cardFixed.name, lang)}” in the same lesson. If it covers the question now, close the finding; “Check again” lets the agent judge it.`)}</span>
+            </div>
+          )}
+          {f.agentNote === "noFix" && (
+            <div className="au-agentsays">
+              <b>{t("Agent při navrhování opravy problém nepotvrdil", "When asked for a fix, the agent did not confirm the problem")}</b>
+              <span>{f.agentReason || t("Zdůvodnění neuvedl. Nejčastěji je problém mezitím vyřešený jinou opravou (např. doplněnou kartičkou).", "No reason given. Most often the problem was solved meanwhile by another fix (e.g. a completed card).")}</span>
+            </div>
+          )}
+          {f.data?.otherKey && names?.[f.data.otherKey] && (
+            <div className="au-other">{t("Shoduje se s otázkou", "Same as the question")} <button type="button" className="link" onClick={() => onOpen({ key: f.data.otherKey })}>„{lsiText(names[f.data.otherKey].name, lang)}“</button>{f.data.sameAnswers ? t(" – i odpovědi jsou stejné, jednu z nich můžete odebrat.", " – the answers are the same too; you can remove one of them.") : t(" – odpovědi se liší, zvažte jinou formulaci.", " – the answers differ; consider rewording.")}</div>
+          )}
+          {f.status === "open" || f.status === "stale" ? <Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} /> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
+          {(f.status === "open" || f.status === "stale") && (
+            <div className="au-act">
+              {hasFix && !(f.proposal && f.newCard) && <button type="button" className="primary" onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
+              {f.code === "duplicate" && onRemove && <button type="button" className={f.data?.sameAnswers ? "primary" : ""} onClick={() => onRemove(f)} title={t("Odebere tuto otázku z lekce; když ji nepoužívá jiná lekce, smaže se (vrátit lze ⌘Z)", "Removes this question from its lesson; deleted when no other lesson uses it (undo with ⌘Z)")}><Ico name="trash" />{t("Odebrat tuto otázku", "Remove this question")}</button>}
+              {!hasFix && f.code !== "duplicate" && onSuggest && f.agentNote !== "noFix" && <button type="button" className="primary" disabled={busy} onClick={() => onSuggest(f)} title={t("Agent projde jen tuto položku a připraví opravu, kterou pak přijmete nebo zamítnete", "The agent checks only this item and prepares a fix you then accept or reject")}><Ico name="shield" />{f.cardFixed ? t("Ověřit znovu", "Check again") : t("Navrhnout opravu", "Propose a fix")}</button>}
+              <button type="button" onClick={() => onOpen(f)} title={t("Otevře položku v editoru", "Opens the item in the editor")}>{t("Upravit ručně", "Edit by hand")}</button>
+              {onAsk && <button type="button" onClick={() => onAsk(f)} title={t("Připojí nález ke zprávě v chatu – napíšete, co chcete, a odešlete sami", "Attaches the finding to a message in the chat – write what you want and send it yourself")}>{t("Probrat s agentem", "Discuss with the agent")}</button>}
+              <span className="grow" />
+              <button type="button" className={f.agentNote === "noFix" || f.cardFixed ? "primary" : "quiet"} onClick={() => onStatus(f, "rejected")} title={t("Nález zmizí ze seznamu otevřených (najdete ho ve filtru Zamítnuto)", "The finding leaves the open list (find it under Rejected)")}>{f.agentNote === "noFix" ? t("Souhlasím, uzavřít", "Agree, close it") : f.cardFixed ? t("Už vyřešeno, uzavřít", "Solved, close it") : t("Není to chyba", "Not a problem")}</button>
+            </div>
+          )}
+          {f.status === "rejected" && <div className="au-act"><button type="button" onClick={() => onStatus(f, "open")}>{t("Znovu otevřít", "Reopen")}</button></div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModelSelect({ value, onChange, agents, label }) {
+  const claude = agents?.find((a) => a.provider === "claude")?.models ?? [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
+  const codex = agents?.find((a) => a.provider === "codex")?.models ?? [];
+  return (
+    <label className="ef au-model"><span className="ef-label">{label}</span>
+      <select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+        <optgroup label="Claude">{claude.map((m) => <option key={`c${m.id}`} value={m.id}>{m.label}</option>)}</optgroup>
+        {codex.length > 0 && <optgroup label="Codex">{codex.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</optgroup>}
+      </select>
+    </label>
+  );
+}
+
+function PersonaEditor({ persona, onChange }) {
+  const p = persona;
+  const set = (patch) => onChange({ ...p, ...patch });
+  return (
+    <div className="au-pe">
+      <label className="ef wide"><span className="ef-label">{t("Název persony", "Persona name")}</span><input className="field" value={p.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="ef wide"><span className="ef-label">{t("Co student umí a neumí", "What the student knows")}</span><textarea className="field" rows={3} value={p.background} onChange={(e) => set({ background: e.target.value })} /></label>
+      <label className="ef wide"><span className="ef-label">{t("Cíl v kurzu", "Goal in the course")}</span><input className="field" value={p.goal} onChange={(e) => set({ goal: e.target.value })} /></label>
+      <div className="ef wide"><span className="ef-label">{t("Cílové úrovně (Bloom)", "Target levels (Bloom)")}</span>
+        <span className="au-blooms">{BLOOM.map((b) => <label key={b} className="tr-inl"><input type="checkbox" checked={(p.targetBloom ?? []).includes(b)} onChange={(e) => set({ targetBloom: e.target.checked ? [...(p.targetBloom ?? []), b] : (p.targetBloom ?? []).filter((x) => x !== b) })} />{BLOOM_CS[b]}</label>)}</span>
+      </div>
+      <label className="ef"><span className="ef-label">{t("Cílová úspěšnost od (%)", "Target success from (%)")}</span><input className="field" type="number" min={0} max={100} value={Math.round((p.targetSuccess?.[0] ?? 0.6) * 100)} onChange={(e) => set({ targetSuccess: [Number(e.target.value) / 100, p.targetSuccess?.[1] ?? 0.85] })} /></label>
+      <label className="ef"><span className="ef-label">{t("do (%)", "to (%)")}</span><input className="field" type="number" min={0} max={100} value={Math.round((p.targetSuccess?.[1] ?? 0.85) * 100)} onChange={(e) => set({ targetSuccess: [p.targetSuccess?.[0] ?? 0.6, Number(e.target.value) / 100] })} /></label>
+    </div>
+  );
+}
+
+/** Before / after success per lesson as paired bars, with the target band of the persona. */
+function SuccessChart({ tree, success, persona, lang }) {
+  const [lo, hi] = persona?.targetSuccess ?? [0.6, 0.85];
+  const rows = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ l, tp, s: success?.[l.oid] })))).filter((r) => r.s);
+  if (!rows.length) return <p className="mute">{t("Persona zatím neodpovídala.", "The persona has not answered yet.")}</p>;
+  const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
+  return (
+    <div className="au-sc">
+      <div className="od-legend"><span><i style={{ background: "var(--viz-2)" }} />{t("Před studiem", "Before studying")}</span><span><i style={{ background: "var(--viz-1)" }} />{t("Po studiu", "After studying")}</span><span><i className="au-bandkey" />{t(`Cílové pásmo ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`, `Target band ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`)}</span></div>
+      {rows.map(({ l, tp, s }) => (
+        <div key={l.oid} className="au-srow" title={`${lsiText(tp.name, lang)} › ${lsiText(l.name, lang)}: ${t("před", "before")} ${pct(s.before)}, ${t("po", "after")} ${pct(s.after)} (${s.n})`}>
+          <span className="od-bl">{lsiText(l.name, lang)}</span>
+          <span className="au-strack">
+            <span className="au-band" style={{ left: `${lo * 100}%`, width: `${(hi - lo) * 100}%` }} />
+            <span className="au-bar b" style={{ width: `${(s.before ?? 0) * 100}%` }} />
+            <span className="au-bar a" style={{ width: `${(s.after ?? 0) * 100}%` }} />
+          </span>
+          <span className={`od-bn${s.after != null && (s.after < lo || s.after > hi) ? " au-off" : ""}`}>{pct(s.after)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Distribution({ answers, names }) {
+  const bloom = {}, diff = {};
+  for (const [oid, r] of Object.entries(answers ?? {})) { if (!names[`question/${oid}`]) continue; if (r.bloom) bloom[r.bloom] = (bloom[r.bloom] ?? 0) + 1; if (r.difficulty) diff[r.difficulty] = (diff[r.difficulty] ?? 0) + 1; }
+  const maxB = Math.max(1, ...Object.values(bloom)), maxD = Math.max(1, ...Object.values(diff));
+  if (!Object.keys(bloom).length) return null;
+  return (
+    <div className="od-grid">
+      <div><h3 className="od-h">{t("Kognitivní úroveň (Bloom)", "Cognitive level (Bloom)")}</h3><div className="od-bars compact">{BLOOM.map((b) => <div key={b} className="od-brow"><span className="od-bl">{BLOOM_CS[b]}</span><span className="od-track">{bloom[b] ? <span className="od-seg" style={{ width: `${(bloom[b] / maxB) * 100}%`, background: "var(--viz-seq)" }} /> : null}</span><span className="od-bn">{bloom[b] ?? 0}</span></div>)}</div></div>
+      <div><h3 className="od-h">{t("Obtížnost pro personu (1 snadné – 5 těžké)", "Difficulty for the persona (1 easy – 5 hard)")}</h3><div className="od-bars compact">{[1, 2, 3, 4, 5].map((d) => <div key={d} className="od-brow"><span className="od-bl">{d}</span><span className="od-track">{diff[d] ? <span className="od-seg" style={{ width: `${(diff[d] / maxD) * 100}%`, background: "var(--viz-seq)" }} /> : null}</span><span className="od-bn">{diff[d] ?? 0}</span></div>)}</div></div>
+    </div>
+  );
+}
+
+function TestSim({ stats, lang }) {
+  const rows = (stats?.tests ?? []).filter((x) => x.sim);
+  if (!rows.length) return null;
+  return (
+    <table className="au-sim">
+      <thead><tr><th>{t("Test", "Test")}</th><th>{t("Průměrné skóre", "Mean score")}</th><th>{t("Splní", "Passes")}</th><th>{t("Výborně", "Excellent")}</th><th>{t("Čas", "Time")}</th></tr></thead>
+      <tbody>{rows.map((x) => (
+        <tr key={x.oid}>
+          <td>{lsiText(x.name, lang)}</td>
+          <td>{Math.round(x.sim.mean)} %</td>
+          <td className={x.sim.pass < 0.5 ? "au-off" : ""}>{Math.round(x.sim.pass * 100)} % <span className="mute">({t("min.", "min.")} {x.minScoreToPass} %)</span></td>
+          <td>{Math.round(x.sim.full * 100)} %</td>
+          <td className={x.maxDuration && x.sim.seconds > x.maxDuration ? "au-off" : ""}>{Math.round(x.sim.seconds / 60)} / {Math.round((x.maxDuration ?? 0) / 60)} min</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
+export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk }) {
+  const toast = useToast();
+  const [mode, setMode] = useState("fact");
+  const [data, setData] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [agents, setAgents] = useState(null);
+  const [scope, setScope] = useState("course");
+  const [model, setModel] = useState(() => { try { return localStorage.getItem("ckstudio.auditModel") ?? ""; } catch { return ""; } });
+  const [personaModel, setPersonaModel] = useState(() => { try { return localStorage.getItem("ckstudio.personaModel") ?? "sonnet"; } catch { return "sonnet"; } });
+  const [web, setWeb] = useState(true);
+  const [progress, setProgress] = useState(null);
+  const [filter, setFilter] = useState({ status: "open", origin: "", severity: "" });
+  const [entities, setEntities] = useState({});
+  const [personas, setPersonas] = useState(null);
+  const [personaId, setPersonaId] = useState(null);
+  const [editPersona, setEditPersona] = useState(false);
+  const reload = useCallback(() => {
+    call("audit:get", dir).then((d) => { setData(d); setPersonas((p) => p ?? d.personas); setPersonaId((x) => x ?? d.personas[0]?.id ?? null); }, (e) => toast(e.message, { err: true }));
+    call("course:stats", dir).then(setStats, () => {});
+  }, [dir, toast]);
+  useEffect(() => { reload(); setEntities({}); }, [reload, revision]);
+  useEffect(() => { call("agent:models").then(setAgents, () => setAgents([])); }, []);
+  useEffect(() => { try { localStorage.setItem("ckstudio.auditModel", model); localStorage.setItem("ckstudio.personaModel", personaModel); } catch { /* per viewer */ } }, [model, personaModel]);
+  useEffect(() => on("audit:progress", (p) => {
+    if (p.dir?.split(/[\\/]/).pop() !== dir.split(/[\\/]/).pop()) return;
+    if (p.end) {
+      setProgress(null); setFixing(null);
+      if (p.fromFinding && p.status === "done") {
+        if (p.created?.length) { setFresh(p.created); toast(t("Návrh opravy je připravený – zkontrolujte ho a přijměte.", "The proposed fix is ready – review and accept it.")); setTimeout(() => document.querySelector(".au-f.fresh")?.scrollIntoView({ block: "center", behavior: "smooth" }), 400); }
+        else toast(t("Agent problém nepotvrdil – opravu nenavrhl. Nález můžete označit „Není to chyba“.", "The agent did not confirm the problem and proposed no fix. You can mark the finding “Not a problem”."), { ms: 7000 });
+        reload(); return;
+      }
+      reload(); if (p.status === "failed") toast(t(`Kontrola skončila chybou: ${p.error}`, `The check failed: ${p.error}`), { err: true }); else toast(p.status === "stopped" ? t("Kontrola zastavena.", "Check stopped.") : t("Kontrola dokončena.", "Check finished.")); return; }
+    if (p.stopping) { setProgress((cur) => ({ ...(cur ?? {}), stopping: true })); return; }
+    setProgress((cur) => ({ ...(cur ?? {}), ...(p.total != null ? { index: p.index, total: p.total, lessonOid: p.lessonOid } : {}), ...(p.tool ? { tool: p.tool } : {}), ...(p.finding ? { found: (cur?.found ?? 0) + 1 } : {}) }));
+    if (p.finding || p.index != null) call("audit:get", dir).then(setData, () => {});
+  }), [dir, reload, toast]);
+  // a check that runs while the tab was closed: take where it is from the runner (the events only tell what changes)
+  useEffect(() => { if (data?.running && data.progress && !progress?.total) setProgress(data.progress); else if (data && !data.running && progress && !progress.starting) setProgress(null); }, [data]);
+
+  const loadEntity = (key) => call("course:entity", dir, key).then((e) => setEntities((m) => ({ ...m, [key]: e.data })), () => {});
+  const start = async (kind) => {
+    try {
+      const r = await call("audit:run", dir, { kind, scope, model, personaModel: kind === "persona" ? personaModel : "", personaId, web, lang });
+      setProgress({ index: 0, total: r.total, found: 0, starting: true });
+    } catch (e) { toast(e.message, { err: true }); }
+  };
+  const accept = async (f, choice = "all") => { try { await call("audit:accept", dir, f.id, null, choice); toast(t("Oprava přijata. Vrátit lze ⌘Z.", "Fix accepted. Undo with ⌘Z.")); reload(); } catch (e) { toast(e.message, { err: true }); } };
+  const setStatus = async (f, status) => { try { await call("audit:setStatus", dir, f.id, status); reload(); } catch (e) { toast(e.message, { err: true }); } };
+  const openFinding = (f) => { const n = data.names[f.key], lo = f.lessonOid ?? n?.lessons?.[0]; if (lo) onOpenItem(lo, f.key); else onOpen(f.key); };
+  // the finding goes into the chat as an attachment of the next message; the author writes what they want and sends it
+  const askAgent = onAsk ? (f) => onAsk({
+    label: `${CAT[f.category] ?? f.category}: ${lsiText(data.names[f.key]?.name, lang) || f.key}`,
+    text: t(`Nález kontroly k ${f.key} (${CAT[f.category]}, ${SEV[f.severity]}): ${f.claim}\n${f.explanation}${f.sources?.length ? `\nZdroje: ${f.sources.map((s) => s.url).join(", ")}` : ""}${f.proposal || f.newCard ? `\nNavržená oprava (zatím nepřijatá): ${JSON.stringify({ ...(f.proposal ? { proposal: f.proposal } : {}), ...(f.newCard ? { newCard: f.newCard } : {}) })}` : ""}`,
+      `Check finding on ${f.key} (${CAT[f.category]}, ${SEV[f.severity]}): ${f.claim}\n${f.explanation}${f.sources?.length ? `\nSources: ${f.sources.map((s) => s.url).join(", ")}` : ""}${f.proposal || f.newCard ? `\nProposed fix (not accepted yet): ${JSON.stringify({ ...(f.proposal ? { proposal: f.proposal } : {}), ...(f.newCard ? { newCard: f.newCard } : {}) })}` : ""}`),
+  }) : null;
+  const [removing, setRemoving] = useState(null);
+  const [fixing, setFixing] = useState(null); // the finding a fix is being prepared for
+  const [fresh, setFresh] = useState([]); // findings just created by "Propose a fix": open and highlighted
+  const removeQuestion = (f) => setRemoving(f);
+  const doRemove = async (f) => {
+    setRemoving(null);
+    const [, oid] = f.key.split("/"), lessons = data.names[f.key]?.lessons ?? [];
+    try { for (const lo of lessons) await call("course:mutate", dir, "unlinkItem", lo, oid); toast(t("Otázka odebrána. Vrátit lze ⌘Z.", "Question removed. Undo with ⌘Z.")); reload(); } catch (e) { toast(e.message, { err: true }); }
+  };
+  const suggest = async (f) => {
+    try { const r = await call("audit:run", dir, { kind: "fact", scope: `item/${f.key}`, focus: [f.claim, f.explanation].filter(Boolean).join(" "), model, web, lang, fromFinding: f.id }); setProgress({ index: 0, total: r.total, found: 0 }); setFixing(f.id); }
+    catch (e) { toast(e.message, { err: true }); }
+  };
+  const stop = () => { setProgress((p) => ({ ...(p ?? {}), stopping: true })); call("audit:stop", dir).then((was) => { if (!was) { setProgress(null); reload(); } }, (e) => toast(e.message, { err: true })); };
+  const savePersonas = async (list) => { try { setPersonas(await call("audit:setPersonas", dir, list)); } catch (e) { toast(e.message, { err: true }); } };
+
+  if (!data) return <p className="mute">{t("Načítám kontrolu…", "Loading the check…")}</p>;
+  const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ ...l, topic: tp }))));
+  const lessonName = (oid) => lsiText(lessons.find((l) => l.oid === oid)?.name, lang);
+  const findings = data.findings.filter((f) => (mode === "persona" ? f.origin === "persona" : f.origin !== "persona"))
+    .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
+  const groups = new Map();
+  for (const f of findings) { const lo = data.names[f.key]?.lessons?.[0] ?? "—"; if (!groups.has(lo)) groups.set(lo, []); groups.get(lo).push(f); }
+  const order = [...lessons.map((l) => l.oid), "—"];
+  const sortedGroups = [...groups].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  const sevRank = { error: 0, warning: 1, info: 2 };
+  const lastRun = [...data.runs].reverse().find((r) => r.kind === mode);
+  const persona = (personas ?? data.personas).find((p) => p.id === personaId);
+  const busy = Boolean(progress) || Boolean(data.running);
+  const scopes = [["course", t("Celý kurz", "Whole course")], ...tree.blocks.flatMap((b) => [[`block/${b.oid}`, `${t("Blok", "Block")}: ${lsiText(b.name, lang)}`], ...b.topics.map((tp) => [`topic/${tp.oid}`, ` — ${lsiText(tp.name, lang)}`])])];
+  const scopeLessons = scope === "course" ? lessons.length : lessons.filter((l) => scope === `topic/${l.topic.oid}` || scope === `block/${l.topic.blockOid}`).length;
+
+  return (
+    <div className="au">
+      {removing && <Confirm danger title={t(`Odebrat otázku „${lsiText(data.names[removing.key]?.name, lang)}“?`, `Remove the question “${lsiText(data.names[removing.key]?.name, lang)}”?`)} detail={t("Otázka se odebere z lekce; když ji nepoužívá jiná lekce, smaže se. Vrátit lze ⌘Z, do uuCourseKit se změna dostane publikací.", "The question is removed from its lesson and deleted when no other lesson uses it. Undo with ⌘Z; it reaches uuCourseKit when you publish.")} okText={t("Odebrat", "Remove")} onCancel={() => setRemoving(null)} onOk={() => doRemove(removing)} />}
+      <div className="sw au-tabs" role="tablist">
+        {[["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
+      </div>
+
+      {mode !== "coverage" && busy && progress && (() => {
+        // one card for a running check: what runs and where, the progress, the current step; the only Stop is the round button
+        const total = progress.total || 0, done = Math.min(progress.index ?? 0, total), runKind = progress.kind ?? mode;
+        const scopeName = (scopes.find(([v]) => v === progress.scope)?.[1] ?? "").replace(/^ — /, "") || (String(progress.scope ?? "").startsWith("item/") ? t("jedna položka", "one item") : t("Celý kurz", "Whole course"));
+        const step = progress.stopping ? t("Zastavuji – dokončuje se rozpracovaný krok…", "Stopping – finishing the current step…") : progress.tool ? `${t("Agent", "The agent")} ${stepText(progress.tool)}…` : t("Spouštím agenta…", "Starting the agent…");
+        return (
+          <div className="cv-card au-live" aria-live="polite">
+            <div className="au-lmain">
+              <div className="au-lhead">
+                <b>{runKind === "persona" ? t("Test personou", "Persona test") : t("Věcná revize", "Fact review")}</b>
+                <span className="mute au-ell">{scopeName}</span>
+                <span className="grow" />
+                <span className="au-lcount">{total ? t(`lekce ${Math.min(done + 1, total)} z ${total}`, `lesson ${Math.min(done + 1, total)} of ${total}`) : ""}{progress.found ? ` · ${plural(progress.found, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}` : ""}</span>
+              </div>
+              <div className="au-pbar"><span style={{ width: `${total ? Math.max(2, (done / total) * 100) : 2}%` }} /></div>
+              <div className="au-lstep au-ell">{progress.lessonOid ? <span>{lessonName(progress.lessonOid)}</span> : null}<span className="mute">{step}</span></div>
+            </div>
+            <button type="button" className={`au-stop${progress.stopping ? " stopping" : ""}`} disabled={progress.stopping} onClick={stop} title={progress.stopping ? t("Zastavuji…", "Stopping…") : t("Zastavit kontrolu", "Stop the check")} aria-label={t("Zastavit kontrolu", "Stop the check")}>
+              {progress.stopping ? <span className="au-spin" aria-hidden="true" /> : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /></svg>}
+            </button>
+          </div>
+        );
+      })()}
+
+      {mode !== "coverage" && !busy && (
+        <div className="cv-card au-run">
+          <div className="au-fields">
+            <label className="ef"><span className="ef-label">{t("Rozsah", "Scope")}</span><select className="field" value={scope} onChange={(e) => setScope(e.target.value)}>{scopes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <ModelSelect value={model} onChange={setModel} agents={agents} label={mode === "persona" ? t("Model hodnotitele", "Evaluator model") : t("Model", "Model")} />
+            {mode === "persona" && <ModelSelect value={personaModel} onChange={setPersonaModel} agents={agents} label={t("Model persony", "Persona model")} />}
+            {mode === "persona" && (
+              <label className="ef"><span className="ef-label">{t("Persona", "Persona")}</span>
+                <span className="au-prow"><select className="field" value={personaId ?? ""} onChange={(e) => setPersonaId(e.target.value)}>{(personas ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                  <button type="button" onClick={() => setEditPersona(!editPersona)}><Ico name="user" />{editPersona ? t("Hotovo", "Done") : t("Upravit", "Edit")}</button></span>
+              </label>
+            )}
+          </div>
+          <p className="mute au-hint">{mode === "persona"
+            ? t("Persona odpovídá naslepo (bez klíče) nejdřív před studiem, pak po prostudování kartiček lekce; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 3 požadavky na agenta.", "The persona answers blind (without the key) before studying, then after studying the lesson's cards; correctness is computed from the key. An evaluator rates level and difficulty. 3 agent requests per lesson.")
+            : t("Agent projde každou lekci (kartičky a otázky), ověří fakta proti materiálům kurzu a u sporných tvrzení na webu. Nic nemění – navrhne opravy, které přijmete nebo zamítnete. Na lekci 1 požadavek na agenta.", "The agent goes through each lesson (cards and questions), checks the facts against the course materials and, for disputable claims, the web. It changes nothing – it proposes fixes you accept or reject. 1 agent request per lesson.")}</p>
+          <div className="au-go">
+            {mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <span />}
+            <span className="grow" />
+            <button type="button" className="primary" onClick={() => start(mode)}><Ico name={mode === "persona" ? "user" : "shield"} />{mode === "persona" ? t(`Spustit test personou · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run persona test · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`) : t(`Spustit věcnou revizi · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run fact review · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`)}</button>
+          </div>
+          {mode === "persona" && editPersona && persona && (
+            <div className="au-pedit">
+              <PersonaEditor persona={persona} onChange={(p) => setPersonas((ps) => ps.map((x) => (x.id === p.id ? p : x)))} />
+              <div className="au-act">
+                <button type="button" className="primary" onClick={() => { savePersonas(personas); setEditPersona(false); }}>{t("Uložit persony", "Save personas")}</button>
+                <button type="button" onClick={() => { const id = `p${Date.now().toString(36)}`; setPersonas((ps) => [...ps, { id, name: t("Nová persona", "New persona"), background: "", goal: "", targetBloom: ["understand", "apply"], targetSuccess: [0.6, 0.85] }]); setPersonaId(id); }}><Ico name="plus" />{t("Přidat personu", "Add persona")}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {mode === "coverage" && <section className="cv-card"><CoverageMatrix stats={stats} lang={lang} onOpen={onOpen} /></section>}
+
+      {mode === "persona" && (
+        <section className="cv-card">
+          <h3 className="od-h">{t(`Úspěšnost persony „${persona?.name ?? ""}“ po lekcích`, `Success of the persona “${persona?.name ?? ""}” by lesson`)}</h3>
+          <SuccessChart tree={tree} success={data.success?.[personaId]} persona={persona} lang={lang} />
+          <Distribution answers={data.answers?.[personaId]} names={data.names} />
+          {stats?.persona === personaId && stats.tests.some((x) => x.sim) && <><h3 className="od-h">{t("Simulace testů (400 losování otázek podle rozsahů)", "Simulated tests (400 draws of questions by the ranges)")}</h3><TestSim stats={stats} lang={lang} /></>}
+        </section>
+      )}
+
+      {mode !== "coverage" && (
+        <section className="cv-card">
+          {(() => {
+            // filters as chips (as the project filters of uu5Mock Studio): the state, the severity, the origin
+            const scoped = data.findings.filter((f) => (mode === "persona" ? f.origin === "persona" : f.origin !== "persona"));
+            const n = (pred) => scoped.filter(pred).length;
+            const isOpen = (f) => f.status === "open" || f.status === "stale";
+            const chip = (on, label, count, onClick, cls = "") => <button type="button" className={`fchip${on ? " on" : ""} ${cls}`} aria-pressed={on} onClick={onClick}>{label}{count != null && <span className="fchip-n">{count}</span>}</button>;
+            return (
+              <div className="au-fhead">
+                <b className="au-ftitle">{t("Nálezy", "Findings")}</b>
+                <div className="fchips" role="group" aria-label={t("Stav", "State")}>
+                  {chip(filter.status === "open", t("Otevřené", "Open"), n(isOpen), () => setFilter({ ...filter, status: "open" }))}
+                  {chip(filter.status === "resolved", t("Vyřešené", "Resolved"), n((f) => ["accepted", "rejected", "replaced", "gone"].includes(f.status)), () => setFilter({ ...filter, status: "resolved" }))}
+                  {chip(filter.status === "", t("Vše", "All"), null, () => setFilter({ ...filter, status: "" }))}
+                </div>
+                <span className="fsep" />
+                <div className="fchips" role="group" aria-label={t("Závažnost", "Severity")}>
+                  {["error", "warning", "info"].map((k) => [k, n((f) => f.severity === k && (filter.status !== "open" || isOpen(f)))]).filter(([k, c]) => c || filter.severity === k).map(([k, c]) => <React.Fragment key={k}>{chip(filter.severity === k, <><i className={`fdot ${k}`} />{SEV[k]}</>, c, () => setFilter({ ...filter, severity: filter.severity === k ? "" : k }))}</React.Fragment>)}
+                </div>
+                {mode === "fact" && <>
+                  <span className="fsep" />
+                  <div className="fchips" role="group" aria-label={t("Původ", "Origin")}>
+                    {chip(filter.origin === "fact", ORIGIN.fact, null, () => setFilter({ ...filter, origin: filter.origin === "fact" ? "" : "fact" }))}
+                    {chip(filter.origin === "auto", t("Automatické", "Automatic"), null, () => setFilter({ ...filter, origin: filter.origin === "auto" ? "" : "auto" }))}
+                  </div>
+                </>}
+              </div>
+            );
+          })()}
+          {lastRun && <p className="mute au-last">{t(`Poslední běh: ${new Date(lastRun.at).toLocaleString()} · ${lastRun.done?.length ?? 0}/${lastRun.total} lekcí · ${STATUS[lastRun.status] ?? lastRun.status}`, `Last run: ${new Date(lastRun.at).toLocaleString()} · ${lastRun.done?.length ?? 0}/${lastRun.total} lessons · ${lastRun.status}`)}{lastRun.error ? ` · ${lastRun.error}` : ""}</p>}
+          {!findings.length && <p className="mute">{filter.status === "open" ? t("Žádné otevřené nálezy.", "No open findings.") : t("Nic k zobrazení.", "Nothing to show.")}</p>}
+          {sortedGroups.map(([lo, list]) => (
+            <div key={lo} className="au-group">
+              <div className="au-gh">{lo === "—" ? t("Mimo lekce", "Outside lessons") : lessonName(lo)} <span className="mute">({list.length})</span></div>
+              {list.sort((a, b) => (fresh.includes(b.id) - fresh.includes(a.id)) || sevRank[a.severity] - sevRank[b.severity]).map((f) => (
+                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={suggest} busy={busy} fresh={fresh.includes(f.id)} fixing={fixing === f.id} />
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

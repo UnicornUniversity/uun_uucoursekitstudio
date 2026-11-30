@@ -22,7 +22,14 @@ DATA MODEL OF uuCourseKit g02 (the tools validate it and report problems):
   T08 true / false: correctAnswer true | false; answerType text | icon | emoticon.
   T09 several gaps: task plain text with $1 … $n, answerList [[options of gap 1], [options of gap 2] …], the FIRST option of each gap is correct.
 - The app randomises the order of answers for students, so "the first is correct" is only how it is stored.
-- Good questions: one clear task, plausible distractors from typical mistakes (not jokes), no "all of the above", vary the types within a lesson, feedback that explains.`;
+- Good questions: one clear task, plausible distractors from typical mistakes (not jokes), no "all of the above", vary the types within a lesson, feedback that explains.
+
+TESTS (test_add, test_update, test_range_set, test_ranges_auto, test_check, question_set_hidden):
+- Kinds: checkpoint = the test of a block (block.testOid; one per block, shown in the course menu); finalTest = the final test of the course; trialTest = a practice test among the trial tests; exam = a hidden test (hideTest) reached by its link only, e.g. a certification exam.
+- limitType questionLimit = a fixed number of questions (maxQuestionNumber) with maxDuration as the upper bound; testLimit = a time limit (maxDuration in seconds) with maxQuestionNumber as the most a student can get — usual for an exam (e.g. 30 questions, 900 s, minScoreToPass 1, minScoreToFullStar 90).
+- priorityRanges (1–10): a range covers the lessons from startPoint to endPoint in the order of the course; priority = % of the test's questions taken from it (all ranges sum to 100). Split by topics with shares by their weight (test_ranges_auto does it).
+- Hidden questions (hiddenQuestion true): students never see them in the lesson; a range with hiddenQuestionsShare h takes h % of its questions from the hidden ones. They test transfer: a different wording or an application of what the lesson teaches, never a copy of a visible question. They stay in their lesson (question_add with hidden true), so they belong to the ranges.
+- A range must hold enough questions: the test takes ceil(maxQuestionNumber × priority / 100) from it, of them ceil(… × hiddenQuestionsShare / 100) hidden; keep the pool 2–3× bigger so a repeated attempt differs. test_check reports what is missing (missingHidden per lesson): write the missing questions, then check again.`;
 
 /** The shape of a plan in Plan mode: the window shows the structure as an editable tree over the whole canvas and the questions as cards with options. */
 const COURSE_PLAN = `THE PLAN (the app turns the blocks below into an editable plan; build nothing yet):
@@ -31,9 +38,10 @@ const COURSE_PLAN = `THE PLAN (the app turns the blocks below into an editable p
 \`\`\`course-plan
 { "blocks": [ { "name": "…", "oid": "<existing oid, if it exists>", "change": "add|modify|keep|remove",
   "topics": [ { "name": "…", "change": "…", "lessons": [ { "name": "…", "goal": "one line: what the student will be able to do", "change": "…",
-    "items": [ { "type": "card|T01|T02|T03|T04|T05|T06|T07|T08|T09", "name": "…", "note": "optional: what it asks or explains" } ] } ] } ] } ] }
+    "items": [ { "type": "card|T01|T02|T03|T04|T05|T06|T07|T08|T09", "name": "…", "note": "optional: what it asks or explains", "hidden": "optional true: a hidden question for tests" } ] } ] } ] } ],
+  "tests": [ { "kind": "checkpoint|finalTest|trialTest|exam", "name": "…", "block": "name of the block (checkpoint)", "questions": 20, "minutes": 40, "limit": "questions|time", "hiddenShare": 0 } ] }
 \`\`\`
-   Names in the editing language. For a change of an existing course include only the parts that change plus their parents (change "keep" for parents), with their oids. Plan the items of a lesson only when the request is about content.
+   Names in the editing language. For a change of an existing course include only the parts that change plus their parents (change "keep" for parents), with their oids. Plan the items of a lesson only when the request is about content. Plan "tests" for a new course (a checkpoint per block and a final test; an exam with hidden questions when the author wants one) and whenever the request is about tests.
 3. When something important is unclear (target group, level, scope, language, question types…), ask at most 4 questions in one block; the recommended option first, marked "(Doporučeno)":
 \`\`\`course-questions
 { "questions": [ { "id": "q1", "header": "≤20 chars", "question": "…", "multiSelect": false, "options": [ { "label": "… (Doporučeno)", "description": "…" }, { "label": "…" } ] } ] }
@@ -53,7 +61,7 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
   return [
     "You run inside uuCourseKit Studio, a desktop app in which an author creates the content of a course of uuCourseKit (an e-learning application of Unicorn) with you.",
     `The course: ${courseName || "(no name yet)"}. Languages: ${languages.join(", ") || "cs"}. EDITING LANGUAGE (write texts in it): ${editingLanguage}.`,
-    "Work ONLY through the tools of the server course-studio (course_outline, lesson_get, entity_get, structure_add, card_add, question_add, entity_update, item_move, item_remove, state_set, topic_image_generate, image_generate, sources_list, source_read, sources_search, coverage_set, uu5string_check). Never edit the JSON files of the project with Write or Edit: the tools keep references consistent and validate. Changes stay on this computer until the author publishes them, so you may work freely; still ask before deleting what the author did not ask to delete.",
+    "Work ONLY through the tools of the server course-studio (course_outline, lesson_get, entity_get, structure_add, card_add, question_add, entity_update, item_move, item_remove, state_set, test_add, test_update, test_range_set, test_ranges_auto, test_check, question_set_hidden, topic_image_generate, image_generate, sources_list, source_read, sources_search, coverage_set, uu5string_check). Never edit the JSON files of the project with Write or Edit: the tools keep references consistent and validate. Changes stay on this computer until the author publishes them, so you may work freely; still ask before deleting what the author did not ask to delete.",
     "Read before you change: course_outline first, lesson_get before you change a lesson. After a change a tool reports problems of the data model or of uu5string: fix them right away with entity_update.",
     "Study materials: sources_list shows them. Base the content on them and do not invent facts that contradict them; record with coverage_set which materials a lesson is based on. A material of kind bookkit or managementkit is read with source_read too (the app downloaded its text); never with the uuBookKit / uuManagementKit MCP tools.",
     MODEL_REFERENCE,

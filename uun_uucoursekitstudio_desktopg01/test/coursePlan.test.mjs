@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractPlan, isPlanAnswer, countPlan, updateNode, addChild, removeNode, moveNode, answerMessage, approvalMessage } from "../src/renderer/src/coursePlan.js";
+import { normalizePlan, extractPlan, isPlanAnswer, countPlan, updateNode, addChild, removeNode, moveNode, answerMessage, approvalMessage } from "../src/renderer/src/coursePlan.js";
 
 const ANSWER = `# Kurz Linux pro VŠ
 
@@ -20,7 +20,7 @@ test("the plan and the questions are cut out of the answer", () => {
   const r = extractPlan(ANSWER);
   assert.equal(r.title, "Kurz Linux pro VŠ");
   assert.equal(r.text, "Navrhuji 2 bloky.\n\nMám plán provést?");
-  assert.deepEqual(countPlan(r.plan), { blocks: 1, topics: 1, lessons: 1, cards: 1, questions: 1 });
+  assert.deepEqual(countPlan(r.plan), { blocks: 1, topics: 1, lessons: 1, cards: 1, questions: 1, hidden: 0, tests: 0 });
   assert.deepEqual(r.questions[0].options.map((o) => o.label), ["Začátečníci (Doporučeno)", "Pokročilí"]);
   assert.ok(isPlanAnswer(ANSWER) && !isPlanAnswer("Jen otázka?"));
 });
@@ -103,4 +103,12 @@ test("a proposed plan carried out by a message in Agent mode is approved", async
   assert.equal(plansFromHistory(waiting), waiting, "nothing carried out: unchanged");
   const done = plansFromHistory([...waiting.slice(0, 2), { kind: "user", plan: false, text: "Carry out the plan." }, { kind: "steps", steps: [] }]);
   assert.equal(done[1].state, "approved");
+});
+
+test("a plan keeps hidden questions and the planned tests", () => {
+  const p = normalizePlan({ blocks: [{ name: "B", topics: [{ name: "T", lessons: [{ name: "L", items: [{ type: "T02", name: "Q", hidden: true }] }] }] }], tests: [{ kind: "exam", name: "Zkouška", questions: 30, minutes: 15, limit: "time", hiddenShare: 30 }, { kind: "nonsense", name: "X" }] });
+  assert.equal(p.blocks[0].topics[0].lessons[0].items[0].hidden, true);
+  assert.deepEqual(p.tests[0], { kind: "exam", name: "Zkouška", questions: 30, minutes: 15, limit: "time", hiddenShare: 30 });
+  assert.equal(p.tests[1].kind, "checkpoint");
+  assert.deepEqual(countPlan(p), { blocks: 1, topics: 1, lessons: 1, cards: 0, questions: 1, hidden: 1, tests: 2 });
 });

@@ -149,3 +149,28 @@ test("plan: a new picture of a topic goes with its update (multipart image) and 
   assert.equal(upd.dto({}).image, undefined, "the path is never sent in the dtoIn");
   assert.equal(ops.find((o) => o.key === `topic/${t}` && o.cmd === "topic/createToBid").file, "assets/ef34gh-nove.png");
 });
+
+test("a new checkpoint and exam: tests created after the questions, the block linked to the checkpoint after it exists", async () => {
+  const local = model();
+  const cp = E.addTest(local, { kind: "checkpoint", blockOid: OID.block });
+  const exam = E.addTest(local, { kind: "exam" });
+  E.setHidden(local, [OID.q3]);
+  const changes = compare({ base: baseOf(model()), local, remote: model() });
+  const { ops } = planOps({ changes, local, bid: BID, configOid: OID.config });
+  const idx = (cmd, key) => ops.findIndex((o) => o.cmd === cmd && o.key === key);
+  const blockUpdates = ops.map((o, i) => [o, i]).filter(([o]) => o.cmd === "block/updateByBidAndOid");
+  assert.ok(idx("test/createToBid", `test/${cp}`) >= 0 && idx("test/createToBid", `test/${exam}`) >= 0);
+  assert.ok(blockUpdates.some(([, i]) => i > idx("test/createToBid", `test/${cp}`)), "the block is linked after its checkpoint is created");
+  let n = 0; const calls = [];
+  const client = { post: async (cmd, dto) => { calls.push([cmd, dto]); if (cmd.endsWith("createToBid")) return { data: { oid: (700 + ++n).toString(16).padStart(24, "0") } }; return { data: {} }; } };
+  const r = await execute(ops, client);
+  assert.equal(r.failed, null);
+  const blockDtos = calls.filter(([cmd]) => cmd === "block/updateByBidAndOid").map(([, d]) => d);
+  assert.equal(blockDtos.at(-1).testOid, r.idMap[cp]);
+  assert.ok(blockDtos.slice(0, -1).every((d) => !d.testOid || !d.testOid.startsWith("local:")));
+  const examDto = calls.find(([cmd, d]) => cmd === "test/createToBid" && d.hideTest)[1];
+  assert.equal("category" in examDto, false, "an exam is created without a category");
+  assert.equal(examDto.limitType, "testLimit");
+  assert.equal(examDto.priorityRanges[0].hiddenQuestionsShare, 30);
+  assert.ok(calls.some(([cmd, d]) => cmd === "question/updateByBidAndOid" && d.hiddenQuestion === true));
+});

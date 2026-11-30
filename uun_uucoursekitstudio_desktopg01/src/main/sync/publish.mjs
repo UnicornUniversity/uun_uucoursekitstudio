@@ -101,6 +101,8 @@ export function toDtoIn(kind, data, { bid, create = false, idMap = {}, configOid
     if (!dto.blockOidList?.length) delete dto.blockOidList;
     if (!dto.trialTestsOrder?.length) delete dto.trialTestsOrder;
   }
+  // a block points to its checkpoint, which is created after the blocks: the link waits for the test (planOps links it after)
+  if (kind === "block" && isLocal(dto.testOid) && !idMap[dto.testOid]) delete dto.testOid;
   const out = clean(resolveRefs(dto, idMap));
   for (const [k, v] of Object.entries(out)) if (Array.isArray(v) && !v.length && (LISTS[kind]?.includes(k) || k === "lessonOidList" || k === "usageList")) delete out[k];
   if (kind === "course") return { bid, oid: configOid, ...out };
@@ -169,8 +171,14 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
     const data = L[c.key];
     add({ label: label(c.action === "create" ? tr("Vytvořit", "Create") : tr("Upravit", "Update"), c), kind: "test", key: c.key, cmd: c.action === "create" ? "test/createToBid" : "test/updateByBidAndOid", creates: c.action === "create" ? c.oid : undefined, dto: (idMap) => toDtoIn("test", data, { bid, create: c.action === "create", idMap }) });
   }
-  // the course settings last of the content: the order of the blocks
-  if (updatedKeys.has("course") || creates.some((c) => c.kind === "block")) {
+  // blocks whose checkpoint was created just now: the link to it
+  const newTests = new Set(push.filter((x) => x.kind === "test" && x.action === "create").map((x) => x.oid));
+  for (const b of Object.values(local.block ?? {}).filter((x) => newTests.has(x.testOid))) {
+    const c = { kind: "block", name: b.name };
+    add({ label: label(tr("Napojit checkpoint", "Link checkpoint"), c), kind: "block", key: `block/${b.oid}`, cmd: "block/updateByBidAndOid", dto: (idMap) => toDtoIn("block", { ...b, oid: resolveRefs(b.oid, idMap) }, { bid, idMap }) });
+  }
+  // the course settings last of the content: the order of the blocks, the final test and the trial tests
+  if (updatedKeys.has("course") || creates.some((c) => c.kind === "block") || [local.course?.finalTestOid, ...(local.course?.trialTestOidList ?? [])].some((o) => newTests.has(o))) {
     add({ label: tr("Upravit nastavení kurzu", "Update course settings"), kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", L.course, { bid, idMap, configOid }) });
   }
   // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first

@@ -95,3 +95,22 @@ test("the agent records and changes rules (of the course and of all courses); th
   assert.equal((await call("rules_update", { id: "R-009", text: "x" })).isError, true);
   assert.ok(!WRITE_TOOLS.includes("rules_add") && !WRITE_TOOLS.includes("rules_update"));
 });
+
+test("the agent builds a checkpoint and an exam, sees missing hidden questions and adds them", async () => {
+  const { call, dir } = await setup();
+  const cp = (await call("test_add", { kind: "checkpoint", blockOid: OID.block })).json;
+  assert.equal(cp.check.kind, "checkpoint");
+  assert.equal((await readModel(dir)).block[OID.block].testOid, cp.oid);
+  const exam = (await call("test_add", { kind: "exam", settings: { maxQuestionNumber: 4 } })).json;
+  assert.equal(exam.check.ranges.reduce((s, r) => s + r.priority, 0), 100);
+  const missing = exam.check.missingHidden.reduce((s, x) => s + x.missing, 0);
+  assert.ok(missing > 0, "an exam with 30 % hidden questions needs hidden ones the course does not have");
+  for (const m of exam.check.missingHidden) for (let i = 0; i < m.missing; i++) await call("question_add", { lessonOid: m.lessonOid, type: "T08", hidden: true, data: { task: { cs: "<uu5string/>Tvrzení" }, correctAnswer: true } });
+  const again = (await call("test_check", { oid: exam.oid })).json;
+  assert.deepEqual(again.missingHidden, []);
+  assert.ok(!again.problems.some((p) => /hidden questions from it/.test(p)));
+  const o = (await call("course_outline")).json;
+  assert.equal(o.tests.find((t) => t.oid === exam.oid).kind, "exam");
+  assert.ok(o.blocks[0].topics.flatMap((t) => t.lessons).some((l) => l.hiddenQuestions > 0));
+  assert.ok(WRITE_TOOLS.includes("test_add") && WRITE_TOOLS.includes("question_set_hidden"));
+});

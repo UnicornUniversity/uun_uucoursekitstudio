@@ -8,6 +8,8 @@ import { Ico, Confirm, useToast } from "./ui.jsx";
 import { useDraft } from "./useDraft.js";
 import { Text, NumberField, Select, Toggle, LsiText, Uu5Field, Uu5Inline, ListEditor, Issues, getLsi, setLsi, UU5 } from "./fields.jsx";
 import ItemPreview from "./ItemPreview.jsx";
+import TestRangesEditor from "./TestRangesEditor.jsx";
+import { TestSlot, TestMap } from "./TestSlots.jsx";
 import { t, plural } from "./i18n.js";
 
 const STATES = [["underConstruction", t("V přípravě", "In preparation")], ["onReview", t("Prochází revizí", "In review")], ["published", t("Publikováno", "Published")], ["passive", t("Pasivní", "Passive")]];
@@ -45,7 +47,7 @@ const loading = (d) => (d.error ? <div className="cv-card cv-warn">{d.error}</di
 // ---- course settings ---------------------------------------------------------------------------------
 const KNOWN_LANGS = ["cs", "en", "sk", "uk", "de", "pl", "es", "fr", "it", "hu", "ru"];
 
-export function CourseEditor({ dir, lang, onChanged }) {
+export function CourseEditor({ dir, lang, onChanged, course, onAddTest, onOpenTest }) {
   const d = useEditor(dir, "course", onChanged);
   if (!d.data) return loading(d);
   const c = d.data;
@@ -66,6 +68,7 @@ export function CourseEditor({ dir, lang, onChanged }) {
   );
   return (
     <Frame title={t("Nastavení kurzu", "Course settings")} draft={d}>
+      {course && <div className="cv-card"><h3 className="od-h">{t("Testy kurzu", "Tests of the course")}</h3><TestMap course={course} lang={lang} onOpen={onOpenTest} onAddTest={onAddTest} only="course" /></div>}
       <div className="cv-card ed-form">
         <LsiText label={t("Název kurzu", "Course name")} value={c.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <LsiText label={t("Titulek", "Title")} value={c.title} lang={lang} onChange={(v) => d.set({ title: v })} wide />
@@ -122,7 +125,7 @@ export function RulesEditor({ dir }) {
 }
 
 // ---- block / topic ---------------------------------------------------------------------------------------
-export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect }) {
+export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect, course, onAddTest, onOpenTest }) {
   const d = useEditor(dir, entityKey, onChanged);
   const [kind, oid] = entityKey.split("/");
   const [confirm, setConfirm] = useState(false);
@@ -143,6 +146,10 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect }) {
         {kind === "topic" && <TopicImageField dir={dir} topic={{ ...d.data, oid }} lang={lang} onChange={(image) => d.set({ image: image ?? undefined })} />}
         <Select label={t("Stav", "State")} value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
       </div>
+      {kind === "block" && course && (() => {
+        const cp = (course.tests ?? []).find((x) => x.kind === "checkpoint" && x.blockOid === oid);
+        return <div className="cv-card"><h3 className="od-h">{t("Checkpoint bloku", "Checkpoint of the block")}</h3><TestSlot label={t("Test na konci bloku", "The test at the end of the block")} test={cp} issues={course.testIssues?.[cp?.oid]} lang={lang} onOpen={onOpenTest} missing={t("blok nemá checkpoint", "the block has no checkpoint")} createLabel={t("Vytvořit checkpoint", "Create checkpoint")} onCreate={() => onAddTest("checkpoint", oid)} /></div>;
+      })()}
       {confirm && <Confirm danger title={t(`Smazat ${KIND_LABEL[kind].toLowerCase()}?`, `Delete ${KIND_LABEL[kind].toLowerCase()}?`)} detail={t("Smaže se i vše pod ním. Kartičky a otázky, které nepoužívá jiná lekce, se smažou také. Změnu jde vrátit z verze (Verze → Obnovit).", "Everything under it is deleted too, as are cards and questions no other lesson uses. You can undo it from a version (Versions → Restore).")} okText={t("Smazat", "Delete")} onCancel={() => setConfirm(false)} onOk={async () => { setConfirm(false); await mutate("removeStructure", kind, oid); onSelect(null); }} />}
     </Frame>
   );
@@ -426,7 +433,7 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
         <LsiText label={t("Studijní materiál (odkaz)", "Study material (link)")} value={q.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
         <NumberField label={t("Časový limit (s)", "Time limit (s)")} value={q.timeLimit} min={1} max={2000} onChange={(v) => d.set({ timeLimit: v })} />
         <Select label={t("Stav", "State")} value={q.state} onChange={(v) => d.set({ state: v })} options={STATES} />
-        <Toggle label={t("Skrytá při studiu lekce", "Hidden while studying the lesson")} value={q.hiddenQuestion} onChange={(v) => d.set({ hiddenQuestion: v })} />
+        <Toggle label={t("Skrytá otázka (jen v testech)", "Hidden question (tests only)")} help={t("Student ji v lekci nevidí; dostane ji jen v testu, který má podíl skrytých otázek.", "Students don’t see it in the lesson; they get it only in a test with a share of hidden questions.")} value={q.hiddenQuestion} onChange={(v) => d.set({ hiddenQuestion: v, ...(v ? { isForCompetition: false } : {}) })} />
         <Toggle label={t("Soutěžní otázka", "Competition question")} value={q.isForCompetition} onChange={(v) => d.set({ isForCompetition: v })} />
       </div>
     </Frame>
@@ -434,39 +441,84 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
 }
 
 // ---- test --------------------------------------------------------------------------------------------------
-export function TestEditor({ dir, oid, lang, lessons, onChanged }) {
+const TEST_KIND_LABEL = { checkpoint: t("Checkpoint bloku", "Block checkpoint"), finalTest: t("Závěrečný test kurzu", "Final test of the course"), trialTest: t("Zkušební test", "Trial test"), exam: t("Zkouška (skrytý test)", "Exam (hidden test)"), other: t("Jiný test", "Other test") };
+const TEST_KIND_HELP = {
+  checkpoint: t("Test na konci bloku, student ho vidí v menu kurzu.", "The test at the end of a block, shown in the course menu."),
+  finalTest: t("Závěrečný test celého kurzu.", "The final test of the whole course."),
+  trialTest: t("Procvičovací test mezi zkušebními testy.", "A practice test among the trial tests."),
+  exam: t("Skrytý test (např. certifikační zkouška): student k němu přijde jen odkazem, obvykle s časovým limitem a podílem skrytých otázek.", "A hidden test (e.g. a certification exam): students reach it by its link only, usually time limited and with a share of hidden questions."),
+  other: t("Test s jinou kategorií (vstupní, rozřazovací…) – ponechán, jak je.", "A test of another category (prerequisite, placement…) – kept as it is."),
+};
+export { TEST_KIND_LABEL };
+
+export function TestEditor({ dir, oid, lang, onChanged, onSelect }) {
   const d = useEditor(dir, `test/${oid}`, onChanged);
-  if (!d.data) return loading(d);
+  const [info, setInfo] = useState(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const toast = useToast();
   const te = d.data;
-  const lessonOpts = [[null, "—"], ...lessons.map((l) => [l.oid, lsiText(l.name, lang)])];
+  const draftJson = te ? JSON.stringify(te) : null;
+  useEffect(() => {
+    if (!draftJson) return;
+    const h = setTimeout(() => call("course:testInfo", dir, oid, JSON.parse(draftJson)).then(setInfo, () => {}), 250);
+    return () => clearTimeout(h);
+  }, [dir, oid, draftJson]);
+  if (!te) return loading(d);
+  const mutate = async (op, ...args) => {
+    if (d.dirty && !(await d.save())) return;
+    try { await call("course:mutate", dir, op, ...args); await d.reload(); onChanged?.(); } catch (e) { toast(e.message, { err: true }); }
+  };
+  const kind = info?.kind ?? null;
+  const minutes = te.maxDuration != null ? Math.round(te.maxDuration / 60) : null;
+  const errors = (info?.issues ?? []);
+  const cats = [[null, "—"], ["checkpoint", t("Checkpoint", "Checkpoint")], ["finalTest", t("Závěrečný test", "Final test")], ["finalExam", t("Závěrečná zkouška", "Final exam")], ["prerequisiteTest", t("Vstupní test", "Prerequisite test")], ["scanTest", t("Rozřazovací test", "Placement test")]];
   return (
-    <Frame title={`Test: ${lsiText(te.name, lang)}`} draft={d}>
+    <Frame title={`${kind ? TEST_KIND_LABEL[kind] : "Test"}: ${lsiText(te.name, lang)}`} draft={d}
+      actions={<button type="button" onClick={() => setConfirmDel(true)}><Ico name="trash" />{t("Smazat test", "Delete test")}</button>}>
+      {confirmDel && <Confirm title={t("Smazat test?", "Delete the test?")} detail={t("Test se odpojí od bloku / kurzu a smaže. Vrátit lze ⌘Z.", "The test is unlinked from its block / course and deleted. Undo with ⌘Z.")} okText={t("Smazat", "Delete")} danger onCancel={() => setConfirmDel(false)} onOk={async () => { setConfirmDel(false); await mutate("removeTest", oid); onSelect?.(null); }} />}
+      {errors.length > 0 && (
+        <div className={`cv-card ${errors.some((x) => x.severity === "error") ? "cv-warn" : ""} tc-issues`}>
+          {errors.map((x, i) => <div key={i} className={`tc-i ${x.severity}`}><Ico name="alert" /><span>{t(x.message.cs, x.message.en)}</span></div>)}
+          {info?.shortfall?.length > 0 && <div className="mute">{t(`Chybí skryté otázky: ${info.shortfall.map((s) => `${lsiText(info.order.find((l) => l.oid === s.lessonOid)?.name, lang)} ${s.missing}×`).join(", ")}. Můžete je nechat vytvořit agentem.`, `Hidden questions missing: ${info.shortfall.map((s) => `${lsiText(info.order.find((l) => l.oid === s.lessonOid)?.name, lang)} ${s.missing}×`).join(", ")}. You can have the agent write them.`)}</div>}
+        </div>
+      )}
       <div className="cv-card ed-form">
+        <div className="ef wide">
+          <span className="ef-label">{t("Druh testu", "Kind of test")}</span>
+          <span className="ef-seg" role="radiogroup" aria-label={t("Druh testu", "Kind of test")}>
+            {["checkpoint", "finalTest", "trialTest", "exam"].map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={kind === k} disabled={k === "checkpoint" && !info?.blocks?.length}
+                onClick={() => kind !== k && mutate("setTestKind", oid, k, { blockOid: k === "checkpoint" ? (info.blockOid ?? info.blocks.find((b) => !b.testOid)?.oid ?? info.blocks[0].oid) : undefined })}>{TEST_KIND_LABEL[k]}</button>
+            ))}
+          </span>
+          <span className="ef-help">{TEST_KIND_HELP[kind ?? "other"]}</span>
+        </div>
+        {kind === "checkpoint" && info && <Select label={t("Blok", "Block")} value={info.blockOid} onChange={(v) => v && mutate("setTestKind", oid, "checkpoint", { blockOid: v })} options={info.blocks.map((b) => [b.oid, `${lsiText(b.name, lang)}${b.testOid && b.testOid !== oid ? t(" (má jiný checkpoint)", " (has another checkpoint)") : ""}`])} />}
         <LsiText label={t("Název", "Name")} value={te.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <Uu5Field label={t("Popis", "Description")} value={te.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={2} />
-        <Select label={t("Kategorie", "Category")} value={te.category} onChange={(v) => d.set({ category: v })} options={[[null, "—"], ["checkpoint", t("Kontrolní bod", "Checkpoint")], ["finalTest", t("Závěrečný test", "Final test")], ["finalExam", t("Závěrečná zkouška", "Final exam")], ["prerequisiteTest", t("Vstupní test", "Prerequisite test")], ["scanTest", t("Rozřazovací test", "Placement test")]]} />
-        <Select label={t("Typ limitu", "Limit type")} value={te.limitType} onChange={(v) => d.set({ limitType: v })} options={[[null, "—"], ["testLimit", t("Na celý test", "Whole test")], ["questionLimit", t("Na otázku", "Per question")]]} />
-        <NumberField label={t("Délka (s)", "Duration (s)")} value={te.maxDuration} min={60} max={18000} onChange={(v) => d.set({ maxDuration: v })} />
-        <NumberField label={t("Počet otázek", "Number of questions")} value={te.maxQuestionNumber} min={1} max={100} onChange={(v) => d.set({ maxQuestionNumber: v })} />
-        <NumberField label={t("Minimum ke splnění (%)", "Minimum to pass (%)")} value={te.minScoreToPass} min={1} max={100} onChange={(v) => d.set({ minScoreToPass: v })} />
-        <NumberField label={t("Minimum na plný počet hvězd (%)", "Minimum for full stars (%)")} value={te.minScoreToFullStar} min={1} max={100} onChange={(v) => d.set({ minScoreToFullStar: v })} />
-        <NumberField label={t("Podíl dříve chybných otázek (%)", "Share of previously wrong questions (%)")} value={te.wrongAnswersShare} min={0} max={100} onChange={(v) => d.set({ wrongAnswersShare: v })} />
-        <Toggle label={t("Míchat rozsahy", "Shuffle ranges")} value={te.shuffleRanges} onChange={(v) => d.set({ shuffleRanges: v })} />
-        <Toggle label={t("Hodnotit rozsahy zvlášť", "Evaluate ranges separately")} value={te.evaluateRanges} onChange={(v) => d.set({ evaluateRanges: v })} />
-        <Toggle label={t("Skrýt test v menu", "Hide test in the menu")} value={te.hideTest} onChange={(v) => d.set({ hideTest: v })} />
-        <Toggle label={t("Zobrazit záznam aktivity", "Show activity log")} value={te.displayActivityLog} onChange={(v) => d.set({ displayActivityLog: v })} />
       </div>
       <div className="cv-card ed-form">
-        <div className="ef wide"><span className="ef-label">{t("Rozsahy otázek (1–10)", "Question ranges (1–10)")}</span>
-          <ListEditor items={te.priorityRanges ?? []} onChange={(v) => d.set({ priorityRanges: v })} min={1} max={10} addLabel={t("Přidat rozsah", "Add range")}
-            make={() => ({ startPoint: null, endPoint: null, priority: 100, shuffleQuestions: true, mandatoryQuestionList: [], questionList: [] })}
-            render={(r, s) => (
-              <div className="ef-grid3">
-                <Select label={t("Od lekce", "From lesson")} value={r.startPoint} onChange={(v) => s({ ...r, startPoint: v })} options={lessonOpts} />
-                <Select label={t("Do lekce", "To lesson")} value={r.endPoint} onChange={(v) => s({ ...r, endPoint: v })} options={lessonOpts} />
-                <NumberField label={t("Priorita", "Priority")} value={r.priority} min={0} max={100} onChange={(v) => s({ ...r, priority: v })} />
-              </div>
-            )} />
+        <div className="ef wide">
+          <span className="ef-label">{t("Omezení testu", "Test limit")}</span>
+          <span className="ef-seg" role="radiogroup">
+            {[["questionLimit", t("Počet otázek", "Number of questions")], ["testLimit", t("Časový limit", "Time limit")]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={(te.limitType ?? "questionLimit") === v} onClick={() => d.set({ limitType: v })}>{l}</button>)}
+          </span>
+          <span className="ef-help">{(te.limitType ?? "questionLimit") === "testLimit" ? t("Test končí po uplynutí času; počet otázek je nejvyšší, kolik jich může student dostat (typicky zkouška).", "The test ends when the time is up; the number of questions is the most a student can get (typical for an exam).") : t("Test má pevný počet otázek; doba je horní mez.", "The test has a fixed number of questions; the duration is an upper bound.")}</span>
+        </div>
+        <NumberField label={t("Počet otázek", "Number of questions")} value={te.maxQuestionNumber} min={1} max={100} onChange={(v) => d.set({ maxQuestionNumber: v })} />
+        <NumberField label={t("Max. doba testu (min)", "Max duration of the test (min)")} value={minutes} min={1} max={300} onChange={(v) => d.set({ maxDuration: v == null ? null : v * 60 })} />
+        <NumberField label={t("Podíl dříve chybně zodpovězených (%)", "Share of previously wrong answers (%)")} help={t("Kolik % otázek se vybere z těch, na které student dřív odpověděl špatně.", "What % of questions are picked from those the student answered wrong before.")} value={te.wrongAnswersShare} min={0} max={100} onChange={(v) => d.set({ wrongAnswersShare: v })} />
+        <NumberField label={t("Minimum ke splnění (%)", "Minimum to pass (%)")} value={te.minScoreToPass} min={1} max={100} onChange={(v) => d.set({ minScoreToPass: v })} />
+        <NumberField label={t("Minimum na výbornou (%)", "Minimum for excellent (%)")} value={te.minScoreToFullStar} min={1} max={100} onChange={(v) => d.set({ minScoreToFullStar: v })} />
+        <Toggle label={t("Skrytý test", "Hidden test")} help={t("Není v menu kurzu, student se k němu dostane jen odkazem (zkouška).", "Not in the course menu, reached only by its link (exam).")} value={te.hideTest} onChange={(v) => d.set({ hideTest: v })} />
+        <Toggle label={t("Po testu zobrazit odpovědi", "Show answers after the test")} help={t("Student si po dokončení může zkontrolovat své odpovědi.", "The student can check their answers after finishing.")} value={te.displayActivityLog} onChange={(v) => d.set({ displayActivityLog: v })} />
+        <Toggle label={t("Míchat otázky mezi rozsahy", "Shuffle questions between ranges")} value={te.shuffleRanges} onChange={(v) => d.set({ shuffleRanges: v })} />
+        <Toggle label={t("Hodnotit rozsahy zvlášť", "Evaluate ranges separately")} help={t("Každý rozsah má vlastní minimum ke splnění.", "Each range has its own minimum to pass.")} value={te.evaluateRanges} onChange={(v) => d.set({ evaluateRanges: v })} />
+        {kind === "other" && <Select label={t("Kategorie", "Category")} value={te.category} onChange={(v) => d.set({ category: v })} options={cats} />}
+      </div>
+      <div className="cv-card ed-form">
+        <div className="ef wide"><span className="ef-label">{t("Otázky testu – rozsahy lekcí (1–10)", "Questions of the test – lesson ranges (1–10)")}</span>
+          <TestRangesEditor test={te} info={info} lang={lang} evaluate={te.evaluateRanges} onChange={(v) => d.set({ priorityRanges: v })} onAuto={() => mutate("autoRanges", oid)} />
         </div>
       </div>
     </Frame>

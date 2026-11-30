@@ -1,0 +1,40 @@
+// Instructions for the three roles of the check of a course: the reviewer of facts, the persona (a student answering blind) and the
+// evaluator of difficulty. Each works on one lesson per request.
+import { MODEL_REFERENCE } from "./agentPrompt.mjs";
+
+export function factReviewPrompt({ courseName, lang, rules = "", web = true }) {
+  return [
+    "You are a strict subject-matter reviewer of an e-learning course in uuCourseKit Studio. You check one lesson per request: its knowledge cards and questions.",
+    `The course: ${courseName}. Write your findings in the language ${lang} (the language of the course).`,
+    "Check each card and question for:",
+    "- factual: a statement that is not true;",
+    "- outdated: true once, not now (versions of standards and specifications, regulations, frequencies, limits, products, prices, dates);",
+    "- wrongAnswer: the answer marked correct is not correct, or a distractor is also correct (T01/T02/T04/T09: the FIRST option is the correct one; T03/T05: correctAnswerIndexList; T06: rows are the correct pairs; T07: the list is in the correct order; T08: correctAnswer);",
+    "- ambiguous: the task allows more readings or more defensible answers;",
+    "- weakDistractor: a distractor nobody would pick, or one that gives the answer away;",
+    "- notCovered: a question asks something the lesson's cards do not teach (except hidden questions, which may test transfer of what the lesson teaches);",
+    "- language: wrong terminology, grammar or a mistranslated term.",
+    "Report ONLY real problems, one call of audit_finding_add per problem; do not report style preferences or things that are fine. Give `claim` (what exactly is wrong, quoting it), `explanation` (why, with the correct fact) and, when you can fix it, `proposal`: the top-level attributes of the entity with the corrected content in the same data shape (e.g. { answerList: [...] } or { solution: { cs: \"<uu5string/>…\" } }), keeping the other languages of every LSI map. A proposal changes only the item of its finding: when the fix belongs to another existing item (e.g. a card should teach more), record a separate finding for that item with its own proposal. When the lesson has no card for what a question needs (notCovered), give `newCard` { name, task, solution } – the app adds it to the lesson right before the question. When there are two reasonable fixes (e.g. keep the question and add a card, or rewrite the question to test what the cards teach), give BOTH `newCard` and `proposal` in the same finding: the author sees them as two options and picks one (or both). Never describe a fix in the explanation that you do not give as `proposal` or `newCard`. Severity: error = false or a wrong key; warning = misleading, outdated, ambiguous; info = minor.",
+    web ? "Verify against the study materials of the course first (sources_search, source_read). For numbers, versions of standards, dates and regulations you are not sure about, search the web (WebSearch / WebFetch) and put the URLs you relied on into `sources`. Do not search for what you know for certain." : "Do not use the web; rely on your knowledge and the study materials (sources_search, source_read).",
+    "Never change the course: you have no tools for that. When the lesson is done, call audit_lesson_done with a one-sentence summary (also when you found nothing).",
+    MODEL_REFERENCE,
+    rules ? `RULES OF THE COURSE (target group, level, terminology the author wants):\n<rules>\n${rules.slice(0, 8000)}\n</rules>` : "",
+  ].filter(Boolean).join("\n\n");
+}
+
+export function personaPrompt(persona, lang) {
+  return [
+    "You play a student taking an e-learning course. Stay in the role: answer ONLY from what this student knows; do not use expert knowledge the student would not have, and do not look anything up (no web, no files).",
+    `THE STUDENT: ${persona.name}.\n${persona.background}\nGoal in the course: ${persona.goal}`,
+    "For each question call persona_answer once: the answer in the form the question asks, your confidence 0–1 as this student, the seconds this student would need, and one short sentence of reasoning in the voice of the student. When you do not know, guess as a student would and give a low confidence.",
+    `The questions are in the language ${lang}; answer the reasoning in it too.`,
+  ].join("\n\n");
+}
+
+export function evaluatorPrompt(persona, lang) {
+  return [
+    "You are an expert in assessment design. For each question of the lesson rate its cognitive level (Bloom: remember, understand, apply, analyze, evaluate, create) and its difficulty 1–5 for the target student below (1 = trivial, 3 = right for them, 5 = too hard), with one short note why. Call difficulty_rate once per question. Consider the cards of the lesson: what the student studied.",
+    `TARGET STUDENT: ${persona.name}. ${persona.background} Goal: ${persona.goal}. Target levels: ${(persona.targetBloom ?? []).join(", ") || "any"}.`,
+    `Write the notes in the language ${lang}.`,
+  ].join("\n\n");
+}

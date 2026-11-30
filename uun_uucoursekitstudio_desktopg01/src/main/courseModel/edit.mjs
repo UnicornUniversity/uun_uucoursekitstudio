@@ -5,6 +5,8 @@
 // that publishing replaces with the oid from uuCourseKit.
 import { randomBytes } from "node:crypto";
 import { QUESTION_TYPES } from "./schemas.mjs";
+import { TEST_PRESETS, HIDDEN_SHARE, testKindOf } from "./testKinds.mjs";
+import { lessonOrder, poolOf } from "./testCheck.mjs";
 
 export const newLocalId = () => `local:${randomBytes(6).toString("hex")}`;
 
@@ -246,4 +248,135 @@ export function stateSummary(model) {
   const out = {};
   for (const kind of STATE_KINDS) for (const e of Object.values(model[kind] ?? {})) { const s = e.state ?? "initial"; ((out[kind] ??= {})[s] = (out[kind][s] ?? 0) + 1); }
   return out;
+}
+
+// ---- tests -----------------------------------------------------------------------------------------------------
+
+const TEST_NAMES = {
+  cs: { checkpoint: "Checkpoint", finalTest: "Závěrečný test", trialTest: "Zkušební test", exam: "Zkouška" },
+  en: { checkpoint: "Checkpoint", finalTest: "Final test", trialTest: "Trial test", exam: "Exam" },
+};
+
+/** The lessons a new test of a kind covers: the lessons of its block for a checkpoint, else the whole course. */
+function scopeLessons(model, kind, blockOid) {
+  const order = lessonOrder(model);
+  return kind === "checkpoint" ? order.filter((l) => l.blockOid === blockOid) : order;
+}
+
+/**
+ * Splits the lessons of a test into ranges by topics (at most 10; neighbouring topics are joined when there are more) and gives each
+ * range a share by the number of its questions. Keeps the share of hidden questions of the first range. Returns the ranges.
+ */
+export function autoRanges(model, testOid, { lessons } = {}) {
+  const t = need(model, "test", testOid);
+  const kind = testKindOf(model, testOid);
+  const blockOid = kind === "checkpoint" ? Object.values(model.block).find((b) => b.testOid === testOid)?.oid ?? t.blockOid : null;
+  const scope = lessons ? lessonOrder(model).filter((l) => lessons.includes(l.oid)) : scopeLessons(model, kind, blockOid);
+  if (!scope.length) throw new Error("The test has no lessons to cover.");
+  let groups = [];
+  for (const l of scope) { const g = groups[groups.length - 1]; if (g && g.topicOid === l.topicOid) g.lessons.push(l.oid); else groups.push({ topicOid: l.topicOid, lessons: [l.oid] }); }
+  while (groups.length > 10) { // join the smallest neighbouring pair
+    let best = 0;
+    for (let i = 1; i < groups.length - 1; i++) if (groups[i].lessons.length + groups[i + 1].lessons.length < groups[best].lessons.length + groups[best + 1].lessons.length) best = i;
+    groups.splice(best, 2, { topicOid: groups[best].topicOid, lessons: [...groups[best].lessons, ...groups[best + 1].lessons] });
+  }
+  const sizes = groups.map((g) => { const p = poolOf(model, g.lessons); return p.visible.length + p.hidden.length; });
+  const total = sizes.reduce((a, b) => a + b, 0);
+  const raw = sizes.map((s) => (total ? (s * 100) / total : 100 / groups.length));
+  const shares = raw.map(Math.floor);
+  let rest = 100 - shares.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (rest > 0) { shares[i]++; rest--; } });
+  const hiddenShare = t.priorityRanges?.[0]?.hiddenQuestionsShare ?? 0;
+  const langs = languagesOf(model);
+  t.priorityRanges = groups.map((g, i) => ({
+    label: groups.length > 1 ? Object.fromEntries(langs.map((l) => [l, model.topic[g.topicOid]?.name?.[l] ?? Object.values(model.topic[g.topicOid]?.name ?? {}).find(Boolean) ?? null]).filter(([, v]) => v)) : null,
+    startPoint: g.lessons[0], endPoint: g.lessons[g.lessons.length - 1], priority: shares[i],
+    minScoreToPass: null, minScoreToFullStar: null, mandatoryQuestionList: [], questionList: [], shuffleQuestions: true,
+    hiddenQuestionsShare: hiddenShare || null,
+  }));
+  return t.priorityRanges;
+}
+
+/**
+ * A new test of a kind (checkpoint | finalTest | trialTest | exam) with the settings of its preset, linked where it belongs:
+ * a checkpoint to its block (replacing the block's checkpoint), a final test to the course, a trial test to the trial tests.
+ */
+export function addTest(model, { kind = "checkpoint", blockOid = null, name, lang = "cs", settings = {} } = {}) {
+  if (!TEST_PRESETS[kind]) throw new Error(`Unknown kind of test: ${kind} (checkpoint, finalTest, trialTest, exam).`);
+  if (kind === "checkpoint") need(model, "block", blockOid);
+  const oid = newLocalId();
+  const words = TEST_NAMES[lang === "cs" || lang === "sk" ? "cs" : "en"];
+  const { category, ...preset } = TEST_PRESETS[kind];
+  model.test[oid] = { oid, name: lsi(lang, name ?? words[kind]), desc: null, state: "underConstruction", ...(category ? { category } : {}), ...(kind === "checkpoint" ? { blockOid } : {}), ...preset, ...settings, priorityRanges: [] };
+  if (kind === "checkpoint") model.block[blockOid] = { ...model.block[blockOid], testOid: oid };
+  if (kind === "finalTest") model.course = { ...model.course, finalTestOid: oid };
+  if (kind === "trialTest") model.course = { ...model.course, trialTestOidList: [...(model.course.trialTestOidList ?? []), oid] };
+  model.test[oid].priorityRanges = [{ priority: 100, hiddenQuestionsShare: HIDDEN_SHARE[kind] || null }];
+  if (scopeLessons(model, kind, blockOid).length) autoRanges(model, oid);
+  else model.test[oid].priorityRanges = [{ label: null, startPoint: null, endPoint: null, priority: 100, mandatoryQuestionList: [], questionList: [], shuffleQuestions: true, hiddenQuestionsShare: HIDDEN_SHARE[kind] || null }];
+  return oid;
+}
+
+/** Deletes a test and every link to it (block checkpoint, final test, trial tests, test usages of questions). */
+export function removeTest(model, oid) {
+  need(model, "test", oid);
+  for (const b of Object.values(model.block)) if (b.testOid === oid) model.block[b.oid] = { ...b, testOid: null };
+  if (model.course.finalTestOid === oid) model.course = { ...model.course, finalTestOid: null };
+  if ((model.course.trialTestOidList ?? []).includes(oid)) model.course = { ...model.course, trialTestOidList: model.course.trialTestOidList.filter((o) => o !== oid) };
+  for (const q of Object.values(model.question)) if ((q.usageList ?? []).some((u) => u.type === "test" && u.oid === oid)) model.question[q.oid] = { ...q, usageList: q.usageList.filter((u) => !(u.type === "test" && u.oid === oid)) };
+  delete model.test[oid];
+  return `test/${oid}`;
+}
+
+/** Links an existing test as a block checkpoint, the final test or a trial test (or unlinks it: kind "exam" / "other"). */
+export function setTestKind(model, oid, kind, { blockOid } = {}) {
+  const t = need(model, "test", oid);
+  for (const b of Object.values(model.block)) if (b.testOid === oid) model.block[b.oid] = { ...b, testOid: null };
+  if (model.course.finalTestOid === oid) model.course = { ...model.course, finalTestOid: null };
+  model.course = { ...model.course, trialTestOidList: (model.course.trialTestOidList ?? []).filter((o) => o !== oid) };
+  const next = { ...t };
+  if (kind === "checkpoint") { need(model, "block", blockOid); model.block[blockOid] = { ...model.block[blockOid], testOid: oid }; next.blockOid = blockOid; next.category = "checkpoint"; next.hideTest = false; }
+  else if (kind === "finalTest") { model.course = { ...model.course, finalTestOid: oid }; next.category = "finalTest"; next.hideTest = false; }
+  else if (kind === "trialTest") { model.course = { ...model.course, trialTestOidList: [...model.course.trialTestOidList, oid] }; if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = false; }
+  else if (kind === "exam") { if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = true; }
+  else throw new Error(`Unknown kind of test: ${kind}`);
+  model.test[oid] = next;
+  return kind;
+}
+
+/** The order of the trial tests (oids of tests). */
+export function setTrialTests(model, oids) {
+  for (const o of oids) need(model, "test", o);
+  model.course = { ...model.course, trialTestOidList: [...new Set(oids)] };
+}
+
+/** Changes a range of a test: { label, startPoint, endPoint, priority, hiddenQuestionsShare, mandatoryQuestionList, questionList, shuffleQuestions, minScoreToPass, minScoreToFullStar }. */
+export function setTestRange(model, oid, index, data) {
+  const t = need(model, "test", oid);
+  const list = [...(t.priorityRanges ?? [])];
+  if (index === list.length) { if (list.length >= 10) throw new Error("A test has at most 10 ranges."); list.push({ label: null, startPoint: null, endPoint: null, priority: 0, mandatoryQuestionList: [], questionList: [], shuffleQuestions: true, hiddenQuestionsShare: null }); }
+  if (!list[index]) throw new Error(`The test has no range ${index + 1}.`);
+  for (const k of ["startPoint", "endPoint"]) if (data[k]) need(model, "lesson", data[k]);
+  for (const k of ["mandatoryQuestionList", "questionList"]) if (data[k]) { if (data[k].length > 10) throw new Error(`${k}: at most 10 questions.`); for (const q of data[k]) need(model, "question", q); }
+  list[index] = { ...list[index], ...data };
+  model.test[oid] = { ...t, priorityRanges: list };
+  return list[index];
+}
+
+export function removeTestRange(model, oid, index) {
+  const t = need(model, "test", oid);
+  if ((t.priorityRanges ?? []).length <= 1) throw new Error("A test needs at least one range.");
+  model.test[oid] = { ...t, priorityRanges: t.priorityRanges.filter((_, i) => i !== index) };
+}
+
+/** Makes questions hidden (only in tests, never shown in lessons) or visible again. A hidden question cannot be for a competition. */
+export function setHidden(model, oids, hidden = true) {
+  const changed = [];
+  for (const oid of [].concat(oids)) {
+    const q = need(model, "question", oid);
+    if (Boolean(q.hiddenQuestion) === Boolean(hidden)) continue;
+    model.question[oid] = { ...q, hiddenQuestion: Boolean(hidden), ...(hidden ? { isForCompetition: false } : {}) };
+    changed.push(`question/${oid}`);
+  }
+  return changed;
 }

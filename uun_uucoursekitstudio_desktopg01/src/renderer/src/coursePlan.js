@@ -27,12 +27,18 @@ export function normalizePlan(p) {
         name: str(t?.name), ...(t?.oid ? { oid: String(t.oid) } : {}), ...(change(t?.change) ? { change: t.change } : {}),
         lessons: (Array.isArray(t?.lessons) ? t.lessons : []).map((l) => ({
           name: str(l?.name), goal: str(l?.goal), ...(l?.oid ? { oid: String(l.oid) } : {}), ...(change(l?.change) ? { change: l.change } : {}),
-          items: (Array.isArray(l?.items) ? l.items : []).map((it) => ({ type: ITEM_TYPES.includes(it?.type) ? it.type : /^card|kart/i.test(it?.type ?? "") ? "card" : "T02", name: str(it?.name), ...(str(it?.note) ? { note: str(it.note) } : {}) })),
+          items: (Array.isArray(l?.items) ? l.items : []).map((it) => ({ type: ITEM_TYPES.includes(it?.type) ? it.type : /^card|kart/i.test(it?.type ?? "") ? "card" : "T02", name: str(it?.name), ...(str(it?.note) ? { note: str(it.note) } : {}), ...(it?.hidden === true || it?.hidden === "true" ? { hidden: true } : {}) })),
         })),
       })),
     })),
+    ...(Array.isArray(p?.tests) && p.tests.length ? { tests: p.tests.slice(0, 20).map((x) => ({
+      kind: TEST_KINDS.includes(x?.kind) ? x.kind : "checkpoint", name: str(x?.name), ...(str(x?.block) ? { block: str(x.block) } : {}),
+      ...(Number.isFinite(Number(x?.questions)) && x?.questions != null ? { questions: Number(x.questions) } : {}), ...(Number.isFinite(Number(x?.minutes)) && x?.minutes != null ? { minutes: Number(x.minutes) } : {}),
+      ...(x?.limit === "time" || x?.limit === "questions" ? { limit: x.limit } : {}), ...(Number.isFinite(Number(x?.hiddenShare)) && x?.hiddenShare != null ? { hiddenShare: Number(x.hiddenShare) } : {}),
+    })) } : {}),
   };
 }
+const TEST_KINDS = ["checkpoint", "finalTest", "trialTest", "exam"];
 
 /** Questions as in uu5Mock Studio: [{ id, header, question, multiSelect, options: [{ label, description }] }] (options may come as plain strings). */
 export function normalizeQuestions(q) {
@@ -83,10 +89,10 @@ export function extractPlan(answer) {
 export const isPlanAnswer = (answer) => /```course-(plan|questions)/.test(answer) || /^#\s+\S/m.test(answer);
 
 export function countPlan(plan) {
-  const c = { blocks: 0, topics: 0, lessons: 0, cards: 0, questions: 0 };
+  const c = { blocks: 0, topics: 0, lessons: 0, cards: 0, questions: 0, hidden: 0, tests: plan?.tests?.length ?? 0 };
   for (const b of plan?.blocks ?? []) {
     c.blocks++;
-    for (const t of b.topics) { c.topics++; for (const l of t.lessons) { c.lessons++; for (const it of l.items) it.type === "card" ? c.cards++ : c.questions++; } }
+    for (const t of b.topics) { c.topics++; for (const l of t.lessons) { c.lessons++; for (const it of l.items) { if (it.type === "card") c.cards++; else { c.questions++; if (it.hidden) c.hidden++; } } } }
   }
   return c;
 }

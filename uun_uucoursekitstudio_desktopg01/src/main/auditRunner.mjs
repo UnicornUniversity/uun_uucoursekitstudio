@@ -1,0 +1,230 @@
+// Runs the check of a course lesson by lesson with the agent (Claude or Codex), in the background, one run per course at a time:
+//   fact     — the reviewer reads the lesson (and the study materials, the web when allowed) and records findings with proposals;
+//   persona  — the persona answers the questions blind, before studying and after studying the cards; then an evaluator rates the
+//              level and difficulty. The correctness of the answers is computed here (audit.mjs scoreAnswer), not by a model.
+// Nothing in the course changes: the agent has no tools that write it. The author accepts proposals in the Check tab.
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { tool, createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+import { ClaudeAgent, CodexAgent, studioMcpHttp, claudeEnv } from "@uun/uustudio-core";
+import { readModel, readProject, RULES_FILE } from "./courseStore.mjs";
+import { entityMap } from "./courseModel/normalize.mjs";
+import { validateEntity } from "./courseModel/schemas.mjs";
+import { lessonOrder } from "./courseModel/testCheck.mjs";
+import { createCourseTools } from "./courseMcp.mjs";
+import { providerOfModel } from "./agentSession.mjs";
+import { factReviewPrompt, personaPrompt, evaluatorPrompt } from "./auditPrompt.mjs";
+import { updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, BLOOM, CATEGORIES } from "./audit.mjs";
+
+export const AUDIT_SERVER = "course-audit";
+const READ_TOOLS = ["course_outline", "entity_get", "lesson_get", "sources_list", "source_read", "sources_search"];
+/** What a proposal may change: the content attributes of the kind (never the links and the order, which the structure owns). */
+const PROPOSAL_FIELDS = {
+  question: ["name", "instruction", "task", "answerList", "correctAnswerIndexList", "correctAnswer", "answersInOneColumn", "answerIsMandatory", "successFeedback", "errorFeedback", "resultFeedback", "timeLimit", "studyMaterial", "answerType", "labelAnswers", "horizontal", "groupAnswers"],
+  knowledgeCard: ["name", "task", "solution", "studyMaterial"],
+};
+const text = (t) => ({ content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t) }] });
+const fail = (t) => ({ content: [{ type: "text", text: t }], isError: true });
+
+/** The lessons of a scope: "course" | "block/<oid>" | "topic/<oid>" | "lesson/<oid>", in the order of the course. */
+export function lessonsOfScope(model, scope = "course") {
+  const order = lessonOrder(model);
+  if (String(scope).startsWith("item/")) { // one card or question: the first lesson it is in
+    const [, kind, oid] = String(scope).split("/"), e = model[kind]?.[oid];
+    const lo = kind === "question" ? (e?.usageList ?? []).find((u) => u.type === "lesson")?.oid : e?.lessonOidList?.[0];
+    return lo && model.lesson[lo] ? [lo] : [];
+  }
+  const [kind, oid] = String(scope).split("/");
+  if (kind === "block") return order.filter((l) => l.blockOid === oid).map((l) => l.oid);
+  if (kind === "topic") return order.filter((l) => l.topicOid === oid).map((l) => l.oid);
+  if (kind === "lesson") return order.filter((l) => l.oid === oid).map((l) => l.oid);
+  return order.map((l) => l.oid);
+}
+
+export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp, findClaude = () => claudeEnv.findClaude() }) {
+  const running = new Map(); // dir -> { runId, agent, stopped, http }
+
+  /** One request to the agent with the given tools; resolves when the agent is done. Reuses `ctx.agent` (to continue its session). */
+  async function ask(dir, ctx, { model, instructions, tools, disallowed, prompt }) {
+    const provider = providerOfModel(model);
+    let error = null, usage = null;
+    const onEvent = (ev) => {
+      if (ev.type === "app_error") error = ev.message;
+      if (ev.type === "result") { usage = ev.usage ?? usage; if (ev.isError) error = ev.text; }
+      if (ev.type === "status" && ev.tool) ctx.progress.tool = String(ev.tool).replace(/^mcp__[^_]+__/, "");
+      if (ev.type === "status" && ev.tool) emit("audit:progress", { dir, runId: ctx.runId, tool: String(ev.tool).replace(/^mcp__[^_]+__/, "") });
+    };
+    const turn = async () => {
+      if (provider === "codex") {
+        await ctx.http?.close().catch(() => {});
+        ctx.http = await startHttp(tools);
+        return { instructions, httpServers: { [AUDIT_SERVER]: ctx.http.url } };
+      }
+      return { instructions, mcpServers: { [AUDIT_SERVER]: createSdkMcpServer({ name: AUDIT_SERVER, version: "0.1.0", tools }) }, disallowed, verdict: () => ({ behavior: "allow" }) };
+    };
+    if (!ctx.agent || ctx.agentProvider !== provider) { ctx.agent = (provider === "codex" ? makeCodex : makeClaude)({ cwd: dir, onEvent, turn }); ctx.agentProvider = provider; }
+    else { ctx.agent.onEvent = onEvent; ctx.agent.turn = turn; }
+    await ctx.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, {});
+    if (ctx.stopped) throw Object.assign(new Error("stopped"), { stopped: true });
+    if (error) throw new Error(error);
+    return usage;
+  }
+
+  const finish = (dir, runId, patch) => updateAudit(dir, (a) => { const r = a.runs.find((x) => x.id === runId); if (r) Object.assign(r, patch, { endedAt: new Date().toISOString() }); });
+
+  // ---- fact review of one lesson ----
+  async function factLesson(dir, ctx, { model, lang, lessonOid, rules, courseName, web, item = null, focus = "" }) {
+    const findings = [];
+    const course = createCourseTools({ dir, lang: () => lang }).tools.filter((t) => READ_TOOLS.includes(t.name));
+    let done = false;
+    const tools = [
+      ...course,
+      tool("audit_finding_add", `Record one problem of a card or question. category: ${CATEGORIES.slice(0, 8).join(" | ")}. proposal (optional): the top-level attributes of the entity with corrected content in its data shape; it is validated against the data model.`, {
+        key: z.string().describe("knowledgeCard/<oid> or question/<oid>"), category: z.enum(CATEGORIES), severity: z.enum(["error", "warning", "info"]),
+        claim: z.string(), explanation: z.string(), sources: z.array(z.object({ url: z.string(), title: z.string().optional() })).optional(), proposal: z.record(z.string(), z.any()).optional(),
+        newCard: z.object({ name: z.string(), task: z.string().describe("front, uu5string"), solution: z.string().describe("back, uu5string") }).optional()
+          .describe("a NEW knowledge card to add to the lesson right before the item, when the lesson does not teach what the item needs (instead of, or together with, a proposal)"),
+      }, async (a) => {
+        const model_ = await readModel(dir), e = entityMap(model_)[a.key];
+        if (!e) return fail(`Not found: ${a.key}`);
+        if (a.newCard) {
+          for (const k of ["task", "solution"]) if (!/^\s*<uu5string\s*\/>/.test(a.newCard[k])) a.newCard[k] = `<uu5string/>${a.newCard[k]}`;
+          const card = { oid: "local:check", name: { [lang]: a.newCard.name }, task: { [lang]: a.newCard.task }, solution: { [lang]: a.newCard.solution }, state: "underConstruction", lessonOidList: [lessonOid] };
+          const v = validateEntity("knowledgeCard", card);
+          if (!v.ok) return fail(`The new card does not match the data model: ${JSON.stringify(v.issues).slice(0, 800)}`);
+          a.newCard = { ...a.newCard, lessonOid };
+        }
+        if (a.proposal && Object.keys(a.proposal).length) {
+          const kind = a.key.split("/")[0], foreign = Object.keys(a.proposal).filter((k) => !PROPOSAL_FIELDS[kind]?.includes(k) && !(k in e));
+          if (foreign.length) return fail(`The proposal may change only attributes of ${a.key} (a ${kind}: ${PROPOSAL_FIELDS[kind].join(", ")}); ${foreign.join(", ")} do not belong to it. To fix another item (e.g. the card that should teach it), record a separate finding for that item.`);
+          const v = validateEntity(a.key.split("/")[0], { ...e, ...a.proposal });
+          if (!v.ok) return fail(`The proposal does not match the data model; fix it and call again: ${JSON.stringify(v.issues).slice(0, 1500)}`);
+        }
+        const f = makeFinding(e, { ...a, runId: ctx.runId, origin: "fact", data: { lessonOid } });
+        // fixing one item: one finding per item (a second call replaces the first, so the author gets one proposal to accept)
+        const prev = item ? findings.find((x) => x.key === a.key) : null;
+        if (prev) f.id = prev.id;
+        await updateAudit(dir, (x) => { x.findings = prev ? x.findings.map((y) => (y.id === prev.id ? f : y)) : [...x.findings, f]; });
+        if (prev) findings[findings.indexOf(prev)] = f; else findings.push(f);
+        if (!ctx.created.includes(f.id)) ctx.created.push(f.id);
+        if (!prev) ctx.progress.found++;
+        emit("audit:progress", { dir, runId: ctx.runId, finding: { key: f.key, category: f.category, severity: f.severity } });
+        return text({ ok: true, id: f.id });
+      }),
+      tool("audit_lesson_done", "The lesson is reviewed (call once at the end, also when nothing was found).", { summary: z.string() }, async ({ summary }) => { done = true; ctx.summary = String(summary ?? "").slice(0, 1500); return text({ ok: true }); }),
+    ];
+    const disallowed = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "Task", "Agent", ...(web ? [] : ["WebSearch", "WebFetch"])];
+    ctx.agent = null; // a fresh conversation per lesson keeps it short
+    const usage = await ask(dir, ctx, { model, instructions: factReviewPrompt({ courseName, lang, rules, web }), tools, disallowed, prompt: item
+      ? `Fix ONE item: ${item} (in the lesson ${lessonOid}; read the lesson with lesson_get for context). A check reported: "${focus}". Verify it; when it is a real problem, record ONE finding for ${item} with audit_finding_add with a proposal that fixes it (e.g. new distinct answers in the same data shape, keeping the correct answer where it is) — put every change of this item into that one proposal. When the fix belongs to another item (e.g. the card that should teach what the question asks), record one finding for that item with its proposal instead (or as well). When it is not a real problem (or it is already fixed, e.g. the card now teaches it), record nothing and say in the summary of audit_lesson_done, in the language of the course and in one or two sentences for the author, why. Then call audit_lesson_done.`
+      : `Review the lesson ${lessonOid}: read it with lesson_get, check every card and question, record the problems with audit_finding_add, then call audit_lesson_done.` });
+    return { findings: findings.length, done, usage };
+  }
+
+  // ---- persona of one lesson ----
+  async function personaLesson(dir, ctx, { model, personaModel, lang, lessonOid, persona, answers }) {
+    const m = await readModel(dir), lesson = m.lesson[lessonOid];
+    const qs = (lesson.itemList ?? []).filter((it) => it.type === "question" && m.question[it.oid] && m.question[it.oid].state !== "closed").map((it, i) => ({ oid: it.oid, ...blindQuestion(m.question[it.oid], lang, `q${i + 1}`) }));
+    if (!qs.length) return { questions: 0 };
+    const byId = Object.fromEntries(qs.map((q) => [q.id, q]));
+    const cards = (lesson.itemList ?? []).filter((it) => it.type === "knowledgeCard" && m.knowledgeCard[it.oid]).map((it) => m.knowledgeCard[it.oid]);
+    const cardsText = cards.map((c, i) => `Card ${i + 1}: ${plainText(lsiOf(c.name, lang))}\nFront: ${plainText(lsiOf(c.task, lang))}\nBack: ${plainText(lsiOf(c.solution, lang))}`).join("\n\n");
+    const qText = qs.map((q) => `[${q.id}] (answer: ${q.how})\n${q.text}`).join("\n\n");
+    let phase = "before";
+    const answerTool = tool("persona_answer", "Your answer to one question as the student.", {
+      id: z.string(), answer: z.string(), confidence: z.number().min(0).max(1), seconds: z.number().min(1).max(3600), reasoning: z.string(),
+    }, async (a) => {
+      const q = byId[a.id];
+      if (!q) return fail(`Unknown question id ${a.id}.`);
+      ((answers[q.oid] ??= {})[phase] = { answer: a.answer, correct: scoreAnswer(q.key, a.answer), confidence: a.confidence, seconds: Math.round(a.seconds), reasoning: a.reasoning.slice(0, 600) });
+      return text({ ok: true });
+    });
+    const disallowed = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebSearch", "WebFetch", "Task", "Agent"];
+    const instructions = personaPrompt(persona, lang);
+    ctx.agent = null;
+    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `BEFORE STUDYING the lesson “${plainText(lsiOf(lesson.name, lang))}”: answer these questions with what you know now.\n\n${qText}` });
+    phase = "after";
+    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `Now you STUDIED the lesson: these are its knowledge cards.\n\n${cardsText || "(the lesson has no cards)"}\n\nAnswer the same questions again, as the student after studying (ids as before).\n\n${qText}` });
+    // the evaluator: level and difficulty for the persona
+    const rateTool = tool("difficulty_rate", "The level and difficulty of one question.", { id: z.string(), bloom: z.enum(BLOOM), difficulty: z.number().int().min(1).max(5), note: z.string() }, async (a) => {
+      const q = byId[a.id];
+      if (!q) return fail(`Unknown question id ${a.id}.`);
+      Object.assign((answers[q.oid] ??= {}), { bloom: a.bloom, difficulty: a.difficulty, note: a.note.slice(0, 600) });
+      return text({ ok: true });
+    });
+    ctx.agent = null;
+    await ask(dir, ctx, { model, instructions: evaluatorPrompt(persona, lang), tools: [rateTool], disallowed, prompt: `The lesson “${plainText(lsiOf(lesson.name, lang))}”.\n\nCARDS:\n${cardsText || "(none)"}\n\nQUESTIONS (with the correct answer):\n\n${qs.map((q) => `[${q.id}]${m.question[q.oid].hiddenQuestion ? " (hidden question: only in tests)" : ""} correct: ${correctLetters(q.key)}\n${q.text}`).join("\n\n")}` });
+    return { questions: qs.length };
+  }
+
+  /** Starts a run in the background; returns { runId, total } at once. Progress: audit:progress, end: audit:progress { end }. */
+  async function start(dir, { kind = "fact", scope = "course", model = "", personaModel = "", personaId = null, web = true, lang: wanted = null, focus = "", fromFinding = null } = {}) {
+    if (running.has(dir)) throw new Error("The check of this course is already running.");
+    const m = await readModel(dir);
+    const lessons = lessonsOfScope(m, scope);
+    if (!lessons.length) throw new Error("There are no lessons to check.");
+    const lang = wanted || m.course?.primaryLanguage || m.course?.languages?.[0] || "cs";
+    const persona = kind === "persona" ? (await readPersonas(dir)).find((p) => p.id === personaId) ?? (await readPersonas(dir))[0] : null;
+    // Claude Code is found when the app lists the models; a run started before that finds it here
+    if ([model, personaModel].some((x) => providerOfModel(x) === "claude")) await findClaude().catch(() => null);
+    const runId = newId();
+    await updateAudit(dir, (a) => { a.runs.push({ id: runId, kind, scope, model, personaModel: personaModel || null, personaId: persona?.id ?? null, web: kind === "fact" ? Boolean(web) : false, lang, at: new Date().toISOString(), status: "running", total: lessons.length, done: [] }); });
+    const ctx = { runId, agent: null, stopped: false, http: null, created: [], progress: { index: 0, total: lessons.length, lessonOid: lessons[0], found: 0, kind, scope } };
+    running.set(dir, ctx);
+    (async () => {
+      const [rules, project] = await Promise.all([readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), readProject(dir)]);
+      const courseName = lsiOf(m.course?.name, lang) || project?.name || "";
+      const answers = {};
+      let status = "done", error = null;
+      try {
+        for (const [i, lessonOid] of lessons.entries()) {
+          if (ctx.stopped) { status = "stopped"; break; }
+          Object.assign(ctx.progress, { index: i, lessonOid });
+          emit("audit:progress", { dir, runId, lessonOid, index: i, total: lessons.length });
+          if (kind === "fact") await factLesson(dir, ctx, { model, lang, lessonOid, rules, courseName, web, item: String(scope).startsWith("item/") ? String(scope).slice(5) : null, focus });
+          else await personaLesson(dir, ctx, { model, personaModel, lang, lessonOid, persona, answers });
+          await updateAudit(dir, (a) => { const r = a.runs.find((x) => x.id === runId); if (r) r.done.push(lessonOid); });
+          emit("audit:progress", { dir, runId, lessonOid, index: i + 1, total: lessons.length });
+        }
+      } catch (e) { if (e.stopped) status = "stopped"; else { status = "failed"; error = String(e?.message ?? e); } }
+      if (kind === "persona" && Object.keys(answers).length) {
+        const now = await readModel(dir), entities = entityMap(now);
+        await updateAudit(dir, (a) => {
+          a.answers[persona.id] = { ...(a.answers[persona.id] ?? {}), ...Object.fromEntries(Object.entries(answers).map(([oid, r]) => [oid, { ...r, runId, at: new Date().toISOString() }])) };
+          // findings of this persona for the questions answered now replace its older ones
+          a.findings = a.findings.filter((f) => !(f.origin === "persona" && f.data?.personaId === persona.id && answers[f.key.split("/")[1]]));
+          for (const f of personaFindings(answers, now, persona)) if (entities[f.key]) a.findings.push(makeFinding(entities[f.key], { ...f, runId }));
+        });
+      }
+      // a fix asked for from a finding: the new proposals replace it (or it notes that the agent found nothing to fix)
+      let outcome = null;
+      if (fromFinding && status === "done") {
+        outcome = ctx.created.length ? { replacedBy: ctx.created } : { nothing: true };
+        await updateAudit(dir, (a) => {
+          const src = a.findings.find((x) => x.id === fromFinding);
+          if (src && ctx.created.length) Object.assign(src, { status: "replaced", replacedBy: ctx.created });
+          else if (src) Object.assign(src, { agentNote: "noFix", agentReason: ctx.summary || null });
+          else if (String(fromFinding).startsWith("auto:") && ctx.created.length) a.dismissed[fromFinding] = "replaced";
+          // older open proposals for the same items (e.g. from a fix asked for twice) give way to the new one
+          const made = a.findings.filter((x) => ctx.created.includes(x.id));
+          for (const x of a.findings) if (x.status === "open" && x.origin === "fact" && !ctx.created.includes(x.id) && made.some((m) => m.key === x.key && m.category === x.category)) Object.assign(x, { status: "replaced", replacedBy: made.filter((m) => m.key === x.key).map((m) => m.id) });
+        });
+      }
+      await finish(dir, runId, { status, ...(error ? { error } : {}), ...(outcome ? { outcome } : {}) });
+      await ctx.http?.close().catch(() => {});
+      running.delete(dir);
+      emit("audit:progress", { dir, runId, end: true, status, error, created: ctx.created, fromFinding });
+    })();
+    return { runId, total: lessons.length };
+  }
+
+  return {
+    start,
+    stop: (dir) => { const c = running.get(dir); if (c) { c.stopped = true; c.progress.stopping = true; c.agent?.stop?.(); emit("audit:progress", { dir, runId: c.runId, stopping: true }); } return Boolean(c); },
+    running: (dir) => running.get(dir)?.runId ?? null,
+    /** Where a running check is now: { index, total, lessonOid, found, tool } (for a window that opens while it runs). */
+    progress: (dir) => { const c = running.get(dir); return c ? { ...c.progress } : null; },
+    async closeAll() { for (const c of running.values()) { c.stopped = true; c.agent?.stop?.(); await c.http?.close().catch(() => {}); } running.clear(); },
+  };
+}

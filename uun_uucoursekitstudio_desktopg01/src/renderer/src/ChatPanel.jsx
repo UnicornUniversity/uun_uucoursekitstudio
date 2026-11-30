@@ -22,6 +22,7 @@ const TOOL = {
   card_add: t("Přidávám kartičku", "Adding a card"), question_add: t("Přidávám otázku", "Adding a question"), item_move: t("Přesouvám v lekci", "Moving in the lesson"), item_remove: t("Odebírám z lekce", "Removing from the lesson"),
   rules_add: t("Zapisuji pravidlo", "Writing a rule"), rules_update: t("Upravuji pravidlo", "Updating a rule"),
   source_add_link: t("Stahuji materiál z odkazu", "Downloading material from a link"), sources_list: t("Čtu seznam materiálů", "Reading the list of materials"), source_read: t("Čtu studijní materiál", "Reading study material"), sources_search: t("Hledám v materiálech", "Searching the materials"), coverage_set: t("Zapisuji pokrytí lekce", "Writing lesson coverage"), uu5string_check: t("Kontroluji uu5string", "Checking uu5string"),
+  test_add: t("Přidávám test", "Adding a test"), test_update: t("Upravuji test", "Updating a test"), test_range_set: t("Nastavuji rozsah testu", "Setting a test range"), test_ranges_auto: t("Rozděluji test po tématech", "Splitting a test by topics"), test_remove: t("Mažu test", "Deleting a test"), test_check: t("Kontroluji test", "Checking a test"), question_set_hidden: t("Nastavuji skryté otázky", "Setting hidden questions"),
 };
 const labelOf = (tool) => {
   const short = String(tool.name).replace(/^mcp__course-studio__/, "");
@@ -42,7 +43,7 @@ const PLAN_STATE = { proposed: t("návrh", "proposal"), approved: t("schválený
 export const planCounts = (plan) => {
   if (!plan) return "";
   const c = countPlan(plan), n = (k, cs, en) => (c[k] ? plural(c[k], cs, en) : null);
-  return [n("blocks", ["blok", "bloky", "bloků"], ["block", "blocks"]), n("topics", ["téma", "témata", "témat"], ["topic", "topics"]), n("lessons", ["lekce", "lekce", "lekcí"], ["lesson", "lessons"]), n("cards", ["kartička", "kartičky", "kartiček"], ["card", "cards"]), n("questions", ["otázka", "otázky", "otázek"], ["question", "questions"])].filter(Boolean).join(" · ");
+  return [n("blocks", ["blok", "bloky", "bloků"], ["block", "blocks"]), n("topics", ["téma", "témata", "témat"], ["topic", "topics"]), n("lessons", ["lekce", "lekce", "lekcí"], ["lesson", "lessons"]), n("cards", ["kartička", "kartičky", "kartiček"], ["card", "cards"]), n("questions", ["otázka", "otázky", "otázek"], ["question", "questions"]), n("hidden", ["skrytá", "skryté", "skrytých"], ["hidden", "hidden"]), n("tests", ["test", "testy", "testů"], ["test", "tests"])].filter(Boolean).join(" · ");
 };
 
 /**
@@ -59,6 +60,7 @@ const KIND_LABEL_SRC = { file: t("Soubor", "File"), bookkit: "uuBookKit", manage
 export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
   const notes = useNotes(dir);
   const noteList = notesList(notes);
+  const [finds, setFinds] = useState([]); // findings of the check attached to the next message: [{ label, text }]
   const [plansMenu, setPlansMenu] = useState(null); // the plans of all chats of the course: [{ chatId, index, title, state, … }]
   const [dock, setDock] = useState(readDock);
   const [tab, setTab] = useState("agent"); // agent | sources
@@ -228,7 +230,8 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   async function send(text = prompt, { plan = mode === "plan", display, linksDone = false, extra = [], rulesOnly = false } = {}) {
     const txt = String(text).trim();
     const withNotes = !display && noteList.length > 0; // the comments on the structure go with the next message written by the author
-    if ((!txt && !atts.length && !shots.length && !withNotes) || busy) return;
+    const withFinds = !display && finds.length > 0;
+    if ((!txt && !atts.length && !shots.length && !withNotes && !withFinds) || busy) return;
     // a link to a uuBookKit book / uuManagementKit document in the message: pick its pages, the app downloads them (with the author's
     // sign-in) and attaches the material, then the message goes — the agent reads the downloaded text instead of fetching the link
     if (!display && !linksDone) {
@@ -247,6 +250,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     const attList = all.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
     let forAgent = display ? txt : all.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
     if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
+    if (withFinds) forAgent = `${txt ? forAgent : t("Vyřeš tyto nálezy kontroly.", "Resolve these check findings.")}\n\n${finds.map((f) => f.text).join("\n\n")}`;
     // pasted screenshots: saved into the course folder, the agent opens them with its Read tool
     let pics = [];
     if (!display && shots.length) {
@@ -255,9 +259,9 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
       if (!txt && !all.length && !withNotes) forAgent = t("Podívej se na přiložený obrázek.", "Look at the attached picture.");
       forAgent += t(`\n\nPřiložené obrázky (snímky obrazovky od autora) – otevři je nástrojem Read: ${pics.join(", ")}`, `\n\nAttached pictures (screenshots from the author) – open them with the Read tool: ${pics.join(", ")}`);
     }
-    const shownText = !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
+    const shownText = withFinds ? `${txt || t("Vyřeš tyto nálezy kontroly.", "Resolve these check findings.")}\n${finds.map((f) => `• ${f.label}`).join("\n")}` : !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
     const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length, pictureFiles: pics } : {}), ...(withNotes ? { notes: noteList } : {}) }];
-    setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
+    setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); if (withFinds) setFinds([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir);
     try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
@@ -322,6 +326,12 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     // rules from a guide go to a conversation of their own, away from the plans and work of this one
     if (sendRequest.newChat && !NEWCHAT.has(sendRequest.n)) { NEWCHAT.add(sendRequest.n); call("agent:newChat", dir).then(show, (e) => toast(e.message, { err: true })); return; }
     HANDLED.add(sendRequest.n);
+    if (sendRequest.attach) { // only attach: the author writes the message and sends it
+      setFinds((x) => (x.some((y) => y.text === sendRequest.attach.text) ? x : [...x, sendRequest.attach]));
+      setMode("agent");
+      setTimeout(() => document.getElementById("prompt")?.focus(), 60);
+      return;
+    }
     if (!sendRequest.rulesOnly) setMode(sendRequest.plan ? "plan" : "agent");
     if (sendRequest.text) send(sendRequest.text, { plan: sendRequest.plan, display: sendRequest.display, rulesOnly: sendRequest.rulesOnly });
     else send(prompt, { plan: sendRequest.plan });
@@ -417,6 +427,13 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
       </div>
       {busy && <div id="working" role="status" aria-live="polite"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span id="work-label">{work || t("Pracuji…", "Working…")}</span></div>}
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {finds.map((f, i) => (
+          <div key={i} className="findchip" title={f.text}>
+            <span className="fc-i" aria-hidden="true">🔎</span>
+            <span className="nc-t"><b>{t("Nález kontroly", "Check finding")}</b><small>{f.label}</small></span>
+            <button type="button" aria-label={t("Odebrat nález", "Remove the finding")} onClick={() => setFinds((x) => x.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        ))}
         {noteList.length > 0 && (
           <div id="notechip" title={noteList.map((n) => `${n.label}: ${n.note}`).join("\n")}>
             <span className="nc-i">💬</span><span className="nc-t"><b>{plural(noteList.length, ["komentář", "komentáře", "komentářů"], ["comment", "comments"])} {t("ke struktuře", "on the structure")}</b><small>{noteList.map((n) => n.note).join(" · ")}</small></span>
@@ -442,10 +459,10 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
         )}
         <div className="inputbox">
           <button id="attach" type="button" className="icon" title={t("Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu; snímek obrazovky vložte ⌘V", "Attach files (md, docx, html, txt) – or drag them into the chat; paste a screenshot with ⌘V")} aria-label={t("Přiložit soubory", "Attach files")} disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
-          <textarea id="prompt" rows={3} placeholder={suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
+          <textarea id="prompt" rows={3} placeholder={finds.length ? t("Napište, co s nálezem udělat (např. „přidej kartičku, otázku nech“)…", "Write what to do with the finding (e.g. “add a card, keep the question”)…") : suggestion ? `${suggestion}  (Tab)` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
           {busy
             ? <button id="stop" type="button" title={t("Zastavit", "Stop")} onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /></svg><span className="lbl">{t("Zastavit", "Stop")}</span></button>
-            : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !shots.length && !noteList.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}
+            : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !shots.length && !noteList.length && !finds.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}
         </div>
         <div className="row">
           <div id="modesw">
