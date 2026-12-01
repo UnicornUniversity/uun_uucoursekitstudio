@@ -16,8 +16,8 @@ import { createCourseTools } from "./courseMcp.mjs";
 import { providerOfModel } from "./agentSession.mjs";
 import { factReviewPrompt, personaPrompt, evaluatorPrompt, coveragePrompt } from "./auditPrompt.mjs";
 import { listSources, readSource, setCoverage } from "./sources.mjs";
-import { materialSections, sectionKey, sectionList } from "./coverage.mjs";
-import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, lessonFps, BLOOM, CATEGORIES } from "./audit.mjs";
+import { materialSections, sectionKey, sectionList, staleCoverage } from "./coverage.mjs";
+import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, lessonFps, clearUnrepeated, BLOOM, CATEGORIES } from "./audit.mjs";
 
 export const AUDIT_SERVER = "course-audit";
 const READ_TOOLS = ["course_outline", "entity_get", "lesson_get", "sources_list", "source_read", "sources_search"];
@@ -203,8 +203,13 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     if (running.has(dir)) throw new Error("The check of this course is already running.");
     const m = await readModel(dir);
     let lessons = lessonsOfScope(m, scope);
-    // continue a coverage check: only the lessons of the scope that have no result yet (a stopped run, new lessons)
-    if (kind === "coverage" && onlyNew) { const done = (await readAudit(dir)).coverage ?? {}; lessons = lessons.filter((lo) => !done[lo]); }
+    // continue a coverage check: only the lessons of the scope that have no result yet (a stopped run, new lessons) or whose result is
+    // older than a material (downloaded again since: its new sections were not offered to the lesson)
+    if (kind === "coverage" && onlyNew) {
+      const done = (await readAudit(dir)).coverage ?? {};
+      const stale = new Set(staleCoverage(await listSources(dir), done).lessons);
+      lessons = lessons.filter((lo) => !done[lo] || stale.has(lo));
+    }
     if (!lessons.length) throw new Error(onlyNew ? "Every lesson of this scope is checked already." : "There are no lessons to check.");
     const lang = wanted || m.course?.primaryLanguage || m.course?.languages?.[0] || "cs";
     // the coverage check: the materials with a text (an offline copy of a link counts), with their numbered sections
@@ -231,7 +236,11 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
             const item = String(scope).startsWith("item/") ? String(scope).slice(5) : null;
             const r = await factLesson(dir, ctx, { model, lang, lessonOid, rules, courseName, web, item, focus });
             // the whole lesson went through the review: remember what it saw, so the report knows what changed since
-            if (!item && r.done) { const fps = lessonFps(await readModel(dir), lessonOid); await updateAudit(dir, (a) => { a.reviewed = { ...(a.reviewed ?? {}), [lessonOid]: { runId, at: new Date().toISOString(), fps } }; }); }
+            // and older findings of its changed items that this review did not repeat are settled by the edit (see clearUnrepeated)
+            if (!item && r.done) {
+              const now = await readModel(dir), fps = lessonFps(now, lessonOid), entities = entityMap(now);
+              await updateAudit(dir, (a) => { a.reviewed = { ...(a.reviewed ?? {}), [lessonOid]: { runId, at: new Date().toISOString(), fps } }; clearUnrepeated(a.findings, { runId, keys: Object.keys(fps), entities }); });
+            }
           }
           else if (kind === "coverage") await coverageLesson(dir, ctx, { model, lang, lessonOid, courseName, materials });
           else await personaLesson(dir, ctx, { model, personaModel, lang, lessonOid, persona, answers });

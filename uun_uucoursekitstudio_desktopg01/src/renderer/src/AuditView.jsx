@@ -96,6 +96,7 @@ function Resolution({ f, names, lang, onOpen }) {
   }
   if (f.status === "rejected") return <div className="au-res"><span>{t(`Označeno „Není to chyba“${f.rejectedAt ? ` ${when(f.rejectedAt)}` : ""}.`, `Marked “Not a problem”${f.rejectedAt ? ` ${when(f.rejectedAt)}` : ""}.`)}</span></div>;
   if (f.status === "gone") return <div className="au-res"><span>{t("Položka už v kurzu není (byla odebrána) – nález se uzavřel sám.", "The item is no longer in the course (it was removed) – the finding closed itself.")}</span></div>;
+  if (f.status === "cleared") return <div className="au-res"><span>{t(`Položka se po nálezu změnila a nová revize${f.clearedAt ? ` (${when(f.clearedAt)})` : ""} problém už nenašla – nález se uzavřel sám.`, `The item changed after the finding and a new review${f.clearedAt ? ` (${when(f.clearedAt)})` : ""} no longer found the problem – the finding closed itself.`)}</span></div>;
   if (f.status === "replaced") return <div className="au-res"><span>{t("Nahrazeno novějším návrhem opravy.", "Replaced by a newer proposed fix.")}</span></div>;
   return null;
 }
@@ -166,7 +167,7 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
               <button type="button" className={f.agentNote === "noFix" || f.cardFixed ? "primary" : "quiet"} onClick={() => onStatus(f, "rejected")} title={t("Nález zmizí ze seznamu otevřených (najdete ho ve filtru Zamítnuto)", "The finding leaves the open list (find it under Rejected)")}>{f.agentNote === "noFix" ? t("Souhlasím, uzavřít", "Agree, close it") : f.cardFixed ? t("Už vyřešeno, uzavřít", "Solved, close it") : t("Není to chyba", "Not a problem")}</button>
             </div>
           )}
-          {f.status === "rejected" && <div className="au-act"><button type="button" onClick={() => onStatus(f, "open")}>{t("Znovu otevřít", "Reopen")}</button></div>}
+          {(f.status === "rejected" || f.status === "cleared") && <div className="au-act"><button type="button" onClick={() => onStatus(f, "open")}>{t("Znovu otevřít", "Reopen")}</button></div>}
           {dir && <Comments dir={dir} f={f} onChanged={onChanged} />}
         </div>
       )}
@@ -336,7 +337,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ ...l, topic: tp }))));
   const lessonName = (oid) => lsiText(lessons.find((l) => l.oid === oid)?.name, lang);
   const findings = data.findings.filter((f) => (mode === "persona" ? f.origin === "persona" : f.origin !== "persona"))
-    .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
+    .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone", "cleared"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
   const fold = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const words = fold(query).split(/\s+/).filter(Boolean);
   const hay = (f) => fold([lsiText(data.names[f.key]?.name, lang), data.names[f.key]?.type, (data.names[f.key]?.lessons ?? []).map(lessonName).join(" "), CAT[f.category] ?? f.category, SEV[f.severity], f.claim, f.explanation, f.key].join(" \n "));
@@ -443,7 +444,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
                 <b className="au-ftitle">{t("Nálezy", "Findings")}</b>
                 <div className="fchips" role="group" aria-label={t("Stav", "State")}>
                   {chip(filter.status === "open", t("Otevřené", "Open"), n(isOpen), () => setFilter({ ...filter, status: "open" }))}
-                  {chip(filter.status === "resolved", t("Vyřešené", "Resolved"), n((f) => ["accepted", "rejected", "replaced", "gone"].includes(f.status)), () => setFilter({ ...filter, status: "resolved" }))}
+                  {chip(filter.status === "resolved", t("Vyřešené", "Resolved"), n((f) => ["accepted", "rejected", "replaced", "gone", "cleared"].includes(f.status)), () => setFilter({ ...filter, status: "resolved" }))}
                   {chip(filter.status === "", t("Vše", "All"), null, () => setFilter({ ...filter, status: "" }))}
                 </div>
                 <span className="fsep" />

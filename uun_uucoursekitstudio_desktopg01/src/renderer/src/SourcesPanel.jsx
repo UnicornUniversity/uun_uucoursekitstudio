@@ -24,6 +24,23 @@ const kchars = (n) => (n >= 1000 ? t(`${Math.round(n / 1000)} tis. znaků`, `${M
 
 const host = (url) => { try { return new URL(url).host; } catch { return url; } };
 
+/** How many pages of the book / document are in the offline copy: "16 stránek", "14 z 16 stránek", "3 z 16 stránek (výběr)". */
+function pagesInfo(src) {
+  const got = src.pageCount ?? (typeof src.pages === "number" ? src.pages : null); // older copies kept the count in `pages`
+  if (got == null) return null;
+  const all = src.bookPages, picked = Array.isArray(src.pages) && all && src.pickedPages < all;
+  if (!all || (got >= all && !picked)) return plural(got, ["stránka", "stránky", "stránek"], ["page", "pages"]);
+  const of = t(`${got} z ${all} stránek`, `${got} of ${all} pages`);
+  return picked ? `${of} ${t("(výběr)", "(selection)")}` : of;
+}
+/** The pages that could not be downloaded, for the author to see (a material downloaded in part). */
+const missingNote = (src) => (src.failedPages ? t(`${src.failedPages} ${src.failedPages === 1 ? "stránka se nestáhla" : "stránek se nestáhlo"}`, `${src.failedPages} ${src.failedPages === 1 ? "page" : "pages"} not downloaded`) : null);
+
+/** The address of a linked material: clickable, opens in the browser. */
+function SourceUrl({ dir, src }) {
+  return <a className="src-url" href={src.url} title={t(`Otevřít v prohlížeči: ${src.url}`, `Open in the browser: ${src.url}`)} onClick={(e) => { e.preventDefault(); call("sources:open", dir, src.id); }}>{src.url}</a>;
+}
+
 /** The text of one material in a dialog (opened on demand): what the agent reads, with the original one click away. */
 function SourceViewer({ dir, src, onClose, progress, download }) {
   const [data, setData] = useState(null);
@@ -39,9 +56,8 @@ function SourceViewer({ dir, src, onClose, progress, download }) {
   const meta = [
     src.url ? (src.text ? t("Offline kopie", "Offline copy") : t("Jen online", "Online only")) : t("Soubor v projektu", "File in the project"),
     src.fetchedAt && new Date(src.fetchedAt).toLocaleDateString(locale()),
-    src.pages && plural(src.pages, ["stránka", "stránky", "stránek"], ["page", "pages"]),
+    pagesInfo(src),
     data?.total ? kchars(data.total) : src.chars ? kchars(src.chars) : null,
-    src.failedPages ? t(`${src.failedPages} stránek se nenačetlo`, `${src.failedPages} pages failed to load`) : null,
     src.truncated ? t("jen prvních 500 stránek", "first 500 pages only") : null,
   ].filter(Boolean);
   return (
@@ -49,8 +65,14 @@ function SourceViewer({ dir, src, onClose, progress, download }) {
       <div className="sv-meta">
         <span className="li-kind">{src.file ? ext(src) || KIND.file : KIND[src.kind] ?? src.kind}</span>
         <span className="mute">{meta.join(" · ")}</span>
-        {src.url && <span className="mute sv-host" title={src.url}>{host(src.url)}</span>}
+        {src.url && <SourceUrl dir={dir} src={src} />}
       </div>
+      {src.failedPages > 0 && (
+        <div className="cv-warn src-missing">
+          <b>{missingNote(src)}</b> {t("– v offline kopii chybí, agent je nevidí. Zkuste „Aktualizovat“.", "– missing from the offline copy, the agent does not see them. Try “Update”.")}
+          {src.failedList?.length > 0 && <ul>{src.failedList.map((f) => <li key={f.code}>{f.title}<span className="mute"> · {f.error}</span></li>)}</ul>}
+        </div>
+      )}
       <div className="sv-tools">
         {src.text && <label className="sv-find"><Ico name="search" /><input placeholder={t("Hledat v textu", "Search the text")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Hledat v textu materiálu", "Search the text of the material")} />{needle && <span className="mute">{lines.length}</span>}</label>}
         <span className="grow" />
@@ -81,7 +103,7 @@ export default function SourcesPanel({ dir, lessons = [], tree = null, lang, rev
     setDl((d) => ({ ...d, [src.id]: { done: 0, total: 0 } }));
     try {
       const r = await call("sources:refresh", dir, src.id);
-      toast(src.kind === "web" ? t("Stránka je znovu stažená.", "The page is downloaded again.") : t(`„${r.title}“ je stažený do projektu (${r.pages} ${r.pages === 1 ? "stránka" : "stránek"}).`, `“${r.title}” is downloaded into the project (${r.pages} ${r.pages === 1 ? "page" : "pages"}).`));
+      toast(src.kind === "web" ? t("Stránka je znovu stažená.", "The page is downloaded again.") : t(`„${r.title}“ je stažený do projektu (${pagesInfo(r)}).`, `“${r.title}” is downloaded into the project (${pagesInfo(r)}).`) + (r.failedPages ? ` ${missingNote(r)}.` : ""), r.failedPages ? { err: true, ms: 9000 } : undefined);
     } catch (e) { toast(t(`Nepodařilo se stáhnout „${src.title}“: ${e.message}`, `Could not download “${src.title}”: ${e.message}`), { err: true, ms: 8000 }); }
     finally { setDl((d) => { const n = { ...d }; delete n[src.id]; return n; }); load(); }
   }
@@ -175,7 +197,8 @@ export default function SourcesPanel({ dir, lessons = [], tree = null, lang, rev
                   <span className="li-kind">{s.file ? ext(s) || KIND.file : KIND[s.kind] ?? s.kind}</span>
                   <div className="grow" style={{ minWidth: 0 }}>
                     <b className="src-title">{s.title}</b>
-                    <div className="mute src-sub">{dl[s.id] ? `${t("Stahuji", "Downloading")}${dl[s.id].total ? ` ${dl[s.id].done}/${dl[s.id].total}` : ""}… · ` : s.url ? (s.text ? t("offline kopie · ", "offline copy · ") : t("jen online · ", "online only · ")) : ""}{s.url ? host(s.url) : t("uloženo v projektu", "saved in the project")}{s.chars ? ` · ${kchars(s.chars)}` : ""}{s.error ? ` · ${s.error}` : ""} · {plural((s.lessonOids ?? []).length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</div>
+                    {s.url && <SourceUrl dir={dir} src={s} />}
+                    <div className="mute src-sub">{dl[s.id] ? `${t("Stahuji", "Downloading")}${dl[s.id].total ? ` ${dl[s.id].done}/${dl[s.id].total}` : ""}… · ` : s.url ? (s.text ? t("offline kopie · ", "offline copy · ") : t("jen online · ", "online only · ")) : ""}{s.url ? host(s.url) : t("uloženo v projektu", "saved in the project")}{s.text && pagesInfo(s) ? ` · ${pagesInfo(s)}` : ""}{s.chars ? ` · ${kchars(s.chars)}` : ""}{s.error ? ` · ${s.error}` : ""} · {plural((s.lessonOids ?? []).length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}{s.failedPages ? <span className="src-warn"> · {missingNote(s)}</span> : null}</div>
                   </div>
                   <div className="src-acts">
                     <button type="button" onClick={() => setSel(s.id)} title={t("Zobrazit obsah materiálu", "Show the content of the material")}><Ico name="eye" />{t("Zobrazit", "View")}</button>
@@ -194,7 +217,7 @@ export default function SourcesPanel({ dir, lessons = [], tree = null, lang, rev
           <b>{t("Pokrytí lekcí materiály", "Lesson coverage by materials")}</b>
           <CoverageRunBar {...coverage} lessons={lessons} tree={tree} lang={lang} hasText={list.some((s) => s.text)} />
           <CoverageTable list={list} lessons={lessons} cov={coverage.cov} lang={lang} toggle={toggle} />
-          <p className="mute" style={{ margin: "8px 0 0", fontSize: 12 }}>{t("Lekce bez materiálu jsou zvýrazněné. Pokrytí zapisuje i agent, když lekci tvoří z materiálů. Ⓘ u lekce: poznámka ověření pokrytí (najeďte myší). U materiálu s kapitolami (šipka v záhlaví) ukazují sloupce kapitol 1. úrovně, kolik oddílů kapitoly lekce učí – podle posledního ověření pokrytí.", "Lessons without a material are highlighted. The agent also records coverage when it builds a lesson from materials. ⓘ at a lesson: the note of the coverage check (hover). For a material with chapters (the arrow in the header) the columns of its first-level chapters show how many sections of the chapter the lesson teaches – from the last coverage check.")}</p>
+          <p className="mute" style={{ margin: "8px 0 0", fontSize: 12 }}>{t("Lekce bez materiálu jsou zvýrazněné. Pokrytí zapisuje i agent, když lekci tvoří z materiálů. Sloupce za „Materiál“ jsou kapitoly materiálu (stránky knihy). Číslo v buňce = kolik oddílů té kapitoly (nadpisů uvnitř stránky) lekce podle posledního ověření učí, např. 3 = tři oddíly. Klikněte na číslo nebo na ⓘ u lekce: pod řádkem se ukáže poznámka agenta a které oddíly to jsou. Šedá buňka = lekce zatím nebyla ověřená. Spodní řádek: kolik % oddílů kapitoly učí aspoň jedna lekce.", "Lessons without a material are highlighted. The agent also records coverage when it builds a lesson from materials. The columns after “Material” are the chapters of the material (pages of a book). The number in a cell = how many sections of that chapter (headings within the page) the lesson teaches by the last check, e.g. 3 = three sections. Click the number or the ⓘ at a lesson: the agent's note and which sections they are show under the row. A grey cell = the lesson has not been checked yet. The bottom row: what % of the sections of the chapter at least one lesson teaches.")}</p>
         </div>
       )}
       {list?.length > 0 && lessons.length > 0 && <CoverageGaps cov={coverage.cov} lessons={lessons} lang={lang} />}

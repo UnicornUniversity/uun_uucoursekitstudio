@@ -25,7 +25,7 @@ test("downloadBook joins the pages in order and reports failures", async () => {
   assert.equal(r.title, "Book");
   assert.equal(r.pages, 1);
   assert.deepEqual(r.failed.map((f) => f.code), ["p2"]);
-  assert.match(r.text, /^# Book\n\n## One\n\nHello$/);
+  assert.match(r.text, /^# Book\n\n## One\n\nHello\n\n### p2\n\n> \(The page could not be downloaded: denied\)$/);
 });
 
 test("bookBase", () => {
@@ -54,4 +54,50 @@ test("eccToText: headers, rich text and tables of a uuManagementKit section", as
 
 test("uu5ToText keeps list items as bullets", () => {
   assert.equal(uu5ToText("<uu5string/><p>A</p><ul><li>x,</li><li>y</li></ul>"), "A\n\n- x,\n- y");
+});
+
+test("downloadBook keeps every Lsi block of a section, not only the first one (Makroekonomie, page Peníze)", async () => {
+  const lsi = (cs, en) => `<UU5.Bricks.Lsi><UU5.Bricks.Lsi.Item language="cs">${cs}</UU5.Bricks.Lsi.Item><UU5.Bricks.Lsi.Item language="en">${en}</UU5.Bricks.Lsi.Item></UU5.Bricks.Lsi>`;
+  const nested = `<UU5.Bricks.Lsi><UU5.Bricks.Lsi.Item language="cs">${lsi("<UU5.Bricks.P>Vnořený</UU5.Bricks.P>", "Nested")}<UU5.Bricks.P>Za vnořeným</UU5.Bricks.P></UU5.Bricks.Lsi.Item><UU5.Bricks.Lsi.Item language="en">After</UU5.Bricks.Lsi.Item></UU5.Bricks.Lsi>`;
+  const get = async (cmd) => {
+    if (cmd === "loadBook") return { name: { cs: "Kniha" }, primaryLanguage: "cs" };
+    if (cmd === "getBookStructure") return { itemMap: { p: { indent: 0, label: { cs: "Peníze" } } } };
+    return { name: { cs: "Peníze" }, body: [{ content: `<uu5string/>${lsi("<UU5.Bricks.P>První</UU5.Bricks.P>", "First")} ${lsi("<UU5.Bricks.P>Druhý</UU5.Bricks.P>", "Second")} <UU5.Bricks.P>Mimo</UU5.Bricks.P> ${nested}` }] };
+  };
+  const r = await downloadBook(get);
+  for (const w of ["První", "Druhý", "Mimo", "Vnořený", "Za vnořeným"]) assert.match(r.text, new RegExp(w));
+  assert.doesNotMatch(r.text, /First|Second|Nested|After/);
+});
+
+test("uu5ToText reads uu5String (Uu5RichTextBricks), formulas and uu5json tables", async () => {
+  const { pickLsi } = await import("../src/main/bookDownload.mjs");
+  const t = uu5ToText(`<uu5string/><Uu5RichTextBricks.Block uu5String="<uu5string/><p>Bohatý text</p>"/><UU5.Math.Expression expression="\\triangle D=100"></UU5.Math.Expression><UuApp.DesignKit.Table rowHeader data='<uu5json/>[["AKTIVA","PASIVA"],["Úvěry","Vklady"]]'/><UU5.Bricks.Section header="null">x</UU5.Bricks.Section>`);
+  assert.match(t, /Bohatý text/);
+  assert.match(t, /\$\\triangle D=100\$/);
+  assert.match(t, /\| AKTIVA \| PASIVA \|\n\| --- \| --- \|\n\| Úvěry \| Vklady \|/);
+  assert.doesNotMatch(t, /null/);
+  // an item missing in the language: English, else the first one
+  assert.equal(pickLsi(`<Uu5Bricks.Lsi><Uu5Bricks.Lsi.Item language="de">D</Uu5Bricks.Lsi.Item><Uu5Bricks.Lsi.Item language="en">E</Uu5Bricks.Lsi.Item></Uu5Bricks.Lsi>`, "cs"), "E");
+});
+
+test("downloadBook tells how many pages the book has and keeps the failed ones visible in the text", async () => {
+  let tries = 0;
+  const get = async (cmd, p) => {
+    if (cmd === "loadBook") return { name: { en: "Book" }, primaryLanguage: "en" };
+    if (cmd === "getBookStructure") return { itemMap: { a: { next: "b", label: { en: "A" } }, b: { previous: "a", next: "c", label: { en: "B" } }, c: { previous: "b", next: "d", label: { en: "C" } }, d: { previous: "c", visible: false } } };
+    if (p.code === "b") throw new Error("denied");
+    if (p.code === "c" && tries++ === 0) throw new Error("timeout"); // a passing error: tried once more
+    return { name: { en: p.code.toUpperCase() }, body: [{ content: `Text ${p.code}` }] };
+  };
+  const r = await downloadBook(get);
+  assert.equal(r.pages, 2);
+  assert.equal(r.total, 3);
+  assert.deepEqual(r.failed, [{ code: "b", title: "B", error: "denied" }]);
+  assert.match(r.text, /## B\n\n> \(The page could not be downloaded: denied\)/);
+  assert.match(r.text, /## C\n\nText c/);
+  // the pages the author picked: the rest of the book is not "missing"
+  const picked = await downloadBook(get, { only: ["a"] });
+  assert.deepEqual([picked.pages, picked.picked, picked.total], [1, 1, 3]);
+  // an older copy kept a number in `pages`: not a pick
+  assert.equal((await downloadBook(get, { only: 16 })).picked, 3);
 });

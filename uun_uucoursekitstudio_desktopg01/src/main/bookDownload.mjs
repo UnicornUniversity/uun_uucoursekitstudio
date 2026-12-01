@@ -15,11 +15,65 @@ const lsi = (v, lang) => (v && typeof v === "object" ? v[lang] ?? v.en ?? v.cs ?
 const TAG = /<(\/?)([A-Za-z][\w.:-]*)((?:\s+[\w.:-]+(?:\s*=\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s>"']+))?)*)\s*(\/?)>/g;
 const ATTR = /([\w.:-]+)(?:\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^\s>"']+)))?/g;
 const BLOCK = /(?:Div|P|Block|Section|Li|Row|Column|Table|Tr|Ul|Ol|Header|Title|Box|Panel|Card|Accordion|Tabs|Item)$|^(?:p|div|li|tr|h[1-6]|br|ul|ol|section|article|table)$/i;
-const TEXT_ATTRS = new Set(["uu5string", "content", "header", "title", "label", "caption"]);
+const TEXT_ATTRS = new Set(["uu5string", "content", "header", "title", "label", "caption"]); // compared in lower case: uu5String too
 
-/** Text of a uu5string: tags dropped (their JSON and styles too), nested uu5strings unpacked, headers kept as headings. */
-export function uu5ToText(src, depth = 0) {
-  const s = String(src ?? "").replace(/<uu5string\s*\/>/gi, "").replace(/<uu5json\s*\/>/gi, "");
+const LSI = String.raw`(?:UU5\.Bricks|Uu5Bricks)\.Lsi`;
+const LSI_TAG = new RegExp(String.raw`<(\/?)${LSI}(\.Item)?\b((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>`, "g");
+/**
+ * A uu5string with every Lsi block (UU5.Bricks.Lsi / Uu5Bricks.Lsi, nested ones too) replaced by its item in `lang` (else en, cs, the
+ * first one). The text outside the blocks stays: a section often has several Lsi blocks one after another and all of them count.
+ */
+export function pickLsi(src, lang) {
+  const s = String(src ?? "");
+  if (!lang || !new RegExp(String.raw`<${LSI}\b`).test(s)) return s;
+  const toks = [...s.matchAll(new RegExp(LSI_TAG.source, "g"))];
+  let i = 0, pos = 0;
+  // the text up to the closing tag of `stop` ("item", "" = the end), the blocks inside it picked
+  const seq = (stop) => {
+    let out = "";
+    while (i < toks.length) {
+      const [all, close, item, , self] = toks[i];
+      out += s.slice(pos, toks[i].index); pos = toks[i].index + all.length; i++;
+      if (self) continue;
+      if (close) { if (item && stop === "item") return out; continue; }
+      if (item) { out += seq("item"); continue; } // an item outside a block: kept as it is
+      const items = []; // inside a block only its items count
+      while (i < toks.length) {
+        const [a2, c2, it2, at2, sf2] = toks[i];
+        pos = toks[i].index + a2.length; i++;
+        if (c2 && !it2) break;
+        if (!c2 && it2 && !sf2) items.push({ lang: /language\s*=\s*["']?([\w-]+)/.exec(at2)?.[1], text: seq("item") });
+      }
+      const hit = items.find((x) => x.lang === lang) ?? items.find((x) => x.lang === "en") ?? items.find((x) => x.lang === "cs") ?? items[0];
+      out += hit?.text ?? "";
+    }
+    return out + s.slice(pos);
+  };
+  const out = seq("");
+  return out;
+}
+
+const parseJson = (v) => { try { return JSON.parse(String(v).replace(/^\s*<uu5json\/>/, "")); } catch { return null; } };
+/** A uu5json table (rows of cells or objects; columns from columnList, else the first row) as a Markdown table. */
+function jsonTable(rows, cols, lang) {
+  if (!Array.isArray(rows) || !rows.length) return "";
+  const cellText = (v) => uu5ToText(typeof v === "string" ? v : v?.content ?? v?.header ?? (v == null ? "" : JSON.stringify(v)), 6, lang).replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
+  let head = Array.isArray(cols) && cols.length ? cols.map(cellText) : null, body = rows;
+  if (!head) {
+    if (Array.isArray(rows[0])) { head = rows[0].map(cellText); body = rows.slice(1); }
+    else head = Object.keys(rows[0] ?? {});
+  }
+  const keys = !Array.isArray(rows[0]) ? Object.keys(rows[0] ?? {}) : null;
+  const line = (r) => `| ${(Array.isArray(r) ? r : keys.map((k) => r?.[k])).map(cellText).join(" | ")} |`;
+  return [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...body.map(line)].join("\n");
+}
+
+/**
+ * Text of a uu5string: tags dropped (their styles too), nested uu5strings unpacked, headers kept as headings, formulas as $…$, uu5json
+ * tables as Markdown tables. `lang`: of the Lsi blocks only the item in this language (else all of them).
+ */
+export function uu5ToText(src, depth = 0, lang = null) {
+  const s = pickLsi(src, lang).replace(/<uu5string\s*\/>/gi, "").replace(/<uu5json\s*\/>/gi, "");
   const tag = new RegExp(TAG.source, "g"); // own regex: the nested calls must not move its position
   let out = "", last = 0, m;
   while ((m = tag.exec(s))) {
@@ -30,15 +84,20 @@ export function uu5ToText(src, depth = 0) {
     if (/Header$/i.test(name) || /^h[1-6]$/i.test(name)) { out += close ? "</h3>" : "\n<h3>"; continue; }
     if (/^li$|Li$/.test(name)) { out += close ? "" : "\n- "; continue; }
     if (close) { out += block ? "\n" : " "; continue; }
-    let extra = "";
+    let extra = "", data = null, cols = null;
     for (const a of attrs.matchAll(ATTR)) {
       const raw = a[2] ?? a[3] ?? a[4] ?? "";
-      const key = a[1], val = decode(a[4] != null ? raw : raw.replace(/\\(["'\\])/g, "$1"));
-      if (!TEXT_ATTRS.has(key) || !val.trim() || /^<uu5json\/>|^[[{]/.test(val.trim())) continue;
-      if (key === "uu5string" || key === "content") { if (depth < 6) extra += `\n${uu5ToText(val, depth + 1)}\n`; }
-      else if (key === "header") extra += `\n<h3>${uu5ToText(val, depth + 1)}</h3>\n`;
+      const key = a[1].toLowerCase(), val = decode(a[4] != null ? raw : raw.replace(/\\(["'\\])/g, "$1")), v = val.trim();
+      // a formula (UU5.Math.Expression) as LaTeX; a table (UuApp.DesignKit.Table, Uu5TilesBricks.Table) from its uu5json data
+      if (key === "expression" && v) { extra += ` $${v}$ `; continue; }
+      if (key === "data" && /^(?:<uu5json\/>)?\s*\[/.test(v)) { data = parseJson(v); continue; }
+      if (key === "columnlist" && /^(?:<uu5json\/>)?\s*\[/.test(v)) { cols = parseJson(v); continue; }
+      if (!TEXT_ATTRS.has(key) || !v || v === "null" || /^<uu5json\/>|^[[{]/.test(v)) continue;
+      if (key === "uu5string" || key === "content") { if (depth < 6) extra += `\n${uu5ToText(val, depth + 1, lang)}\n`; }
+      else if (key === "header") extra += `\n<h3>${uu5ToText(val, depth + 1, lang)}</h3>\n`;
       else if (/^[^<]{1,200}$/.test(val) && /\s/.test(val)) extra += ` ${val} `;
     }
+    if (data && depth < 6) { const tbl = jsonTable(data, cols, lang); if (tbl) extra += `\n\n${tbl.replace(/</g, "&lt;")}\n\n`; }
     out += (block ? "\n" : " ") + extra;
   }
   out += s.slice(last);
@@ -68,36 +127,42 @@ export async function previewBook(get) {
   return { title: lsi(book.name, lang) || "uuBookKit", pages };
 }
 
+/**
+ * Downloads a book: `get(cmd, params)` calls the book's uuCmd. At most `maxPages` visible pages, `parallel` at a time; a page that fails
+ * is tried once more, and if it still fails it stays in the text as a note (the agent sees the gap) and in `failed`.
+ * Returns { title, text, pages (downloaded), total (visible pages of the book), picked (pages asked for), failed: [{ code, title, error }], truncated }.
+ */
 export async function downloadBook(get, { maxPages = 500, parallel = 6, onProgress = () => {}, only = null } = {}) {
   const [book, structure] = await Promise.all([get("loadBook"), get("getBookStructure")]);
   const lang = book.primaryLanguage || book.languages?.[0] || "en";
   const map = structure.itemMap ?? {};
-  const pick = only?.length ? new Set(only) : null; // the pages the author picked in the preview (else all)
-  const codes = pageOrder(structure).filter((c) => map[c]?.visible !== false && map[c]?.state !== "closed" && (!pick || pick.has(c))).slice(0, maxPages);
+  const pick = Array.isArray(only) && only.length ? new Set(only) : null; // the pages the author picked in the preview (else all)
+  const visible = pageOrder(structure).filter((c) => map[c]?.visible !== false && map[c]?.state !== "closed");
+  const wanted = visible.filter((c) => !pick || pick.has(c));
+  const codes = wanted.slice(0, maxPages);
   const pages = new Array(codes.length), failed = [];
+  const label = (code, p) => lsi(p?.name, lang) || lsi(map[code]?.label, lang) || code;
   let next = 0, done = 0;
   onProgress({ done, total: codes.length });
   await Promise.all(Array.from({ length: Math.min(parallel, codes.length) }, async () => {
     while (next < codes.length) {
       const i = next++, code = codes[i];
+      const base = { code, indent: map[code]?.indent ?? 1 };
       try {
-        const p = await get("loadPage", { code });
-        const body = (p.body ?? []).map((sec) => uu5ToText(lsiContent(sec.content, lang))).filter(Boolean).join("\n\n");
-        pages[i] = { code, title: lsi(p.name, lang) || lsi(map[code]?.label, lang) || code, indent: map[code]?.indent ?? 1, text: body };
-      } catch (e) { failed.push({ code, error: e.message }); }
+        const p = await get("loadPage", { code }).catch(() => get("loadPage", { code }));
+        const body = (p.body ?? []).map((sec) => uu5ToText(sec.content, 0, lang)).filter(Boolean).join("\n\n");
+        pages[i] = { ...base, title: label(code, p), text: body };
+      } catch (e) {
+        failed.push({ code, title: label(code), error: e.message });
+        pages[i] = { ...base, title: label(code), text: `> (The page could not be downloaded: ${e.message})`, failed: true };
+      }
       onProgress({ done: ++done, total: codes.length });
     }
   }));
   const title = lsi(book.name, lang) || "uuBookKit";
-  const text = [`# ${title}`, ...pages.filter(Boolean).map((p) => `${"#".repeat(Math.min(2 + Math.max(0, p.indent - 1), 4))} ${p.title}\n\n${p.text}`.trim())].join("\n\n");
-  return { title, text, pages: pages.filter(Boolean).length, failed, truncated: pageOrder(structure).length > maxPages };
-}
-
-/** Only the item of the book's language from an Lsi uu5string (else the whole string). */
-function lsiContent(content, lang) {
-  const s = String(content ?? "");
-  const m = new RegExp(`<(?:UU5\\.Bricks|Uu5Bricks)\\.Lsi\\.Item\\s+language=['"]${lang}['"][^>]*>([\\s\\S]*?)</(?:UU5\\.Bricks|Uu5Bricks)\\.Lsi\\.Item>`).exec(s);
-  return m ? m[1] : s;
+  const text = [`# ${title}`, ...pages.map((p) => `${"#".repeat(Math.min(2 + Math.max(0, p.indent - 1), 4))} ${p.title}\n\n${p.text}`.trim())].join("\n\n");
+  failed.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
+  return { title, text, pages: pages.filter((p) => !p.failed).length, total: visible.length, picked: wanted.length, failed, truncated: wanted.length > maxPages };
 }
 
 // ---- uuManagementKit documents ------------------------------------------------------------------------------------------------
@@ -151,8 +216,9 @@ export async function downloadMkDocument(get, { oid, onProgress = () => {}, only
   if (!eccOid) throw new Error("The document has no content.");
   const load = (pageOid) => get("document/ecc/document/load", { oid, "uuEccData.documentOid": eccOid, ...(pageOid ? { "uuEccData.pageOid": pageOid } : {}) });
   const first = await load();
-  const pick = only?.length ? new Set(only) : null;
-  const list = (first.pageList ?? []).filter((p) => !p.hidden && (!pick || pick.has(p.pageOid)));
+  const pick = Array.isArray(only) && only.length ? new Set(only) : null;
+  const visible = (first.pageList ?? []).filter((p) => !p.hidden);
+  const list = visible.filter((p) => !pick || pick.has(p.pageOid));
   const pages = [], failed = [];
   onProgress({ done: 0, total: list.length });
   for (const [i, p] of list.entries()) {
@@ -161,9 +227,12 @@ export async function downloadMkDocument(get, { oid, onProgress = () => {}, only
       const sections = [page?.topSection, ...(page?.mainPanel?.sectionList ?? []), page?.bottomSection].filter(Boolean);
       const text = sections.map((s) => eccToText(s.content)).filter(Boolean).join("\n\n");
       pages.push(list.length > 1 ? `## ${p.name}\n\n${text}` : text);
-    } catch (e) { failed.push({ code: p.pageOid, error: e.message }); }
+    } catch (e) {
+      failed.push({ code: p.pageOid, title: p.name || p.pageOid, error: e.message });
+      pages.push(`## ${p.name || p.pageOid}\n\n> (The page could not be downloaded: ${e.message})`);
+    }
     onProgress({ done: i + 1, total: list.length });
   }
   const title = doc.name || first.name || "uuManagementKit";
-  return { title, text: [`# ${title}`, ...pages].join("\n\n").replace(/\n{3,}/g, "\n\n"), pages: pages.length, failed };
+  return { title, text: [`# ${title}`, ...pages].join("\n\n").replace(/\n{3,}/g, "\n\n"), pages: list.length - failed.length, total: visible.length, picked: list.length, failed };
 }

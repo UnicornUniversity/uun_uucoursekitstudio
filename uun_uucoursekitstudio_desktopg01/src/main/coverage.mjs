@@ -24,6 +24,18 @@ export function materialSections(text) {
   return out.map((s, i) => ({ n: i + 1, ...s }));
 }
 
+/**
+ * The lessons whose coverage was checked before a material changed (downloaded again, added): their results are of an older text, the
+ * new sections of the material have no lessons yet. `sources` as sources.json keeps them, `byLesson` as the runner keeps it.
+ * Returns { lessons: [oid], materials: [{ id, title, at }] } (the materials that changed after the oldest such result).
+ */
+export function staleCoverage(sources, byLesson = {}, lessonOids = null) {
+  const changed = (sources ?? []).filter((s) => s.text).map((s) => ({ id: s.id, title: s.title, at: s.fetchedAt ?? s.addedAt ?? "" }));
+  const lessons = Object.entries(byLesson).filter(([oid, r]) => (!lessonOids || lessonOids.includes(oid)) && r?.at && changed.some((m) => m.at > r.at)).map(([oid]) => oid);
+  const oldest = lessons.map((oid) => byLesson[oid].at).sort()[0];
+  return { lessons, materials: oldest ? changed.filter((m) => m.at > oldest) : [] };
+}
+
 /** The key of a section that survives a new download of the material (the numbers may shift): page › title. */
 export const sectionKey = (sourceId, s) => `${sourceId}::${s.page ? `${s.page} › ` : ""}${s.title}`;
 

@@ -211,6 +211,25 @@ test("supersede: the newest proposal per item and problem stays open, older ones
   assert.equal(supersede(list), false);
 });
 
+test("clearUnrepeated: after a new lesson review, a stale finding not reported again closes; unchanged, repeated or reopened ones stay", async () => {
+  const { clearUnrepeated, makeFinding } = await import("../src/main/audit.mjs");
+  const before = { name: { cs: "staré" } }, after = { name: { cs: "nové" } }, other = { name: { cs: "jiná" } };
+  const old = (key, category, e, extra = {}) => ({ ...makeFinding(e, { runId: "r1", key, category }), ...extra });
+  const list = [
+    old("question/a", "ambiguous", before), // changed, not repeated → cleared
+    old("question/b", "ambiguous", before), // changed, repeated by the new run → stays (supersede decides)
+    old("question/c", "ambiguous", other), // unchanged → stays
+    old("question/d", "ambiguous", before, { keepOpen: true }), // reopened by the author → stays
+    old("question/x", "ambiguous", before), // another lesson → stays
+    makeFinding(after, { runId: "r2", key: "question/b", category: "ambiguous" }),
+  ];
+  const entities = { "question/a": after, "question/b": after, "question/c": other, "question/d": after, "question/x": after };
+  assert.equal(clearUnrepeated(list, { runId: "r2", keys: ["question/a", "question/b", "question/c", "question/d"], entities }), true);
+  assert.deepEqual(list.filter((f) => f.status === "cleared").map((f) => f.key), ["question/a"]);
+  assert.equal(list[0].clearedBy, "r2");
+  assert.equal(clearUnrepeated(list, { runId: "r2", keys: ["question/a"], entities }), false);
+});
+
 test("a proposal with a new card: accepting adds the card right before the question; the finding records what was done", async () => {
   const { api, dir, setScript, call, until } = await setup();
   setScript(async (prompt) => {

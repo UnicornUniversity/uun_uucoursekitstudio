@@ -19,7 +19,7 @@ import { validateEntity } from "./courseModel/schemas.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { courseStats, drawTest } from "./courseModel/stats.mjs";
 import { searchCourse } from "./courseModel/search.mjs";
-import { sectionCoverage } from "./coverage.mjs";
+import { sectionCoverage, staleCoverage } from "./coverage.mjs";
 import { branchEbc, shareState, uploadShared, downloadShared, dismissShared } from "./branchShare.mjs";
 import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede, lsiOf, newId } from "./audit.mjs";
 import { heuristicFindings } from "./auditHeuristics.mjs";
@@ -109,19 +109,24 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     if (!src) throw new Error("The material does not exist.");
     if (src.kind === "web") return refreshLinkSource(dir, id);
     const onProgress = (p) => emit("sources:progress", { dir, id, ...p });
+    // src.pages: the page codes the author picked in the preview (older copies kept the number of downloaded pages there instead)
+    const only = Array.isArray(src.pages) ? src.pages : null;
     let r;
     if (src.kind === "managementkit") {
       const t = mkTarget(src.url);
       if (!t) throw new Error("Not an address of a uuManagementKit document.");
-      r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress, only: src.pages });
+      r = await downloadMkDocument(uuAppGet(t.base), { oid: t.oid, onProgress, only });
     } else {
       const base = bookBase(src.url);
       if (!base) throw new Error("Not an address of a uuBookKit book.");
-      r = await downloadBook(uuAppGet(base), { onProgress, only: src.pages });
+      r = await downloadBook(uuAppGet(base), { onProgress, only });
     }
     if (!r.pages) throw new Error(r.failed[0]?.error ?? "The book has no pages that could be read.");
     const keepTitle = src.title && src.title !== src.url;
-    const saved = await saveSourceText(dir, id, r.text, { title: keepTitle ? src.title : r.title, pages: r.pages, failedPages: r.failed.length, truncated: r.truncated || undefined });
+    const saved = await saveSourceText(dir, id, r.text, {
+      title: keepTitle ? src.title : r.title, pages: only ?? undefined, pageCount: r.pages, bookPages: r.total, pickedPages: r.picked,
+      failedPages: r.failed.length, failedList: r.failed.length ? r.failed.slice(0, 50).map(({ code, title, error }) => ({ code, title, error })) : undefined, truncated: r.truncated || undefined,
+    });
     emit("course:changed", { dir, keys: [] });
     return saved;
   }
@@ -467,7 +472,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const lessons = lessonOrder(model).map((l) => l.oid);
       const runs = a.runs.filter((r) => r.kind === "coverage");
       const live = audits.running(dir), run = live && a.runs.find((r) => r.id === live);
-      return { materials: sectionCoverage(materials, a.coverage ?? {}, lessons), lessons: a.coverage ?? {}, lastRun: runs.at(-1) ?? null, running: run ? { kind: run.kind, ...(audits.progress?.(dir) ?? {}) } : null };
+      return { materials: sectionCoverage(materials, a.coverage ?? {}, lessons), lessons: a.coverage ?? {}, stale: staleCoverage(list, a.coverage ?? {}, lessons), lastRun: runs.at(-1) ?? null, running: run ? { kind: run.kind, ...(audits.progress?.(dir) ?? {}) } : null };
     },
     "audit:stop": async (dir) => audits.stop(await inRoot(dir)),
     /** Rejects or reopens a finding (status rejected | open); a check without a model is dismissed by its id. */
@@ -478,6 +483,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
         if (String(id).startsWith("auto:")) { if (status === "rejected") a.dismissed[id] = true; else delete a.dismissed[id]; (a.dismissedAt ??= {})[id] = { at: now, by, on: status === "rejected" }; return true; }
         const f = a.findings.find((x) => x.id === id);
         if (!f) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
+        // reopened after a new review closed it: the author keeps it open, a later review does not close it again
+        if (f.status === "cleared" && status !== "rejected") { f.keepOpen = true; delete f.clearedBy; delete f.clearedAt; }
         f.status = status === "rejected" ? "rejected" : "open";
         Object.assign(f, { statusAt: now, statusBy: by });
         if (f.status === "rejected") f.rejectedAt = now; else delete f.rejectedAt;

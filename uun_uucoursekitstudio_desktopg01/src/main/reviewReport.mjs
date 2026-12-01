@@ -21,7 +21,7 @@ export function buildReport(model, audit, marks = {}, auto = [], notes = {}) {
   const dismissed = audit.dismissed ?? {};
   // the checks without a model count only as errors and warnings (the informative ones stay on the Fact review tab), as in lessonExtras
   const autoNow = auto.filter((f) => f.severity !== "info").map((f) => (dismissed[f.id] ? { ...f, status: dismissed[f.id] === "replaced" ? "replaced" : "rejected" } : f));
-  const findings = [...withStatus(audit.findings ?? [], entities), ...autoNow].filter((f) => f.status !== "replaced" && f.status !== "gone")
+  const findings = [...withStatus(audit.findings ?? [], entities), ...autoNow].filter((f) => f.status !== "replaced" && f.status !== "gone" && f.status !== "cleared")
     .map((f) => ({ ...f, lessonOids: f.data?.lessonOid && !lessonsOf(f.key).length ? [f.data.lessonOid] : lessonsOf(f.key) }));
   // the comments of the authors on the course: by the lesson of their part (a lesson, its card or question), the rest apart
   const noteList = Object.entries(notes ?? {}).filter(([, n]) => n?.note).map(([key, n]) => ({ key, ...n, lessonOids: key.startsWith("lesson/") ? [key.slice(7)] : /^(question|knowledgeCard)\//.test(key) ? lessonsOf(key) : [] }));

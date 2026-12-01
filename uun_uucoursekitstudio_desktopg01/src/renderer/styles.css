@@ -181,7 +181,13 @@ body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-
 .cov thead th.cov-ch>span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);max-height:150px;margin:0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cov td.cov-c{padding:4px 2px}
 .cov td.cov-c.na{background:color-mix(in srgb,var(--line) 25%,var(--panel))}
-.cov .cov-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:10.5px;font-weight:600;color:#fff;background:var(--acc)}
+.cov .cov-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:10.5px;font-weight:600;color:#fff;background:var(--acc);border:0;margin:0;cursor:pointer;font-family:inherit;line-height:1}
+.cov .cov-dot:hover{filter:brightness(1.1)}
+.cov tr.cov-open td{background:color-mix(in srgb,var(--acc) 6%,var(--panel))}
+.cov tr.cov-detail td{text-align:left;padding:8px 12px 10px;font-size:12.5px;white-space:normal;background:color-mix(in srgb,var(--acc) 4%,var(--panel))}
+.cov .cov-dnote{margin:0 0 6px}
+.cov .cov-dmat ul{margin:4px 0 6px;padding-left:18px}
+.cov .cov-dat{margin:4px 0 0;font-size:11.5px}
 .cov tfoot td{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);font-size:11px;color:var(--mute)}
 .cov tfoot td.cov-l{z-index:2;font-weight:600}
 .cov tfoot td.cov-p{padding:6px 2px;font-variant-numeric:tabular-nums}
@@ -267,6 +273,12 @@ body[data-glass] #dash > #chat{background:var(--glass-sidebar)!important;border-
 .src-h3{margin:6px 0 0;font-size:13px;font-weight:600}
 .src-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .src-sub{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src-url{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--acc);text-decoration:none}
+.src-url:hover{text-decoration:underline}
+.sv-meta .src-url{display:inline-block;min-width:0;flex:1 1 auto}
+.src-warn{color:var(--warn,#b45309);font-weight:600}
+.src-missing{margin:0 0 10px;font-size:12.5px}
+.src-missing ul{margin:6px 0 0;padding-left:18px}
 .src-acts{display:flex;gap:6px;align-items:center;flex:none}
 .src-acts button .ico{width:15px;height:15px}
 #srcview{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:45}
@@ -378,6 +390,9 @@ body[data-glass] .addmenu-list{background:var(--g-menu,var(--panel));-webkit-bac
 /* every select (not only .field) gets it, so a plain <select> added later does not fall back to the native arrow on the edge;
    :where keeps this at the weight of a bare `select`, so selects styled on their own (#model, .cp-lang, .pl-change) stay as they are */
 select:where(:not([multiple]):not(.ip-gap)){-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;text-overflow:ellipsis}
+/* the gaps and pair selects of the question preview: the same chevron off the edge (.ip-gap sets its own background, so it needs its own rule) */
+select.ip-gap{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;text-overflow:ellipsis}
+.ip-pair select.ip-gap{padding-right:34px;background-position:right 12px center}
 select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px 15px;text-overflow:ellipsis}
 .inav .grow{flex:1}
 .re-inline .uu5-content, .re-inline [contenteditable]{min-height:0}
@@ -1674,6 +1689,8 @@ button.cp-test:hover{box-shadow:0 10px 26px rgba(0,0,0,.14);transform:translateY
 .cc-lhead{display:flex;align-items:center;gap:8px;font-size:13px}
 .cc-step{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cc-note{margin-left:6px;color:var(--mute);font-size:11px}
+button.cc-note{border:0;background:none;padding:0 3px;cursor:pointer;font-family:inherit;line-height:1;border-radius:4px}
+button.cc-note:hover,button.cc-note.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .cc-gaps{display:flex;flex-direction:column;gap:10px}
 .cc-mat{display:flex;flex-direction:column;gap:6px}
 .cc-mh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:6px 0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}

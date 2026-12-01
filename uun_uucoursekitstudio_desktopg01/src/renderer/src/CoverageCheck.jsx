@@ -35,7 +35,8 @@ export function useCoverage(dir, onChanged) {
         return null;
       }
       if (p.stopping) return { ...r, stopping: true };
-      if (p.coverage) setTimeout(() => onChanged?.(), 0); // a lesson was recorded: the table ticks it
+      // a lesson was recorded: the table ticks it, and its chapter numbers and the gaps below show the new result at once (not at the end)
+      if (p.coverage) setTimeout(() => { onChanged?.(); reload(); }, 0);
       return { ...r, ...(p.total != null ? { index: p.index, total: p.total, lessonOid: p.lessonOid } : {}), ...(p.tool ? { tool: p.tool } : {}) };
     });
   }), [dir, reload, onChanged, toast]);
@@ -56,7 +57,10 @@ export function CoverageRunBar({ cov, run, start, stop, lessons, tree, lang, has
   const scopeOids = scope === "course" || !tree ? lessons.map((l) => l.oid)
     : blocks.flatMap((b) => b.topics.map((tp) => ({ b, tp }))).filter(({ b, tp }) => scope === `block/${b.oid}` || scope === `topic/${tp.oid}`).flatMap(({ tp }) => tp.lessons.map((l) => l.oid));
   const inScope = scopeOids.length;
-  const left = scopeOids.filter((oid) => !cov?.lessons?.[oid]).length; // not checked yet: "Continue" checks only these
+  // not checked yet, or checked before a material was downloaded again: "Continue" checks only these
+  const staleSet = new Set(cov?.stale?.lessons ?? []);
+  const staleInScope = scopeOids.filter((oid) => staleSet.has(oid)).length;
+  const left = scopeOids.filter((oid) => !cov?.lessons?.[oid] || staleSet.has(oid)).length;
   const [agents, setAgents] = useState(null);
   const [model, setModel] = useState(() => { try { return localStorage.getItem(MODEL_KEY) ?? ""; } catch { return ""; } });
   const avail = useAgentAvailable();
@@ -86,6 +90,7 @@ export function CoverageRunBar({ cov, run, start, stop, lessons, tree, lang, has
         ? t("Agent projde lekci po lekci, zaškrtne v tabulce, ze kterých materiálů vychází, a určí, které kapitoly materiálů učí. Pod tabulkou pak uvidíte, co z materiálů žádná lekce nepokrývá. Nic v kurzu nemění. Na lekci 1 požadavek na agenta. Výsledky se ukládají po lekcích, takže ověření po blocích nebo tématech se sčítají.", "The agent goes lesson by lesson, ticks in the table which materials each is based on and decides which chapters of the materials it teaches. Below the table you then see what of the materials no lesson covers. It changes nothing in the course. 1 agent request per lesson. The results are kept per lesson, so checks of blocks or topics add up.")
         : t("Ověření potřebuje text materiálu: u odkazu nejdřív stáhněte offline kopii.", "The check needs the text of a material: download the offline copy of a link first.")}
         {last && ` ${t("Naposledy", "Last run")}: ${new Date(last.at).toLocaleString()}${last.status !== "done" ? ` (${last.status})` : ""}.`}</p>
+      {staleInScope > 0 && <StaleNote stale={cov.stale} count={staleInScope} />}
       <div className="cc-go">
         {blocks.length > 0 && <label className="ef cc-scope"><span className="ef-label">{t("Rozsah", "Scope")}</span><select className="field" value={scope} onChange={(e) => setScope(e.target.value)}>{scopes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
         <ModelSelect value={model} onChange={setModel} agents={agents} label={t("Model", "Model")} />
@@ -100,6 +105,17 @@ export function CoverageRunBar({ cov, run, start, stop, lessons, tree, lang, has
   );
 }
 
+/** The results of some lessons are of an older text of a material (downloaded again since the check): its new chapters have no lessons. */
+function StaleNote({ stale, count }) {
+  const mats = (stale?.materials ?? []).map((m) => `„${m.title}“ (${new Date(m.at).toLocaleString()})`).join(", ");
+  return (
+    <p className="cv-warn cc-partial">{t(
+      `Materiál ${mats} se změnil po ověření ${plural(count, ["lekce", "lekcí", "lekcí"], ["lesson", "lessons"])}. Jejich pokrytí je ze starší verze textu, nové kapitoly materiálu zatím žádnou lekci nemají. Ověřte je znovu („Pokračovat“).`,
+      `The material ${mats} changed after ${plural(count, ["lesson was", "lessons were"], ["lesson was", "lessons were"])} checked. Their coverage is of an older text, the new chapters of the material have no lessons yet. Check them again (“Continue”).`,
+    )}</p>
+  );
+}
+
 /** What of the materials no lesson covers (after a coverage check), per material, grouped by page. */
 export function CoverageGaps({ cov, lessons, lang }) {
   const [open, setOpen] = useState({});
@@ -109,6 +125,7 @@ export function CoverageGaps({ cov, lessons, lang }) {
     <div className="cv-card cc-gaps">
       <b>{t("Co z materiálů kurz nepokrývá", "What of the materials the course does not cover")}</b>
       {(() => { const n = lessons.filter((l) => cov.lessons?.[l.oid]).length; return n < lessons.length && <p className="cv-warn cc-partial">{t(`Ověřeno zatím ${n} z ${lessons.length} lekcí – kapitoly může pokrývat i lekce, která ještě ověřená není.`, `${n} of ${lessons.length} lessons checked so far – a chapter may be covered by a lesson not checked yet.`)}</p>; })()}
+      {(() => { const live = new Set(lessons.map((l) => l.oid)); const n = (cov.stale?.lessons ?? []).filter((oid) => live.has(oid)).length; return n > 0 && <StaleNote stale={cov.stale} count={n} />; })()}
       {cov.materials.map((m) => {
         const all = units(m.sections), miss = all.filter((s) => !covered(s));
         const pct = all.length ? Math.round(((all.length - miss.length) / all.length) * 100) : 0;
@@ -184,6 +201,8 @@ export function CoverageTable({ list, lessons, cov, lang, toggle }) {
   const byId = Object.fromEntries((cov?.materials ?? []).map((m) => [m.sourceId, m]));
   const chaptersOf = Object.fromEntries(list.map((s) => [s.id, materialChapters(byId[s.id])]));
   const [open, setOpen] = useState({});
+  const [detail, setDetail] = useState(null); // the lesson whose note and sections are shown under its row (ⓘ or a number clicked)
+  const flip = (oid) => setDetail((d) => (d === oid ? null : oid));
   // a material splits into its chapters when it has two or more; open by default unless it has very many
   const isOpen = (s) => chaptersOf[s.id].length >= 2 && (open[s.id] ?? chaptersOf[s.id].length <= 60);
   const split = list.some(isOpen);
@@ -222,10 +241,16 @@ export function CoverageTable({ list, lessons, cov, lang, toggle }) {
         </thead>
         <tbody>
           {lessons.map((l) => {
-            const name = lsiText(l.name, lang), note = cov?.lessons?.[l.oid]?.note;
+            const name = lsiText(l.name, lang), note = cov?.lessons?.[l.oid]?.note, shown = detail === l.oid;
+            const cols = 1 + list.reduce((n, s) => n + 1 + (isOpen(s) ? chaptersOf[s.id].length : 0), 0);
             return (
-              <tr key={l.oid} className={list.some((s) => (s.lessonOids ?? []).includes(l.oid)) ? "" : "uncovered"}>
-                <td className="cov-l" title={note ?? undefined}>{name}{note && <span className="cc-note" aria-hidden="true">ⓘ</span>}</td>
+              <React.Fragment key={l.oid}>
+              <tr className={`${list.some((s) => (s.lessonOids ?? []).includes(l.oid)) ? "" : "uncovered"}${shown ? " cov-open" : ""}`}>
+                <td className="cov-l">{name}{checked(l.oid) && (
+                  <button type="button" className={`cc-note${shown ? " on" : ""}`} aria-expanded={shown} onClick={() => flip(l.oid)}
+                    title={t("Co ověření pokrytí u lekce zjistilo (poznámka a oddíly materiálů)", "What the coverage check found for the lesson (note and sections of the materials)")}
+                    aria-label={t(`Výsledek ověření: ${name}`, `Check result: ${name}`)}>ⓘ</button>
+                )}</td>
                 {list.map((s) => (
                   <React.Fragment key={s.id}>
                     <td className={isOpen(s) ? "cov-all" : undefined}><input type="checkbox" aria-label={`${name} – ${s.title}`} checked={(s.lessonOids ?? []).includes(l.oid)} onChange={(e) => toggle(l.oid, s.id, e.target.checked)} /></td>
@@ -234,13 +259,28 @@ export function CoverageTable({ list, lessons, cov, lang, toggle }) {
                       return (
                         <td key={i} className={`cov-c${secs ? " on" : checked(l.oid) ? "" : " na"}`}
                           title={secs ? `${c.title || t("(úvod)", "(intro)")}\n${secs.map((x) => `· ${x}`).join("\n")}` : checked(l.oid) ? undefined : t("Lekce zatím nebyla ověřená", "The lesson has not been checked yet")}>
-                          {secs ? <span className="cov-dot" aria-label={t(`učí ${secs.length} z kapitoly`, `teaches ${secs.length} of the chapter`)}>{secs.length}</span> : null}
+                          {secs ? <button type="button" className="cov-dot" onClick={() => flip(l.oid)} aria-label={t(`Lekce učí ${secs.length} ${secs.length === 1 ? "oddíl" : secs.length < 5 ? "oddíly" : "oddílů"} kapitoly ${c.title}`, `The lesson teaches ${secs.length} section${secs.length === 1 ? "" : "s"} of the chapter ${c.title}`)}>{secs.length}</button> : null}
                         </td>
                       );
                     })}
                   </React.Fragment>
                 ))}
               </tr>
+              {shown && (
+                <tr className="cov-detail"><td colSpan={cols}>
+                  {note ? <p className="cov-dnote">{note}</p> : <p className="mute cov-dnote">{t("Agent k lekci nenapsal poznámku.", "The agent wrote no note for the lesson.")}</p>}
+                  {list.map((s) => {
+                    const chs = chaptersOf[s.id].filter((c) => c.byLesson.has(l.oid));
+                    return chs.length > 0 && (
+                      <div key={s.id} className="cov-dmat"><b>{s.title}</b>
+                        <ul>{chs.map((c, i) => <li key={i}><span className="cc-page">{c.title || t("(úvod)", "(intro)")}</span>: {c.byLesson.get(l.oid).join(", ")}</li>)}</ul>
+                      </div>
+                    );
+                  })}
+                  {cov?.lessons?.[l.oid]?.at && <p className="mute cov-dat">{t("Ověřeno", "Checked")} {new Date(cov.lessons[l.oid].at).toLocaleString()}</p>}
+                </td></tr>
+              )}
+              </React.Fragment>
             );
           })}
         </tbody>

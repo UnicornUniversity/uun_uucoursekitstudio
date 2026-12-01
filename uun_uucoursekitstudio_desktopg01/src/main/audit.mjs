@@ -64,6 +64,24 @@ export function supersede(findings) {
   return changed;
 }
 
+/**
+ * After a new review of a whole lesson: an older open finding of its items whose item has changed since (it is stale) and which the new
+ * review did not report again (the same item and kind of problem) was most likely fixed by the edit: it is marked "cleared". A finding
+ * of an unchanged item stays open (a review that misses it once does not prove it is gone). Returns whether anything changed.
+ */
+export function clearUnrepeated(findings, { runId, keys, entities, at = new Date().toISOString() }) {
+  const inLesson = new Set(keys), repeated = new Set(findings.filter((f) => f.runId === runId && f.origin === "fact").map((f) => `${f.key}|${f.category}`));
+  let changed = false;
+  for (const f of findings) {
+    if (f.origin !== "fact" || f.status !== "open" || f.keepOpen || f.runId === runId || !inLesson.has(f.key) || repeated.has(`${f.key}|${f.category}`)) continue;
+    const e = entities[f.key];
+    if (!e || fingerprint(e) === f.fp) continue;
+    Object.assign(f, { status: "cleared", clearedBy: runId, clearedAt: at });
+    changed = true;
+  }
+  return changed;
+}
+
 /** The fingerprints of the cards and questions of a lesson (what the fact review saw): { [itemKey]: fp }. */
 export function lessonFps(model, lessonOid) {
   const out = {};
