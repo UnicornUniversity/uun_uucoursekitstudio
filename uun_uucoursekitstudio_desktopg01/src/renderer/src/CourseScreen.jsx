@@ -28,6 +28,7 @@ import ChangeReview from "./ChangeReview.jsx";
 import { useNotes } from "./structureNotes.js";
 import { t, plural } from "./i18n.js";
 import { useAgentAvailable } from "./agentAvailability.js";
+import UpdateStrips from "./UpdateStrips.jsx";
 
 /** What the agent is asked to do with a guide the author gave for the rules. */
 const guideMessage = (id, title, scope) => t(
@@ -369,6 +370,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             </div>
           </div>
         </header>
+        {/* as uu5Mock Studio: the update offers in the main window under its top bar, never in the chat */}
+        <div className="dash-updates"><UpdateStrips /></div>
         <div className="cs-body">
         {planHandle && <PlanCanvas handle={planHandle} />}
         {!docked && (
