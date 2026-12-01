@@ -105,7 +105,7 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
     </div>
   );
   const openList = r.findings.filter(isOpen);
-  const picked = r.findings.filter((f) => sel.has(f.id));
+  const picked = r.findings.filter((f) => sel.has(f.id) && isOpen(f)); // a finding resolved meanwhile drops out of the selection
   const toAgent = (list) => { if (!onAsk || !list.length) return; for (const f of list) onAsk({ label: findingLabel(f, r.names, lang), text: findingText(f) }); setSel(new Set()); toast(t(`Do chatu připojeno: ${plural(list.length, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}. Napište, co s nimi, a odešlete.`, `Attached to the chat: ${plural(list.length, ["finding", "findings"], ["finding", "findings"])}. Say what to do and send.`)); };
   const md = () => reportMarkdown(r, { lang });
   const copy = async () => { try { await navigator.clipboard.writeText(md()); toast(t("Report zkopírován jako Markdown.", "Report copied as Markdown.")); } catch (e) { toast(e.message, { err: true }); } };
@@ -182,6 +182,14 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
         ))}
         {r.otherNotes?.length > 0 && <div className="rr-block"><div className="rr-bh">{t("Komentáře ke kurzu, blokům a tématům", "Comments on the course, blocks and topics")}</div><div className="rr-fs">{r.otherNotes.map(noteRow)}</div></div>}
         {byLesson.get("—")?.length > 0 && <div className="rr-block"><div className="rr-bh">{t("Mimo lekce", "Outside lessons")}</div><div className="rr-fs">{byLesson.get("—").map(card)}</div></div>}
+        {onAsk && picked.length > 0 && (
+          <div className="stv-bulk rr-bulk" role="toolbar" aria-label={t("Vybrané nálezy", "Selected findings")}>
+            <b>{t(`Vybráno: ${plural(picked.length, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}`, `Selected: ${plural(picked.length, ["finding", "findings"], ["finding", "findings"])}`)}</b>
+            <span className="grow" />
+            <button type="button" className="primary" onClick={() => toAgent(picked)} title={t("Připojí nálezy ke zprávě v chatu; napíšete, co s nimi, a odešlete", "Attaches the findings to a chat message; say what to do and send")}><Ico name="sparkle" />{t("Předat agentovi", "Pass to the agent")}</button>
+            <button type="button" className="icon" aria-label={t("Zrušit výběr", "Clear selection")} title={t("Zrušit výběr", "Clear selection")} onClick={() => setSel(new Set())}><Ico name="cross" /></button>
+          </div>
+        )}
       </section>
     </>
   );

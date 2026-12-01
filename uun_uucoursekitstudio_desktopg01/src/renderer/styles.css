@@ -1031,6 +1031,7 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .sv-items{display:inline-flex;align-items:center;gap:8px;width:150px;flex:none;font-weight:400}
 .sv-items small{color:var(--mute);white-space:nowrap}
 .stv-bulk{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.rr-bulk{margin-top:12px}
 .stv-wc{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-left:4px}
 
 /* ---- rules: import / export ---- */
