@@ -1920,8 +1920,9 @@ button.cc-note:hover,button.cc-note.on{color:var(--acc);background:color-mix(in 
 /* the views of the course stay at hand on a long page (Publish, Check…): the tab bar sticks to the top of the pane */
 .cv-tabsbar{position:sticky;top:0;z-index:8;margin:-10px 0 -8px;padding:10px 0 8px;display:flex;background:var(--canvas)}
 body[data-glass] .cv-tabsbar{background:var(--glass-wash),var(--canvas);background-attachment:fixed}
-.cv-tabsbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;pointer-events:none;background:linear-gradient(var(--canvas),transparent);opacity:.9}
-body[data-glass] .cv-tabsbar::after{opacity:.5}
+/* below the bar the content fades out in the very background of the page (a mask, not a band of another colour with an edge) */
+.cv-tabsbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;pointer-events:none;background:var(--canvas);-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+body[data-glass] .cv-tabsbar::after{background:var(--glass-wash),var(--canvas);background-attachment:fixed}
 /* the review of changes: Close at the right edge */
 .crv-head .grow{flex:1}
 .crv-ok.other{color:var(--acc)!important}
