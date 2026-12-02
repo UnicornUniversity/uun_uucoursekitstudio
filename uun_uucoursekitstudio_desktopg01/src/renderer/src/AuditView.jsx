@@ -64,10 +64,11 @@ function CardPreview({ card }) {
 
 /** Two ways to fix one problem: add a card (the question stays) or change the item. Each option has its own button; both can be taken. */
 function ProposalChoice({ f, entity, lang, name, lessonName, onAccept }) {
+  const old = f.agentNote === "noFix"; // shown only on request after the agent did not confirm the problem
   const isQ = Boolean(name?.type);
   return (
     <div className="au-opts">
-      <div className="au-optsh">{t("Agent navrhuje dvě možnosti – vyberte jednu (nebo obě):", "The agent proposes two options – pick one (or both):")}</div>
+      <div className="au-optsh">{old ? t("Původní revize navrhla dvě možnosti – agent je při novém ověření nepotvrdil:", "The original review proposed two options – the agent did not confirm them when re-checking:") : t("Agent navrhuje dvě možnosti – vyberte jednu (nebo obě):", "The agent proposes two options – pick one (or both):")}</div>
       <div className="au-opt">
         <div className="au-opth"><span className="au-optn">1</span><b>{t("Přidat kartičku, otázka zůstane", "Add a card, keep the question")}</b><span className="mute">{t(`do lekce „${lessonName(f.newCard.lessonOid)}“, před ${isQ ? "otázku" : "položku"}`, `to “${lessonName(f.newCard.lessonOid)}”, before the ${isQ ? "question" : "item"}`)}</span></div>
         <CardPreview card={f.newCard} />
@@ -122,7 +123,11 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
     return () => clearTimeout(id);
   }, [focus]);
   useEffect(() => { if (open && f.proposal && !entity) loadEntity(f.key); }, [open]);
-  const hasFix = Boolean(f.proposal || f.newCard);
+  // the agent re-checked the finding and did not confirm it: the proposal from the earlier review no longer stands – it stays behind a link
+  const noFix = f.agentNote === "noFix";
+  const [showOld, setShowOld] = useState(false);
+  const hasOld = Boolean(f.proposal || f.newCard);
+  const hasFix = hasOld && (!noFix || showOld);
   // a card of the lesson was fixed since: the finding may be solved – the one leading action is to have the agent check it again
   const unsure = Boolean(f.cardFixed) && f.agentNote !== "noFix";
   const canCheck = f.code !== "duplicate" && onSuggest && f.agentNote !== "noFix";
@@ -141,7 +146,7 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
         {fresh && <span className="au-freshtag">{t("nový návrh", "new proposal")}</span>}
         {f.cardFixed && f.status !== "accepted" && !fixing && <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>}
         {fixing && <span className="au-fixing"><span className="au-spin" aria-hidden="true" />{t("připravuji opravu…", "preparing a fix…")}</span>}
-        {!fresh && !fixing && hasFix && f.status === "open" && <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span>}
+        {!fresh && !fixing && hasOld && !noFix && f.status === "open" && <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span>}
       </button>
       {open && (
         <div className="au-fb">
@@ -167,16 +172,17 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
             <div className="au-agentsays">
               <b>{t("Agent při navrhování opravy problém nepotvrdil", "When asked for a fix, the agent did not confirm the problem")}</b>
               <span>{f.agentReason || t("Zdůvodnění neuvedl. Nejčastěji je problém mezitím vyřešený jinou opravou (např. doplněnou kartičkou).", "No reason given. Most often the problem was solved meanwhile by another fix (e.g. a completed card).")}</span>
+              {hasOld && (f.status === "open" || f.status === "stale") && <button type="button" className="link" onClick={() => setShowOld(!showOld)} aria-expanded={showOld}>{showOld ? t("Skrýt původní návrh opravy", "Hide the original proposed fix") : t("Přesto zobrazit původní návrh opravy z revize", "Show the original proposed fix from the review anyway")}</button>}
             </div>
           )}
           {f.data?.otherKey && names?.[f.data.otherKey] && (
             <div className="au-other">{t("Shoduje se s otázkou", "Same as the question")} <button type="button" className="link" onClick={() => onOpen({ key: f.data.otherKey })}>„{lsiText(names[f.data.otherKey].name, lang)}“</button>{f.data.sameAnswers ? t(" – i odpovědi jsou stejné, jednu z nich můžete odebrat.", " – the answers are the same too; you can remove one of them.") : t(" – odpovědi se liší, zvažte jinou formulaci.", " – the answers differ; consider rewording.")}</div>
           )}
           {editing ? <ProposalEditor dir={dir} f={f} entity={entity} lang={lang} onDone={(saved) => { setEditing(false); if (saved) onChanged?.(); }} />
-            : f.status === "open" || f.status === "stale" ? <>{f.editedAt && <div className="mute au-edited">{t(`Návrh upravil(a) ${f.editedBy?.name || "autor"} ${new Date(f.editedAt).toLocaleString()}.`, `Proposal edited by ${f.editedBy?.name || "an author"} ${new Date(f.editedAt).toLocaleString()}.`)}</div>}<Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} /></> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
+            : f.status === "open" || f.status === "stale" ? <>{f.editedAt && <div className="mute au-edited">{t(`Návrh upravil(a) ${f.editedBy?.name || "autor"} ${new Date(f.editedAt).toLocaleString()}.`, `Proposal edited by ${f.editedBy?.name || "an author"} ${new Date(f.editedAt).toLocaleString()}.`)}</div>}{(!noFix || showOld) && <Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} />}</> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
           {(f.status === "open" || f.status === "stale") && (
             <div className="au-act" title={fixing ? t("Agent právě připravuje opravu – počkejte, až skončí", "The agent is preparing a fix – wait until it finishes") : undefined}>
-              {hasFix && !(f.proposal && f.newCard) && <button type="button" className={unsure && canCheck ? "" : "primary"} disabled={fixing} onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
+              {hasFix && !(f.proposal && f.newCard) && <button type="button" className={(unsure && canCheck) || noFix ? "" : "primary"} disabled={fixing} onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
               {f.code === "duplicate" && onRemove && <button type="button" className={f.data?.sameAnswers ? "primary" : ""} disabled={fixing} onClick={() => onRemove(f)} title={t("Odebere tuto otázku z lekce; když ji nepoužívá jiná lekce, smaže se (vrátit lze ⌘Z)", "Removes this question from its lesson; deleted when no other lesson uses it (undo with ⌘Z)")}><Ico name="trash" />{t("Odebrat tuto otázku", "Remove this question")}</button>}
               {canCheck && !hasFix && !unsure && <button type="button" className="primary" disabled={busy || fixing} onClick={() => onSuggest(f)} title={t("Agent projde jen tuto položku a připraví opravu, kterou pak přijmete nebo zamítnete", "The agent checks only this item and prepares a fix you then accept or reject")}><Ico name="shield" />{t("Navrhnout opravu", "Propose a fix")}</button>}
               {hasFix && !editing && dir && f.origin !== "auto" && <button type="button" disabled={fixing} onClick={() => { if (!entity) loadEntity(f.key); setEditing(true); }} title={t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it")}>{t("Upravit návrh", "Edit proposal")}</button>}
