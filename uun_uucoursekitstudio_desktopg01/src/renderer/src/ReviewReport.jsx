@@ -196,14 +196,15 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
 }
 
 /** The comments of a finding: who, when, what; one's own can be removed. Shared with the data of the branch. */
-export function Comments({ dir, f, onChanged }) {
+/** The comments of the authors on a finding. The field for a new one opens only on request (composing), so a finding without comments stays short. */
+export function Comments({ dir, f, onChanged, composing = true, onCompose }) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const add = async () => {
     if (!text.trim()) return;
     setBusy(true);
-    try { await call("audit:comment", dir, f.id, text); setText(""); onChanged?.(); } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); }
+    try { await call("audit:comment", dir, f.id, text); setText(""); onCompose?.(false); onChanged?.(); } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); }
   };
   const del = async (c) => { try { await call("audit:commentDelete", dir, f.id, c.id); onChanged?.(); } catch (e) { toast(e.message, { err: true }); } };
   return (
@@ -214,10 +215,13 @@ export function Comments({ dir, f, onChanged }) {
           <div className="rr-ct">{c.text}</div>
         </div>
       ))}
-      <div className="rr-cadd">
-        <textarea className="field" rows={2} value={text} placeholder={t("Komentář pro ostatní autory (co s nálezem udělat, proč…)", "A comment for the other authors (what to do with it, why…)")} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) add(); }} />
-        <button type="button" disabled={busy || !text.trim()} onClick={add}>{t("Přidat komentář", "Add comment")}</button>
-      </div>
+      {!composing ? <div><button type="button" className="link rr-reply" onClick={() => onCompose?.(true)}>{t("Přidat komentář", "Add a comment")}</button></div> : <div className="rr-cadd">
+        <textarea className="field" rows={2} autoFocus={Boolean(onCompose)} value={text} placeholder={t("Komentář pro ostatní autory (co s nálezem udělat, proč…)", "A comment for the other authors (what to do with it, why…)")} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) add(); else if (e.key === "Escape" && onCompose) { setText(""); onCompose(false); } }} />
+        <div className="rr-cbtns">
+          {onCompose && <button type="button" className="quiet" onClick={() => { setText(""); onCompose(false); }}>{t("Zrušit", "Cancel")}</button>}
+          <button type="button" className="primary" disabled={busy || !text.trim()} onClick={add} title={t("Odeslat (⌘↵)", "Send (⌘↵)")}>{t("Přidat komentář", "Add comment")}</button>
+        </div>
+      </div>}
     </div>
   );
 }

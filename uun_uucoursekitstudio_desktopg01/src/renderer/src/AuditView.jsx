@@ -10,7 +10,7 @@ import CoverageMatrix from "./CoverageMatrix.jsx";
 
 import { CAT, ORIGIN, SEV, STATUS, findingText, findingLabel } from "./reviewText.js";
 import ReviewReport, { Comments, ProposalEditor } from "./ReviewReport.jsx";
-import { FIELD, fieldList, plain, Answers, Diff } from "./ChangeDiff.jsx";
+import { FIELD, fieldList, plain, Answers, Diff, QTYPE } from "./ChangeDiff.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 import { initialModel, useDefaultModel } from "./defaultModel.js";
 /** What the agent is doing, in words (never the names of its tools). */
@@ -106,6 +106,7 @@ function Resolution({ f, names, lang, onOpen }) {
 export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, focus, dir, onChanged, selected, onSelect }) {
   const [editing, setEditing] = useState(false);
   const [peek, setPeek] = useState(false); // the whole item as the student sees it
+  const [commenting, setCommenting] = useState(false); // the comment field shows only when asked for
   const [open, setOpen] = useState(Boolean(fresh));
   useEffect(() => { if (fresh) setOpen(true); }, [fresh]); // a proposal that has just arrived opens by itself
   const box = useRef(null);
@@ -122,7 +123,7 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
     }, 60);
     return () => clearTimeout(id);
   }, [focus]);
-  useEffect(() => { if (open && f.proposal && !entity) loadEntity(f.key); }, [open]);
+  useEffect(() => { if (open && !entity && f.status !== "gone") loadEntity?.(f.key); }, [open]);
   // the agent re-checked the finding and did not confirm it: the proposal from the earlier review no longer stands – it stays behind a link
   const noFix = f.agentNote === "noFix";
   const [showOld, setShowOld] = useState(false);
@@ -151,16 +152,23 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
       {open && (
         <div className="au-fb">
           <div className="au-claim">{f.claim}</div>
-          {f.status !== "gone" && (entity !== undefined || loadEntity) ? (
-            <button type="button" className="link au-peekbtn" onClick={() => { if (!entity) loadEntity?.(f.key); setPeek(!peek); }} aria-expanded={peek}>
-              <Ico name="eye" />{peek ? t("Skrýt náhled", "Hide the preview") : name?.type ? t("Zobrazit celou otázku", "Show the whole question") : t("Zobrazit celou kartičku", "Show the whole card")}
-            </button>
-          ) : null}
-          {peek && (entity
-            ? <div className="cp-sheet ip-body uu5-content au-peek" key={`${f.key}#${lang}`}>{name?.type ? <QuestionPreview q={{ ...entity, oid: f.key.split("/")[1] }} dir={dir} lang={lang} reveal /> : <StudentCard card={entity} lang={lang} />}</div>
-            : <p className="mute">{t("Načítám…", "Loading…")}</p>)}
-          {f.explanation && <div className="mute">{f.explanation}</div>}
+          {f.explanation && <div className="au-expl">{f.explanation}</div>}
           {f.sources?.length > 0 && <div className="au-src">{f.sources.map((s, i) => <a key={i} href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a>)}</div>}
+          {f.status !== "gone" && (entity !== undefined || loadEntity) ? (
+            // the item itself, as one quiet row with the beginning of its text: a click unfolds it as the student sees it
+            <div className={`au-item${peek ? " open" : ""}`}>
+              <button type="button" className="au-itemh" onClick={() => { if (!entity) loadEntity?.(f.key); setPeek(!peek); }} aria-expanded={peek} title={peek ? t("Sbalit", "Collapse") : name?.type ? t("Zobrazit otázku tak, jak ji vidí student", "Show the question as the student sees it") : t("Zobrazit kartičku tak, jak ji vidí student", "Show the card as the student sees it")}>
+                {name?.type ? <span className="ct-kind question">{name.type}</span> : <span className="ct-kind knowledgeCard">{t("ZK", "KC")}</span>}
+                {peek
+                  ? <span className="au-itemx kind">{name?.type ? QTYPE[name.type] ?? t("Otázka", "Question") : t("Znalostní kartička", "Knowledge card")}{t(" · jak ji vidí student", " · as the student sees it")}</span>
+                  : <span className="au-itemx">{entity ? plain(entity.task ?? entity.name, lang) : lsiText(name?.name, lang) || f.key}</span>}
+                <span className="au-itemt">{peek ? t("Sbalit", "Collapse") : t("Zobrazit", "Show")}<Ico name={peek ? "chevU" : "chevD"} /></span>
+              </button>
+              {peek && (entity
+                ? <div className="ip-body uu5-content au-peek" key={`${f.key}#${lang}`}>{name?.type ? <QuestionPreview q={{ ...entity, oid: f.key.split("/")[1] }} dir={dir} lang={lang} reveal /> : <StudentCard card={entity} lang={lang} />}</div>
+                : <p className="mute au-peek">{t("Načítám…", "Loading…")}</p>)}
+            </div>
+          ) : null}
           {f.cardFixed && f.agentNote !== "noFix" && (
             <div className="au-agentsays">
               <b>{t("Nález už možná neplatí", "The finding may be solved already")}</b>
@@ -188,12 +196,14 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
               {hasFix && !editing && dir && f.origin !== "auto" && <button type="button" disabled={fixing} onClick={() => { if (!entity) loadEntity(f.key); setEditing(true); }} title={t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it")}>{t("Upravit návrh", "Edit proposal")}</button>}
               <button type="button" disabled={fixing} onClick={() => onOpen(f)} title={t("Otevře položku v editoru", "Opens the item in the editor")}>{t("Upravit ručně", "Edit by hand")}</button>
               {onAsk && <button type="button" disabled={fixing} onClick={() => onAsk(f)} title={t("Připojí nález ke zprávě v chatu – napíšete, co chcete, a odešlete sami", "Attaches the finding to a message in the chat – write what you want and send it yourself")}>{t("Probrat s agentem", "Discuss with the agent")}</button>}
-              <span className="grow" />
+              <span className="au-actr">
+              {dir && !commenting && <button type="button" className="quiet" onClick={() => setCommenting(true)} title={t("Komentář pro ostatní autory (co s nálezem udělat, proč…)", "A comment for the other authors (what to do with it, why…)")}>{t("Komentovat", "Comment")}</button>}
               <button type="button" className={f.agentNote === "noFix" ? "primary" : f.cardFixed ? "" : "quiet"} disabled={fixing} onClick={() => onStatus(f, "rejected")} title={t("Nález zmizí ze seznamu otevřených (najdete ho ve filtru Zamítnuto)", "The finding leaves the open list (find it under Rejected)")}>{f.agentNote === "noFix" ? t("Souhlasím, uzavřít", "Agree, close it") : f.cardFixed ? t("Už vyřešeno, uzavřít", "Solved, close it") : t("Není to chyba", "Not a problem")}</button>
+              </span>
             </div>
           )}
           {(f.status === "rejected" || f.status === "cleared") && <div className="au-act"><button type="button" onClick={() => onStatus(f, "open")}>{t("Znovu otevřít", "Reopen")}</button></div>}
-          {dir && <Comments dir={dir} f={f} onChanged={onChanged} />}
+          {dir && (commenting || f.comments?.length > 0) && <Comments dir={dir} f={f} onChanged={onChanged} composing={commenting} onCompose={setCommenting} />}
         </div>
       )}
     </div>

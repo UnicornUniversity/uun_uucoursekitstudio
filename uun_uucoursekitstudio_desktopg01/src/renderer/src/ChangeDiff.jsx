@@ -34,7 +34,7 @@ export const FIELD = {
 /** A field without a label of its own: its name in words ("answersInOneColumn" → "answers in one column"). */
 const words = (k) => String(k).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/Oid(List)?$/, "").toLowerCase().trim();
 export const fieldName = (k, isCard) => (k === "task" ? (isCard ? t("líc kartičky", "front of the card") : t("zadání", "task")) : FIELD[k] ?? words(k));
-const QTYPE = {
+export const QTYPE = {
   T01: t("Výběr do mezery", "Fill in the gap"), T02: t("Jedna správná odpověď", "One correct answer"), T03: t("Více správných odpovědí", "Multiple correct answers"),
   T04: t("Jeden správný obrázek", "One correct picture"), T05: t("Více správných obrázků", "Multiple correct pictures"), T06: t("Páry / trojice", "Pairs / triples"),
   T07: t("Seřazení", "Ordering"), T08: t("Pravda / nepravda", "True / false"), T09: t("Více mezer", "Multiple gaps"),
