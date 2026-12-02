@@ -2,7 +2,7 @@
 import { L, setUiLang } from "./uiLang.mjs";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, nativeImage, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { createPlus4uAuth } from "@uun/uustudio-core";
 import { configureCore, APP_NAME } from "./appConfig.mjs";
@@ -32,8 +32,7 @@ async function rebuildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({
     platform: process.platform, appName: APP_NAME, projects: projects.map((p) => ({ dir: p.dir, name: p.name })), current: currentProject, isDev: !app.isPackaged, lang: uiLang, agents: agentsOk !== false,
     send: (id) => {
-      if (id === "app:about") app.showAboutPanel();
-      else if (id === "project:reveal" && currentProject) shell.openPath(currentProject);
+      if (id === "project:reveal" && currentProject) shell.openPath(currentProject);
       else if (id === "folder:reveal") shell.openPath(projectsRoot());
       else win?.webContents.send("menu:action", id);
     },
@@ -143,6 +142,13 @@ app.whenReady().then(async () => {
     } catch (e) { console.warn(`Help search: ${e.message}`); }
   };
   helpSearch();
+  // versions of what the app is built from (for the About dialog, as uu5Mock Studio)
+  const depVersion = (name) => { try { return JSON.parse(readFileSync(path.join(app.getAppPath(), "node_modules", name, "package.json"), "utf8")).version; } catch { return null; } };
+  ipcMain.handle("app:meta", () => ({ ok: true, data: {
+    version: app.getVersion(), platform: process.platform,
+    runtime: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+    deps: Object.fromEntries(["@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk", "@uun/uustudio-core", "mammoth", "jszip"].map((n) => [n, depVersion(n)])),
+  } }));
   ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; setUiLang(uiLang); await rebuildMenu(); helpSearch(); return { ok: true, data: null }; });
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
   createWindow();

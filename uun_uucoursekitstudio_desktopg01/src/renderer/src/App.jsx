@@ -12,6 +12,7 @@ import SettingsDialog from "./SettingsDialog.jsx";
 import RulesDialog from "./RulesDialog.jsx";
 import HelpDialog from "./HelpDialog.jsx";
 import Tour, { tourSeen } from "./Tour.jsx";
+import About from "./About.jsx";
 
 /** "Check for Updates…" of the menu: asks GitHub and tells the result (inside the toast provider). */
 function MenuUpdateCheck() {
@@ -31,6 +32,7 @@ export default function App() {
   const [createRequest, setCreateRequest] = useState(0); // "Link a course…" from the menu
   const [globalRules, setGlobalRules] = useState(false); // rules of all courses opened from the menu with no course open
   const [help, setHelp] = useState(null); // { at? } — Help → User Guide…
+  const [about, setAbout] = useState(false); // uuCourseKit Studio › About… (the dialog of uu5Mock Studio)
   const [tour, setTour] = useState(false); // the welcome tour: by itself on the first run, then from Help → Welcome Tour…
   useEffect(() => { if (!tourSeen()) { const id = setTimeout(() => setTour(true), 600); return () => clearTimeout(id); } }, []);
   useEffect(() => { announceUiLang(); }, []); // the menu in the language of the app
@@ -42,6 +44,7 @@ export default function App() {
     if (id === "settings:open") setSettings(true);
     else if (id === "app:help") { setTour(false); setHelp({}); }
     else if (id === "app:tour") { setHelp(null); setTour(true); }
+    else if (id === "app:about") setAbout(true);
     // a Help Topic picked in the search field of the macOS Help menu (main/helpSearch.mjs)
     else if (id.startsWith("help:open:")) { const [file, anchor = ""] = id.slice("help:open:".length).split("#"); setTour(false); setHelp({ at: { file, anchor }, n: Date.now() }); }
     else if (id.startsWith("help:search:")) { setTour(false); setHelp({ search: id.slice("help:search:".length), n: Date.now() }); }
@@ -75,6 +78,7 @@ export default function App() {
         {settings && <SettingsDialog theme={theme} onClose={() => { setSettings(false); refreshAgents(); }} />}
         {help && <HelpDialog key={help.n ?? 0} at={help.at} search={help.search} onClose={() => setHelp(null)} />}
         {tour && <Tour onClose={() => setTour(false)} />}
+        {about && <About onClose={() => setAbout(false)} />}
       </ToastProvider>
     </BackgroundProvider>
     </AppBackgroundProvider>
