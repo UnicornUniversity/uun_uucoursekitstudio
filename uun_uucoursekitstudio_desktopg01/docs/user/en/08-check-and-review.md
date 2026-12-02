@@ -36,11 +36,13 @@ Findings have a category (*Not true*, *Outdated*, *Wrong answer key*, *Ambiguous
 A finding with a proposed fix shows what accepting changes: the changed fields (old struck through, new in green) or a new card. Sometimes the agent offers two options: **Add a card, keep the question** and **Change the question like this**; take one, or **Do both**.
 
 - **Accept fix**: writes the fix into the course (undo with ⌘Z).
-- **Propose a fix**: for a finding without a proposal, the agent checks only this item and prepares a fix. **Check again** does the same for a finding that may be solved already.
+- **Propose a fix**: for a finding without a proposal, the agent checks only this item and prepares a fix. **Check again** sits right in the “The finding may be solved already” notice of a finding that may be solved already (you have since accepted a fix of a card in the same lesson), even when it has a proposal: the agent judges whether the finding still holds and, if so, prepares a current fix that replaces the old one.
 - **Edit by hand**: opens the item in the editor.
 - **Discuss with the agent**: attaches the finding to a chat message; you write what you want and send it yourself.
 - **Not a problem** / **Agree, close it** / **Solved, close it**: closes the finding. **Reopen** brings it back.
 - For a duplicate question, **Remove this question**.
+
+After you accept a fix, close a finding or remove a question, the next open finding in the list opens by itself, so you can go through the findings one after another.
 
 Findings close themselves when you remove their item from the course. A finding whose item changed since the review is tagged **Item changed**. A **maybe solved** tag warns that you have since accepted a fix of a card in the same lesson.
 

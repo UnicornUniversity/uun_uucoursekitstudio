@@ -14,6 +14,7 @@
 
 - **Claude Code and plugins**: **Open…** shows what is installed and signed in, the plugins of the app and their state (✓ ok, ⚠ disabled or needs an update, ✕ missing; required or recommended). From here you sign in, install plugins, and check for and install their updates.
 - **Codex and plugins**: the same for Codex; the same plugins are installed into Codex.
+- **Default model**: the model the chat, the fact review and the test coverage check start with when you open a window. You can change it for a single request. **Last used** lets each place start with the model you last used there.
 
 See also [Getting started](01-getting-started.md#first-start).
 

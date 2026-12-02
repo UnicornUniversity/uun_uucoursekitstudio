@@ -14,6 +14,7 @@
 
 - **Claude Code a pluginy**: **Otevřít…** ukáže, co je nainstalované a přihlášené, pluginy aplikace a jejich stav (✓ v pořádku, ⚠ vypnutý nebo potřebuje aktualizaci, ✕ chybí; povinný nebo doporučený). Odtud se přihlásíte, nainstalujete pluginy a zkontrolujete a nainstalujete jejich aktualizace.
 - **Codex a pluginy**: totéž pro Codex; stejné pluginy se instalují do Codexu.
+- **Výchozí model**: model, se kterým začíná chat, věcná revize a kontrola pokrytí testy, když otevřete okno. U jednotlivého požadavku ho můžete změnit. Volba **Naposledy použitý** nechá každé místo začít modelem, který jste v něm použili naposledy.
 
 Viz také [Začínáme](01-getting-started.md#první-spuštění).
 

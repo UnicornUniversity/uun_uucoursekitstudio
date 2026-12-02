@@ -36,11 +36,13 @@ Nálezy mají kategorii (*Nepravdivé tvrzení*, *Zastaralé*, *Špatný klíč 
 Nález s návrhem opravy ukáže, co se po přijetí změní: změněná pole (staré přeškrtnuté, nové zeleně) nebo novou kartičku. Někdy agent nabídne dvě možnosti: **Přidat kartičku, otázka zůstane** a **Upravit otázku takto**; vyberte jednu, nebo **Provést obojí**.
 
 - **Přijmout opravu**: zapíše opravu do kurzu (vrátíte ⌘Z).
-- **Navrhnout opravu**: u nálezu bez návrhu agent prověří jen tuto položku a připraví opravu. **Ověřit znovu** udělá totéž u nálezu, který už možná neplatí.
+- **Navrhnout opravu**: u nálezu bez návrhu agent prověří jen tuto položku a připraví opravu. **Ověřit znovu** najdete přímo v upozornění „Nález už možná neplatí“, tedy u nálezu, který už možná neplatí (ve stejné lekci jste mezitím přijali opravu kartičky), i když už má návrh opravy: agent posoudí, jestli nález stále platí, a případně připraví aktuální opravu, která nahradí tu starou.
 - **Upravit ručně**: otevře položku v editoru.
 - **Probrat s agentem**: přiloží nález ke zprávě v chatu; napíšete, co chcete, a odešlete sami.
 - **Není to chyba** / **Souhlasím, uzavřít** / **Už vyřešeno, uzavřít**: nález se uzavře. **Znovu otevřít** ho vrátí.
 - U duplicitní otázky **Odebrat tuto otázku**.
+
+Po přijetí opravy, uzavření nálezu nebo odebrání otázky se sám otevře další otevřený nález v seznamu, takže můžete nálezy procházet jeden po druhém.
 
 Nálezy se samy uzavírají, když položku z kurzu odeberete. Nález, jehož položka se od revize změnila, má štítek **Položka změněna**. Štítek **možná vyřešeno** upozorní, že jste mezitím přijali opravu kartičky ve stejné lekci.
 

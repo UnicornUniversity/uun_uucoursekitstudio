@@ -8,6 +8,7 @@ import { Ico, useToast, NoAgentNote } from "./ui.jsx";
 import { useAgentAvailable } from "./agentAvailability.js";
 import { t, plural } from "./i18n.js";
 import { ModelSelect } from "./AuditView.jsx";
+import { initialModel, useDefaultModel } from "./defaultModel.js";
 
 const MODEL_KEY = "ckstudio.coverageModel";
 const sameDir = (a, b) => a?.split(/[\\/]/).pop() === b?.split(/[\\/]/).pop();
@@ -62,7 +63,8 @@ export function CoverageRunBar({ cov, run, start, stop, lessons, tree, lang, has
   const staleInScope = scopeOids.filter((oid) => staleSet.has(oid)).length;
   const left = scopeOids.filter((oid) => !cov?.lessons?.[oid] || staleSet.has(oid)).length;
   const [agents, setAgents] = useState(null);
-  const [model, setModel] = useState(() => { try { return localStorage.getItem(MODEL_KEY) ?? ""; } catch { return ""; } });
+  const [model, setModel] = useState(() => initialModel(MODEL_KEY));
+  useDefaultModel(setModel);
   const avail = useAgentAvailable();
   useEffect(() => { if (avail?.any) call("agent:models").then(setAgents, () => setAgents([])); }, [avail?.any]);
   useEffect(() => { try { localStorage.setItem(MODEL_KEY, model); } catch { /* per viewer */ } }, [model]);

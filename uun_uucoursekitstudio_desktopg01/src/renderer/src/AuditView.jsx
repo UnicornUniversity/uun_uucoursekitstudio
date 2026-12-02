@@ -2,7 +2,7 @@
 // (blind answers before and after studying, level and difficulty, a simulation of the tests) and the coverage of lessons by tests.
 // The runs go lesson by lesson in the background (auditRunner.mjs); the course changes only when the author accepts a proposal.
 import React from "react";
-import { useState, useEffect, useCallback } from "uu5g05";
+import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText } from "./api.js";
 import { Ico, Confirm, useToast, NoAgentNote } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
@@ -12,6 +12,7 @@ import { CAT, ORIGIN, SEV, STATUS, findingText, findingLabel } from "./reviewTex
 import ReviewReport, { Comments, ProposalEditor } from "./ReviewReport.jsx";
 import { FIELD, fieldList, plain, Answers, Diff } from "./ChangeDiff.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
+import { initialModel, useDefaultModel } from "./defaultModel.js";
 /** What the agent is doing, in words (never the names of its tools). */
 const STEP = {
   lesson_get: t("čte lekci", "reading the lesson"), entity_get: t("čte položku", "reading an item"), course_outline: t("čte strukturu kurzu", "reading the course structure"),
@@ -101,15 +102,32 @@ function Resolution({ f, names, lang, onOpen }) {
   return null;
 }
 
-export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, dir, onChanged, selected, onSelect }) {
+export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, focus, dir, onChanged, selected, onSelect }) {
   const [editing, setEditing] = useState(false);
   const [peek, setPeek] = useState(false); // the whole item as the student sees it
   const [open, setOpen] = useState(Boolean(fresh));
   useEffect(() => { if (fresh) setOpen(true); }, [fresh]); // a proposal that has just arrived opens by itself
+  const box = useRef(null);
+  // the next finding after one was resolved: it opens and comes into view, so the author goes on without looking for it
+  // its lesson heading comes along when it is the first finding of the lesson, and the tabs stuck at the top do not cover it
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(true);
+    const id = setTimeout(() => {
+      const el = box.current, head = el?.previousElementSibling?.classList.contains("au-gh") ? el.previousElementSibling : el;
+      if (!head) return;
+      head.style.scrollMarginTop = `${(document.querySelector(".cv-tabsbar")?.offsetHeight ?? 0) + 12}px`;
+      head.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 60);
+    return () => clearTimeout(id);
+  }, [focus]);
   useEffect(() => { if (open && f.proposal && !entity) loadEntity(f.key); }, [open]);
   const hasFix = Boolean(f.proposal || f.newCard);
+  // a card of the lesson was fixed since: the finding may be solved – the one leading action is to have the agent check it again
+  const unsure = Boolean(f.cardFixed) && f.agentNote !== "noFix";
+  const canCheck = f.code !== "duplicate" && onSuggest && f.agentNote !== "noFix";
   return (
-    <div className={`au-f sev-${f.severity} st-${f.status}${fresh ? " fresh" : ""}`}>
+    <div ref={box} className={`au-f sev-${f.severity} st-${f.status}${fresh ? " fresh" : ""}`}>
       {onSelect && <input type="checkbox" className="au-sel" checked={Boolean(selected)} onChange={(e) => onSelect(f, e.target.checked)} aria-label={t("Vybrat nález", "Select the finding")} />}
       <button type="button" className="au-fh" onClick={() => setOpen(!open)} aria-expanded={open}>
         <Ico name={open ? "chevD" : "chevR"} />
@@ -121,9 +139,9 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
         {f.comments?.length > 0 && <span className="au-ncom" title={t("Komentáře", "Comments")}>💬 {f.comments.length}</span>}
         {f.status !== "open" && <span className={`au-status ${f.status}`}>{STATUS[f.status]}{f.statusBy?.name && (f.status === "accepted" || f.status === "rejected") ? ` · ${f.statusBy.name}` : ""}</span>}
         {fresh && <span className="au-freshtag">{t("nový návrh", "new proposal")}</span>}
-        {f.cardFixed && f.status !== "accepted" && <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>}
+        {f.cardFixed && f.status !== "accepted" && !fixing && <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>}
         {fixing && <span className="au-fixing"><span className="au-spin" aria-hidden="true" />{t("připravuji opravu…", "preparing a fix…")}</span>}
-        {!fresh && hasFix && f.status === "open" && <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span>}
+        {!fresh && !fixing && hasFix && f.status === "open" && <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span>}
       </button>
       {open && (
         <div className="au-fb">
@@ -141,7 +159,8 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
           {f.cardFixed && f.agentNote !== "noFix" && (
             <div className="au-agentsays">
               <b>{t("Nález už možná neplatí", "The finding may be solved already")}</b>
-              <span>{t(`Po jeho vzniku jste přijali opravu kartičky „${lsiText(f.cardFixed.name, lang)}“ ve stejné lekci. Pokud otázku teď kryje, nález uzavřete; „Ověřit znovu“ to nechá posoudit agentem.`, `After it was made you accepted a fix of the card “${lsiText(f.cardFixed.name, lang)}” in the same lesson. If it covers the question now, close the finding; “Check again” lets the agent judge it.`)}</span>
+              <span>{t(`Ve stejné lekci jste mezitím přijali opravu kartičky „${lsiText(f.cardFixed.name, lang)}“.`, `In the same lesson you have since accepted a fix of the card “${lsiText(f.cardFixed.name, lang)}”.`)}{canCheck ? t(" „Ověřit znovu“ nechá agenta posoudit, jestli nález stále platí.", " “Check again” lets the agent judge whether the finding still holds.") : t(" Pokud ji teď kryje, nález uzavřete.", " If it covers it now, close the finding.")}</span>
+              {canCheck && <button type="button" className="primary au-recheck" disabled={busy || fixing} onClick={() => onSuggest(f)} title={t("Agent znovu posoudí jen tuto položku: nález buď uzavře, nebo připraví aktuální opravu", "The agent re-checks only this item: it either closes the finding or prepares a current fix")}><Ico name="shield" />{t("Ověřit znovu", "Check again")}</button>}
             </div>
           )}
           {f.agentNote === "noFix" && (
@@ -156,15 +175,15 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
           {editing ? <ProposalEditor dir={dir} f={f} entity={entity} lang={lang} onDone={(saved) => { setEditing(false); if (saved) onChanged?.(); }} />
             : f.status === "open" || f.status === "stale" ? <>{f.editedAt && <div className="mute au-edited">{t(`Návrh upravil(a) ${f.editedBy?.name || "autor"} ${new Date(f.editedAt).toLocaleString()}.`, `Proposal edited by ${f.editedBy?.name || "an author"} ${new Date(f.editedAt).toLocaleString()}.`)}</div>}<Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} /></> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
           {(f.status === "open" || f.status === "stale") && (
-            <div className="au-act">
-              {hasFix && !(f.proposal && f.newCard) && <button type="button" className="primary" onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
-              {f.code === "duplicate" && onRemove && <button type="button" className={f.data?.sameAnswers ? "primary" : ""} onClick={() => onRemove(f)} title={t("Odebere tuto otázku z lekce; když ji nepoužívá jiná lekce, smaže se (vrátit lze ⌘Z)", "Removes this question from its lesson; deleted when no other lesson uses it (undo with ⌘Z)")}><Ico name="trash" />{t("Odebrat tuto otázku", "Remove this question")}</button>}
-              {!hasFix && f.code !== "duplicate" && onSuggest && f.agentNote !== "noFix" && <button type="button" className="primary" disabled={busy} onClick={() => onSuggest(f)} title={t("Agent projde jen tuto položku a připraví opravu, kterou pak přijmete nebo zamítnete", "The agent checks only this item and prepares a fix you then accept or reject")}><Ico name="shield" />{f.cardFixed ? t("Ověřit znovu", "Check again") : t("Navrhnout opravu", "Propose a fix")}</button>}
-              {hasFix && !editing && dir && f.origin !== "auto" && <button type="button" onClick={() => { if (!entity) loadEntity(f.key); setEditing(true); }} title={t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it")}>{t("Upravit návrh", "Edit proposal")}</button>}
-              <button type="button" onClick={() => onOpen(f)} title={t("Otevře položku v editoru", "Opens the item in the editor")}>{t("Upravit ručně", "Edit by hand")}</button>
-              {onAsk && <button type="button" onClick={() => onAsk(f)} title={t("Připojí nález ke zprávě v chatu – napíšete, co chcete, a odešlete sami", "Attaches the finding to a message in the chat – write what you want and send it yourself")}>{t("Probrat s agentem", "Discuss with the agent")}</button>}
+            <div className="au-act" title={fixing ? t("Agent právě připravuje opravu – počkejte, až skončí", "The agent is preparing a fix – wait until it finishes") : undefined}>
+              {hasFix && !(f.proposal && f.newCard) && <button type="button" className={unsure && canCheck ? "" : "primary"} disabled={fixing} onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
+              {f.code === "duplicate" && onRemove && <button type="button" className={f.data?.sameAnswers ? "primary" : ""} disabled={fixing} onClick={() => onRemove(f)} title={t("Odebere tuto otázku z lekce; když ji nepoužívá jiná lekce, smaže se (vrátit lze ⌘Z)", "Removes this question from its lesson; deleted when no other lesson uses it (undo with ⌘Z)")}><Ico name="trash" />{t("Odebrat tuto otázku", "Remove this question")}</button>}
+              {canCheck && !hasFix && !unsure && <button type="button" className="primary" disabled={busy || fixing} onClick={() => onSuggest(f)} title={t("Agent projde jen tuto položku a připraví opravu, kterou pak přijmete nebo zamítnete", "The agent checks only this item and prepares a fix you then accept or reject")}><Ico name="shield" />{t("Navrhnout opravu", "Propose a fix")}</button>}
+              {hasFix && !editing && dir && f.origin !== "auto" && <button type="button" disabled={fixing} onClick={() => { if (!entity) loadEntity(f.key); setEditing(true); }} title={t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it")}>{t("Upravit návrh", "Edit proposal")}</button>}
+              <button type="button" disabled={fixing} onClick={() => onOpen(f)} title={t("Otevře položku v editoru", "Opens the item in the editor")}>{t("Upravit ručně", "Edit by hand")}</button>
+              {onAsk && <button type="button" disabled={fixing} onClick={() => onAsk(f)} title={t("Připojí nález ke zprávě v chatu – napíšete, co chcete, a odešlete sami", "Attaches the finding to a message in the chat – write what you want and send it yourself")}>{t("Probrat s agentem", "Discuss with the agent")}</button>}
               <span className="grow" />
-              <button type="button" className={f.agentNote === "noFix" || f.cardFixed ? "primary" : "quiet"} onClick={() => onStatus(f, "rejected")} title={t("Nález zmizí ze seznamu otevřených (najdete ho ve filtru Zamítnuto)", "The finding leaves the open list (find it under Rejected)")}>{f.agentNote === "noFix" ? t("Souhlasím, uzavřít", "Agree, close it") : f.cardFixed ? t("Už vyřešeno, uzavřít", "Solved, close it") : t("Není to chyba", "Not a problem")}</button>
+              <button type="button" className={f.agentNote === "noFix" ? "primary" : f.cardFixed ? "" : "quiet"} disabled={fixing} onClick={() => onStatus(f, "rejected")} title={t("Nález zmizí ze seznamu otevřených (najdete ho ve filtru Zamítnuto)", "The finding leaves the open list (find it under Rejected)")}>{f.agentNote === "noFix" ? t("Souhlasím, uzavřít", "Agree, close it") : f.cardFixed ? t("Už vyřešeno, uzavřít", "Solved, close it") : t("Není to chyba", "Not a problem")}</button>
             </div>
           )}
           {(f.status === "rejected" || f.status === "cleared") && <div className="au-act"><button type="button" onClick={() => onStatus(f, "open")}>{t("Znovu otevřít", "Reopen")}</button></div>}
@@ -271,7 +290,8 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const [stats, setStats] = useState(null);
   const [agents, setAgents] = useState(null);
   const [scope, setScope] = useState("course");
-  const [model, setModel] = useState(() => { try { return localStorage.getItem("ckstudio.auditModel") ?? ""; } catch { return ""; } });
+  const [model, setModel] = useState(() => initialModel("ckstudio.auditModel"));
+  useDefaultModel(setModel);
   const [personaModel, setPersonaModel] = useState(() => { try { return localStorage.getItem("ckstudio.personaModel") ?? "sonnet"; } catch { return "sonnet"; } });
   const [web, setWeb] = useState(true);
   const [progress, setProgress] = useState(null);
@@ -282,8 +302,9 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const [personaId, setPersonaId] = useState(null);
   const [editPersona, setEditPersona] = useState(false);
   const reload = useCallback(() => {
-    call("audit:get", dir).then((d) => { setData(d); setPersonas((p) => p ?? d.personas); setPersonaId((x) => x ?? d.personas[0]?.id ?? null); }, (e) => toast(e.message, { err: true }));
+    const got = call("audit:get", dir).then((d) => { setData(d); setPersonas((p) => p ?? d.personas); setPersonaId((x) => x ?? d.personas[0]?.id ?? null); }, (e) => toast(e.message, { err: true }));
     call("course:stats", dir).then(setStats, () => {});
+    return got;
   }, [dir, toast]);
   useEffect(() => { reload(); setEntities({}); }, [reload, revision]);
   useEffect(() => { if (hasAgent) call("agent:models").then(setAgents, () => setAgents([])); }, [hasAgent]);
@@ -312,8 +333,16 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
       setProgress({ index: 0, total: r.total, found: 0, starting: true });
     } catch (e) { toast(e.message, { err: true }); }
   };
-  const accept = async (f, choice = "all") => { try { await call("audit:accept", dir, f.id, null, choice); toast(t("Oprava přijata. Vrátit lze ⌘Z.", "Fix accepted. Undo with ⌘Z.")); reload(); } catch (e) { toast(e.message, { err: true }); } };
-  const setStatus = async (f, status) => { try { await call("audit:setStatus", dir, f.id, status); reload(); } catch (e) { toast(e.message, { err: true }); } };
+  // after a finding is resolved, the next open one in the list (or the one before, at the end) opens: one finding after another
+  const ordered = useRef([]);
+  const [next, setNext] = useState(null); // { id, n }: n makes the same finding open again when it is chosen twice
+  const nextAfter = (f) => {
+    const list = ordered.current, i = list.findIndex((x) => x.id === f.id), todo = (x) => x.id !== f.id && (x.status === "open" || x.status === "stale");
+    const pick = list.slice(i + 1).find(todo) ?? list.slice(0, Math.max(i, 0)).reverse().find(todo);
+    return pick ? () => setNext((cur) => ({ id: pick.id, n: (cur?.n ?? 0) + 1 })) : () => {};
+  };
+  const accept = async (f, choice = "all") => { const go = nextAfter(f); try { await call("audit:accept", dir, f.id, null, choice); toast(t("Oprava přijata. Vrátit lze ⌘Z.", "Fix accepted. Undo with ⌘Z.")); reload().then(go); } catch (e) { toast(e.message, { err: true }); } };
+  const setStatus = async (f, status) => { const go = status === "rejected" ? nextAfter(f) : () => {}; try { await call("audit:setStatus", dir, f.id, status); reload().then(go); } catch (e) { toast(e.message, { err: true }); } };
   const openFinding = (f) => { const n = data.names[f.key], lo = f.lessonOid ?? n?.lessons?.[0]; if (lo) onOpenItem(lo, f.key); else onOpen(f.key); };
   // the finding goes into the chat as an attachment of the next message; the author writes what they want and sends it
   const askAgent = onAsk ? (f) => onAsk({ label: findingLabel(f, data.names, lang), text: findingText(f) }) : null;
@@ -323,8 +352,8 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const removeQuestion = (f) => setRemoving(f);
   const doRemove = async (f) => {
     setRemoving(null);
-    const [, oid] = f.key.split("/"), lessons = data.names[f.key]?.lessons ?? [];
-    try { for (const lo of lessons) await call("course:mutate", dir, "unlinkItem", lo, oid); toast(t("Otázka odebrána. Vrátit lze ⌘Z.", "Question removed. Undo with ⌘Z.")); reload(); } catch (e) { toast(e.message, { err: true }); }
+    const [, oid] = f.key.split("/"), lessons = data.names[f.key]?.lessons ?? [], go = nextAfter(f);
+    try { for (const lo of lessons) await call("course:mutate", dir, "unlinkItem", lo, oid); toast(t("Otázka odebrána. Vrátit lze ⌘Z.", "Question removed. Undo with ⌘Z.")); reload().then(go); } catch (e) { toast(e.message, { err: true }); }
   };
   const suggest = async (f) => {
     try { const r = await call("audit:run", dir, { kind: "fact", scope: `item/${f.key}`, focus: [f.claim, f.explanation].filter(Boolean).join(" "), model, web, lang, fromFinding: f.id }); setProgress({ index: 0, total: r.total, found: 0 }); setFixing(f.id); }
@@ -347,6 +376,8 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const order = [...lessons.map((l) => l.oid), "—"];
   const sortedGroups = [...groups].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   const sevRank = { error: 0, warning: 1, info: 2 };
+  for (const [, list] of sortedGroups) list.sort((a, b) => (fresh.includes(b.id) - fresh.includes(a.id)) || sevRank[a.severity] - sevRank[b.severity]);
+  ordered.current = sortedGroups.flatMap(([, list]) => list); // the findings in the order they are shown
   const lastRun = [...data.runs].reverse().find((r) => r.kind === mode);
   const persona = (personas ?? data.personas).find((p) => p.id === personaId);
   const busy = Boolean(progress) || Boolean(data.running);
@@ -472,8 +503,8 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
           {sortedGroups.map(([lo, list]) => (
             <div key={lo} className="au-group">
               <div className="au-gh">{lo === "—" ? t("Mimo lekce", "Outside lessons") : lessonName(lo)} <span className="mute">({list.length})</span></div>
-              {list.sort((a, b) => (fresh.includes(b.id) - fresh.includes(a.id)) || sevRank[a.severity] - sevRank[b.severity]).map((f) => (
-                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={hasAgent ? suggest : null} busy={busy} dir={dir} onChanged={reload} fresh={fresh.includes(f.id)} fixing={fixing === f.id} />
+              {list.map((f) => (
+                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={hasAgent ? suggest : null} busy={busy} dir={dir} onChanged={reload} fresh={fresh.includes(f.id)} fixing={fixing === f.id} focus={next?.id === f.id ? next.n : 0} />
               ))}
             </div>
           ))}

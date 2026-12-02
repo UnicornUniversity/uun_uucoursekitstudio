@@ -13,6 +13,7 @@ import { markdownDoc } from "./markdown.js";
 import PlanQuestions from "./PlanQuestions.jsx";
 import LinkPreview from "./LinkPreview.jsx";
 import { extractRulesProposal, bySection } from "./rulesProposal.js";
+import { initialModel, useDefaultModel } from "./defaultModel.js";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
 import { t, plural, locale } from "./i18n.js";
 
@@ -76,7 +77,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     return { ...d, w, h, x: Math.min(Math.max(d.x ?? innerWidth - w - 24, 8), innerWidth - w - 8), y: Math.min(Math.max(d.y ?? 70, 8), innerHeight - h - 8) };
   };
   const floatStyle = floating && !dock.collapsed ? (() => { const f = fit(dock); return { left: f.x, top: f.y, width: f.w, height: f.h }; })()
-    : floating ? { left: Math.min(dock.bx ?? innerWidth - 80, innerWidth - 70), top: Math.min(dock.by ?? innerHeight - 90, innerHeight - 70) } : undefined;
+    : floating ? { left: 16, bottom: 16, top: "auto", right: "auto" } : undefined; // minimized: always bottom left, under the chat window
   /** Dragging the header moves the window; a handle resizes it (n, s, e, w and the corners). */
   function startMove(e) {
     if (!floating || dock.collapsed || e.button !== 0 || e.target.closest("button,select,input,textarea")) return;
@@ -113,7 +114,8 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   const [mode, setMode] = useState("agent");
   const [modeMenu, setModeMenu] = useState(false);
   const [eco, setEco] = useState(() => { try { return localStorage.getItem("ckstudio.eco") === "1"; } catch { return false; } });
-  const [model, setModel] = useState(() => { try { return localStorage.getItem("ckstudio.model") ?? ""; } catch { return ""; } });
+  const [model, setModel] = useState(() => initialModel("ckstudio.model"));
+  useDefaultModel(setModel);
   const [agents, setAgents] = useState(null);
   const [limits, setLimits] = useState(null);
   const [limOpen, setLimOpen] = useState(false);
