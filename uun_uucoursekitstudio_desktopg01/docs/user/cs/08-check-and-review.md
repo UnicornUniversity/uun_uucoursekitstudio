@@ -62,9 +62,11 @@ Kontroly bez modelu běží při každém otevření záložky a nic nestojí. N
 
 **Persona** je modelový student: **Název persony**, **Co student umí a neumí**, **Cíl v kurzu**, **Cílové úrovně (Bloom)** a cílová úspěšnost (**od** a **do** %). Persony přidáte tlačítkem **Přidat personu** a uložíte **Uložit persony**.
 
-Persona odpovídá naslepo (bez klíče) nejdřív **před studiem**, pak **po studiu** kartiček lekce; správnost se počítá z klíče, ne modelem. Hodnotitel určí kognitivní úroveň (Bloom) a obtížnost pro personu (1–5). Na lekci jdou tři požadavky agenta. Zvolte rozsah, **Model persony** a **Model hodnotitele** a spusťte **Spustit test personou**.
+Nejdřív proběhne **kontrolní běh bez znalostí**: model nesmí použít nic z tématu a odpovídá jen podle vodítek ve formulaci (nejdelší možnost, opakovaná slova z otázky, slova „vždy“ a „nikdy“…). Pak persona odpovídá naslepo (bez klíče) **před studiem**, bez názvu lekce, aby ji nenapověděl, a **po studiu** kartiček lekce; správnost se počítá z klíče, ne modelem. Hodnotitel určí kognitivní úroveň (Bloom) a obtížnost pro personu (1–5). Na lekci jdou čtyři požadavky agenta.
 
-Výsledky: úspěšnost po lekcích (před a po, s cílovým pásmem), úrovně a obtížnost a **Simulace testů** (400 losování otázek podle rozsahů: průměrné skóre, kolik splní, kolik výborně, čas). Nálezy persony (*Příliš snadné*, *Příliš těžké*, *Úroveň mimo cíl*…) se řeší stejně jako nálezy revize.
+Personu i kontrolní běh hraje jazykový model, který o tématu ve skutečnosti ví víc, než předstírá. Úspěšnost před studiem je proto spíš horní odhad, ne znalost skutečného studenta. Zvolte rozsah, **Model persony** a **Model hodnotitele** a spusťte **Spustit test personou**.
+
+Výsledky: úspěšnost po lekcích (před a po, s cílovým pásmem; svislá značka ukazuje úspěšnost kontrolního běhu bez znalostí), úrovně a obtížnost a **Simulace testů** (400 losování otázek podle rozsahů: průměrné skóre, kolik splní, kolik výborně, čas). Nálezy persony (*Uhodnutelné z formulace* – kontrolní běh odpověděl správně a s jistotou; *Příliš snadné*, *Příliš těžké*, *Úroveň mimo cíl*…) se řeší stejně jako nálezy revize.
 
 ## Náhled a revize
 

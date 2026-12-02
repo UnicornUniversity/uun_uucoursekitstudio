@@ -62,9 +62,11 @@ Checks without a model run every time the tab opens and cost nothing. They find,
 
 A **persona** is a model student: **Persona name**, **What the student knows**, **Goal in the course**, **Target levels (Bloom)** and the target success (**from** and **to** %). Add personas with **Add persona** and save them with **Save personas**.
 
-The persona answers blind (without the key) first **before studying**, then **after studying** the lesson's cards; correctness is computed from the key, not by a model. An evaluator rates the cognitive level (Bloom) and the difficulty for the persona (1–5). It takes three agent requests per lesson. Choose the scope, the **Persona model** and the **Evaluator model** and click **Run persona test**.
+First comes a **control run without knowledge**: the model may use nothing of the subject and answers only from clues in the wording (the longest option, words repeated from the question, "always" and "never"…). Then the persona answers blind (without the key) **before studying**, without the lesson's name so it gives nothing away, and **after studying** the lesson's cards; correctness is computed from the key, not by a model. An evaluator rates the cognitive level (Bloom) and the difficulty for the persona (1–5). It takes four agent requests per lesson.
 
-The results: success per lesson (before and after, with the target band), levels and difficulty, and **Simulated tests** (400 draws of questions by the ranges: mean score, passes, excellent, time). Persona findings (*Too easy*, *Too hard*, *Level off target*…) are handled like review findings.
+The persona and the control run are played by a language model that knows more about the subject than it pretends. The success before studying is therefore an upper estimate, not the knowledge of a real student. Choose the scope, the **Persona model** and the **Evaluator model** and click **Run persona test**.
+
+The results: success per lesson (before and after, with the target band; a vertical tick shows the success of the control run without knowledge), levels and difficulty, and **Simulated tests** (400 draws of questions by the ranges: mean score, passes, excellent, time). Persona findings (*Guessable from wording* – the control run answered right and with confidence; *Too easy*, *Too hard*, *Level off target*…) are handled like review findings.
 
 ## Preview and review
 

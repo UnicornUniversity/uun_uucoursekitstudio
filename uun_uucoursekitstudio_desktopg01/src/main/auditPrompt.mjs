@@ -41,6 +41,16 @@ export function personaPrompt(persona, lang) {
   ].join("\n\n");
 }
 
+/** The control run without knowledge: does the wording of a question give its answer away to someone who knows nothing of the subject? */
+export function naivePrompt(lang) {
+  return [
+    "You are a test-wise person who knows NOTHING about the subject of these questions: not its terms, facts, technology or theory. Do not use any subject knowledge, even when you recognise it; that is the whole point of this run.",
+    "Answer only from clues in the wording: an option that repeats words of the question, the longest or most specific option, absolute words (always, never, only) that make an option unlikely, grammar that fits the question, options that exclude or duplicate each other, plain everyday common sense.",
+    "For each question call persona_answer once: the answer in the form the question asks; as confidence, how strongly the wording alone gives the answer away (0.25 or less when there is no clue and you only guess); any seconds; and in reasoning name the clue in the wording you used, or say there is none.",
+    `The questions are in the language ${lang}; write the reasoning in it too.`,
+  ].join("\n\n");
+}
+
 export function evaluatorPrompt(persona, lang) {
   return [
     "You are an expert in assessment design. For each question of the lesson rate its cognitive level (Bloom: remember, understand, apply, analyze, evaluate, create) and its difficulty 1–5 for the target student below (1 = trivial, 3 = right for them, 5 = too hard), with one short note why. Call difficulty_rate once per question. Consider the cards of the lesson: what the student studied.",

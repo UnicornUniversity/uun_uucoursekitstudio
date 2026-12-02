@@ -14,7 +14,7 @@ import { validateEntity } from "./courseModel/schemas.mjs";
 import { lessonOrder } from "./courseModel/testCheck.mjs";
 import { createCourseTools } from "./courseMcp.mjs";
 import { providerOfModel } from "./agentSession.mjs";
-import { factReviewPrompt, personaPrompt, evaluatorPrompt, coveragePrompt } from "./auditPrompt.mjs";
+import { factReviewPrompt, personaPrompt, naivePrompt, evaluatorPrompt, coveragePrompt } from "./auditPrompt.mjs";
 import { listSources, readSource, setCoverage } from "./sources.mjs";
 import { materialSections, sectionKey, sectionList, staleCoverage } from "./coverage.mjs";
 import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, lessonFps, clearUnrepeated, BLOOM, CATEGORIES } from "./audit.mjs";
@@ -171,7 +171,7 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     const cards = (lesson.itemList ?? []).filter((it) => it.type === "knowledgeCard" && m.knowledgeCard[it.oid]).map((it) => m.knowledgeCard[it.oid]);
     const cardsText = cards.map((c, i) => `Card ${i + 1}: ${plainText(lsiOf(c.name, lang))}\nFront: ${plainText(lsiOf(c.task, lang))}\nBack: ${plainText(lsiOf(c.solution, lang))}`).join("\n\n");
     const qText = qs.map((q) => `[${q.id}] (answer: ${q.how})\n${q.text}`).join("\n\n");
-    let phase = "before";
+    let phase = "naive";
     const answerTool = tool("persona_answer", "Your answer to one question as the student.", {
       id: z.string(), answer: z.string(), confidence: z.number().min(0).max(1), seconds: z.number().min(1).max(3600), reasoning: z.string(),
     }, async (a) => {
@@ -181,9 +181,14 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
       return text({ ok: true });
     });
     const disallowed = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebSearch", "WebFetch", "Task", "Agent"];
+    // the control run without any knowledge of the subject, in its own session: what the wording alone gives away
+    ctx.agent = null;
+    await ask(dir, ctx, { model: personaModel || model, instructions: naivePrompt(lang), tools: [answerTool], disallowed, prompt: `ZERO KNOWLEDGE: answer these questions only from clues in their wording.\n\n${qText}` });
+    // the persona before studying: without the name of the lesson, which could give the topic and the answers away
+    phase = "before";
     const instructions = personaPrompt(persona, lang);
     ctx.agent = null;
-    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `BEFORE STUDYING the lesson “${plainText(lsiOf(lesson.name, lang))}”: answer these questions with what you know now.\n\n${qText}` });
+    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `BEFORE STUDYING the lesson: answer these questions with what you know now.\n\n${qText}` });
     phase = "after";
     await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `Now you STUDIED the lesson: these are its knowledge cards.\n\n${cardsText || "(the lesson has no cards)"}\n\nAnswer the same questions again, as the student after studying (ids as before).\n\n${qText}` });
     // the evaluator: level and difficulty for the persona

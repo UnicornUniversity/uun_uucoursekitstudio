@@ -12,7 +12,7 @@ const FILE = "audit.json", PERSONAS = "personas.json";
 const fileOf = (dir, f) => path.join(dir, STUDIO_DIR, f);
 export const newId = () => randomBytes(5).toString("hex");
 
-export const CATEGORIES = ["factual", "outdated", "wrongAnswer", "ambiguous", "weakDistractor", "notCovered", "language", "duplicate", "tooEasy", "tooHard", "bloom", "time", "other"];
+export const CATEGORIES = ["factual", "outdated", "wrongAnswer", "ambiguous", "weakDistractor", "notCovered", "language", "duplicate", "tooEasy", "guessable", "tooHard", "bloom", "time", "other"];
 export const SEVERITIES = ["error", "warning", "info"];
 
 // ---- store -------------------------------------------------------------------------------------------------------
@@ -246,7 +246,10 @@ export function personaFindings(answers, model, persona) {
     if (!q) continue;
     const key = `question/${oid}`;
     const base = { key, origin: "persona", data: { personaId: persona.id } };
-    if (r.before?.correct && (r.before.confidence ?? 0) >= 0.7 && !q.hiddenQuestion) out.push({ ...base, category: "tooEasy", severity: "info", claim: "Persona odpověděla správně a jistě už před studiem lekce.", explanation: r.before.reasoning ?? "" });
+    // the control run without knowledge got it right from the wording: a flaw of the question, whatever the persona knows
+    const guessable = r.naive?.correct && (r.naive.confidence ?? 0) >= 0.6;
+    if (guessable) out.push({ ...base, category: "guessable", severity: "warning", claim: "Správnou odpověď lze uhodnout z formulace otázky bez znalosti tématu.", explanation: r.naive.reasoning ?? "" });
+    if (!guessable && r.before?.correct && (r.before.confidence ?? 0) >= 0.7 && !q.hiddenQuestion) out.push({ ...base, category: "tooEasy", severity: "info", claim: "Persona odpověděla správně a jistě už před studiem lekce.", explanation: r.before.reasoning ?? "" });
     if (r.after && !r.after.correct) {
       const sure = (r.after.confidence ?? 0) >= 0.7;
       out.push({ ...base, category: sure ? "ambiguous" : q.hiddenQuestion ? "notCovered" : "tooHard", severity: sure ? "warning" : "info",
@@ -260,18 +263,20 @@ export function personaFindings(answers, model, persona) {
   return out;
 }
 
-/** Success of the persona per lesson from the newest answers: { [lessonOid]: { before, after, n } } (shares 0–1). */
+/** Success of the persona per lesson from the newest answers: { [lessonOid]: { naive, before, after, n } } (shares 0–1; naive is the
+ * control run without knowledge of the subject, null for answers from before it existed). */
 export function personaSuccess(answers, model) {
   const out = {};
   for (const [oid, r] of Object.entries(answers ?? {})) {
     for (const u of model.question?.[oid]?.usageList ?? []) {
       if (u.type !== "lesson") continue;
-      const o = (out[u.oid] ??= { before: 0, after: 0, nb: 0, na: 0 });
+      const o = (out[u.oid] ??= { naive: 0, before: 0, after: 0, nn: 0, nb: 0, na: 0 });
+      if (r.naive) { o.nn++; if (r.naive.correct) o.naive++; }
       if (r.before) { o.nb++; if (r.before.correct) o.before++; }
       if (r.after) { o.na++; if (r.after.correct) o.after++; }
     }
   }
-  return Object.fromEntries(Object.entries(out).map(([k, o]) => [k, { before: o.nb ? o.before / o.nb : null, after: o.na ? o.after / o.na : null, n: Math.max(o.na, o.nb) }]));
+  return Object.fromEntries(Object.entries(out).map(([k, o]) => [k, { naive: o.nn ? o.naive / o.nn : null, before: o.nb ? o.before / o.nb : null, after: o.na ? o.after / o.na : null, n: Math.max(o.na, o.nb) }]));
 }
 
 /** The key of a blind question as letters, for the evaluator (who sees the question as the student does, with the right answer). */

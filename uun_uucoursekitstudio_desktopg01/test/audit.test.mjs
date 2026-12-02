@@ -67,6 +67,16 @@ test("persona findings: too easy before, ambiguous after, Bloom off target, time
   assert.deepEqual(f.map((x) => x.category).sort(), ["ambiguous", "bloom", "time", "tooEasy"]);
 });
 
+test("persona findings: guessable from the wording replaces too easy; a lucky low-confidence guess is no finding", () => {
+  const m = fresh();
+  const persona = { id: "p" };
+  const sure = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.8, reasoning: "nejdelší možnost" }, before: { correct: true, confidence: 0.9 } } }, m, persona);
+  assert.deepEqual(sure.map((x) => [x.category, x.severity]), [["guessable", "warning"]]);
+  assert.equal(sure[0].explanation, "nejdelší možnost");
+  const lucky = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.25 }, before: { correct: true, confidence: 0.9 } } }, m, persona);
+  assert.deepEqual(lucky.map((x) => x.category), ["tooEasy"]);
+});
+
 async function setup() {
   const root = await mkdtemp(path.join(os.tmpdir(), "ckaudit-"));
   const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
@@ -114,9 +124,12 @@ test("fact review with a fake agent: a proposal that breaks the model is refused
 
 test("persona with a fake agent: blind answers scored by the key, success per lesson, the final test simulated", async () => {
   const { api, dir, setScript, call, until } = await setup();
+  const prompts = [];
   setScript(async (prompt, tools) => {
+    prompts.push(prompt);
     const ids = [...prompt.matchAll(/^\[(q\d+)\]/gm)].map((m) => m[1]);
     if (tools.some((t) => t.name === "difficulty_rate")) { for (const id of ids) await call("difficulty_rate", { id, bloom: "understand", difficulty: 3, note: "ok" }); return; }
+    if (/ZERO KNOWLEDGE/.test(prompt)) { for (const id of ids) await call("persona_answer", { id, answer: "true", confidence: 0.8, seconds: 5, reasoning: "z formulace" }); return; }
     const after = /STUDIED/.test(prompt);
     for (const id of ids) {
       // after studying the persona answers from the key it reads in the prompt? no: it answers "A" before, "true"/the right letter is unknown, so answer A always
@@ -134,6 +147,14 @@ test("persona with a fake agent: blind answers scored by the key, success per le
   assert.equal(ans[OID.q1].after.correct, false);
   assert.equal(ans[OID.q1].bloom, "understand");
   assert.equal(a.success[pid][OID.lesson3].after, 1);
+  // the control run without knowledge: its own answers and share, and a finding for what the wording gives away
+  assert.equal(ans[OID.q3].naive.correct, true);
+  assert.equal(ans[OID.q3].before.correct, false, "the persona's own answers stay apart");
+  assert.equal(a.success[pid][OID.lesson3].naive, 1);
+  assert.ok(a.findings.some((f) => f.key === `question/${OID.q3}` && f.category === "guessable"));
+  // before studying the persona does not see the lesson's name
+  const before = prompts.filter((p) => /BEFORE STUDYING/.test(p));
+  assert.ok(before.length && before.every((p) => /BEFORE STUDYING the lesson:/.test(p) && !/“/.test(p.split("\n")[0])));
   const stats = await api["course:stats"](dir);
   assert.equal(stats.persona, pid);
   assert.ok(stats.tests[0].sim && stats.tests[0].sim.answered === 3);

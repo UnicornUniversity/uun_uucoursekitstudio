@@ -286,7 +286,7 @@ function PersonaManager({ personas, saved, selectedId, onSelect, onChange, onAdd
   );
 }
 
-/** Before / after success per lesson as paired bars, with the target band of the persona. */
+/** Before / after success per lesson as paired bars, with the target band of the persona and a tick for the control run without knowledge. */
 function SuccessChart({ tree, success, persona, lang }) {
   const [lo, hi] = persona?.targetSuccess ?? [0.6, 0.85];
   const rows = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ l, tp, s: success?.[l.oid] })))).filter((r) => r.s);
@@ -294,14 +294,15 @@ function SuccessChart({ tree, success, persona, lang }) {
   const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
   return (
     <div className="au-sc">
-      <div className="od-legend"><span><i style={{ background: "var(--viz-2)" }} />{t("Před studiem", "Before studying")}</span><span><i style={{ background: "var(--viz-1)" }} />{t("Po studiu", "After studying")}</span><span><i className="au-bandkey" />{t(`Cílové pásmo ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`, `Target band ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`)}</span></div>
+      <div className="od-legend"><span><i style={{ background: "var(--viz-2)" }} />{t("Před studiem", "Before studying")}</span><span><i style={{ background: "var(--viz-1)" }} />{t("Po studiu", "After studying")}</span><span><i className="au-tickkey" />{t("Bez znalostí (z formulace)", "No knowledge (from wording)")}</span><span><i className="au-bandkey" />{t(`Cílové pásmo ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`, `Target band ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`)}</span></div>
       {rows.map(({ l, tp, s }) => (
-        <div key={l.oid} className="au-srow" title={`${lsiText(tp.name, lang)} › ${lsiText(l.name, lang)}: ${t("před", "before")} ${pct(s.before)}, ${t("po", "after")} ${pct(s.after)} (${s.n})`}>
+        <div key={l.oid} className="au-srow" title={`${lsiText(tp.name, lang)} › ${lsiText(l.name, lang)}: ${s.naive != null ? `${t("bez znalostí", "no knowledge")} ${pct(s.naive)}, ` : ""}${t("před", "before")} ${pct(s.before)}, ${t("po", "after")} ${pct(s.after)} (${s.n})`}>
           <span className="od-bl">{lsiText(l.name, lang)}</span>
           <span className="au-strack">
             <span className="au-band" style={{ left: `${lo * 100}%`, width: `${(hi - lo) * 100}%` }} />
             <span className="au-bar b" style={{ width: `${(s.before ?? 0) * 100}%` }} />
             <span className="au-bar a" style={{ width: `${(s.after ?? 0) * 100}%` }} />
+            {s.naive != null && <span className="au-tick" style={{ left: `calc(${s.naive * 100}% - 1px)` }} />}
           </span>
           <span className={`od-bn${s.after != null && (s.after < lo || s.after > hi) ? " au-off" : ""}`}>{pct(s.after)}</span>
         </div>
@@ -511,7 +512,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
             )}
           </div>
           <p className="mute au-hint">{mode === "persona"
-            ? t("Persona odpovídá naslepo (bez klíče) nejdřív před studiem, pak po prostudování kartiček lekce; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 3 požadavky na agenta.", "The persona answers blind (without the key) before studying, then after studying the lesson's cards; correctness is computed from the key. An evaluator rates level and difficulty. 3 agent requests per lesson.")
+            ? t("Nejdřív kontrolní běh bez znalostí tématu (co prozradí formulace otázek), pak persona naslepo (bez klíče) před studiem, bez názvu lekce, a po prostudování kartiček lekce; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 4 požadavky na agenta.", "First a control run without knowledge of the subject (what the wording of the questions gives away), then the persona blind (without the key) before studying, without the lesson's name, and after studying the lesson's cards; correctness is computed from the key. An evaluator rates level and difficulty. 4 agent requests per lesson.")
             : t("Agent projde každou lekci (kartičky a otázky), ověří fakta proti materiálům kurzu a u sporných tvrzení na webu. Nic nemění – navrhne opravy, které přijmete nebo zamítnete. Na lekci 1 požadavek na agenta.", "The agent goes through each lesson (cards and questions), checks the facts against the course materials and, for disputable claims, the web. It changes nothing – it proposes fixes you accept or reject. 1 agent request per lesson.")}</p>
           <div className="au-go">
             {mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <button type="button" onClick={() => setEditPersona(true)}><Ico name="user" />{t("Spravovat persony", "Manage personas")}</button>}
