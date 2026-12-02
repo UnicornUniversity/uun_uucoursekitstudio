@@ -8,7 +8,7 @@ Obrázky může vytvořit obrázkový model OpenAI. Nejdřív ho zapněte: **Nas
 
 - **Povolit generování obrázků**,
 - **OpenAI API klíč** (uloží se zašifrovaně; klíč z proměnné prostředí `OPENAI_API_KEY` má přednost),
-- **Model**: výchozí, jiný ze seznamu, nebo **Jiný model…** s vlastním názvem.
+- **Model**: výchozí, jiný ze seznamu, nebo **Jiný model** s vlastním názvem.
 
 Co opustí váš počítač: popis obrázku jde do OpenAI. Každý obrázek platí účet OpenAI daného klíče (centy za obrázek). Na jeden požadavek vzniknou nejvýš 4 obrázky a za stejný popis se neplatí dvakrát.
 
@@ -20,11 +20,11 @@ uuStudyEngine ukazuje kolem bílého obsahu kurzu pozadí z nastavení kurzu v u
 
 Karta **Pozadí kurzu** na záložce Grafika ukazuje obě varianty, jejich stav (*obrázek v uuCourseKit*, *nový · nahraje se při publikaci*, *odebere se při publikaci*) a barvy: hlavní barvu, tón textu (světlý text na tmavém pozadí) a přechod. Nové pozadí vznikne vždy v obou variantách a všech velikostech:
 
-- **Vygenerovat podle pravidel…** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
+- **Vygenerovat podle pravidel** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
 - **Nakreslit z barev** – klidný přechod barev kurzu s jemnými tvary, bez modelu.
-- **Vybrat obrázek…** – vlastní obrázek (PNG, JPEG, WebP), ořízne se od středu na tvar každé velikosti (m na výšku pro telefony, l a xl 16 : 9).
-- **Převzít z kurzu…** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.
-- **Nahrát…** u plné nebo ztlumené varianty – vlastní obrázek jen pro tu variantu, použije se tak, jak je.
+- **Vybrat obrázek** – vlastní obrázek (PNG, JPEG, WebP), ořízne se od středu na tvar každé velikosti (m na výšku pro telefony, l a xl 16 : 9).
+- **Převzít z kurzu** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.
+- **Nahrát** u plné nebo ztlumené varianty – vlastní obrázek jen pro tu variantu, použije se tak, jak je.
 - **Ztlumené při studiu** – buď klidnější vlastní obrázek (rozmazaný a tmavší), nebo **stejný obrázek jako plné** (hodí se pro světlé klidné pozadí, např. šedé s kresbou v rohu). Platí pro nově vytvořené pozadí.
 - **Odebrat obrázky** – při publikaci se obrázky odeberou a uuStudyEngine ukáže přechod nebo barvu; **Vrátit změnu** vezme nepublikovanou změnu zpět.
 
@@ -44,15 +44,15 @@ Karta **Obrázky témat** ukazuje, kolik témat má obrázek, a mřížku témat
 - **Vygenerovat chybějící (N)**: vytvoří obrázek každému tématu bez obrázku, jeden po druhém, ve stylu kurzu,
 - **Požádat agenta**: totéž udělá agent v chatu,
 - **Průhledné pozadí a tvar dlaždice (N)**: u nových obrázků udělá bílé pozadí průhledné a ořízne obrázek na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje,
-- u tématu **Vygenerovat…** nebo **Přegenerovat…**: napíšete, co má být na obrázku jinak (nepovinné), a zvolíte **Vygenerovat** nebo **Agentovi**,
+- u tématu **Vygenerovat** nebo **Přegenerovat**: napíšete, co má být na obrázku jinak (nepovinné), a zvolíte **Vygenerovat** nebo **Agentovi**,
 - **Otevřít téma** a odkaz na úpravu zadání a obrázku v editoru tématu.
 
 Nový obrázek má štítek **nový**, dokud ho nepublikujete.
 
 ### Obrázek v editoru tématu
 
-V editoru tématu je pole **Obrázek tématu**: ukazuje obrázek z uuCourseKit nebo nový obrázek. **Vybrat soubor…** vybere obrázek z disku, **Vygenerovat…** otevře zadání obrázku ve stylu kurzu, které můžete před vytvořením upravit (**Vytvořit obrázek**). **Zrušit nový obrázek** ho zahodí. Pak téma uložte. K obrázku můžete napsat i **komentář pro agenta**, který se pošle s příští zprávou.
+V editoru tématu je pole **Obrázek tématu**: ukazuje obrázek z uuCourseKit nebo nový obrázek. **Vybrat soubor** vybere obrázek z disku, **Vygenerovat** otevře zadání obrázku ve stylu kurzu, které můžete před vytvořením upravit (**Vytvořit obrázek**). **Zrušit nový obrázek** ho zahodí. Pak téma uložte. K obrázku můžete napsat i **komentář pro agenta**, který se pošle s příští zprávou.
 
 ## Obrázky v otázkách
 
-Karta **Obrázky v otázkách** vypíše otázky T04 a T05 a u každé, kolik odpovědí nemá obrázek (*chybí 2 z 4*). Kliknutím otevřete otázku. Obrázek odpovědi vyberete nebo vygenerujete přímo v editoru otázky (**Vybrat obrázek**, **Vygenerovat…** s popisem obrázku). Obrázky se nahrávají zvlášť pro každý jazyk kurzu.
+Karta **Obrázky v otázkách** vypíše otázky T04 a T05 a u každé, kolik odpovědí nemá obrázek (*chybí 2 z 4*). Kliknutím otevřete otázku. Obrázek odpovědi vyberete nebo vygenerujete přímo v editoru otázky (**Vybrat obrázek**, **Vygenerovat** s popisem obrázku). Obrázky se nahrávají zvlášť pro každý jazyk kurzu.

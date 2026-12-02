@@ -106,8 +106,8 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
         <span className="grow" />
         {!plain && (
           <>
-            <button type="button" className="ef-tool" onClick={insertBml} title={t("Vloží prázdný uuBml diagram", "Inserts an empty uuBml diagram")}><Ico name="plus" />uuBml diagram</button>
-            {hasBml && <button type="button" className="ef-tool" onClick={() => setBml(true)} title={t("Otevře editor diagramu", "Opens the diagram editor")}><Ico name="settings" />{t("Upravit diagram", "Edit diagram")}</button>}
+            <button type="button" className="quiet sm" onClick={insertBml} title={t("Vloží prázdný uuBml diagram", "Inserts an empty uuBml diagram")}><Ico name="plus" />uuBml diagram</button>
+            {hasBml && <button type="button" className="quiet sm" onClick={() => setBml(true)} title={t("Otevře editor diagramu", "Opens the diagram editor")}><Ico name="settings" />{t("Upravit diagram", "Edit diagram")}</button>}
           </>
         )}
         <span className="ef-seg" role="radiogroup" aria-label={t("Zobrazení", "View")}>
@@ -140,7 +140,7 @@ export function ListEditor({ items, onChange, render, make, min = 0, max = 99, a
           </span>
         </div>
       ))}
-      <button type="button" className="ef-tool" disabled={items.length >= max} onClick={() => onChange([...items, make()])}><Ico name="plus" />{addLabel}</button>
+      <button type="button" className="quiet sm" disabled={items.length >= max} onClick={() => onChange([...items, make()])}><Ico name="plus" />{addLabel}</button>
     </div>
   );
 }

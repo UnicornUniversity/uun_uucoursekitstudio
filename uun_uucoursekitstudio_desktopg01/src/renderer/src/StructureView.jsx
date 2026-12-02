@@ -31,7 +31,7 @@ function LessonCard({ dir, l, n, where, notes, lang, onOpen, onOpenItem }) {
     <article className={`pv-lesson${notes[lk] ? " has-c" : ""}`} id={`sv-${l.oid}`}>
       <header>
         <span className="pv-num">{n}</span>
-        <h4><button type="button" className="sv-link" title={tr("Otevřít lekci", "Open lesson")} onClick={() => onOpen(lk)}>{name}</button></h4>
+        <h4><button type="button" className="link" title={tr("Otevřít lekci", "Open lesson")} onClick={() => onOpen(lk)}>{name}</button></h4>
         <CommentBtn on={Boolean(notes[lk])} onClick={() => setOpen(lk)} />
       </header>
       <Comment dir={dir} k={lk} meta={{ label: name, where }} note={notes[lk]?.note} open={open === lk} setOpen={(v) => setOpen(v ? lk : null)} />
@@ -42,7 +42,7 @@ function LessonCard({ dir, l, n, where, notes, lang, onOpen, onOpenItem }) {
             <li key={ik} className={notes[ik] ? "has-c" : ""}>
               <span className={`pv-t ${it.type === "knowledgeCard" ? "card" : "q"}`}>{ITEM_SHORT(it)}</span>
               <span className="pv-in">
-                <button type="button" className="sv-link" title={tr("Otevřít", "Open")} onClick={() => onOpenItem(l.oid, ik)}>{iname}</button>
+                <button type="button" className="link" title={tr("Otevřít", "Open")} onClick={() => onOpenItem(l.oid, ik)}>{iname}</button>
                 <Comment dir={dir} k={ik} meta={{ label: iname, where: tr(`lekce ${name}`, `lesson ${name}`) }} note={notes[ik]?.note} open={open === ik} setOpen={(v) => setOpen(v ? ik : null)} />
               </span>
               <CommentBtn on={Boolean(notes[ik])} onClick={() => setOpen(ik)} />
@@ -90,14 +90,14 @@ export default function StructureView({ dir, tree, tests = [], testIssues = {}, 
           return (
             <section key={bk} className="pv-block">
               <Head dir={dir} k={bk} meta={{ label: bname }} note={notes[bk]?.note} className="pv-bh">
-                <span className="pv-bk">{tr(`Blok ${bi + 1}`, `Block ${bi + 1}`)}</span><button type="button" className="sv-link" onClick={() => onOpen(bk)}>{bname}</button>
+                <span className="pv-bk">{tr(`Blok ${bi + 1}`, `Block ${bi + 1}`)}</span><button type="button" className="link" onClick={() => onOpen(bk)}>{bname}</button>
               </Head>
               {b.topics.map((t) => {
                 const tk = `topic/${t.oid}`, tname = lsiText(t.name, lang) || tr("(bez názvu)", "(untitled)");
                 return (
                   <div key={tk} className="pv-topic">
                     <Head dir={dir} k={tk} meta={{ label: tname, where: tr(`blok ${bname}`, `block ${bname}`) }} note={notes[tk]?.note} className="pv-th">
-                      <button type="button" className="sv-link" onClick={() => onOpen(tk)}>{tname}</button><span className="mute">{plural(t.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>
+                      <button type="button" className="link" onClick={() => onOpen(tk)}>{tname}</button><span className="mute">{plural(t.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>
                     </Head>
                     <div className="pv-grid">
                       {t.lessons.map((l) => <LessonCard key={l.oid} dir={dir} l={l} n={++n} where={`${bname} › ${tname}`} notes={notes} lang={lang} onOpen={onOpen} onOpenItem={onOpenItem} />)}

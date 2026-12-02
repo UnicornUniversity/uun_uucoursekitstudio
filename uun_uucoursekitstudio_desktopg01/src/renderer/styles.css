@@ -82,9 +82,6 @@ input.field{width:100%;padding:8px 10px;border:1px solid var(--line);border-radi
 .ef-toggle > span{display:flex;flex-direction:column;gap:2px}
 .ef-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ef-head .grow{flex:1}
-.ef-tool{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;font-size:12px;border-radius:999px;color:var(--mute);background:none}
-.ef-tool:hover:not(:disabled){color:var(--fg);background:var(--bg)}
-.ef-tool .ico{width:13px;height:13px}
 .ef-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;padding:2px;gap:2px;background:var(--bg);align-self:flex-start}
 .ef-seg button{border:0;border-radius:999px;padding:3px 11px;background:transparent;color:var(--mute);font-size:12px}
 .ef-seg button[aria-checked="true"]{background:var(--acc);color:#fff;font-weight:600}
@@ -370,7 +367,7 @@ html body[data-glass]{background:var(--glass-wash),var(--canvas)!important;backg
 .ct-item.on .ct-kind{color:var(--fg)}
 /* moving between the items of the lesson in the card / question editor */
 .inav{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 4px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.inav-back{display:inline-flex;align-items:center;gap:6px;min-width:0;border-color:transparent;background:none}
+.inav-back{min-width:0}
 .inav-lesson{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
 .inav-sel{width:auto;max-width:min(360px,40vw);height:32px}
 .inav-pos{font-size:12px;white-space:nowrap}
@@ -409,7 +406,6 @@ select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;b
 .tb-badge{position:absolute;top:-3px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--acc);color:#fff;font:600 10px/17px -apple-system,system-ui,sans-serif;text-align:center}
 #rules .rc-view{flex:1;min-height:120px;overflow:auto}
 #rules .rc-code{display:block;flex:1;min-height:300px}
-#rules .rc-item .rc-del .ico{width:14px;height:14px}
 /* ---- the plan of the agent: card in the chat (classes of uu5Mock Studio) and the plan over the canvas ---- */
 #chat .msg.plan{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 #chat .msg.plan.superseded,#chat .msg.plan.discarded{opacity:.6}
@@ -457,7 +453,6 @@ select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;b
 .pcv-main{flex:1;min-width:0;overflow:auto;padding:2px 4px 24px}
 .pcv-side{flex:none;width:min(380px,40%);overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
 .pcv-sec-h{display:flex;align-items:center;gap:8px}
-.pcv-mini{height:26px;padding:0 10px;font-size:12px;margin-left:auto}
 .pcv-sidex{width:26px;height:26px}
 .pcv-edit{flex:1;min-height:220px;font:13px/1.5 ui-monospace,monospace}
 .pcv-text{font-size:13px;line-height:1.55}.pcv-text p{margin:.45em 0}.pcv-text pre{white-space:pre-wrap}
@@ -517,7 +512,6 @@ input.pl-goal{width:calc(100% - 50px)}
 .pl-tools{display:flex;gap:2px;align-items:center;flex:none;opacity:.55}
 .pl-row:hover .pl-tools,.pl-item:hover .pl-tools,.pl-tools:focus-within{opacity:1}
 .pl-tools .icon{width:26px;height:26px}
-.pl-add{height:26px;padding:0 8px;font-size:12px}
 .pl-items{display:flex;flex-direction:column;gap:4px;margin-left:50px}
 .pl-item{display:flex;align-items:flex-start;gap:8px}
 .pl-item .li-kind{min-width:64px;justify-content:center}
@@ -529,7 +523,6 @@ input.pl-goal{width:calc(100% - 50px)}
 #plancanvas input.pl-name{width:auto;flex:1 1 160px;min-width:120px}
 #plancanvas .pl-item-b input{width:100%}
 #plancanvas{container-type:inline-size}
-#plancanvas .pl-add{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}#plancanvas .pl-add .ico{width:13px;height:13px}
 #plancanvas .pl-add-block{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 /* ---- adding study materials: two tiles of one kind ---- */
 .src-panel{outline:none}
@@ -726,7 +719,7 @@ body[data-glass] .cs-rail{background:var(--glass-thin);border-color:var(--glass-
 #srcpane .sp-row.on{border-color:var(--acc)}
 #srcpane .sp-k{flex:none;min-width:44px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);font:600 10px ui-monospace,monospace;color:var(--mute);text-align:center}
 #srcpane .sp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
-#srcpane .sp-row button{height:26px;padding:0 10px;font-size:12px}
+#srcpane .sp-row button:not(.icon){height:26px;padding:0 10px;font-size:12px}
 #srcpane .sp-manage{align-self:flex-start;margin-top:4px}
 body[data-chat="float"] #dash > #chat{position:fixed;z-index:40;margin:0;border:1px solid var(--line)!important;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.4);overflow:hidden;width:auto;--chat-r:14px}
 body[data-chat="float"] #dash > #chat header{cursor:grab;padding-left:14px!important;user-select:none}
@@ -767,8 +760,6 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 .sv-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:12.5px}
 .sv-bar .mute{flex:1;min-width:0}
 .sv-bar .grow{display:none}
-.sv-link{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;height:auto;box-shadow:none}
-.sv-link:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .sv-head{display:flex;align-items:center;gap:10px}
 .sv-head .pv-cbtn{opacity:0}
 .sv-head:hover .pv-cbtn,.sv-head .pv-cbtn.on{opacity:1}
@@ -932,7 +923,6 @@ body[data-glass] #fsmode.on{background:var(--acc);color:#fff}
 .pp-photo.none{display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 18%,var(--bg));color:var(--acc);font-weight:600}
 .pp-chosen{display:flex;align-items:center;gap:10px;min-height:38px;padding:3px 6px 3px 4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
 .pp-chosen .pp-name{flex:1}
-.pp-change{height:26px;padding:0 10px;border-radius:999px;font-size:12px}
 .cv-card:has(.pp-menu){position:relative;z-index:6}
 /* the rules in the content area (RulesDialog embedded), not as a modal */
 #rules.embedded{position:static;inset:auto;display:block;background:none;z-index:auto;padding:0}
@@ -969,7 +959,6 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 /* the summary panel of a plan: a clean side card; Markdown tables of the agent drawn as tables (borders, header, compact) */
 .pcv-side{padding:16px 18px;gap:12px}
 .pcv-sec-h h3{margin:0;font-size:14px;font-weight:600;flex:1}
-.pcv-sec-h .pcv-mini{margin-left:0;height:28px;padding:0 12px;border-radius:999px;font-size:12px}
 .pcv-sec-h .dlg-x{padding:5px;margin:0}
 .pcv-side .pcv-text{font-size:13px}
 .pcv-text table,.plan-peek table{width:100%;border-collapse:separate;border-spacing:0;margin:10px 0;font-size:12.5px;line-height:1.4;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -1090,15 +1079,12 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .gv-miss{color:#c94a4a;font-size:12px;white-space:nowrap}
 
 #imgenbox .ig-field select.field{font:inherit;font-size:13px;color:var(--fg);background-color:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 36px 7px 10px}
-.tp-notebtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 0;color:var(--mute);font:inherit;font-size:12.5px;cursor:pointer}
-.tp-notebtn:hover{color:var(--acc)}
-.tp-notebtn .ico{width:14px;height:14px}
+.tp-notebtn{align-self:flex-start}
 .tp-note{display:flex;flex-direction:column;gap:4px}
 .tp-note textarea{font-size:13px}
 .tp-note small{font-size:11.5px}
 .gv-wish{display:flex;flex-direction:column;gap:6px}
 .gv-wish textarea{font-size:12.5px;line-height:1.4}
-.gv-tile .tp-notebtn{font-size:12px}
 .gv-wish .gv-acts{flex-wrap:wrap}
 .gv-wish .gv-acts button{flex:1 1 auto;padding:5px 8px;font-size:12.5px;white-space:nowrap}
 #attachments .att.shot img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1213,18 +1199,43 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .cm-w span{display:block;height:100%;background:var(--viz-seq)}
 .cm-warn{color:#e0a030;font-size:12px}
 button.link{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
-button.link:hover{text-decoration:underline}
+button.link:hover:not(:disabled){color:var(--acc)}
 
 /* ---- check of the course: fact review, persona ---- */
 .au{display:flex;flex-direction:column;gap:12px}
 .au>.cv-card{margin:0}
 .au-tabs{margin:0}
 .au-hint{margin:0;font-size:12px}
-.au-prow{display:flex;gap:6px}
-.au-pedit{flex-basis:100%;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
-.au-pe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.au-pe .wide{grid-column:1/-1}
-.au-blooms{display:flex;flex-wrap:wrap;gap:12px}
+/* the personas of the course: a list on the left, the editor on the right */
+#personas{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:45}
+#personas .card{width:min(940px,94vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:14px}
+#personas .dlg-head{display:flex;align-items:center;gap:12px}
+#personas .dlg-head h2{flex:1;margin:0;font-size:17px}
+#personas .au-hint{margin-top:-8px}
+.au-pm-b{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:20px;align-items:start}
+.au-pm-list{display:flex;flex-direction:column;gap:2px}
+.au-pm-item{position:relative;display:flex;align-items:center;border-radius:10px}
+.au-pm-item:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.au-pm-item.on{background:color-mix(in srgb,var(--acc) 11%,transparent)}
+.au-pm-item.on b{color:var(--acc)}
+.au-pm-sel{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:10px;background:none;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+.au-pm-sel:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.au-pm-item .au-pm-del{flex:none;margin-right:6px;opacity:0}
+.au-pm-item:hover .au-pm-del,.au-pm-item.on .au-pm-del,.au-pm-del:focus-visible{opacity:1}
+.au-pm-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.au-pm-tx b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-pm-tx small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-pm-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.au-pm-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.au-pe{display:flex;flex-direction:column;gap:12px;min-width:0}
+.au-pe textarea.field{resize:vertical;line-height:1.45}
+.au-pe-row{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start}
+.au-pe-row>.ef:first-child{flex:1 1 300px}
+.au-blooms{display:flex;flex-wrap:wrap;gap:6px}
+.au-range{display:inline-flex;align-items:center;gap:6px}
+.au-range input.field{width:56px;text-align:center;-moz-appearance:textfield}
+.au-range input::-webkit-inner-spin-button,.au-range input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+@media (max-width:760px){.au-pm-b{grid-template-columns:1fr}}
 .au-prog{display:flex;flex-direction:column;gap:8px}
 .au-ph{display:flex;align-items:center;gap:8px;min-height:32px;min-width:0}
 .au-ph button{flex:none}
@@ -1546,9 +1557,6 @@ body[data-glass] .cv-ctx.on{background:var(--glass-thick);box-shadow:var(--glass
 
 /* ---- a page (an item from the tree, Versions, Publishing): back to the view + where it is in the course ---- */
 .cv-crumbs{display:flex;align-items:center;gap:10px;min-width:0;margin-top:-4px;font-size:12.5px}
-.cv-back{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:3px 10px 3px 7px;font:inherit;cursor:pointer}
-.cv-back .ico{width:14px;height:14px}
-.cv-back:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
 .cv-crumbs ol{display:flex;align-items:center;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0;min-width:0}
 .cv-crumbs li{display:inline-flex;align-items:center;min-width:0}
 .cv-crumbs li+li::before{content:"›";color:var(--mute);margin:0 6px}
@@ -1596,22 +1604,29 @@ body[data-glass] .cv-ctx.on{background:var(--glass-thick);box-shadow:var(--glass
  * ---- one button system for the whole app ----
  * Shape: actions are pills, 32 px high (icon buttons are 32 px circles); an icon goes before the label where it helps to recognise it.
  * Kinds:  primary — the one action that completes the task of a view, card or dialog (Save, Publish, Create, Accept); at most one per area.
- *         default (secondary) — tools and other actions: outlined on the panel colour.
+ *         default (secondary) — tools and other actions: outlined on the panel colour. No class, or `secondary` when the
+ *                     button needs another class for its layout (any other class drops it out of the system).
  *         quiet — going back from something: Cancel, Discard, Drop; text only, it gets a background on hover.
  *         danger — filled red only inside a confirmation; elsewhere deleting is a quiet trash icon that turns red on hover.
- *         link — words inside a sentence or a heading.
- * Labels: a verb first; "…" when the button opens a dialog or asks something more.
+ *         link — words inside a sentence or a heading; the accent colour on hover, no underline.
+ *         icon — a round icon-only button; `icon ed-del` is the delete (trash) of a row.
+ * Size:   `sm` (26 px, 12 px text) for tools inside a field, a row or a side panel; otherwise the one 32 px size.
+ * Filters and toggles: `fchip` (+ `on`). Rows, tiles, tabs and the student's preview keep their own controls.
+ * Labels: a verb first; no "…" (not even when the button opens a dialog) – "…" only marks work in progress ("Ukládám…").
  * :where() keeps the specificity of a plain `button`, so the special controls (tabs, segmented switches, tree rows, tiles) keep their own look.
  */
-button:where(:not([class]), [class=""], .primary, .quiet, .danger){display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border-radius:999px;white-space:nowrap;line-height:1}
-button:where(:not([class]), [class=""]){background:var(--panel);border:1px solid var(--line);color:var(--fg)}
-button:where(:not([class]), [class=""]):hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+button:where(:not([class]), [class=""], .primary, .secondary, .quiet, .danger){display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border-radius:999px;white-space:nowrap;line-height:1}
+button:where(:not([class]), [class=""], .secondary){background:var(--panel);border:1px solid var(--line);color:var(--fg)}
+button:where(:not([class]), [class=""], .secondary):hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
 button.quiet{background:none;border-color:transparent;color:var(--mute)}
 button.quiet:hover:not(:disabled){color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
-button:where(:not([class]), [class=""], .primary, .quiet, .danger) .ico{width:15px;height:15px;flex:none}
+button:where(:not([class]), [class=""], .primary, .secondary, .quiet, .danger) .ico{width:15px;height:15px;flex:none}
+/* .sm – the small size for tools inside a field, a row or a side panel */
+button:where(.primary, .secondary, .quiet, .danger).sm{height:26px;padding:0 10px;gap:4px;font-size:12px}
+button:where(.primary, .secondary, .quiet, .danger).sm .ico{width:13px;height:13px}
 :where(.cv-main, .card, #dash-main, .dlg, #coursepreview, #plancanvas) button.icon:where(:not(.dlg-x)){width:32px;height:32px;padding:0;border-radius:999px;display:inline-grid;place-items:center}
 /* delete as a quiet trash icon everywhere (rows of a lesson, editor heads): red only on hover */
-button.icon.ed-del{color:var(--mute)}
+button.icon.ed-del{color:var(--mute);background:none;border-color:transparent}
 button.icon.ed-del:hover:not(:disabled){color:#d43c3c;background:color-mix(in srgb,#d43c3c 8%,transparent)}
 .le-tools button.icon{width:28px;height:28px;border:0;background:none;color:var(--mute)}
 .le-tools button.icon:hover:not(:disabled){color:var(--fg);background:var(--bg)}

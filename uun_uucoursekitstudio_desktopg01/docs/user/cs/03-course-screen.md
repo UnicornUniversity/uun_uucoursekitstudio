@@ -4,7 +4,7 @@ Obrazovka kurzu má tři části: vlevo **agenta** (chat, viz [Agent](06-agent.m
 
 ## Hlavička
 
-- **Menu kurzu** (název ▾): nahoře celý název kurzu a kdy byl stažen; pod ním **Nastavení kurzu**, **Pravidla kurzu** (s počtem), **Studijní materiály** (s počtem) a **Verze**; v části **uuCourseKit** **Stáhnout znovu** (⇧⌘R) a **Otevřít v uuCourseKit**; v části **Přepnout kurz** ostatní propojené kurzy; dole **Všechny kurzy** (⇧⌘D) a **Propojit kurz…**.
+- **Menu kurzu** (název ▾): nahoře celý název kurzu a kdy byl stažen; pod ním **Nastavení kurzu**, **Pravidla kurzu** (s počtem), **Studijní materiály** (s počtem) a **Verze**; v části **uuCourseKit** **Stáhnout znovu** (⇧⌘R) a **Otevřít v uuCourseKit**; v části **Přepnout kurz** ostatní propojené kurzy; dole **Všechny kurzy** (⇧⌘D) a **Propojit kurz**.
 - **Plán ke schválení**: objeví se, když agent navrhl plán a čeká na vás. Kliknutím ho otevřete ([Plány](06-agent.md#plány)).
 - **Agent**: ukáže skrytý chat (⇧⌘L).
 - **Náhled**: kurz očima studenta a revize (⌥⌘V, viz [Náhled a revize](08-check-and-review.md#náhled-a-revize)).

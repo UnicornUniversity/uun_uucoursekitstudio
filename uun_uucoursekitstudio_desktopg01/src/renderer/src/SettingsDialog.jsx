@@ -51,10 +51,10 @@ export default function SettingsDialog({ theme, onClose }) {
           <section>
             <h3>{t("AI agenti", "AI agents")}</h3>
             <Row title={t("Claude Code a pluginy", "Claude Code and plugins")} value={has("claude") ? "" : agents ? t("nenalezen", "not found") : ""} desc={t("Co je nainstalované a přihlášené, pluginy aplikace (uu5 Bricks, uuBml, uuBookKit…), jejich instalace a aktualizace.", "What is installed and signed in, the plugins of the app (uu5 Bricks, uuBml, uuBookKit…), installing and updating them.")}>
-              <button type="button" onClick={() => setSub("claude")}>{t("Otevřít…", "Open…")}</button>
+              <button type="button" onClick={() => setSub("claude")}>{t("Otevřít", "Open")}</button>
             </Row>
             <Row title={t("Codex a pluginy", "Codex and plugins")} value={has("codex") ? "" : agents ? t("nenalezen", "not found") : ""} desc={t("Totéž pro Codex: stejné pluginy nainstalované do Codexu.", "The same for Codex: the same plugins installed into Codex.")}>
-              <button type="button" onClick={() => setSub("codex")}>{t("Otevřít…", "Open…")}</button>
+              <button type="button" onClick={() => setSub("codex")}>{t("Otevřít", "Open")}</button>
             </Row>
             {agents?.length > 0 && (
               <Row title={t("Výchozí model", "Default model")} desc={t("Model, se kterým začíná chat, věcná revize a kontrola pokrytí testy. Pro jednotlivý požadavek ho můžete změnit u daného místa.", "The model the chat, the fact review and the test coverage check start with. You can change it for a single request where you use it.")}>
@@ -68,7 +68,7 @@ export default function SettingsDialog({ theme, onClose }) {
           <section>
             <h3>{t("Integrace", "Integrations")}</h3>
             <Row title={t("Generování obrázků (OpenAI)", "Picture generation (OpenAI)")} value={images ? (images.enabled && images.hasKey ? t("zapnuto", "on") : images.enabled ? t("bez klíče", "no key") : t("vypnuto", "off")) : ""} desc={t("Obrázky do odpovědí T04 / T05 a ilustrace kartiček. Potřebuje OpenAI API klíč; popisy obrázků jdou do OpenAI.", "Pictures for the answers of T04 / T05 and illustrations of cards. Needs an OpenAI API key; the descriptions of the pictures go to OpenAI.")}>
-              <button type="button" onClick={() => setSub("images")}>{t("Nastavit…", "Set up…")}</button>
+              <button type="button" onClick={() => setSub("images")}>{t("Nastavit", "Set up")}</button>
             </Row>
           </section>
         </div>

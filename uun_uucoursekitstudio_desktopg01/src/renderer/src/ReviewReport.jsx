@@ -28,9 +28,9 @@ function ShareMenu({ onCopy, onSave, onPdf }) {
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="share" />{t("Sdílet", "Share")}<Ico name="chevD" /></button>
       {open && (
         <div className="addmenu-list rr-share-list" role="menu">
-          <button type="button" role="menuitem" onClick={() => pick(onPdf)}><Ico name="file" /><span><b>{t("Exportovat do PDF…", "Export to PDF…")}</b><span className="mute">{t("Co prošlo, nálezy a komentáře – pro autora bez této aplikace", "What passed, the findings and comments – for an author without this app")}</span></span></button>
+          <button type="button" role="menuitem" onClick={() => pick(onPdf)}><Ico name="file" /><span><b>{t("Exportovat do PDF", "Export to PDF")}</b><span className="mute">{t("Co prošlo, nálezy a komentáře – pro autora bez této aplikace", "What passed, the findings and comments – for an author without this app")}</span></span></button>
           <button type="button" role="menuitem" onClick={() => pick(onCopy)}><Ico name="copy" /><span><b>{t("Kopírovat", "Copy")}</b><span className="mute">{t("Report jako Markdown do schránky", "The report as Markdown to the clipboard")}</span></span></button>
-          <button type="button" role="menuitem" onClick={() => pick(onSave)}><Ico name="download" /><span><b>{t("Uložit jako soubor…", "Save as a file…")}</b><span className="mute">{t("Report jako soubor .md (Markdown)", "The report as a .md file (Markdown)")}</span></span></button>
+          <button type="button" role="menuitem" onClick={() => pick(onSave)}><Ico name="download" /><span><b>{t("Uložit jako soubor", "Save as a file")}</b><span className="mute">{t("Report jako soubor .md (Markdown)", "The report as a .md file (Markdown)")}</span></span></button>
         </div>
       )}
     </div>

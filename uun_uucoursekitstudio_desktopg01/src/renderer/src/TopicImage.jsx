@@ -42,7 +42,7 @@ export async function generateTopicPicture(dir, oid, prompt, lang, wish = "") {
 export function PictureNote({ dir, oid, name }) {
   const notes = useNotes(dir), k = `topic/${oid}`, note = notes[k]?.note ?? "";
   const [open, setOpen] = useState(false);
-  if (!open && !note) return <button type="button" className="tp-notebtn" onClick={() => setOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H6l-3 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z" /></svg>{t("Komentář pro agenta", "Comment for the agent")}</button>;
+  if (!open && !note) return <button type="button" className="quiet sm tp-notebtn" onClick={() => setOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H6l-3 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z" /></svg>{t("Komentář pro agenta", "Comment for the agent")}</button>;
   return (
     <div className="tp-note">
       {open
@@ -82,8 +82,8 @@ export default function TopicImageField({ dir, topic, lang, onChange }) {
         <div className="tp-side">
           <p className="mute">{topic.image ? t("Nový obrázek, nahraje se při publikaci.", "New picture, uploaded when you publish.") : topic.imageOid ? t("Obrázek, který je v uuCourseKit.", "The picture in uuCourseKit.") : t("Téma zatím nemá obrázek. Na dlaždici v kurzu se ukazuje obrázek tématu.", "The topic has no picture yet. The tile of the topic in the course shows it.")}</p>
           <div className="tp-tools">
-            <button type="button" disabled={busy} onClick={prompt == null ? openGenerate : () => setPrompt(null)}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
-            <button type="button" disabled={busy} onClick={pick}><Ico name="upload" />{t("Vybrat soubor…", "Choose file…")}</button>
+            <button type="button" disabled={busy} onClick={prompt == null ? openGenerate : () => setPrompt(null)}><Ico name="sparkle" />{t("Vygenerovat", "Generate")}</button>
+            <button type="button" disabled={busy} onClick={pick}><Ico name="upload" />{t("Vybrat soubor", "Choose file")}</button>
             {topic.image && !/-tile\.png$/.test(topic.image) && <button type="button" disabled={busy} title={t("Bílé pozadí zprůhlední a obrázek ořízne na kresbu ve tvaru dlaždice (176 × 96)", "Makes the white background transparent and cuts the picture to the drawing in the tile shape (176 × 96)")} onClick={async () => { setBusy(true); try { onChange(await call("assets:topicFit", dir, topic.image)); toast(t("Obrázek je upravený pro dlaždici. Uložte téma.", "The picture is fitted to the tile. Save the topic.")); } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); } }}><Ico name="crop" />{t("Průhledné pozadí a tvar dlaždice", "Transparent and tile-shaped")}</button>}
             {topic.image && <button type="button" className="quiet" disabled={busy} title={t("Vrátí obrázek, který je v uuCourseKit", "Goes back to the picture in uuCourseKit")} onClick={() => onChange(null)}>{t("Zahodit nový obrázek", "Discard the new picture")}</button>}
           </div>

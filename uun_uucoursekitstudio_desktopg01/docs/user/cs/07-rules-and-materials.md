@@ -26,12 +26,12 @@ Pravidla jsou rozdělená do oddílů: **Obecné**, **Struktura kurzu**, **Karti
 
 ### Pravidla z příručky
 
-**Z příručky…** vytvoří pravidla z existujícího návodu nebo stylové příručky: vložte odkaz na knihu uuBookKit, dokument uuManagementKit nebo webovou stránku (**Načíst**), nebo vyberte soubor md, txt, docx či html (**Vybrat soubor…** nebo přetažením). Příručka se stáhne mezi studijní materiály kurzu a agent v nové konverzaci navrhne pravidla. V chatu se objeví karta **Návrh pravidel**: odškrtněte, co nechcete, a klikněte na **Zapsat pravidla**. O změny návrhu požádáte v chatu; **Zahodit** návrh zahodí.
+**Z příručky** vytvoří pravidla z existujícího návodu nebo stylové příručky: vložte odkaz na knihu uuBookKit, dokument uuManagementKit nebo webovou stránku (**Načíst**), nebo vyberte soubor md, txt, docx či html (**Vybrat soubor** nebo přetažením). Příručka se stáhne mezi studijní materiály kurzu a agent v nové konverzaci navrhne pravidla. V chatu se objeví karta **Návrh pravidel**: odškrtněte, co nechcete, a klikněte na **Zapsat pravidla**. O změny návrhu požádáte v chatu; **Zahodit** návrh zahodí.
 
 ### Sdílení pravidel
 
-- **Exportovat…** uloží pravidla do zipu, který pošlete jinému autorovi.
-- **Importovat…** (nebo přetažení zipu či .md do dialogu) ukáže, co soubor obsahuje. Zvolíte **Kam** (Všechny kurzy, Tento kurz) a **Jak**: **Přidat chybějící** (stejná pravidla se přeskočí, nová dostanou vaše číslování) nebo **Nahradit moje** (předchozí verze se neuloží, raději nejdřív exportujte).
+- **Exportovat** uloží pravidla do zipu, který pošlete jinému autorovi.
+- **Importovat** (nebo přetažení zipu či .md do dialogu) ukáže, co soubor obsahuje. Zvolíte **Kam** (Všechny kurzy, Tento kurz) a **Jak**: **Přidat chybějící** (stejná pravidla se přeskočí, nová dostanou vaše číslování) nebo **Nahradit moje** (předchozí verze se neuloží, raději nejdřív exportujte).
 
 ## Studijní materiály
 

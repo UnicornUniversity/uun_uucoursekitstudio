@@ -63,7 +63,7 @@ Every question has a **Name**, **Instruction**, **Task**, **Answers**, **Feedbac
 
 - T01: write `$1` in place of the gap in the task; the first option is correct. T09: mark the gaps `$1`, `$2` …; the first option of each gap is correct.
 - T02, T03: a list of answers with a **Correct** mark; T03 also has **Answers in one column** and **Answer required**.
-- T04, T05: pictures as answers, each separately for each language. **Choose picture** from disk or **Generate…** from a description (OpenAI, see [Graphics](10-graphics.md)). New pictures are uploaded to uuCourseKit on publish.
+- T04, T05: pictures as answers, each separately for each language. **Choose picture** from disk or **Generate** from a description (OpenAI, see [Graphics](10-graphics.md)). New pictures are uploaded to uuCourseKit on publish.
 - T06: **Pairs** or **Triples**; each row is a correct group, shuffled only within columns.
 - T07: the order in the list is the correct order; **Horizontal** (e.g. building a sentence) and **Item labels**.
 - T08: **True** / **False** and **Answer style** (Text, Icons, Emoticons).

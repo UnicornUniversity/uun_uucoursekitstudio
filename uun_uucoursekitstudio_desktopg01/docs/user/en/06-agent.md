@@ -2,7 +2,7 @@
 
 The agent is your Claude Code (or Codex) with tools for working with the course. It reads the structure, lessons, rules and study materials and creates or edits content through the same tools and the same data model checks as the editors.
 
-The app works without an agent too: when neither Claude Code nor Codex is installed and signed in on the computer, the chat and the buttons that need the agent are hidden (with a link to **Settings…** instead). The editors, the preview, tests, automatic checks, the review report, publishing and sharing keep working.
+The app works without an agent too: when neither Claude Code nor Codex is installed and signed in on the computer, the chat and the buttons that need the agent are hidden (with a link to **Settings** instead). The editors, the preview, tests, automatic checks, the review report, publishing and sharing keep working.
 
 ## The chat
 
@@ -38,7 +38,7 @@ Under the message field are the options of this request:
 You can attach to a message:
 
 - **files** (md, docx, html, txt): with **Attach files** or by dragging them into the chat. The files are added to the study materials of the course and to the message,
-- **study materials**: the **Materials** button in the chat lists the course materials, **Attach** adds one to the message; **Manage materials…** opens the Materials tab,
+- **study materials**: the **Materials** button in the chat lists the course materials, **Attach** adds one to the message; **Manage materials** opens the Materials tab,
 - a **picture** (a screenshot): paste it with ⌘V or drop it (up to 10 MB); the agent looks at it,
 - a **link** to a uuBookKit book or a uuManagementKit document in the message: the app offers its pages to download, downloads them with your sign-in and attaches them as a material.
 

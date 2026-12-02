@@ -50,7 +50,7 @@ Ve stejné složce projektů je i `GLOBAL_RULES.md`, pravidla pro všechny kurzy
 
 ## Přepínání kurzů
 
-Na obrazovce kurzu je vlevo nahoře **přepínač kurzu** (název kurzu ▾). V jeho nabídce jsou akce otevřeného kurzu (viz [Obrazovka kurzu](03-course-screen.md#hlavička)) a pod nadpisem **Kurzy** seznam ostatních kurzů, **Všechny kurzy** a **Propojit kurz…**. Kurz otevřete také z **Soubor → Otevřít kurz**. Do přehledu se vrátíte přes **Soubor → Dashboard (všechny kurzy)** (⇧⌘D) nebo **Soubor → Zavřít kurz** (⇧⌘W).
+Na obrazovce kurzu je vlevo nahoře **přepínač kurzu** (název kurzu ▾). V jeho nabídce jsou akce otevřeného kurzu (viz [Obrazovka kurzu](03-course-screen.md#hlavička)) a pod nadpisem **Kurzy** seznam ostatních kurzů, **Všechny kurzy** a **Propojit kurz**. Kurz otevřete také z **Soubor → Otevřít kurz**. Do přehledu se vrátíte přes **Soubor → Dashboard (všechny kurzy)** (⇧⌘D) nebo **Soubor → Zavřít kurz** (⇧⌘W).
 
 ## Pořadí kurzů
 

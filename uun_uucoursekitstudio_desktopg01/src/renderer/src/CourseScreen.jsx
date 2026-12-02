@@ -346,7 +346,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                   </div>
                   <div className="pm-grp pm-foot">
                     <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><Ico name="grid" /><span>{t("Všechny kurzy", "All courses")}</span><kbd>⇧⌘D</kbd></button>
-                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><Ico name="plus" /><span>{t("Propojit kurz…", "Link a course…")}</span></button>
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><Ico name="plus" /><span>{t("Propojit kurz", "Link a course")}</span></button>
                   </div>
                 </div>
               )}
@@ -425,7 +425,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           </div>
           {page && (
             <nav className="cv-crumbs" aria-label={t("Kde jste", "Where you are")}>
-              <button type="button" className="cv-back" title={t(`Zpět na ${viewLabel(lastView.current)}`, `Back to ${viewLabel(lastView.current)}`)} onClick={goBack}><Ico name="back" /><span>{viewLabel(lastView.current)}</span></button>
+              <button type="button" className="secondary sm" title={t(`Zpět na ${viewLabel(lastView.current)}`, `Back to ${viewLabel(lastView.current)}`)} onClick={goBack}><Ico name="back" /><span>{viewLabel(lastView.current)}</span></button>
               <ol>
                 {page.map((c, i) => (
                   <li key={c.key}>

@@ -54,7 +54,7 @@ Přehled nebo editor hlásí *Neodpovídá datovému modelu uuCourseKit*. Polož
 ## Generování obrázků
 
 - *Zapnuto, ale zatím chybí klíč*: zadejte API klíč OpenAI v **Nastavení… → Generování obrázků (OpenAI)**.
-- OpenAI hlásí, že model neexistuje: váš klíč k modelu nemá přístup. Vyberte jiný, nebo **Jiný model…** a napište jeho název.
+- OpenAI hlásí, že model neexistuje: váš klíč k modelu nemá přístup. Vyberte jiný, nebo **Jiný model** a napište jeho název.
 - *Tento počítač neumí klíč zašifrovat*: nastavte proměnnou prostředí `OPENAI_API_KEY` a aplikaci spusťte znovu.
 
 ## Aktualizace

@@ -12,7 +12,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString() : "");
 const who = (p) => p?.name || t("autor bez přihlášení", "an author not signed in");
 
 /**
- * The Publish tab, one line: how many changes are unpublished and how many of them are reviewed, "Review changes" and "Hand over…"
+ * The Publish tab, one line: how many changes are unpublished and how many of them are reviewed, "Review changes" and "Hand over"
  * (to a colleague who publishes them: a note, then upload to the branch). The details are in the tooltips.
  */
 export function HandOverCard({ dir, revision, onReview }) {
@@ -48,7 +48,7 @@ export function HandOverCard({ dir, revision, onReview }) {
           {sent && <div className="mute hp-sub">{sent}</div>}
         </div>
         {total > 0 && onReview && <button type="button" onClick={() => onReview("unpublished")} title={t("Projít změny položku po položce: co bylo předtím a co je teď", "Go through the changes item by item: what was before and what is now")}>{t("Projít změny", "Browse changes")}</button>}
-        {total > 0 && <button type="button" onClick={() => setOpen(!open)} title={t("Kolega změny převezme a publikuje sám (když nemůžete publikovat vy)", "A colleague takes the changes over and publishes them (when you cannot)")}>{open ? t("Zrušit", "Cancel") : t("Předat kolegovi…", "Hand over…")}</button>}
+        {total > 0 && <button type="button" onClick={() => setOpen(!open)} title={t("Kolega změny převezme a publikuje sám (když nemůžete publikovat vy)", "A colleague takes the changes over and publishes them (when you cannot)")}>{open ? t("Zrušit", "Cancel") : t("Předat kolegovi", "Hand over")}</button>}
       </div>
       {open && (
         <div className="hp-form">
@@ -74,7 +74,7 @@ export function TakeOffer({ dir, signedIn, pulled, onReview, onTaken }) {
       <Ico name="download" />
       <span className="grow">{t(`${who(m.from)} předal(a) nepublikované změny kurzu (${m.count}, ${when(m.at)}) k revizi a publikaci.`, `${who(m.from)} handed over unpublished changes of the course (${m.count}, ${when(m.at)}) to review and publish.`)}{m.note ? <><br /><span className="mute">💬 {m.note}</span></> : null}</span>
       <button type="button" onClick={() => call("changes:packDismiss", dir).then(load, () => {})}>{t("Teď ne", "Not now")}</button>
-      <button type="button" className="primary" onClick={() => setDlg(true)}>{t("Převzít…", "Take over…")}</button>
+      <button type="button" className="primary" onClick={() => setDlg(true)}>{t("Převzít", "Take over")}</button>
       {dlg && <TakeDialog dir={dir} onClose={() => setDlg(false)} onDone={() => { setDlg(false); load(); onTaken?.(); onReview?.("taken"); }} />}
     </div>
   );

@@ -299,7 +299,7 @@ function ItemNav({ nav, draft, lang }) {
   const label = (it, n) => `${n + 1}. ${it.type === "knowledgeCard" ? t("Kartička", "Card") : it.qtype ?? t("Otázka", "Question")} · ${lsiText(it.name, lang) || t("(bez názvu)", "(untitled)")}`;
   return (
     <div className="inav">
-      <button type="button" className="inav-back" onClick={back} title={t("Zpět na obsah lekce", "Back to lesson content")}><Ico name="back" /><span className="inav-lesson">{nav.lessonName || t("Lekce", "Lesson")}</span></button>
+      <button type="button" className="quiet inav-back" onClick={back} title={t("Zpět na obsah lekce", "Back to lesson content")}><Ico name="back" /><span className="inav-lesson">{nav.lessonName || t("Lekce", "Lesson")}</span></button>
       <span className="grow" />
       <button type="button" className="icon" disabled={i <= 0} onClick={() => go(keys[i - 1])} title={t("Předchozí položka (⌥↑)", "Previous item (⌥↑)")} aria-label={t("Předchozí položka", "Previous item")}><Ico name="back" /></button>
       <select className="field inav-sel" value={nav.current} onChange={(e) => go(e.target.value)} aria-label={t("Položka lekce", "Lesson item")}>
@@ -367,7 +367,7 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
       </button>
       <div className="ans-tools">
         <button type="button" onClick={pick}>{local || remote ? t("Změnit", "Change") : t("Vybrat obrázek", "Choose picture")}</button>
-        <button type="button" onClick={() => setGen(gen == null ? String(getLsi(answer?.desc, lang)).replace(/<[^>]+>/g, "").trim() : null)} title={t("Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)", "Generate a picture from the description (OpenAI, turned on in Settings)")}>{t("Vygenerovat…", "Generate…")}</button>
+        <button type="button" onClick={() => setGen(gen == null ? String(getLsi(answer?.desc, lang)).replace(/<[^>]+>/g, "").trim() : null)} title={t("Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)", "Generate a picture from the description (OpenAI, turned on in Settings)")}>{t("Vygenerovat", "Generate")}</button>
         {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>{t("Zrušit změnu", "Undo change")}</button>}
       </div>
       {gen != null && (

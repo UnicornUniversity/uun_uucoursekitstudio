@@ -132,11 +132,11 @@ export function ImageGenDialog({ onClose }) {
       <label className="ig-switch"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> {t("Povolit generování obrázků", "Allow image generation")}</label>
       <label className="ig-field">{t("OpenAI API klíč", "OpenAI API key")}<input type="password" autoComplete="off" spellCheck={false} value={key} disabled={s && !s.canStore} placeholder={s?.source === "app" ? t("Klíč je uložený (napište nový, chcete-li ho nahradit)", "A key is saved (type a new one to replace it)") : "sk-…"} onChange={(e) => setKey(e.target.value)} /></label>
       <label className="ig-field">Model
-        {/* the dropdown of the app (select.field); "Another model…" for a name the list does not have */}
+        {/* the dropdown of the app (select.field); "Another model" for a name the list does not have */}
         <select className="field" value={custom ? "__other" : model} onChange={(e) => { if (e.target.value === "__other") { setCustom(true); setModel(""); } else { setCustom(false); setModel(e.target.value); } }}>
           <option value="">{t(`Výchozí (${s?.defaultModel ?? ""})`, `Default (${s?.defaultModel ?? ""})`)}</option>
           {(s?.models ?? []).filter((m) => m !== s?.defaultModel).map((m) => <option key={m} value={m}>{m}</option>)}
-          <option value="__other">{t("Jiný model…", "Another model…")}</option>
+          <option value="__other">{t("Jiný model", "Another model")}</option>
         </select>
         {custom && <input type="text" autoFocus autoComplete="off" spellCheck={false} value={model} placeholder={t("Název modelu, např. gpt-image-1", "Model name, e.g. gpt-image-1")} onChange={(e) => setModel(e.target.value)} />}
       </label>

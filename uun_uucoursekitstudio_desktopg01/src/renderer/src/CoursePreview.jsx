@@ -215,7 +215,7 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
                 return (
                   <article key={l.oid} className={`cp-lesson${review[`lesson/${l.oid}`] === "ok" ? " done" : ""}`}>
                     <div className="cp-lmain">
-                      <h3><button type="button" className="sv-link" onClick={() => setAt({ view: "lesson", topicOid: topic.oid, lessonOid: l.oid, index: 0 })}>{lsiText(l.name, lang) || tr("(bez názvu)", "(untitled)")}</button>{notes[`lesson/${l.oid}`] && <span title={notes[`lesson/${l.oid}`].note}> 💬</span>}</h3>
+                      <h3><button type="button" className="link" onClick={() => setAt({ view: "lesson", topicOid: topic.oid, lessonOid: l.oid, index: 0 })}>{lsiText(l.name, lang) || tr("(bez názvu)", "(untitled)")}</button>{notes[`lesson/${l.oid}`] && <span title={notes[`lesson/${l.oid}`].note}> 💬</span>}</h3>
                       {plain(l.desc, lang) && <p>{plain(l.desc, lang)}</p>}
                       <div className="cp-lmeta mute"><span>{plural(its.length - cards, ["otázka", "otázky", "otázek"], ["question", "questions"])}</span><span>{plural(cards, ["kartička", "kartičky", "kartiček"], ["card", "cards"])}</span>{mode === "review" && <Progress p={p} small />}</div>
                     </div>

@@ -26,12 +26,12 @@ Rules are grouped in sections: **General**, **Course structure**, **Knowledge ca
 
 ### Rules from a guide
 
-**From a guide…** creates rules from an existing manual or style guide: paste a link to a uuBookKit book, a uuManagementKit document or a web page (**Load**), or pick an md, txt, docx or html file (**Choose file…** or drag it in). The guide is downloaded into the study materials of the course and the agent proposes rules in a new conversation. A **Proposed rules** card appears in the chat: untick what you do not want and click **Record rules**. Ask for changes to the proposal in the chat; **Discard** drops it.
+**From a guide** creates rules from an existing manual or style guide: paste a link to a uuBookKit book, a uuManagementKit document or a web page (**Load**), or pick an md, txt, docx or html file (**Choose file** or drag it in). The guide is downloaded into the study materials of the course and the agent proposes rules in a new conversation. A **Proposed rules** card appears in the chat: untick what you do not want and click **Record rules**. Ask for changes to the proposal in the chat; **Discard** drops it.
 
 ### Sharing rules
 
-- **Export…** saves the rules into a zip to send to another author.
-- **Import…** (or dropping a zip or .md on the dialog) shows what the file holds. Choose **Where** (All courses, This course) and **How**: **Add the missing ones** (rules you already have are skipped, new ones get your numbering) or **Replace mine** (the previous version is not kept; export first).
+- **Export** saves the rules into a zip to send to another author.
+- **Import** (or dropping a zip or .md on the dialog) shows what the file holds. Choose **Where** (All courses, This course) and **How**: **Add the missing ones** (rules you already have are skipped, new ones get your numbering) or **Replace mine** (the previous version is not kept; export first).
 
 ## Study materials
 

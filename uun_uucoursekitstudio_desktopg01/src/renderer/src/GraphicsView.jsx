@@ -105,7 +105,7 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
               </div>
             ) : (
               <div className="gv-acts">
-                <button type="button" disabled={Boolean(busy)} onClick={() => setWish({ oid: tp.oid, text: "" })}><Ico name="sparkle" />{tp.image || tp.imageOid ? t("Přegenerovat…", "Regenerate…") : t("Vygenerovat…", "Generate…")}</button>
+                <button type="button" disabled={Boolean(busy)} onClick={() => setWish({ oid: tp.oid, text: "" })}><Ico name="sparkle" />{tp.image || tp.imageOid ? t("Přegenerovat", "Regenerate") : t("Vygenerovat", "Generate")}</button>
                 <button type="button" className="icon" title={t("Upravit zadání a obrázek v editoru tématu", "Edit the prompt and picture in the topic editor")} aria-label={t("Otevřít téma", "Open the topic")} onClick={() => onOpen(`topic/${tp.oid}`)}><Ico name="open" /></button>
               </div>
             )}

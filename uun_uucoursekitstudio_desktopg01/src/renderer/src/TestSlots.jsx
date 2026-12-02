@@ -93,7 +93,7 @@ export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test",
           <button type="button" role="menuitem" onClick={() => pick("exam")}>{t("Zkouška", "Exam")}<small>{t("skrytý test, časový limit, skryté otázky", "hidden test, time limit, hidden questions")}</small></button>
           <button type="button" role="menuitem" onClick={() => pick("trialTest")}>{t("Zkušební test", "Trial test")}<small>{t("procvičování mezi zkušebními testy", "practice among the trial tests")}</small></button>
           <div className="atm-sep" role="separator" />
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); setCustom(true); }}>{t("Vlastní test…", "Custom test…")}<small>{t("kde se zobrazí, kategorie a limit podle vás", "where it shows, category and limit as you choose")}</small></button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); setCustom(true); }}>{t("Vlastní test", "Custom test")}<small>{t("kde se zobrazí, kategorie a limit podle vás", "where it shows, category and limit as you choose")}</small></button>
         </div>
       )}
       {custom && <CustomTestDialog lang={lang} onCancel={() => setCustom(false)} onCreate={(opts) => { setCustom(false); onAddTest("custom", null, opts); }} />}

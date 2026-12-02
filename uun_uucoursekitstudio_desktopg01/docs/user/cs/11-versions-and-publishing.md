@@ -73,9 +73,9 @@ Nahoře zvolíte, které změny: **Nepublikované změny**, **Co přišlo ze ser
 
 ## Předání změn kolegovi k publikaci
 
-Když změny nemůžete publikovat sami, na kartě **Publikovat** zvolte **Předat kolegovi…**, napište poznámku a **Nahrajte změny do větve**. Změny (karty, otázky, struktura, nové obrázky) se uloží do příloh větve v uuCourseKit spolu s komentáři a značkami revize; do kurzu se nic nezapíše.
+Když změny nemůžete publikovat sami, na kartě **Publikovat** zvolte **Předat kolegovi**, napište poznámku a **Nahrajte změny do větve**. Změny (karty, otázky, struktura, nové obrázky) se uloží do příloh větve v uuCourseKit spolu s komentáři a značkami revize; do kurzu se nic nezapíše.
 
-Kolegovi se po otevření kurzu nabídne **Převzít…**. Uvidí, co se převezme, co už má stejné a kde jsou **konflikty** (položku změnil i on) – u nich zvolí **Moje** nebo **Převzaté**. Před převzetím se uloží verze „Před převzetím změn“. Pak změny projde (**Převzaté od kolegy**) a publikuje. Vám se potom ukáže, že změny publikoval, a kurz si stáhnete.
+Kolegovi se po otevření kurzu nabídne **Převzít**. Uvidí, co se převezme, co už má stejné a kde jsou **konflikty** (položku změnil i on) – u nich zvolí **Moje** nebo **Převzaté**. Před převzetím se uloží verze „Před převzetím změn“. Pak změny projde (**Převzaté od kolegy**) a publikuje. Vám se potom ukáže, že změny publikoval, a kurz si stáhnete.
 
 ## Otevřít kurz v uuCourseKit
 

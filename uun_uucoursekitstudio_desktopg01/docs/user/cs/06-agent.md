@@ -2,7 +2,7 @@
 
 Agent je váš Claude Code (nebo Codex) s nástroji pro práci s kurzem. Čte strukturu, lekce, pravidla a studijní materiály a vytváří či upravuje obsah přes stejné nástroje a stejnou kontrolu datového modelu jako editory.
 
-Aplikace funguje i bez agenta: když na počítači není nainstalovaný a přihlášený Claude Code ani Codex, chat a tlačítka, která agenta potřebují, se skryjí (místo nich je odkaz do **Nastavení…**). Editory, náhled, testy, automatické kontroly, report revize, publikování i sdílení fungují dál.
+Aplikace funguje i bez agenta: když na počítači není nainstalovaný a přihlášený Claude Code ani Codex, chat a tlačítka, která agenta potřebují, se skryjí (místo nich je odkaz do **Nastavení**). Editory, náhled, testy, automatické kontroly, report revize, publikování i sdílení fungují dál.
 
 ## Chat
 
@@ -38,7 +38,7 @@ Pod polem zprávy jsou volby pro tento požadavek:
 Ke zprávě přiložíte:
 
 - **soubory** (md, docx, html, txt): tlačítkem **Přiložit soubory** nebo přetažením do chatu. Soubory se přidají do studijních materiálů kurzu a ke zprávě,
-- **studijní materiály**: tlačítko **Materiály** v chatu ukáže materiály kurzu, **Přiložit** jeden přidá ke zprávě; **Spravovat materiály…** otevře záložku Materiály,
+- **studijní materiály**: tlačítko **Materiály** v chatu ukáže materiály kurzu, **Přiložit** jeden přidá ke zprávě; **Spravovat materiály** otevře záložku Materiály,
 - **obrázek** (snímek obrazovky): vložte ho ⌘V nebo přetáhněte (nejvýš 10 MB); agent si ho prohlédne,
 - **odkaz** na knihu uuBookKit nebo dokument uuManagementKit ve zprávě: aplikace nabídne stránky ke stažení, stáhne je s vaším přihlášením a přiloží jako materiál.
 

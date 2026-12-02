@@ -73,9 +73,9 @@ At the top you pick which changes: **Unpublished changes**, **What came from the
 
 ## Handing changes over to a colleague
 
-When you cannot publish the changes yourself, choose **Hand over…** on the **Publish** tab, write a note and **Upload the changes to the branch**. The changes (cards, questions, structure, new pictures) go to the attachments of the branch in uuCourseKit with the comments and review marks; nothing is written into the course.
+When you cannot publish the changes yourself, choose **Hand over** on the **Publish** tab, write a note and **Upload the changes to the branch**. The changes (cards, questions, structure, new pictures) go to the attachments of the branch in uuCourseKit with the comments and review marks; nothing is written into the course.
 
-When the colleague opens the course they are offered **Take over…**. They see what is taken over, what they already have the same and where the **conflicts** are (they changed the item too) – for those they pick **Mine** or **Theirs**. A version “Before taking changes” is saved first. Then they review the changes (**Taken over from a colleague**) and publish. You then see that they published your changes, and you download the course.
+When the colleague opens the course they are offered **Take over**. They see what is taken over, what they already have the same and where the **conflicts** are (they changed the item too) – for those they pick **Mine** or **Theirs**. A version “Before taking changes” is saved first. Then they review the changes (**Taken over from a colleague**) and publish. You then see that they published your changes, and you download the course.
 
 ## Open the course in uuCourseKit
 

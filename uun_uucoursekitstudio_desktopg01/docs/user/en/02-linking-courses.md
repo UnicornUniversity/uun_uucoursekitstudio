@@ -50,7 +50,7 @@ The projects folder also holds `GLOBAL_RULES.md`, the rules for all courses. Ope
 
 ## Switching courses
 
-On the course screen the **course switcher** (course name ▾) is in the header. Its menu holds the actions of the open course (see [The course screen](03-course-screen.md#the-header)) and, under **Courses**, the other courses, **All courses** and **Link a course…**. You can also open a course from **File → Open Course**. Go back to the list with **File → Dashboard** (⇧⌘D) or **File → Close Course** (⇧⌘W).
+On the course screen the **course switcher** (course name ▾) is in the header. Its menu holds the actions of the open course (see [The course screen](03-course-screen.md#the-header)) and, under **Courses**, the other courses, **All courses** and **Link a course**. You can also open a course from **File → Open Course**. Go back to the list with **File → Dashboard** (⇧⌘D) or **File → Close Course** (⇧⌘W).
 
 ## The order of the courses
 

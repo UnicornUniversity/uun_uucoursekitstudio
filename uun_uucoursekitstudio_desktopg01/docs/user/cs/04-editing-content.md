@@ -63,7 +63,7 @@ Každá otázka má **Název**, **Instrukci**, **Zadání**, **Odpovědi**, **Zp
 
 - T01: v zadání napíšete `$1` na místo mezery; první možnost je správná. T09: mezery označíte `$1`, `$2`…; první možnost každé mezery je správná.
 - T02, T03: seznam odpovědí se značkou **Správná**; u T03 také **Odpovědi v jednom sloupci**, **Odpověď je povinná**.
-- T04, T05: obrázky odpovědí, každý zvlášť pro každý jazyk. **Vybrat obrázek** z disku nebo **Vygenerovat…** podle popisu (OpenAI, viz [Grafika](10-graphics.md)). Nové obrázky se nahrají do uuCourseKit při publikaci.
+- T04, T05: obrázky odpovědí, každý zvlášť pro každý jazyk. **Vybrat obrázek** z disku nebo **Vygenerovat** podle popisu (OpenAI, viz [Grafika](10-graphics.md)). Nové obrázky se nahrají do uuCourseKit při publikaci.
 - T06: **Páry** nebo **Trojice**; každý řádek je správná skupina, míchají se jen v rámci sloupců.
 - T07: pořadí v seznamu je správné pořadí; **Vodorovně** (např. skládání věty) a **Označení položek**.
 - T08: **Pravda** / **Nepravda** a **Vzhled odpovědí** (Text, Ikony, Emotikony).

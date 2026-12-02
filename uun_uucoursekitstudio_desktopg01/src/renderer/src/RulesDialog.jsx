@@ -64,7 +64,7 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
         <input className="field" autoFocus placeholder={t("Odkaz na knihu uuBookKit, dokument uuManagementKit nebo web", "Link to a uuBookKit book, uuManagementKit document or web page")} value={url} disabled={Boolean(busy)} onChange={(e) => setUrl(e.target.value)} />
         <button type="submit" className="primary" disabled={Boolean(busy) || !url.trim()}>{t("Načíst", "Load")}</button>
       </form>
-      <div className="rc-guide-row"><span className="mute">{t("nebo", "or")}</span><button type="button" disabled={Boolean(busy)} onClick={pick}>{t("Vybrat soubor…", "Choose file…")}</button><span className="mute">{t("md, txt, docx, html — můžete ho sem i přetáhnout", "md, txt, docx, html — you can also drag it here")}</span></div>
+      <div className="rc-guide-row"><span className="mute">{t("nebo", "or")}</span><button type="button" disabled={Boolean(busy)} onClick={pick}>{t("Vybrat soubor", "Choose file")}</button><span className="mute">{t("md, txt, docx, html — můžete ho sem i přetáhnout", "md, txt, docx, html — you can also drag it here")}</span></div>
       {busy && <p className="rc-guide-busy"><span className="st run" />{busy}</p>}
       {err && <p className="err">{err}</p>}
       <div className="rc-guide-row end"><button type="button" onClick={onCancel} disabled={Boolean(busy)}>{t("Zrušit", "Cancel")}</button></div>
@@ -199,9 +199,9 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
             <button type="button" role="tab" aria-selected={scope === "global"} className={scope === "global" ? "on" : ""} onClick={() => switchScope("global")}>{label("global", t("Všechny kurzy", "All courses"))}</button>
           </div>
           <div className="ru-acts">
-            {dir && onImport && <button type="button" disabled={guide} onClick={() => { setIncoming(null); setGuide(true); }} title={t("Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor", "Create rules from a guide: a uuBookKit book, uuManagementKit document, web page or file")}>{t("Z příručky…", "From a guide…")}</button>}
-            <button type="button" onClick={() => readImport()} title={t("Importovat pravidla od jiného autora: zip z exportu nebo .md (lze i přetáhnout)", "Import rules from another author: an exported zip or an .md (you can also drop it here)")}>{t("Importovat…", "Import…")}</button>
-            <button type="button" disabled={!counts[scope]} onClick={exportRules} title={t("Uložit tato pravidla do zipu a poslat jinému autorovi", "Save these rules into a zip to send to another author")}>{t("Exportovat…", "Export…")}</button>
+            {dir && onImport && <button type="button" disabled={guide} onClick={() => { setIncoming(null); setGuide(true); }} title={t("Vytvořit pravidla z příručky: kniha uuBookKit, dokument uuManagementKit, web nebo soubor", "Create rules from a guide: a uuBookKit book, uuManagementKit document, web page or file")}>{t("Z příručky", "From a guide")}</button>}
+            <button type="button" onClick={() => readImport()} title={t("Importovat pravidla od jiného autora: zip z exportu nebo .md (lze i přetáhnout)", "Import rules from another author: an exported zip or an .md (you can also drop it here)")}>{t("Importovat", "Import")}</button>
+            <button type="button" disabled={!counts[scope]} onClick={exportRules} title={t("Uložit tato pravidla do zipu a poslat jinému autorovi", "Save these rules into a zip to send to another author")}>{t("Exportovat", "Export")}</button>
           </div>
           <button type="button" className="rc-toggle icon" title={mode === "rendered" ? t("Zobrazit Markdown", "Show Markdown") : t("Zobrazit pravidla", "Show rules")} aria-label={mode === "rendered" ? t("Zobrazit Markdown", "Show Markdown") : t("Zobrazit pravidla", "Show rules")} onClick={switchMode}>
             {mode === "rendered" ? <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg> : <Ico name="eye" />}
@@ -227,7 +227,7 @@ export default function RulesDialog({ dir, lessons = [], lang, onClose, onCount,
                       onInput={(e) => { e.currentTarget.dataset.dirty = "1"; }}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === "Escape" && e.currentTarget.dataset.dirty) { e.preventDefault(); e.stopPropagation(); e.currentTarget.dataset.revert = "1"; e.currentTarget.blur(); } }}
                       onBlur={(e) => { const el = e.currentTarget, revert = el.dataset.revert === "1"; delete el.dataset.dirty; delete el.dataset.revert; commit(el, l.i, revert); }}>{l.text}</span>
-                    <button type="button" className="rc-del" title={t("Smazat pravidlo", "Delete rule")} aria-label={t("Smazat pravidlo", "Delete rule")} onClick={async () => { if (await write(deleteItem(md, l.i))) setMeta(t("Pravidlo smazáno", "Rule deleted")); }}><Ico name="cross" /></button>
+                    <button type="button" className="icon ed-del" title={t("Smazat pravidlo", "Delete rule")} aria-label={t("Smazat pravidlo", "Delete rule")} onClick={async () => { if (await write(deleteItem(md, l.i))) setMeta(t("Pravidlo smazáno", "Rule deleted")); }}><Ico name="cross" /></button>
                   </div>
                 );
                 return <div key={l.i} className="rc-p" dangerouslySetInnerHTML={{ __html: markdown(l.text) }} />;

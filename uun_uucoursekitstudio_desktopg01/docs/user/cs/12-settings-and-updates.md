@@ -12,7 +12,7 @@
 
 ### AI agenti
 
-- **Claude Code a pluginy**: **Otevřít…** ukáže, co je nainstalované a přihlášené, pluginy aplikace a jejich stav (✓ v pořádku, ⚠ vypnutý nebo potřebuje aktualizaci, ✕ chybí; povinný nebo doporučený). Odtud se přihlásíte, nainstalujete pluginy a zkontrolujete a nainstalujete jejich aktualizace.
+- **Claude Code a pluginy**: **Otevřít** ukáže, co je nainstalované a přihlášené, pluginy aplikace a jejich stav (✓ v pořádku, ⚠ vypnutý nebo potřebuje aktualizaci, ✕ chybí; povinný nebo doporučený). Odtud se přihlásíte, nainstalujete pluginy a zkontrolujete a nainstalujete jejich aktualizace.
 - **Codex a pluginy**: totéž pro Codex; stejné pluginy se instalují do Codexu.
 - **Výchozí model**: model, se kterým začíná chat, věcná revize a kontrola pokrytí testy, když otevřete okno. U jednotlivého požadavku ho můžete změnit. Volba **Naposledy použitý** nechá každé místo začít modelem, který jste v něm použili naposledy.
 
@@ -20,7 +20,7 @@ Viz také [Začínáme](01-getting-started.md#první-spuštění).
 
 ### Integrace
 
-- **Generování obrázků (OpenAI)**: **Nastavit…** zapne generování, uloží klíč a vybere model (viz [Grafika](10-graphics.md#generování-obrázků)). Řádek ukazuje stav: zapnuto, bez klíče, vypnuto. **Odstranit uložený klíč** klíč smaže.
+- **Generování obrázků (OpenAI)**: **Nastavit** zapne generování, uloží klíč a vybere model (viz [Grafika](10-graphics.md#generování-obrázků)). Řádek ukazuje stav: zapnuto, bez klíče, vypnuto. **Odstranit uložený klíč** klíč smaže.
 
 **Esc** zavře dialog.
 

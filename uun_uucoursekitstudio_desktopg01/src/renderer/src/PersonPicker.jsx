@@ -48,7 +48,7 @@ export default function PersonPicker({ value, onPick, placeholder = t("Hledat v 
       <div className="pp-chosen">
         <PersonPhoto uuIdentity={value.uuIdentity} name={value.name} />
         <span className="pp-name"><b>{value.name || t("(bez jména)", "(no name)")}</b><small>{value.uuIdentity}</small></span>
-        <button type="button" className="pp-change" onClick={() => { setOpen(true); setQ(value.name ?? ""); }} title={t("Vybrat jinou osobu", "Choose another person")}>{t("Změnit", "Change")}</button>
+        <button type="button" className="secondary sm" onClick={() => { setOpen(true); setQ(value.name ?? ""); }} title={t("Vybrat jinou osobu", "Choose another person")}>{t("Změnit", "Change")}</button>
       </div>
     );
   }

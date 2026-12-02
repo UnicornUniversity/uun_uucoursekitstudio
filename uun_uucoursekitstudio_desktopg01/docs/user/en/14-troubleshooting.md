@@ -54,7 +54,7 @@ Overview or an editor reports *Doesn’t match the uuCourseKit data model*. The 
 ## Image generation
 
 - *On, but the key is still missing*: enter an OpenAI API key in **Settings… → Picture generation (OpenAI)**.
-- OpenAI reports that the model does not exist: your key has no access to it. Pick another one, or **Another model…** and type its name.
+- OpenAI reports that the model does not exist: your key has no access to it. Pick another one, or **Another model** and type its name.
 - *This computer cannot encrypt the key*: set the `OPENAI_API_KEY` environment variable and restart the app.
 
 ## Updates

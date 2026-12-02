@@ -25,7 +25,7 @@ Later updates install themselves from inside the app (see [Updates](12-settings-
 
 After the start you see the **course list** (empty for now). Before you begin, check the agent:
 
-1. Open **Settings…** (⌘,) and in **AI agents**, next to **Claude Code and plugins**, click **Open…**.
+1. Open **Settings…** (⌘,) and in **AI agents**, next to **Claude Code and plugins**, click **Open**.
 2. The dialog shows whether Claude Code is installed and signed in and which plugins are missing:
    - not installed: the dialog shows the install command (`curl -fsSL https://claude.ai/install.sh | bash`); restart the app after installing,
    - not signed in: **Sign in** opens the sign-in in the browser,

@@ -4,7 +4,7 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText } from "./api.js";
-import { Ico, Confirm, useToast, NoAgentNote } from "./ui.jsx";
+import { Ico, Confirm, Dialog, useToast, NoAgentNote } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import CoverageMatrix from "./CoverageMatrix.jsx";
 
@@ -229,17 +229,60 @@ export function ModelSelect({ value, onChange, agents, label }) {
 function PersonaEditor({ persona, onChange }) {
   const p = persona;
   const set = (patch) => onChange({ ...p, ...patch });
+  const [lo, hi] = p.targetSuccess ?? [0.6, 0.85];
+  const pct = (v) => Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+  const bloom = p.targetBloom ?? [];
   return (
     <div className="au-pe">
-      <label className="ef wide"><span className="ef-label">{t("Název persony", "Persona name")}</span><input className="field" value={p.name} onChange={(e) => set({ name: e.target.value })} /></label>
-      <label className="ef wide"><span className="ef-label">{t("Co student umí a neumí", "What the student knows")}</span><textarea className="field" rows={3} value={p.background} onChange={(e) => set({ background: e.target.value })} /></label>
-      <label className="ef wide"><span className="ef-label">{t("Cíl v kurzu", "Goal in the course")}</span><input className="field" value={p.goal} onChange={(e) => set({ goal: e.target.value })} /></label>
-      <div className="ef wide"><span className="ef-label">{t("Cílové úrovně (Bloom)", "Target levels (Bloom)")}</span>
-        <span className="au-blooms">{BLOOM.map((b) => <label key={b} className="tr-inl"><input type="checkbox" checked={(p.targetBloom ?? []).includes(b)} onChange={(e) => set({ targetBloom: e.target.checked ? [...(p.targetBloom ?? []), b] : (p.targetBloom ?? []).filter((x) => x !== b) })} />{BLOOM_CS[b]}</label>)}</span>
+      <label className="ef"><span className="ef-label">{t("Název", "Name")}</span><input className="field" value={p.name} placeholder={t("např. 1. ročník Bc. – informatika", "e.g. 1st year Bc. – computer science")} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="ef"><span className="ef-label">{t("Co student umí a neumí", "What the student knows and does not")}</span><textarea className="field" rows={3} value={p.background} onChange={(e) => set({ background: e.target.value })} /></label>
+      <label className="ef"><span className="ef-label">{t("Cíl v kurzu", "Goal in the course")}</span><input className="field" value={p.goal} onChange={(e) => set({ goal: e.target.value })} /></label>
+      <div className="au-pe-row">
+        <div className="ef"><span className="ef-label">{t("Cílové úrovně (Bloom)", "Target levels (Bloom)")}</span>
+          <span className="au-blooms" role="group">{BLOOM.map((b) => <button type="button" key={b} className={`fchip${bloom.includes(b) ? " on" : ""}`} aria-pressed={bloom.includes(b)} onClick={() => set({ targetBloom: bloom.includes(b) ? bloom.filter((x) => x !== b) : BLOOM.filter((x) => x === b || bloom.includes(x)) })}>{BLOOM_CS[b]}</button>)}</span>
+        </div>
+        <div className="ef"><span className="ef-label">{t("Cílová úspěšnost", "Target success")}</span>
+          <span className="au-range">
+            <input className="field" type="number" min={0} max={100} aria-label={t("od (%)", "from (%)")} value={Math.round(lo * 100)} onChange={(e) => set({ targetSuccess: [pct(e.target.value), hi] })} />
+            <span className="mute">–</span>
+            <input className="field" type="number" min={0} max={100} aria-label={t("do (%)", "to (%)")} value={Math.round(hi * 100)} onChange={(e) => set({ targetSuccess: [lo, pct(e.target.value)] })} />
+            <span className="mute">%</span>
+          </span>
+        </div>
       </div>
-      <label className="ef"><span className="ef-label">{t("Cílová úspěšnost od (%)", "Target success from (%)")}</span><input className="field" type="number" min={0} max={100} value={Math.round((p.targetSuccess?.[0] ?? 0.6) * 100)} onChange={(e) => set({ targetSuccess: [Number(e.target.value) / 100, p.targetSuccess?.[1] ?? 0.85] })} /></label>
-      <label className="ef"><span className="ef-label">{t("do (%)", "to (%)")}</span><input className="field" type="number" min={0} max={100} value={Math.round((p.targetSuccess?.[1] ?? 0.85) * 100)} onChange={(e) => set({ targetSuccess: [p.targetSuccess?.[0] ?? 0.6, Number(e.target.value) / 100] })} /></label>
     </div>
+  );
+}
+
+/** The personas of the course in a dialog: the list on the left, the chosen one's editor on the right; save / discard / delete below. */
+function PersonaManager({ personas, saved, selectedId, onSelect, onChange, onAdd, onSave, onDiscard, onDelete, onClose }) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = (p) => !same(p, saved?.find((x) => x.id === p.id));
+  const dirty = !same(personas, saved);
+  const sel = personas.find((p) => p.id === selectedId) ?? personas[0];
+  return (
+    <Dialog boxId="personas" title={t("Persony kurzu", "Personas of the course")} onClose={onClose}>
+      <p className="mute au-hint">{t("Modeloví studenti, kterými se kurz testuje. Zvolená persona se použije v příštím testu.", "Model students the course is tested with. The chosen persona is used in the next test.")}</p>
+      <div className="au-pm-b">
+        <nav className="au-pm-list">
+          {personas.map((p) => (
+            <div key={p.id} className={`au-pm-item${p.id === sel?.id ? " on" : ""}`}>
+              <button type="button" className="au-pm-sel" aria-current={p.id === sel?.id} onClick={() => onSelect(p.id)}>
+                <span className="au-pm-tx"><b>{p.name || t("Bez názvu", "Untitled")}</b>{p.goal && <small>{p.goal}</small>}</span>
+                {changed(p) && <i className="au-pm-dot" title={t("Neuložené změny", "Unsaved changes")} />}
+              </button>
+              {personas.length > 1 && <button type="button" className="icon ed-del au-pm-del" title={t("Smazat personu", "Delete persona")} aria-label={t(`Smazat personu ${p.name}`, `Delete persona ${p.name}`)} onClick={() => onDelete(p)}><Ico name="trash" /></button>}
+            </div>
+          ))}
+          <button type="button" className="quiet" onClick={onAdd}><Ico name="plus" />{t("Přidat personu", "Add persona")}</button>
+        </nav>
+        {sel && <PersonaEditor persona={sel} onChange={onChange} />}
+      </div>
+      <footer className="au-pm-f">
+        {dirty && <button type="button" className="quiet" onClick={onDiscard}>{t("Zahodit změny", "Discard changes")}</button>}
+        <button type="button" className="primary" disabled={!dirty} onClick={onSave}>{t("Uložit persony", "Save personas")}</button>
+      </footer>
+    </Dialog>
   );
 }
 
@@ -317,8 +360,10 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const [personas, setPersonas] = useState(null);
   const [personaId, setPersonaId] = useState(null);
   const [editPersona, setEditPersona] = useState(false);
+  const [savedPersonas, setSavedPersonas] = useState(null); // as on disk – the editor compares against it
+  const [delPersona, setDelPersona] = useState(null); // the persona waiting for the delete confirmation
   const reload = useCallback(() => {
-    const got = call("audit:get", dir).then((d) => { setData(d); setPersonas((p) => p ?? d.personas); setPersonaId((x) => x ?? d.personas[0]?.id ?? null); }, (e) => toast(e.message, { err: true }));
+    const got = call("audit:get", dir).then((d) => { setData(d); setPersonas((p) => p ?? d.personas); setSavedPersonas((p) => p ?? d.personas); setPersonaId((x) => x ?? d.personas[0]?.id ?? null); }, (e) => toast(e.message, { err: true }));
     call("course:stats", dir).then(setStats, () => {});
     return got;
   }, [dir, toast]);
@@ -344,6 +389,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
 
   const loadEntity = (key) => call("course:entity", dir, key).then((e) => setEntities((m) => ({ ...m, [key]: e.data })), () => {});
   const start = async (kind) => {
+    if (kind === "persona" && personasDirty && !(await savePersonas(personas))) return;
     try {
       const r = await call("audit:run", dir, { kind, scope, model, personaModel: kind === "persona" ? personaModel : "", personaId, web, lang });
       setProgress({ index: 0, total: r.total, found: 0, starting: true });
@@ -376,7 +422,24 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
     catch (e) { toast(e.message, { err: true }); }
   };
   const stop = () => { setProgress((p) => ({ ...(p ?? {}), stopping: true })); call("audit:stop", dir).then((was) => { if (!was) { setProgress(null); reload(); } }, (e) => toast(e.message, { err: true })); };
-  const savePersonas = async (list) => { try { setPersonas(await call("audit:setPersonas", dir, list)); } catch (e) { toast(e.message, { err: true }); } };
+  const savePersonas = async (list) => {
+    try { const saved = await call("audit:setPersonas", dir, list); setPersonas(saved); setSavedPersonas(saved); if (!saved.some((p) => p.id === personaId)) setPersonaId(saved[0]?.id ?? null); return true; }
+    catch (e) { toast(e.message, { err: true }); return false; }
+  };
+  const personasDirty = JSON.stringify(personas) !== JSON.stringify(savedPersonas);
+  const addPersona = () => { const id = `p${Date.now().toString(36)}`; setPersonas((ps) => [...ps, { id, name: t("Nová persona", "New persona"), background: "", goal: "", targetBloom: ["understand", "apply"], targetSuccess: [0.6, 0.85] }]); setPersonaId(id); };
+  // Deleting writes the saved list without the persona (other unsaved edits stay unsaved) and selects the first that remains;
+  // the last persona cannot be deleted – an empty list would bring the built-in personas back.
+  const deletePersona = async (p) => {
+    setDelPersona(null);
+    const next = (personas ?? []).filter((x) => x.id !== p.id);
+    try {
+      if ((savedPersonas ?? []).some((x) => x.id === p.id)) setSavedPersonas(await call("audit:setPersonas", dir, savedPersonas.filter((x) => x.id !== p.id)));
+      setPersonas(next); setPersonaId(next[0]?.id ?? null);
+      toast(t(`Persona „${p.name}“ smazána.`, `Persona “${p.name}” deleted.`));
+    } catch (e) { toast(e.message, { err: true }); }
+  };
+
 
   if (!data) return <p className="mute">{t("Načítám kontrolu…", "Loading the check…")}</p>;
   const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ ...l, topic: tp }))));
@@ -402,6 +465,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
 
   return (
     <div className="au">
+      {delPersona && <Confirm danger title={t(`Smazat personu „${delPersona.name}“?`, `Delete the persona “${delPersona.name}”?`)} detail={t("Persona zmizí z výběru i z grafu úspěšnosti. Její dřívější nálezy v seznamu zůstanou. Smazání nejde vrátit.", "The persona disappears from the list and from the success chart. Its earlier findings stay in the list. This cannot be undone.")} okText={t("Smazat", "Delete")} onCancel={() => setDelPersona(null)} onOk={() => deletePersona(delPersona)} />}
       {removing && <Confirm danger title={t(`Odebrat otázku „${lsiText(data.names[removing.key]?.name, lang)}“?`, `Remove the question “${lsiText(data.names[removing.key]?.name, lang)}”?`)} detail={t("Otázka se odebere z lekce; když ji nepoužívá jiná lekce, smaže se. Vrátit lze ⌘Z, do uuCourseKit se změna dostane publikací.", "The question is removed from its lesson and deleted when no other lesson uses it. Undo with ⌘Z; it reaches uuCourseKit when you publish.")} okText={t("Odebrat", "Remove")} onCancel={() => setRemoving(null)} onOk={() => doRemove(removing)} />}
       <div className="sw au-tabs" role="tablist">
         {[["report", t("Report", "Report")], ["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
@@ -442,8 +506,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
             {mode === "persona" && <ModelSelect value={personaModel} onChange={setPersonaModel} agents={agents} label={t("Model persony", "Persona model")} />}
             {mode === "persona" && (
               <label className="ef"><span className="ef-label">{t("Persona", "Persona")}</span>
-                <span className="au-prow"><select className="field" value={personaId ?? ""} onChange={(e) => setPersonaId(e.target.value)}>{(personas ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-                  <button type="button" onClick={() => setEditPersona(!editPersona)}><Ico name="user" />{editPersona ? t("Hotovo", "Done") : t("Upravit", "Edit")}</button></span>
+                <select className="field" value={personaId ?? ""} onChange={(e) => setPersonaId(e.target.value)}>{(personas ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               </label>
             )}
           </div>
@@ -451,20 +514,18 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
             ? t("Persona odpovídá naslepo (bez klíče) nejdřív před studiem, pak po prostudování kartiček lekce; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 3 požadavky na agenta.", "The persona answers blind (without the key) before studying, then after studying the lesson's cards; correctness is computed from the key. An evaluator rates level and difficulty. 3 agent requests per lesson.")
             : t("Agent projde každou lekci (kartičky a otázky), ověří fakta proti materiálům kurzu a u sporných tvrzení na webu. Nic nemění – navrhne opravy, které přijmete nebo zamítnete. Na lekci 1 požadavek na agenta.", "The agent goes through each lesson (cards and questions), checks the facts against the course materials and, for disputable claims, the web. It changes nothing – it proposes fixes you accept or reject. 1 agent request per lesson.")}</p>
           <div className="au-go">
-            {mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <span />}
+            {mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <button type="button" onClick={() => setEditPersona(true)}><Ico name="user" />{t("Spravovat persony", "Manage personas")}</button>}
             <span className="grow" />
             <button type="button" className="primary" onClick={() => start(mode)}><Ico name={mode === "persona" ? "user" : "shield"} />{mode === "persona" ? t(`Spustit test personou · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run persona test · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`) : t(`Spustit věcnou revizi · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run fact review · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`)}</button>
           </div>
-          {mode === "persona" && editPersona && persona && (
-            <div className="au-pedit">
-              <PersonaEditor persona={persona} onChange={(p) => setPersonas((ps) => ps.map((x) => (x.id === p.id ? p : x)))} />
-              <div className="au-act">
-                <button type="button" className="primary" onClick={() => { savePersonas(personas); setEditPersona(false); }}>{t("Uložit persony", "Save personas")}</button>
-                <button type="button" onClick={() => { const id = `p${Date.now().toString(36)}`; setPersonas((ps) => [...ps, { id, name: t("Nová persona", "New persona"), background: "", goal: "", targetBloom: ["understand", "apply"], targetSuccess: [0.6, 0.85] }]); setPersonaId(id); }}><Ico name="plus" />{t("Přidat personu", "Add persona")}</button>
-              </div>
-            </div>
-          )}
         </div>
+      )}
+
+      {mode === "persona" && editPersona && personas && (
+        <PersonaManager personas={personas} saved={savedPersonas} selectedId={personaId} onSelect={setPersonaId}
+          onChange={(p) => setPersonas((ps) => ps.map((x) => (x.id === p.id ? p : x)))} onAdd={addPersona}
+          onSave={() => savePersonas(personas)} onDiscard={() => { setPersonas(savedPersonas); if (!savedPersonas.some((p) => p.id === personaId)) setPersonaId(savedPersonas[0]?.id ?? null); }}
+          onDelete={setDelPersona} onClose={() => { if (!delPersona) setEditPersona(false); }} />
       )}
 
       {mode === "coverage" && <section className="cv-card"><CoverageMatrix stats={stats} lang={lang} onOpen={onOpen} /></section>}

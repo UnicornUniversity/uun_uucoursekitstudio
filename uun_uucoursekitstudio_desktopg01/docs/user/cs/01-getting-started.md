@@ -25,7 +25,7 @@ Další aktualizace se instalují z aplikace samy (viz [Aktualizace](12-settings
 
 Po spuštění uvidíte **přehled kurzů** (zatím prázdný). Než začnete, zkontrolujte agenta:
 
-1. Otevřete **Nastavení…** (⌘,) a v části **AI agenti** u **Claude Code a pluginy** klikněte na **Otevřít…**.
+1. Otevřete **Nastavení…** (⌘,) a v části **AI agenti** u **Claude Code a pluginy** klikněte na **Otevřít**.
 2. Dialog ukáže, zda je Claude Code nainstalovaný a přihlášený a které pluginy chybějí:
    - není nainstalovaný: dialog ukáže příkaz pro instalaci (`curl -fsSL https://claude.ai/install.sh | bash`); po instalaci aplikaci spusťte znovu,
    - není přihlášený: **Přihlásit** otevře přihlášení v prohlížeči,

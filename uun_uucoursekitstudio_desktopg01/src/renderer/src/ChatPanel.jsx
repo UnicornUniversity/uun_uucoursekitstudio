@@ -420,7 +420,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
               </div>
             );
           })}
-          {onOpenSources && <button type="button" className="sp-manage" onClick={onOpenSources}>{t("Spravovat materiály…", "Manage materials…")}</button>}
+          {onOpenSources && <button type="button" className="secondary sm sp-manage" onClick={onOpenSources}>{t("Spravovat materiály", "Manage materials")}</button>}
         </div>
       )}
       <div id="log" ref={log}>
@@ -591,7 +591,7 @@ function RulesCard({ e, onRules, onApply, onDrop }) {
         <div className="plan-actions">
           <button type="button" className="primary" disabled={!on} onClick={onApply}>{t(`Zapsat pravidla (${on})`, `Record rules (${on})`)}</button>
           <button type="button" onClick={() => onRules(e.rules.map((r) => ({ ...r, on: on !== e.rules.length })))}>{on === e.rules.length ? t("Odznačit vše", "Select none") : t("Vybrat vše", "Select all")}</button>
-          <button type="button" className="ghost" onClick={onDrop}>{t("Zahodit", "Discard")}</button>
+          <button type="button" className="quiet" onClick={onDrop}>{t("Zahodit", "Discard")}</button>
         </div>
       )}
     </div>

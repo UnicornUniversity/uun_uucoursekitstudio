@@ -117,7 +117,7 @@ export function NoAgentNote({ what }) {
     <div className="cv-card sh-offer no-agent" role="status">
       <Ico name="alert" />
       <span className="grow">{what ?? t("Funkce s AI potřebují Claude Code nebo Codex.", "AI features need Claude Code or Codex.")} {t("Na tomto počítači není žádný agent nainstalovaný ani přihlášený; vše ostatní funguje.", "No agent is installed and signed in on this computer; everything else works.")}</span>
-      <button type="button" onClick={() => dispatchEvent(new CustomEvent("ckstudio:settings"))}>{t("Nastavení…", "Settings…")}</button>
+      <button type="button" onClick={() => dispatchEvent(new CustomEvent("ckstudio:settings"))}>{t("Nastavení", "Settings")}</button>
     </div>
   );
 }
