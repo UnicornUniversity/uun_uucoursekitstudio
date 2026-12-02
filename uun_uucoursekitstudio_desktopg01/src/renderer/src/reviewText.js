@@ -10,7 +10,7 @@ export const CAT = {
 };
 export const ORIGIN = { fact: t("Věcná revize", "Fact review"), persona: t("Persona", "Persona"), auto: t("Automatická kontrola", "Automatic check") };
 export const SEV = { error: t("Chyba", "Error"), warning: t("Varování", "Warning"), info: t("Informace", "Info") };
-export const STATUS = { gone: t("Položka odebrána", "Item removed"), replaced: t("Nahrazeno návrhem opravy", "Replaced by a proposed fix"), cleared: t("Při nové revizi nenalezeno", "Not found again"), open: t("Otevřené", "Open"), stale: t("Položka změněna", "Item changed"), accepted: t("Přijato", "Accepted"), rejected: t("Zamítnuto", "Rejected"), running: t("běží", "running"), done: t("dokončeno", "done"), stopped: t("zastaveno", "stopped"), failed: t("chyba", "failed"), interrupted: t("přerušeno (aplikace byla zavřena)", "interrupted (the app was closed)") };
+export const STATUS = { gone: t("Položka odebrána", "Item removed"), replaced: t("Nahrazeno návrhem opravy", "Replaced by a proposed fix"), cleared: t("Při nové revizi nenalezeno", "Not found again"), retired: t("Zastaralá kontrola", "Outdated check"), open: t("Otevřené", "Open"), stale: t("Položka změněna", "Item changed"), accepted: t("Přijato", "Accepted"), rejected: t("Zamítnuto", "Rejected"), running: t("běží", "running"), done: t("dokončeno", "done"), stopped: t("zastaveno", "stopped"), failed: t("chyba", "failed"), interrupted: t("přerušeno (aplikace byla zavřena)", "interrupted (the app was closed)") };
 export const AGENT_STATE = { checked: t("Zkontrolováno", "Checked"), changed: t("Změněno po kontrole", "Changed since the check"), unchecked: t("Nezkontrolováno", "Not checked") };
 
 const who = (by) => by?.name || t("autor bez přihlášení", "an author not signed in");

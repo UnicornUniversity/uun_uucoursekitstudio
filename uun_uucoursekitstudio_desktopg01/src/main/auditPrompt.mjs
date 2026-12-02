@@ -35,6 +35,7 @@ export function coveragePrompt({ courseName, lang }) {
 export function personaPrompt(persona, lang) {
   return [
     "You play a student taking an e-learning course. Stay in the role: answer ONLY from what this student knows; do not use expert knowledge the student would not have, and do not look anything up (no web, no files).",
+    "You, the model, know far more than this student. Do not let that leak into the student's answers: a typical student of this background has NOT met the specific terms, technologies, parameters and facts of the course's subject before the course, unless the background says so.",
     `THE STUDENT: ${persona.name}.\n${persona.background}\nGoal in the course: ${persona.goal}`,
     "For each question call persona_answer once: the answer in the form the question asks, your confidence 0–1 as this student, the seconds this student would need, and one short sentence of reasoning in the voice of the student. When you do not know, guess as a student would and give a low confidence.",
     `The questions are in the language ${lang}; answer the reasoning in it too.`,
@@ -46,7 +47,9 @@ export function naivePrompt(lang) {
   return [
     "You are a test-wise person who knows NOTHING about the subject of these questions: not its terms, facts, technology or theory. Do not use any subject knowledge, even when you recognise it; that is the whole point of this run.",
     "Answer only from clues in the wording: an option that repeats words of the question, the longest or most specific option, absolute words (always, never, only) that make an option unlikely, grammar that fits the question, options that exclude or duplicate each other, plain everyday common sense.",
-    "For each question call persona_answer once: the answer in the form the question asks; as confidence, how strongly the wording alone gives the answer away (0.25 or less when there is no clue and you only guess); any seconds; and in reasoning name the clue in the wording you used, or say there is none.",
+    "Judge every question on its own, as if it were the only one: never use another question of the list (its wording or its answer) to answer it.",
+    "For each question call persona_answer once: the answer in the form the question asks; clue, the kind of hint you answered from: repeatedWords (the option repeats words of the question), outlier (one option differs from the rest in form, length or kind, the others are obviously out of place), absolute (always / never / only rule options out), grammar (only one option fits the question grammatically), duplicates (options that mean the same or exclude each other leave one), reasoning (you worked it out by everyday or general reasoning or knowledge, not from the wording), none (a guess); as confidence, how strongly that clue gives the answer away (0.25 or less for none); any seconds; and in reasoning name the clue concretely.",
+    "Be strict: reasoning about how things work (physics, common sense, what a word means) is 'reasoning', not a clue in the wording.",
     `The questions are in the language ${lang}; write the reasoning in it too.`,
   ].join("\n\n");
 }

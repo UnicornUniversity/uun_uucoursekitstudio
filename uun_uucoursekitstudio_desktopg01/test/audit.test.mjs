@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { blindQuestion, scoreAnswer, correctLetters, plainText, makeFinding, withStatus, personaFindings, readAudit } from "../src/main/audit.mjs";
+import { blindQuestion, scoreAnswer, correctLetters, plainText, makeFinding, withStatus, personaFindings, readAudit, retireOldGuessable } from "../src/main/audit.mjs";
 import { heuristicFindings } from "../src/main/auditHeuristics.mjs";
 import { createAuditRunner, lessonsOfScope } from "../src/main/auditRunner.mjs";
 import { createApi } from "../src/main/api.mjs";
@@ -67,14 +67,29 @@ test("persona findings: too easy before, ambiguous after, Bloom off target, time
   assert.deepEqual(f.map((x) => x.category).sort(), ["ambiguous", "bloom", "time", "tooEasy"]);
 });
 
-test("persona findings: guessable from the wording replaces too easy; a lucky low-confidence guess is no finding", () => {
+test("persona findings: guessable only from a clue in the wording (info), not from reasoning or a lucky guess", () => {
   const m = fresh();
   const persona = { id: "p" };
-  const sure = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.8, reasoning: "nejdelší možnost" }, before: { correct: true, confidence: 0.9 } } }, m, persona);
-  assert.deepEqual(sure.map((x) => [x.category, x.severity]), [["guessable", "warning"]]);
-  assert.equal(sure[0].explanation, "nejdelší možnost");
-  const lucky = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.25 }, before: { correct: true, confidence: 0.9 } } }, m, persona);
+  const sure = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.8, clue: "outlier", reasoning: "ostatní možnosti jsou kamera a router" }, before: { correct: true, confidence: 0.9 } } }, m, persona);
+  assert.deepEqual(sure.map((x) => [x.category, x.severity]), [["guessable", "info"]]);
+  assert.equal(sure[0].data.clue, "outlier");
+  assert.match(sure[0].claim, /liší/);
+  const reasoned = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.9, clue: "reasoning", reasoning: "energie je příkon krát čas" }, before: { correct: true, confidence: 0.9 } } }, m, persona);
+  assert.deepEqual(reasoned.map((x) => x.category), ["tooEasy"], "worked out by reasoning is no flaw of the wording");
+  const lucky = personaFindings({ [OID.q1]: { naive: { correct: true, confidence: 0.25, clue: "none" }, before: { correct: true, confidence: 0.9 } } }, m, persona);
   assert.deepEqual(lucky.map((x) => x.category), ["tooEasy"]);
+});
+
+test("guessable findings of the first control run (no kind of clue) are retired; new ones and decided ones stay", () => {
+  const list = [
+    { id: "a", category: "guessable", status: "open", data: {} },
+    { id: "b", category: "guessable", status: "open", data: { clue: "grammar" } },
+    { id: "c", category: "guessable", status: "rejected", data: {} },
+    { id: "d", category: "tooEasy", status: "open", data: {} },
+  ];
+  assert.equal(retireOldGuessable(list), true);
+  assert.deepEqual(list.map((f) => f.status), ["retired", "open", "rejected", "open"]);
+  assert.equal(retireOldGuessable(list), false);
 });
 
 async function setup() {
@@ -129,11 +144,17 @@ test("persona with a fake agent: blind answers scored by the key, success per le
     prompts.push(prompt);
     const ids = [...prompt.matchAll(/^\[(q\d+)\]/gm)].map((m) => m[1]);
     if (tools.some((t) => t.name === "difficulty_rate")) { for (const id of ids) await call("difficulty_rate", { id, bloom: "understand", difficulty: 3, note: "ok" }); return; }
-    if (/ZERO KNOWLEDGE/.test(prompt)) { for (const id of ids) await call("persona_answer", { id, answer: "true", confidence: 0.8, seconds: 5, reasoning: "z formulace" }); return; }
+    if (/ZERO KNOWLEDGE/.test(prompt)) {
+      assert.equal((await call("persona_answer", { id: ids[0], answer: "true", confidence: 0.8, seconds: 5, reasoning: "bez druhu vodítka" })).isError, true, "the control run must name the kind of clue");
+      for (const id of ids) await call("persona_answer", { id, answer: "true", confidence: 0.8, seconds: 5, reasoning: "jediná možnost sedí", clue: "grammar" });
+      return;
+    }
     const after = /STUDIED/.test(prompt);
+    if (after) assert.equal((await call("persona_answer", { id: ids[0], answer: "true", confidence: 0.5, seconds: 30, reasoning: "tipuji" })).isError, true, "after studying the persona must give the likelihood");
+    if (!after) assert.equal((await call("persona_answer", { id: ids[0], answer: "A", confidence: 0.5, seconds: 30, reasoning: "tipuji" })).isError, true, "before studying the persona must say whether the student knows it");
     for (const id of ids) {
       // after studying the persona answers from the key it reads in the prompt? no: it answers "A" before, "true"/the right letter is unknown, so answer A always
-      await call("persona_answer", { id, answer: after ? "true" : "A", confidence: 0.5, seconds: 30, reasoning: "tipuji" });
+      await call("persona_answer", { id, answer: after ? "true" : "A", confidence: 0.5, seconds: 30, reasoning: "tipuji", ...(after ? { likelihood: 1 } : { knows: "yes" }) });
     }
   });
   await api["audit:run"](dir, { kind: "persona", scope: "course", model: "codex:x" });
@@ -342,4 +363,37 @@ test("comments on the course: kept in the project, in the report by lesson, clea
   assert.equal(r.totals.notes, 2);
   await api["notes:clear"](dir, [`question/${OID.q1}`]);
   assert.deepEqual(Object.keys(await api["notes:get"](dir)), [`topic/${OID.topic1}`]);
+});
+
+test("persona before studying: what the student does not know counts as a blind guess, not the model's knowledge", async () => {
+  const { beforeAnswer, beforeCredit, guessChance } = await import("../src/main/audit.mjs");
+  const own = { answer: "B", correct: true, confidence: 0.9, seconds: 20, reasoning: "AppSKey šifruje data." };
+  // the control run is the same model: right, but not from the wording – it must not make the persona right
+  const naiveKnows = { answer: "B", correct: true, clue: "reasoning", confidence: 0.9 };
+  const naiveWording = { answer: "B", correct: true, clue: "repeatedWords", confidence: 0.8 };
+  const no = beforeAnswer({ ...own, knows: "no" }, naiveKnows);
+  assert.equal(no.correct, false);
+  assert.equal(no.own, "B");
+  assert.ok(no.confidence <= 0.25);
+  assert.equal(beforeAnswer({ ...own, knows: "no" }, naiveWording).correct, true);
+  assert.equal(beforeCredit({ before: no, naive: naiveKnows }, 0.25), 0.25, "a blind guess of one of four");
+  assert.equal(beforeCredit({ before: beforeAnswer({ ...own, knows: "no" }, naiveWording), naive: naiveWording }, 0.25), 1, "given away by the wording");
+  assert.equal(beforeCredit({ before: beforeAnswer({ ...own, knows: "partly" }, naiveKnows), naive: naiveKnows }, 0.25), 0.5);
+  assert.equal(beforeCredit({ before: { ...own, knows: "yes" }, naive: naiveKnows }, 0.25), 1);
+  assert.equal(beforeCredit({ before: { ...own } }, 0.25), 1, "older answers without knows count as answered");
+  // older stored answers of the first fix (knows "no", correct taken from the control run) count by the new rule too
+  assert.equal(beforeCredit({ before: { answer: "B", correct: true, knows: "no", guessed: true }, naive: naiveKnows }, 0.25), 0.25);
+  assert.equal(guessChance({ type: "T02", answerList: [1, 2, 3, 4] }), 0.25);
+  assert.equal(guessChance({ type: "T08" }), 0.5);
+  assert.equal(guessChance({ type: "T07", answerList: [1, 2, 3] }), 1 / 6);
+});
+
+test("persona after studying counts by the likelihood the student gets it right, never below before studying", async () => {
+  const { afterCredit } = await import("../src/main/audit.mjs");
+  const naive = { answer: "B", correct: true, clue: "reasoning", confidence: 0.9 };
+  const knowsNot = { answer: "", correct: false, knows: "no", guessed: true };
+  assert.equal(afterCredit({ naive, before: knowsNot, after: { answer: "B", correct: true, likelihood: 0.7 } }, 0.25), 0.7);
+  assert.equal(afterCredit({ naive, before: knowsNot, after: { answer: "C", correct: false, likelihood: 0.7 } }, 0.25), 0.25, "the cards do not carry it: as before studying");
+  assert.equal(afterCredit({ naive, before: { answer: "B", correct: true, knows: "yes" }, after: { answer: "B", correct: true, likelihood: 0.6 } }, 0.25), 1, "never below before studying");
+  assert.equal(afterCredit({ after: { answer: "B", correct: true } }, 0.25), 1, "older answers without likelihood count as answered");
 });

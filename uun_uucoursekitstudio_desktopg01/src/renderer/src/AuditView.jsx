@@ -85,7 +85,7 @@ function ProposalChoice({ f, entity, lang, name, lessonName, onAccept }) {
 }
 
 /** How a finding was settled: accepted (when, what changed), not a problem (when), replaced by a newer proposal. */
-function Resolution({ f, names, lang, onOpen }) {
+function Resolution({ f, names, lang, onOpen, byId, onShow }) {
   const when = (ts) => (ts ? new Date(ts).toLocaleString() : "");
   if (f.status === "accepted") {
     const r = f.result ?? {};
@@ -99,11 +99,27 @@ function Resolution({ f, names, lang, onOpen }) {
   if (f.status === "rejected") return <div className="au-res"><span>{t(`Označeno „Není to chyba“${f.rejectedAt ? ` ${when(f.rejectedAt)}` : ""}.`, `Marked “Not a problem”${f.rejectedAt ? ` ${when(f.rejectedAt)}` : ""}.`)}</span></div>;
   if (f.status === "gone") return <div className="au-res"><span>{t("Položka už v kurzu není (byla odebrána) – nález se uzavřel sám.", "The item is no longer in the course (it was removed) – the finding closed itself.")}</span></div>;
   if (f.status === "cleared") return <div className="au-res"><span>{t(`Položka se po nálezu změnila a nová revize${f.clearedAt ? ` (${when(f.clearedAt)})` : ""} problém už nenašla – nález se uzavřel sám.`, `The item changed after the finding and a new review${f.clearedAt ? ` (${when(f.clearedAt)})` : ""} no longer found the problem – the finding closed itself.`)}</span></div>;
-  if (f.status === "replaced") return <div className="au-res"><span>{t("Nahrazeno novějším návrhem opravy.", "Replaced by a newer proposed fix.")}</span></div>;
+  if (f.status === "retired") return <div className="au-res"><span>{t("Uzavřeno jako zastaralé: první verze kontrolního běhu brala za uhodnutelnou i odpověď odvozenou úvahou. Nový test personou hlásí jen vodítka ve formulaci.", "Closed as outdated: the first version of the control run counted answers worked out by reasoning as guessable too. A new persona test reports only clues in the wording.")}</span></div>;
+  if (f.status === "replaced") {
+    // the proposal that took its place, often of another kind of problem (a weak distractor for a guessable question): name it and lead to it
+    const by = (f.replacedBy ?? []).map((id) => byId?.[id]).filter(Boolean);
+    if (!by.length) return <div className="au-res"><span>{t("Nahrazeno novějším návrhem opravy.", "Replaced by a newer proposed fix.")}</span></div>;
+    return (
+      <div className="au-res au-repl">
+        <span>{t(by.length > 1 ? "Nahrazeno návrhy opravy:" : "Nahrazeno návrhem opravy:", by.length > 1 ? "Replaced by proposed fixes:" : "Replaced by a proposed fix:")}</span>
+        {by.map((x) => (
+          <span key={x.id} className="au-repl-i">
+            <b>{CAT[x.category] ?? x.category}</b>{names?.[x.key] && x.key !== f.key ? ` · ${lsiText(names[x.key].name, lang)}` : ""} – {STATUS[x.status] ?? x.status}
+            {onShow && <button type="button" className="link" onClick={() => onShow(x)}>{x.status === "open" || x.status === "stale" ? t("Zobrazit návrh", "Show the proposal") : t("Zobrazit", "Show")}</button>}
+          </span>
+        ))}
+      </div>
+    );
+  }
   return null;
 }
 
-export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, focus, dir, onChanged, selected, onSelect }) {
+export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept, onStatus, onOpen, onAsk, loadEntity, onRemove, onSuggest, busy, fresh, fixing, focus, dir, onChanged, selected, onSelect, byId, from, onShow }) {
   const [editing, setEditing] = useState(false);
   const [peek, setPeek] = useState(false); // the whole item as the student sees it
   const [commenting, setCommenting] = useState(false); // the comment field shows only when asked for
@@ -183,11 +199,12 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
               {hasOld && (f.status === "open" || f.status === "stale") && <button type="button" className="link" onClick={() => setShowOld(!showOld)} aria-expanded={showOld}>{showOld ? t("Skrýt původní návrh opravy", "Hide the original proposed fix") : t("Přesto zobrazit původní návrh opravy z revize", "Show the original proposed fix from the review anyway")}</button>}
             </div>
           )}
+          {from?.length > 0 && <div className="mute au-from">{t("Návrh opravy k nálezu", "Proposed fix for the finding")} {from.map((x, i) => <React.Fragment key={x.id}>{i ? ", " : ""}<b>{CAT[x.category] ?? x.category}</b>{onShow && <> (<button type="button" className="link" onClick={() => onShow(x)}>{t("zobrazit", "show")}</button>)</>}</React.Fragment>)}.</div>}
           {f.data?.otherKey && names?.[f.data.otherKey] && (
             <div className="au-other">{t("Shoduje se s otázkou", "Same as the question")} <button type="button" className="link" onClick={() => onOpen({ key: f.data.otherKey })}>„{lsiText(names[f.data.otherKey].name, lang)}“</button>{f.data.sameAnswers ? t(" – i odpovědi jsou stejné, jednu z nich můžete odebrat.", " – the answers are the same too; you can remove one of them.") : t(" – odpovědi se liší, zvažte jinou formulaci.", " – the answers differ; consider rewording.")}</div>
           )}
           {editing ? <ProposalEditor dir={dir} f={f} entity={entity} lang={lang} onDone={(saved) => { setEditing(false); if (saved) onChanged?.(); }} />
-            : f.status === "open" || f.status === "stale" ? <>{f.editedAt && <div className="mute au-edited">{t(`Návrh upravil(a) ${f.editedBy?.name || "autor"} ${new Date(f.editedAt).toLocaleString()}.`, `Proposal edited by ${f.editedBy?.name || "an author"} ${new Date(f.editedAt).toLocaleString()}.`)}</div>}{(!noFix || showOld) && <Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} />}</> : <Resolution f={f} names={names} lang={lang} onOpen={onOpen} />}
+            : f.status === "open" || f.status === "stale" ? <>{f.editedAt && <div className="mute au-edited">{t(`Návrh upravil(a) ${f.editedBy?.name || "autor"} ${new Date(f.editedAt).toLocaleString()}.`, `Proposal edited by ${f.editedBy?.name || "an author"} ${new Date(f.editedAt).toLocaleString()}.`)}</div>}{(!noFix || showOld) && <Proposal finding={f} entity={entity} lang={lang} name={name} lessonName={lessonName} onAccept={onAccept} />}</> : <Resolution f={f} names={names} lang={lang} byId={byId} onShow={onShow} onOpen={onOpen} />}
           {(f.status === "open" || f.status === "stale") && (
             <div className="au-act" title={fixing ? t("Agent právě připravuje opravu – počkejte, až skončí", "The agent is preparing a fix – wait until it finishes") : undefined}>
               {hasFix && !(f.proposal && f.newCard) && <button type="button" className={(unsure && canCheck) || noFix ? "" : "primary"} disabled={fixing} onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
@@ -286,27 +303,34 @@ function PersonaManager({ personas, saved, selectedId, onSelect, onChange, onAdd
   );
 }
 
-/** Before / after success per lesson as paired bars, with the target band of the persona and a tick for the control run without knowledge. */
+/** Success after studying per lesson as one bar, coloured by the target band; its lighter start is what the persona knew before studying; the number as the shift. */
 function SuccessChart({ tree, success, persona, lang }) {
   const [lo, hi] = persona?.targetSuccess ?? [0.6, 0.85];
   const rows = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ l, tp, s: success?.[l.oid] })))).filter((r) => r.s);
   if (!rows.length) return <p className="mute">{t("Persona zatím neodpovídala.", "The persona has not answered yet.")}</p>;
-  const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
+  const pc = (v) => Math.round((v ?? 0) * 100);
+  const where = (v) => (v == null ? "" : v < lo ? "below" : v > hi ? "above" : "in");
+  const say = { below: t("pod cílem – z kartiček se student nenaučí dost", "below the target – the cards do not teach enough"), in: t("v cíli", "on target"), above: t("nad cílem – lekce je pro personu snadná", "above the target – the lesson is easy for the persona") };
   return (
     <div className="au-sc">
-      <div className="od-legend"><span><i style={{ background: "var(--viz-2)" }} />{t("Před studiem", "Before studying")}</span><span><i style={{ background: "var(--viz-1)" }} />{t("Po studiu", "After studying")}</span><span><i className="au-tickkey" />{t("Bez znalostí (z formulace)", "No knowledge (from wording)")}</span><span><i className="au-bandkey" />{t(`Cílové pásmo ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`, `Target band ${Math.round(lo * 100)}–${Math.round(hi * 100)} %`)}</span></div>
-      {rows.map(({ l, tp, s }) => (
-        <div key={l.oid} className="au-srow" title={`${lsiText(tp.name, lang)} › ${lsiText(l.name, lang)}: ${s.naive != null ? `${t("bez znalostí", "no knowledge")} ${pct(s.naive)}, ` : ""}${t("před", "before")} ${pct(s.before)}, ${t("po", "after")} ${pct(s.after)} (${s.n})`}>
-          <span className="od-bl">{lsiText(l.name, lang)}</span>
-          <span className="au-strack">
-            <span className="au-band" style={{ left: `${lo * 100}%`, width: `${(hi - lo) * 100}%` }} />
-            <span className="au-bar b" style={{ width: `${(s.before ?? 0) * 100}%` }} />
-            <span className="au-bar a" style={{ width: `${(s.after ?? 0) * 100}%` }} />
-            {s.naive != null && <span className="au-tick" style={{ left: `calc(${s.naive * 100}% - 1px)` }} />}
-          </span>
-          <span className={`od-bn${s.after != null && (s.after < lo || s.after > hi) ? " au-off" : ""}`}>{pct(s.after)}</span>
-        </div>
-      ))}
+      <div className="od-legend">
+        <span><i className="au-k in" />{t(`Po studiu v cíli ${pc(lo)}–${pc(hi)} %`, `After studying on target ${pc(lo)}–${pc(hi)} %`)}</span>
+        <span><i className="au-k below" />{t("pod cílem", "below")}</span>
+        <span><i className="au-k above" />{t("nad cílem", "above")}</span>
+        <span><i className="au-k known" />{t("světlejší část: znal už před studiem", "lighter part: known before studying")}</span>
+      </div>
+      {rows.map(({ l, tp, s }) => {
+        const w = where(s.after);
+        return (
+          <div key={l.oid} className="au-srow" title={`${lsiText(tp.name, lang)} › ${lsiText(l.name, lang)}: ${t("před studiem", "before studying")} ${pc(s.before)} %, ${t("po studiu", "after studying")} ${pc(s.after)} % – ${say[w] ?? ""}`}>
+            <span className="od-bl">{lsiText(l.name, lang)}</span>
+            <span className="au-strack">
+              <span className={`au-bar ${w}`} style={{ width: `${pc(s.after)}%`, "--split": `${s.after ? Math.min(100, (pc(s.before) / pc(s.after)) * 100) : 0}%` }} />
+            </span>
+            <span className={`au-sn ${w}`}><span className="mute">{pc(s.before)} →</span> {pc(s.after)} %</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -369,6 +393,14 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
     return got;
   }, [dir, toast]);
   useEffect(() => { reload(); setEntities({}); }, [reload, revision]);
+  // the agent changed the personas: take them over; edits in the dialog not yet saved stay, the saved state underneath updates
+  useEffect(() => on("personas:changed", (p) => {
+    if (p?.dir?.split(/[\\/]/).pop() !== dir.split(/[\\/]/).pop()) return; // the window may know the course by another form of its path
+    call("audit:personas", dir).then((list) => {
+      setSavedPersonas((old) => { setPersonas((cur) => (cur == null || JSON.stringify(cur) === JSON.stringify(old) ? list : cur)); return list; });
+      setPersonaId((x) => (list.some((q) => q.id === x) ? x : list[0]?.id ?? null));
+    }, () => {});
+  }), [dir]);
   useEffect(() => { if (hasAgent) call("agent:models").then(setAgents, () => setAgents([])); }, [hasAgent]);
   useEffect(() => { try { localStorage.setItem("ckstudio.auditModel", model); localStorage.setItem("ckstudio.personaModel", personaModel); } catch { /* per viewer */ } }, [model, personaModel]);
   useEffect(() => on("audit:progress", (p) => {
@@ -376,7 +408,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
     if (p.end) {
       setProgress(null); setFixing(null);
       if (p.fromFinding && p.status === "done") {
-        if (p.created?.length) { setFresh(p.created); toast(t("Návrh opravy je připravený – zkontrolujte ho a přijměte.", "The proposed fix is ready – review and accept it.")); setTimeout(() => document.querySelector(".au-f.fresh")?.scrollIntoView({ block: "center", behavior: "smooth" }), 400); }
+        if (p.created?.length) { setFresh(p.created); setFilter((x) => ({ ...x, status: "open", severity: "", origin: "" })); setQuery(""); toast(t("Návrh opravy je připravený – zkontrolujte ho a přijměte.", "The proposed fix is ready – review and accept it.")); setTimeout(() => document.querySelector(".au-f.fresh")?.scrollIntoView({ block: "center", behavior: "smooth" }), 400); }
         else toast(t("Agent problém nepotvrdil – opravu nenavrhl. Nález můžete označit „Není to chyba“.", "The agent did not confirm the problem and proposed no fix. You can mark the finding “Not a problem”."), { ms: 7000 });
         reload(); return;
       }
@@ -445,8 +477,21 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   if (!data) return <p className="mute">{t("Načítám kontrolu…", "Loading the check…")}</p>;
   const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.map((l) => ({ ...l, topic: tp }))));
   const lessonName = (oid) => lsiText(lessons.find((l) => l.oid === oid)?.name, lang);
-  const findings = data.findings.filter((f) => (mode === "persona" ? f.origin === "persona" : f.origin !== "persona"))
-    .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone", "cleared"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
+  // lead to another finding (the proposal that replaced one, or the finding a proposal came from): nothing in the filters may hide it
+  const showFinding = (x) => {
+    const open = x.status === "open" || x.status === "stale";
+    setFilter({ status: open ? "open" : "", origin: "", severity: "" }); setQuery("");
+    if (mode === "persona" ? x.origin !== "persona" && !(fromOf[x.id] ?? []).some((y) => y.origin === "persona") : x.origin === "persona") setMode(x.origin === "persona" ? "persona" : "fact");
+    setNext((cur) => ({ id: x.id, n: (cur?.n ?? 0) + 1 }));
+  };
+  // the proposals asked for from a finding replace it and are review findings (origin fact) of any kind: link both ways, and show such
+  // a proposal also next to the persona findings it came from, so it does not seem to vanish into the other tab
+  const byId = Object.fromEntries(data.findings.map((f) => [f.id, f]));
+  const fromOf = {};
+  for (const f of data.findings) for (const id of f.replacedBy ?? []) (fromOf[id] ??= []).push(f);
+  const inMode = (f) => (mode === "persona" ? f.origin === "persona" || (fromOf[f.id] ?? []).some((x) => x.origin === "persona") : f.origin !== "persona");
+  const findings = data.findings.filter(inMode)
+    .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone", "cleared", "retired"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
   const fold = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const words = fold(query).split(/\s+/).filter(Boolean);
   const hay = (f) => fold([lsiText(data.names[f.key]?.name, lang), data.names[f.key]?.type, (data.names[f.key]?.lessons ?? []).map(lessonName).join(" "), CAT[f.category] ?? f.category, SEV[f.severity], f.claim, f.explanation, f.key].join(" \n "));
@@ -512,7 +557,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
             )}
           </div>
           <p className="mute au-hint">{mode === "persona"
-            ? t("Nejdřív kontrolní běh bez znalostí tématu (co prozradí formulace otázek), pak persona naslepo (bez klíče) před studiem, bez názvu lekce, a po prostudování kartiček lekce; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 4 požadavky na agenta.", "First a control run without knowledge of the subject (what the wording of the questions gives away), then the persona blind (without the key) before studying, without the lesson's name, and after studying the lesson's cards; correctness is computed from the key. An evaluator rates level and difficulty. 4 agent requests per lesson.")
+            ? t("Nejdřív kontrolní běh bez znalostí tématu (co prozradí formulace otázek), pak persona naslepo (bez klíče) před studiem, bez názvu lekce – u každé otázky přizná, zda to student zná; co nezná, počítá se jako tip z kontrolního běhu – a po prostudování kartiček lekce, kdy odhadne, s jakou pravděpodobností to student za pár dní zodpoví; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 4 požadavky na agenta.", "First a control run without knowledge of the subject (what the wording of the questions gives away), then the persona blind (without the key) before studying, without the lesson's name – for each question it states whether the student knows it; what they do not know counts as the guess of the control run – and after studying the lesson's cards, with the chance the student still answers it right a few days later; correctness is computed from the key. An evaluator rates level and difficulty. 4 agent requests per lesson.")
             : t("Agent projde každou lekci (kartičky a otázky), ověří fakta proti materiálům kurzu a u sporných tvrzení na webu. Nic nemění – navrhne opravy, které přijmete nebo zamítnete. Na lekci 1 požadavek na agenta.", "The agent goes through each lesson (cards and questions), checks the facts against the course materials and, for disputable claims, the web. It changes nothing – it proposes fixes you accept or reject. 1 agent request per lesson.")}</p>
           <div className="au-go">
             {mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <button type="button" onClick={() => setEditPersona(true)}><Ico name="user" />{t("Spravovat persony", "Manage personas")}</button>}
@@ -553,7 +598,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
                 <b className="au-ftitle">{t("Nálezy", "Findings")}</b>
                 <div className="fchips" role="group" aria-label={t("Stav", "State")}>
                   {chip(filter.status === "open", t("Otevřené", "Open"), n(isOpen), () => setFilter({ ...filter, status: "open" }))}
-                  {chip(filter.status === "resolved", t("Vyřešené", "Resolved"), n((f) => ["accepted", "rejected", "replaced", "gone", "cleared"].includes(f.status)), () => setFilter({ ...filter, status: "resolved" }))}
+                  {chip(filter.status === "resolved", t("Vyřešené", "Resolved"), n((f) => ["accepted", "rejected", "replaced", "gone", "cleared", "retired"].includes(f.status)), () => setFilter({ ...filter, status: "resolved" }))}
                   {chip(filter.status === "", t("Vše", "All"), null, () => setFilter({ ...filter, status: "" }))}
                 </div>
                 <span className="fsep" />
@@ -582,7 +627,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
             <div key={lo} className="au-group">
               <div className="au-gh">{lo === "—" ? t("Mimo lekce", "Outside lessons") : lessonName(lo)} <span className="mute">({list.length})</span></div>
               {list.map((f) => (
-                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={hasAgent ? suggest : null} busy={busy} dir={dir} onChanged={reload} fresh={fresh.includes(f.id)} fixing={fixing === f.id} focus={next?.id === f.id ? next.n : 0} />
+                <FindingCard key={f.id} f={f} name={data.names[f.key]} names={data.names} lessonName={lessonName} entity={entities[f.key]} lang={lang} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={askAgent} loadEntity={loadEntity} onRemove={removeQuestion} onSuggest={hasAgent ? suggest : null} busy={busy} dir={dir} onChanged={reload} fresh={fresh.includes(f.id)} fixing={fixing === f.id} focus={next?.id === f.id ? next.n : 0} byId={byId} from={fromOf[f.id]} onShow={showFinding} />
               ))}
             </div>
           ))}

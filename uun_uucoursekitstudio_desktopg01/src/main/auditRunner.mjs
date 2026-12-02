@@ -17,7 +17,7 @@ import { providerOfModel } from "./agentSession.mjs";
 import { factReviewPrompt, personaPrompt, naivePrompt, evaluatorPrompt, coveragePrompt } from "./auditPrompt.mjs";
 import { listSources, readSource, setCoverage } from "./sources.mjs";
 import { materialSections, sectionKey, sectionList, staleCoverage } from "./coverage.mjs";
-import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, plainText, lsiOf, lessonFps, clearUnrepeated, BLOOM, CATEGORIES } from "./audit.mjs";
+import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, beforeAnswer, afterCredit, guessChance, KNOWS, plainText, lsiOf, lessonFps, clearUnrepeated, BLOOM, CATEGORIES, CLUES } from "./audit.mjs";
 
 export const AUDIT_SERVER = "course-audit";
 const READ_TOOLS = ["course_outline", "entity_get", "lesson_get", "sources_list", "source_read", "sources_search"];
@@ -174,10 +174,19 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     let phase = "naive";
     const answerTool = tool("persona_answer", "Your answer to one question as the student.", {
       id: z.string(), answer: z.string(), confidence: z.number().min(0).max(1), seconds: z.number().min(1).max(3600), reasoning: z.string(),
+      clue: z.enum(CLUES).optional().describe("only in the control run without knowledge: the kind of hint the answer came from"),
+      knows: z.enum(KNOWS).optional().describe("only before studying: does this student already know what the question asks – yes / partly / no"),
+      likelihood: z.number().min(0).max(1).optional().describe("only after studying: the chance this student answers it right in a test a few days after studying the cards once"),
     }, async (a) => {
       const q = byId[a.id];
       if (!q) return fail(`Unknown question id ${a.id}.`);
-      ((answers[q.oid] ??= {})[phase] = { answer: a.answer, correct: scoreAnswer(q.key, a.answer), confidence: a.confidence, seconds: Math.round(a.seconds), reasoning: a.reasoning.slice(0, 600) });
+      if (phase === "naive" && !a.clue) return fail("Give clue: the kind of hint the answer came from.");
+      if (phase === "before" && !a.knows) return fail("Give knows: whether this student already knows what the question asks (yes / partly / no).");
+      if (phase === "after" && a.likelihood == null) return fail("Give likelihood: the chance this student answers it right a few days after studying the cards once (0–1).");
+      const r = { answer: a.answer, correct: scoreAnswer(q.key, a.answer), confidence: a.confidence, seconds: Math.round(a.seconds), reasoning: a.reasoning.slice(0, 600), ...(phase === "naive" ? { clue: a.clue } : {}), ...(phase === "before" ? { knows: a.knows } : {}), ...(phase === "after" ? { likelihood: a.likelihood } : {}) };
+      // before studying, what the student does not know is a guess: the model's own knowledge does not count
+      (answers[q.oid] ??= {})[phase] = phase === "before" ? beforeAnswer(r, answers[q.oid].naive) : r;
+      if (phase === "after") r.credit = afterCredit(answers[q.oid], guessChance(m.question[q.oid]));
       return text({ ok: true });
     });
     const disallowed = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebSearch", "WebFetch", "Task", "Agent"];
@@ -188,9 +197,9 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     phase = "before";
     const instructions = personaPrompt(persona, lang);
     ctx.agent = null;
-    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `BEFORE STUDYING the lesson: answer these questions with what you know now.\n\n${qText}` });
+    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `BEFORE STUDYING the lesson: answer these questions with what you know now.\n\nFor every question first decide knows, honestly for THIS student and their background only (not for you): yes – the background clearly covers the very term or fact asked; partly – the student knows the general area and could work part of it out; no – the term, technology, parameter or fact is new to them (the specific terms of this course's subject are "no" unless the background names them). With knows "no" or "partly" do not use your own knowledge of the subject: answer as this student would guess, with a low confidence, and say so in reasoning.\n\n${qText}` });
     phase = "after";
-    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `Now you STUDIED the lesson: these are its knowledge cards.\n\n${cardsText || "(the lesson has no cards)"}\n\nAnswer the same questions again, as the student after studying (ids as before).\n\n${qText}` });
+    await ask(dir, ctx, { model: personaModel || model, instructions, tools: [answerTool], disallowed, prompt: `Now you STUDIED the lesson: these are its knowledge cards.\n\n${cardsText || "(the lesson has no cards)"}\n\nAnswer the same questions again, as the student after studying (ids as before).\n\nFor every question also give likelihood: the chance (0–1) that THIS student, who studied these cards once, answers it right in a test a few days later – not you with the cards in front of you. Judge honestly: is the answer stated plainly on a card, or must it be inferred, combined or applied; how many similar terms, numbers or acronyms compete; how far it is from the student's background. As a guide: a plain fact stated on a card 0.8–0.95; a number, parameter or acronym to remember 0.55–0.8; to combine or apply 0.45–0.7; not on the cards 0.1–0.35.\n\n${qText}` });
     // the evaluator: level and difficulty for the persona
     const rateTool = tool("difficulty_rate", "The level and difficulty of one question.", { id: z.string(), bloom: z.enum(BLOOM), difficulty: z.number().int().min(1).max(5), note: z.string() }, async (a) => {
       const q = byId[a.id];

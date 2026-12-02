@@ -133,7 +133,8 @@ export function simulateTest(model, oid, answers, { runs = 400, seed = 7 } = {})
   for (let i = 0; i < runs; i++) {
     const qs = ranges.flatMap((r) => [...draw(r.vis, r.nv), ...draw(r.hid, r.nh)]);
     if (!qs.length) continue;
-    const ok = qs.filter((q) => answers[q].after.correct).length, score = (ok * 100) / qs.length;
+    const ok = qs.filter((q) => rnd() < (answers[q].after.credit ?? (answers[q].after.correct ? 1 : 0))).length, // a question counts by its credit (the chance this student gets it right)
+      score = (ok * 100) / qs.length;
     sum += score; secs += qs.reduce((a, q) => a + (answers[q].after.seconds ?? 0), 0);
     if (score >= (t.minScoreToPass ?? 0)) pass++;
     if (score >= (t.minScoreToFullStar ?? 101)) full++;

@@ -21,7 +21,7 @@ import { courseStats, drawTest } from "./courseModel/stats.mjs";
 import { searchCourse } from "./courseModel/search.mjs";
 import { sectionCoverage, staleCoverage } from "./coverage.mjs";
 import { branchEbc, shareState, uploadShared, downloadShared, dismissShared } from "./branchShare.mjs";
-import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede, lsiOf, newId } from "./audit.mjs";
+import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede, retireOldGuessable, lsiOf, newId } from "./audit.mjs";
 import { heuristicFindings } from "./auditHeuristics.mjs";
 import { createAuditRunner } from "./auditRunner.mjs";
 import { buildReport } from "./reviewReport.mjs";
@@ -362,6 +362,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       await updateAudit(dir, (x) => {
         for (const r of x.runs) if (r.status === "running" && r.id !== live) Object.assign(r, { status: "interrupted", endedAt: r.endedAt ?? new Date().toISOString() });
         if (!live) supersede(x.findings); // one open proposal per item and problem (also tidies what older versions left)
+        retireOldGuessable(x.findings); // "guessable" of the first control run counted reasoning as a clue
       });
       const [model, a, personas] = await Promise.all([readModel(dir), readAudit(dir), readPersonas(dir)]);
       const entities = entityMap(model), lang = model.course?.primaryLanguage ?? "cs";

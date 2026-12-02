@@ -60,4 +60,5 @@ Dole jsou akce **Revize** (pošle plán zpět s komentáři a obecnou poznámkou
 
 - Agent mění soubory kurzu jen přes své nástroje, se stejnou kontrolou datového modelu jako editory. Do uuCourseKit nezapisuje: změny odešlete až [publikací](11-versions-and-publishing.md#publikace).
 - Pravidla, která vyplynou z vašich požadavků, agent zapisuje do pravidel kurzu ([Pravidla](07-rules-and-materials.md#pravidla)).
+- Persony testu personou agent čte a upravuje zvlášť od pravidel ([Test personou](08-check-and-review.md#test-personou)). Cílová skupina v pravidlech určuje, jak agent píše obsah; test personou čte jen persony. Když změníte cílovou skupinu, agent se zeptá, zda má upravit i personu.
 - Před větší prací agenta si uložte [ruční verzi](11-versions-and-publishing.md#verze). Změny agenta vrátíte obnovením položek z verze; ⌘Z vrací jen vaše vlastní změny a zastaví se, když agent mezitím změnil tytéž položky.

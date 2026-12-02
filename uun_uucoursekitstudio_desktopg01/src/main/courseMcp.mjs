@@ -15,6 +15,7 @@ import { topicPrompt, styleRules, backgroundRules } from "./imagePrompt.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
+import { readPersonas, writePersonas, BLOOM } from "./audit.mjs";
 
 export const SERVER = "course-studio";
 const text = (t) => ({ content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t, null, 2) }] });
@@ -71,7 +72,7 @@ function testCheckOf(model, oid) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, images = null, fetchLink = null, copyBackground = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, images = null, fetchLink = null, copyBackground = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
@@ -169,6 +170,23 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     tool("course_background_remove", "Remove the background picture of a variant ('full', 'dimmed' or 'both') from the course on publish (uuStudyEngine then shows the gradient or the main colour). undo: true takes back a new picture or a removal that was not published yet.", {
       variant: z.enum(["full", "dimmed", "both"]), undo: z.boolean().optional(),
     }, guard(async ({ variant, undo }) => report(await change("updateEntity", "course", withoutBackground((await readModel(dir)).course, variant, { undo: Boolean(undo) })), {}))),
+    // the personas of the persona test (Check › Persona test): model students the course is tested with. Not the target group
+    // of the rules – the test reads only these. Allowed in Plan mode too: like rules, they describe the students, not the content.
+    tool("persona_list", "The personas of the persona test (Check › Persona test): model students who answer the questions of the course before and after studying. Each: id, name, background (what the student knows and does not know), goal, targetBloom, targetSuccess [from, to] (0–1). They are separate from the target group in the rules: the test reads only these.", {},
+      guard(async () => text(await readPersonas(dir)))),
+    tool("persona_set", "Create or change a persona of the persona test. With the id of an existing persona, only the given fields change; without id (or with a new one) a new persona is added. background = what the student knows and does NOT know, concretely (terms, technologies, skills), since the persona answers only from it. Use it whenever the author asks to change the persona or the model student; when the target group in the rules changes, offer to change the persona too.", {
+      id: z.string().optional(), name: z.string().optional(), background: z.string().optional(), goal: z.string().optional(),
+      targetBloom: z.array(z.enum(BLOOM)).optional(), targetSuccess: z.array(z.number().min(0).max(1)).length(2).optional(),
+    }, guard(async ({ id, ...patch }) => {
+      const list = await readPersonas(dir);
+      const i = id ? list.findIndex((p) => p.id === id) : -1;
+      const fields = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      if (i < 0 && !fields.name) throw new Error("A new persona needs a name.");
+      const next = i >= 0 ? list.map((p, j) => (j === i ? { ...p, ...fields } : p)) : [...list, { id: id || `p${Date.now().toString(36)}`, background: "", goal: "", targetBloom: ["understand", "apply"], targetSuccess: [0.6, 0.85], ...fields }];
+      const saved = await writePersonas(dir, next);
+      onPersonas();
+      return text({ ok: true, persona: saved.find((p) => p.id === (i >= 0 ? list[i].id : next.at(-1).id)) });
+    })),
     tool("rules_update", "Change or delete a rule by its id (R-001 / G-001): new text, or empty text to delete it. Use when the author changes a decision.", { id: z.string().regex(/^[RG]-\d+$/), text: z.string() },
       guard(async ({ id, text: t }) => {
         const global = id.startsWith("G"), root = path.dirname(dir);

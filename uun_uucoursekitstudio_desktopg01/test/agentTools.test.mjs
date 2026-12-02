@@ -8,6 +8,7 @@ import { addFileSource, addLinkSource, listSources, htmlToText, linkKind } from 
 import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { readModel } from "../src/main/courseStore.mjs";
+import { readPersonas } from "../src/main/audit.mjs";
 import { fakeClient, OID, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
 
 async function setup() {
@@ -114,3 +115,24 @@ test("the agent builds a checkpoint and an exam, sees missing hidden questions a
   assert.ok(o.blocks[0].topics.flatMap((t) => t.lessons).some((l) => l.hiddenQuestions > 0));
   assert.ok(WRITE_TOOLS.includes("test_add") && WRITE_TOOLS.includes("question_set_hidden"));
 });
+
+test("the agent reads and changes the personas of the persona test; a rule stays a rule", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cktools-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  let heard = 0;
+  const { tools } = createCourseTools({ dir: p.dir, onPersonas: () => heard++ });
+  const call = async (name, args = {}) => { const r = await tools.find((x) => x.name === name).handler(args, {}); return { ...r, json: (() => { try { return JSON.parse(r.content[0].text); } catch { return null; } })() }; };
+  const first = (await call("persona_list")).json[0];
+  const changed = (await call("persona_set", { id: first.id, background: "Programuje v JavaScriptu a Pythonu; sítě nezná." })).json;
+  assert.equal(changed.persona.background, "Programuje v JavaScriptu a Pythonu; sítě nezná.");
+  assert.equal(changed.persona.name, first.name, "only the given fields change");
+  assert.equal((await readPersonas(p.dir)).find((x) => x.id === first.id).background, "Programuje v JavaScriptu a Pythonu; sítě nezná.");
+  const added = (await call("persona_set", { name: "Nová", targetSuccess: [0.5, 0.8] })).json;
+  assert.equal(added.persona.name, "Nová");
+  assert.deepEqual(added.persona.targetSuccess, [0.5, 0.8]);
+  assert.equal((await call("persona_set", { background: "bez jména" })).isError, true);
+  assert.equal(heard, 2, "the window hears about each change");
+  assert.ok(!WRITE_TOOLS.includes("persona_set"), "allowed in Plan mode, like the rules");
+});
+

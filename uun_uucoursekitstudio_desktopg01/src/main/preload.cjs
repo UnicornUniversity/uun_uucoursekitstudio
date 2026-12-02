@@ -10,7 +10,7 @@ const CHANNELS = new Set([
   "sources:list", "sources:addFiles", "sources:addPaths", "sources:read", "sources:refresh", "sources:open", "sources:reveal", "sources:addLink", "sources:preview", "sources:remove", "sources:setCoverage",
   "course:testInfo", "course:drawTest", "course:stats", "course:questions", "course:search", "sources:coverage", "share:state", "share:upload", "share:download", "share:dismiss", "audit:get", "audit:run", "audit:stop", "audit:setStatus", "audit:accept", "audit:report", "notes:get", "notes:set", "notes:clear", "notes:import", "audit:reportSave", "audit:reportPdf", "audit:editProposal", "audit:comment", "audit:commentDelete", "audit:clear", "audit:personas", "audit:setPersonas",
 ]);
-const EVENTS = new Set(["update:event", "auth:signing", "pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed", "setup:progress", "audit:progress", "agent:availability", "notes:changed"]);
+const EVENTS = new Set(["update:event", "auth:signing", "pull:progress", "account:changed", "agent:event", "course:changed", "publish:progress", "sources:progress", "menu:action", "rules:changed", "setup:progress", "audit:progress", "agent:availability", "notes:changed", "personas:changed"]);
 
 contextBridge.exposeInMainWorld("studio", {
   async call(channel, ...args) {

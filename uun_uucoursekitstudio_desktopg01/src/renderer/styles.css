@@ -1284,16 +1284,22 @@ fieldset.au-run:disabled{opacity:.6}
 .au-act{display:flex;gap:6px;flex-wrap:wrap}
 .au-act .ico{width:14px;height:14px}
 .au-sc{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
-.au-srow{display:grid;grid-template-columns:minmax(120px,34%) 1fr 44px;gap:8px;align-items:center;font-size:12.5px}
-.au-strack{position:relative;height:16px;background:color-mix(in srgb,var(--fg) 5%,transparent);border-radius:4px}
-.au-band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,#1e9e5a 14%,transparent);border-left:1px dashed color-mix(in srgb,#1e9e5a 60%,transparent);border-right:1px dashed color-mix(in srgb,#1e9e5a 60%,transparent)}
-.au-bar{position:absolute;left:0;height:6px;border-radius:0 4px 4px 0}
-.au-bar.b{top:1px;background:var(--viz-2)}
-.au-bar.a{bottom:1px;background:var(--viz-1)}
-.au-bandkey{background:color-mix(in srgb,#1e9e5a 25%,transparent)}
-.au-tick{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--fg);opacity:.7}
-.au-tickkey{width:2px!important;background:var(--fg);opacity:.7}
+.au-srow{display:grid;grid-template-columns:minmax(120px,34%) 1fr 84px;gap:10px;align-items:center;font-size:12.5px}
+.au-strack{position:relative;height:12px;background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:999px;overflow:hidden}
+/* one bar: the lighter start up to --split is what the persona knew before studying, the solid rest what the lesson taught */
+.au-bar{--c:var(--acc);position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(to right,color-mix(in srgb,var(--c) 38%,transparent) 0 var(--split,0%),var(--c) var(--split,0%) 100%)}
+.au-bar.in,.au-k.in{--c:#1e9e5a}
+.au-bar.below,.au-k.below{--c:#e08a1e}
+.au-bar.above,.au-k.above{--c:var(--acc)}
+.au-k.in,.au-k.below,.au-k.above{background:var(--c)}
+.au-k.known{background:color-mix(in srgb,var(--fg) 25%,transparent)}
+.au-sn{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.au-sn .mute{font-weight:400}
+.au-sn.below{color:#c46f0c}
 .au-off{color:var(--viz-bad);font-weight:600}
+.au-repl{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.au-repl-i{display:inline-flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.au-from{margin:0 0 8px;font-size:12.5px}
 .au-sim{border-collapse:collapse;font-size:12.5px;width:100%}
 .au-sim th,.au-sim td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
 .au-sim td{font-variant-numeric:tabular-nums}

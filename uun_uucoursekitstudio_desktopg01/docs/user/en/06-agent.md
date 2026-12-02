@@ -60,4 +60,5 @@ While a plan waits for approval, the header shows **Plan to approve**. All plans
 
 - The agent changes the course files only through its tools, with the same data model checks as the editors. It does not write to uuCourseKit: changes are sent when you [publish](11-versions-and-publishing.md#publishing).
 - Rules that follow from your requests are recorded by the agent in the course rules ([Rules](07-rules-and-materials.md#rules)).
+- The agent reads and changes the personas of the persona test apart from the rules ([Persona test](08-check-and-review.md#persona-test)). The target group in the rules guides how the agent writes; the persona test reads only the personas. When you change the target group, the agent asks whether the persona should follow.
 - Before a bigger task for the agent, save a [manual version](11-versions-and-publishing.md#versions). The agent's changes are undone by restoring items from a version; ⌘Z undoes only your own changes and stops when the agent has changed the same items meanwhile.

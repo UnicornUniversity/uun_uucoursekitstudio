@@ -233,12 +233,89 @@ export function scoreAnswer(key, answer) {
   }
 }
 
+// ---- the persona before studying ------------------------------------------------------------------------------------
+/** Whether the persona already knew what a question asks before studying: the model behind it cannot forget what it knows, so it
+ *  only judges the student's knowledge and the answer counts by that. */
+export const KNOWS = ["yes", "partly", "no"];
+/**
+ * The answer of the persona before studying as stored: knows "no" – the model's own answer is kept apart (own), the answer is a guess
+ * and correct only where the wording gives it away (the control run); "partly": the confidence at most 0.5; "yes" (or missing,
+ * older answers): as given. What it counts for in the success is beforeCredit.
+ */
+export function beforeAnswer(raw, naive) {
+  if (raw.knows === "no") return { ...raw, own: raw.answer, ownCorrect: raw.correct, answer: wordingGuess(naive) ? naive.answer : "", correct: wordingGuess(naive), confidence: Math.min(raw.confidence ?? 0, 0.25), guessed: true };
+  if (raw.knows === "partly") return { ...raw, confidence: Math.min(raw.confidence ?? 0, 0.5) };
+  return raw;
+}
+
+const fact = (n) => (n <= 1 ? 1 : n * fact(n - 1));
+/** The chance to hit the right answer of a question by a blind guess (0–1). */
+export function guessChance(q) {
+  const ans = q?.answerList ?? [], n = ans.length;
+  switch (q?.type) {
+    case "T01": case "T02": case "T04": return n ? 1 / n : 0;
+    case "T03": case "T05": return n ? 1 / (2 ** n - 1) : 0;
+    case "T07": return n ? 1 / fact(n) : 0;
+    case "T08": return 0.5;
+    case "T09": return ans.reduce((p, g) => p * (g?.length ? 1 / g.length : 0), 1);
+    case "T06": { const cols = (ans[0] ?? []).length; return n ? (1 / fact(n)) ** Math.max(1, cols - 1) : 0; }
+    default: return 0;
+  }
+}
+
+/**
+ * What an answer before studying counts for in the success (0–1). The model behind the persona knows the subject and cannot forget
+ * it – neither as the persona nor in the control run – so its own correctness counts only where the student knows the matter:
+ * yes – as answered; partly – half of a right answer (at least the chance); no – the wording gives it away (the control run) or the
+ * chance of a blind guess. Older answers without knows count as answered.
+ */
+export function beforeCredit(r, chance = 0) {
+  const b = r?.before;
+  if (!b) return 0;
+  if (!b.knows || b.knows === "yes") return b.correct ? 1 : 0;
+  if (wordingGuess(r.naive)) return 1;
+  if (b.knows === "partly") return b.correct ? Math.max(0.5, chance) : chance;
+  return chance;
+}
+
+/**
+ * What an answer after studying counts for (0–1). Having just read the cards, the model answers nearly everything; a student who
+ * studied them once does not. So the persona also estimates the likelihood that this student answers right a few days after
+ * studying (likelihood), and a right answer counts by it – never below what the student managed before studying. A wrong answer
+ * even with the cards in front of it: the cards do not carry it, so what the student managed before studying. Older answers without
+ * likelihood count as answered.
+ */
+export function afterCredit(r, chance = 0) {
+  const a = r?.after;
+  if (!a) return 0;
+  if (a.likelihood == null) return a.correct ? 1 : 0;
+  const base = beforeCredit(r, chance);
+  return a.correct ? Math.max(a.likelihood, base) : base;
+}
+
 // ---- results of the persona ----------------------------------------------------------------------------------------
 /**
  * Findings from the answers of a persona to the questions of a lesson: too easy (right before studying with confidence), not covered /
  * too hard (wrong after studying), ambiguous (wrong after studying with high confidence), Bloom level off the target, time over the limit.
  * answers: { [questionOid]: { before?, after?, bloom?, difficulty?, note? } } — before / after: { correct, confidence, seconds, answer, reasoning }
  */
+/** The kinds of hint the control run without knowledge answers from; only the clues in the wording make a question guessable. */
+export const CLUES = ["repeatedWords", "outlier", "absolute", "grammar", "duplicates", "reasoning", "none"];
+export const WORDING_CLUES = ["repeatedWords", "outlier", "absolute", "grammar", "duplicates"];
+const CLUE_TEXT = { repeatedWords: "možnost opakuje slova otázky", outlier: "jedna možnost se od ostatních zjevně liší", absolute: "absolutní slova (vždy, nikdy, jen) vylučují ostatní možnosti", grammar: "jen jedna možnost gramaticky sedí", duplicates: "možnosti se překrývají nebo vylučují, zbývá jedna" };
+/** A control answer that gives a question away by its wording: right, from a clue in the wording, with confidence. */
+export const wordingGuess = (n) => Boolean(n?.correct && WORDING_CLUES.includes(n.clue) && (n.confidence ?? 0) >= 0.6);
+
+/**
+ * "Guessable" findings of the first version of the control run (without the kind of clue, so also answers worked out by reasoning,
+ * which is no flaw of the question) that are still open: retired. Returns whether anything changed.
+ */
+export function retireOldGuessable(findings) {
+  let changed = false;
+  for (const f of findings) if (f.category === "guessable" && f.status === "open" && !f.data?.clue) { Object.assign(f, { status: "retired", retiredAt: new Date().toISOString() }); changed = true; }
+  return changed;
+}
+
 export function personaFindings(answers, model, persona) {
   const out = [];
   for (const [oid, r] of Object.entries(answers)) {
@@ -247,8 +324,9 @@ export function personaFindings(answers, model, persona) {
     const key = `question/${oid}`;
     const base = { key, origin: "persona", data: { personaId: persona.id } };
     // the control run without knowledge got it right from the wording: a flaw of the question, whatever the persona knows
-    const guessable = r.naive?.correct && (r.naive.confidence ?? 0) >= 0.6;
-    if (guessable) out.push({ ...base, category: "guessable", severity: "warning", claim: "Správnou odpověď lze uhodnout z formulace otázky bez znalosti tématu.", explanation: r.naive.reasoning ?? "" });
+    // (only from a clue in the wording: an answer worked out by reasoning is what the student may well do, not a flaw)
+    const guessable = wordingGuess(r.naive);
+    if (guessable) out.push({ ...base, data: { ...base.data, clue: r.naive.clue }, category: "guessable", severity: "info", claim: `Odpověď prozradí formulace: ${CLUE_TEXT[r.naive.clue]}.`, explanation: r.naive.reasoning ?? "" });
     if (!guessable && r.before?.correct && (r.before.confidence ?? 0) >= 0.7 && !q.hiddenQuestion) out.push({ ...base, category: "tooEasy", severity: "info", claim: "Persona odpověděla správně a jistě už před studiem lekce.", explanation: r.before.reasoning ?? "" });
     if (r.after && !r.after.correct) {
       const sure = (r.after.confidence ?? 0) >= 0.7;
@@ -264,16 +342,16 @@ export function personaFindings(answers, model, persona) {
 }
 
 /** Success of the persona per lesson from the newest answers: { [lessonOid]: { naive, before, after, n } } (shares 0–1; naive is the
- * control run without knowledge of the subject, null for answers from before it existed). */
+ * share of questions the control run without knowledge got from a clue in the wording, null for answers without the kind of clue). */
 export function personaSuccess(answers, model) {
   const out = {};
   for (const [oid, r] of Object.entries(answers ?? {})) {
     for (const u of model.question?.[oid]?.usageList ?? []) {
       if (u.type !== "lesson") continue;
       const o = (out[u.oid] ??= { naive: 0, before: 0, after: 0, nn: 0, nb: 0, na: 0 });
-      if (r.naive) { o.nn++; if (r.naive.correct) o.naive++; }
-      if (r.before) { o.nb++; if (r.before.correct) o.before++; }
-      if (r.after) { o.na++; if (r.after.correct) o.after++; }
+      if (r.naive?.clue) { o.nn++; if (wordingGuess(r.naive)) o.naive++; } // the share given away by the wording (answers of the first version, without clue, do not count)
+      if (r.before) { o.nb++; o.before += beforeCredit(r, guessChance(model.question[oid])); }
+      if (r.after) { o.na++; o.after += r.after.credit ?? afterCredit(r, guessChance(model.question[oid])); }
     }
   }
   return Object.fromEntries(Object.entries(out).map(([k, o]) => [k, { naive: o.nn ? o.naive / o.nn : null, before: o.nb ? o.before / o.nb : null, after: o.na ? o.after / o.na : null, n: Math.max(o.na, o.nb) }]));

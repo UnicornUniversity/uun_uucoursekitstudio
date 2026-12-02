@@ -42,7 +42,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
       const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan: plan && !rulesOnly, economy, rulesOnly });
-      const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, copyBackground: copyBackground ? (url) => copyBackground(dir, url) : null, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }) });
+      const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, copyBackground: copyBackground ? (url) => copyBackground(dir, url) : null, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }), onPersonas: () => emit("personas:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
         await s?.http?.close().catch(() => {});
@@ -53,7 +53,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       return {
         instructions,
         mcpServers: { [SERVER]: tools.server() },
-        planDenied: rulesOnly ? [...writeToolNames(), `mcp__${SERVER}__rules_add`, `mcp__${SERVER}__rules_update`, `mcp__${SERVER}__source_add_link`] : writeToolNames(),
+        planDenied: rulesOnly ? [...writeToolNames(), `mcp__${SERVER}__rules_add`, `mcp__${SERVER}__rules_update`, `mcp__${SERVER}__persona_set`, `mcp__${SERVER}__source_add_link`] : writeToolNames(),
         // the project files are changed only through the tools; reading the sources folder is allowed
         disallowed: ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"],
         verdict: (tool, input) => {
