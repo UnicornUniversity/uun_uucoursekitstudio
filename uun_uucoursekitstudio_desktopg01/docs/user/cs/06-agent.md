@@ -42,7 +42,7 @@ Ke zprávě přiložíte:
 - **obrázek** (snímek obrazovky): vložte ho ⌘V nebo přetáhněte (nejvýš 10 MB); agent si ho prohlédne,
 - **odkaz** na knihu uuBookKit nebo dokument uuManagementKit ve zprávě: aplikace nabídne stránky ke stažení, stáhne je s vaším přihlášením a přiloží jako materiál.
 
-Ke zprávě se přidávají i komentáře ke struktuře ([Obrazovka kurzu](03-course-screen.md#struktura-a-komentáře-pro-agenta)), komentáře z náhledu a nálezy kontroly poslané tlačítkem **Probrat s agentem**. Přílohy jsou vidět nad polem zprávy a křížkem je odeberete.
+Ke zprávě se přidávají i komentáře ke struktuře ([Obrazovka kurzu](03-course-screen.md#struktura-a-komentáře-pro-agenta)), komentáře z náhledu a nálezy kontroly poslané tlačítkem **Probrat s agentem**. Blok, téma, lekci, kartičku, otázku nebo test můžete také **přetáhnout ze stromu kurzu do chatu**: připojí se ke zprávě jako *Část kurzu* a vy jen napíšete, co s ní udělat. Přílohy jsou vidět nad polem zprávy a křížkem je odeberete.
 
 ## Plány
 

@@ -7,8 +7,9 @@ import { t as tr } from "./i18n.js";
 import { Ico } from "./ui.jsx";
 import { StateDot, StateMenu } from "./states.jsx";
 import { AddTestMenu } from "./TestSlots.jsx";
+import { dragProps } from "./dragItem.js";
 
-function Row({ depth, label, meta, badge, open, onToggle, active, onClick, icon, noted, state, onMenu }) {
+function Row({ depth, label, meta, badge, open, onToggle, active, onClick, icon, noted, state, onMenu, drag }) {
   return (
     <button
       type="button"
@@ -18,6 +19,7 @@ function Row({ depth, label, meta, badge, open, onToggle, active, onClick, icon,
       className={`ct-row l${depth}${active ? " on" : ""}`}
       style={{ paddingLeft: 8 + depth * 14 }}
       onClick={onClick}
+      {...(drag ? dragProps(drag) : {})}
       onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e); } : undefined}
       onKeyDown={(e) => { if (e.key === "ArrowRight" && onToggle && !open) onToggle(); if (e.key === "ArrowLeft" && onToggle && open) onToggle(); }}
     >
@@ -59,7 +61,7 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
   const testRow = (te, depth) => {
     const tk = `test/${te.oid}`, bad = (testIssues[te.oid] ?? []).some((x) => x.severity === "error");
     const block = te.kind === "checkpoint" ? tree.blocks.find((b) => b.oid === te.blockOid) : null;
-    return <Row key={tk} depth={depth} label={<><span className={`ct-tk ${te.kind}`}>{KIND[te.kind]}</span>{lsiText(te.name, lang) || tr("(bez názvu)", "(untitled)")}{block && <span className="ct-sub"> · {lsiText(block.name, lang)}</span>}{bad && <span className="ct-bad" title={tr("Test má chyby v nastavení", "The test has errors in its settings")}>!</span>}</>} icon={te.hideTest ? "hidden" : "check"} active={selected === tk} onClick={() => onSelect(tk)} state={te.state ?? null} onMenu={menuFor(tk, te, 0)} />;
+    return <Row key={tk} depth={depth} label={<><span className={`ct-tk ${te.kind}`}>{KIND[te.kind]}</span>{lsiText(te.name, lang) || tr("(bez názvu)", "(untitled)")}{block && <span className="ct-sub"> · {lsiText(block.name, lang)}</span>}{bad && <span className="ct-bad" title={tr("Test má chyby v nastavení", "The test has errors in its settings")}>!</span>}</>} icon={te.hideTest ? "hidden" : "check"} active={selected === tk} onClick={() => onSelect(tk)} drag={{ key: tk, kind: KIND[te.kind] ?? "Test", name: lsiText(te.name, lang), ...(block ? { where: tr(`blok ${lsiText(block.name, lang)}`, `block ${lsiText(block.name, lang)}`) } : {}) }} state={te.state ?? null} onMenu={menuFor(tk, te, 0)} />;
   };
   const [menu, setMenu] = useState(null); // the state menu at the mouse (right click)
   /** Right click on a row: the state of the entity, or of it with all under it. */
@@ -80,22 +82,22 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
         const bk = `block/${b.oid}`;
         return (
           <div key={bk}>
-            <Row depth={0} label={lsiText(b.name, lang) || tr("(bez názvu)", "(untitled)")} badge={(() => { const cp = tests.find((te) => te.kind === "checkpoint" && te.blockOid === b.oid); return <span className={`ct-cp${cp ? " on" : ""}`} title={cp ? tr(`Checkpoint: ${lsiText(cp.name, lang)}`, `Checkpoint: ${lsiText(cp.name, lang)}`) : tr("Blok nemá checkpoint", "The block has no checkpoint")}>{cp ? "CP ✓" : "CP –"}</span>; })()} open={!closed[bk]} onToggle={() => toggle(bk)} active={sel(bk)} onClick={() => onSelect(bk)} noted={notes[bk]?.note} state={b.state ?? null} onMenu={menuFor(bk, b, under.block(b))} />
+            <Row depth={0} label={lsiText(b.name, lang) || tr("(bez názvu)", "(untitled)")} badge={(() => { const cp = tests.find((te) => te.kind === "checkpoint" && te.blockOid === b.oid); return <span className={`ct-cp${cp ? " on" : ""}`} title={cp ? tr(`Checkpoint: ${lsiText(cp.name, lang)}`, `Checkpoint: ${lsiText(cp.name, lang)}`) : tr("Blok nemá checkpoint", "The block has no checkpoint")}>{cp ? "CP ✓" : "CP –"}</span>; })()} open={!closed[bk]} onToggle={() => toggle(bk)} active={sel(bk)} onClick={() => onSelect(bk)} drag={{ key: bk, kind: tr("Blok", "Block"), name: lsiText(b.name, lang) }} noted={notes[bk]?.note} state={b.state ?? null} onMenu={menuFor(bk, b, under.block(b))} />
             {!closed[bk] && b.topics.map((t) => {
               const tk = `topic/${t.oid}`;
               return (
                 <div key={tk}>
-                  <Row depth={1} label={lsiText(t.name, lang) || tr("(bez názvu)", "(untitled)")} open={!closed[tk]} onToggle={() => toggle(tk)} active={sel(tk)} onClick={() => onSelect(tk)} noted={notes[tk]?.note} state={t.state ?? null} onMenu={menuFor(tk, t, under.topic(t))} />
+                  <Row depth={1} label={lsiText(t.name, lang) || tr("(bez názvu)", "(untitled)")} open={!closed[tk]} onToggle={() => toggle(tk)} active={sel(tk)} onClick={() => onSelect(tk)} drag={{ key: tk, kind: tr("Téma", "Topic"), name: lsiText(t.name, lang), where: tr(`blok ${lsiText(b.name, lang)}`, `block ${lsiText(b.name, lang)}`) }} noted={notes[tk]?.note} state={t.state ?? null} onMenu={menuFor(tk, t, under.topic(t))} />
                   {!closed[tk] && t.lessons.map((l) => {
                     const lk = `lesson/${l.oid}`, items = l.items ?? [];
                     return (
                       <div key={lk}>
                         <Row depth={2} label={lsiText(l.name, lang) || tr("(bez názvu)", "(untitled)")} meta={items.length} open={lessonOpen(lk)} onToggle={items.length ? () => setOpenLessons((o) => ({ ...o, [lk]: !lessonOpen(lk) })) : undefined}
-                          active={sel(lk) && !item} onClick={() => onSelect(lk)} noted={notes[lk]?.note} state={l.state ?? null} onMenu={menuFor(lk, l, items.length)} />
+                          active={sel(lk) && !item} onClick={() => onSelect(lk)} drag={{ key: lk, kind: tr("Lekce", "Lesson"), name: lsiText(l.name, lang), where: `${lsiText(b.name, lang)} › ${lsiText(t.name, lang)}` }} noted={notes[lk]?.note} state={l.state ?? null} onMenu={menuFor(lk, l, items.length)} />
                         {lessonOpen(lk) && items.map((it) => {
                           const ik = `${it.type}/${it.oid}`;
                           return (
-                            <button key={ik} type="button" role="treeitem" aria-selected={item === ik && selected === lk} className={`ct-row ct-item l3${item === ik && selected === lk ? " on" : ""}`} style={{ paddingLeft: 8 + 3 * 14 }} onClick={() => onSelectItem(l.oid, ik)} onContextMenu={onSetState ? (e) => { e.preventDefault(); menuFor(ik, it, 0)(e); } : undefined}>
+                            <button key={ik} type="button" role="treeitem" aria-selected={item === ik && selected === lk} className={`ct-row ct-item l3${item === ik && selected === lk ? " on" : ""}`} style={{ paddingLeft: 8 + 3 * 14 }} onClick={() => onSelectItem(l.oid, ik)} {...dragProps({ key: ik, kind: it.type === "knowledgeCard" ? tr("Kartička", "Card") : tr(`Otázka ${it.qtype ?? ""}`.trim(), `Question ${it.qtype ?? ""}`.trim()), name: lsiText(it.name, lang), where: tr(`lekce ${lsiText(l.name, lang)}`, `lesson ${lsiText(l.name, lang)}`) })} onContextMenu={onSetState ? (e) => { e.preventDefault(); menuFor(ik, it, 0)(e); } : undefined}>
                               <StateDot state={it.state} size={7} />
                               <span className={`ct-kind ${it.type}`}>{ITEM_KIND(it)}</span>{it.hidden && <span className="ct-hid" title={tr("Skrytá otázka – jen v testech", "Hidden question – tests only")}><Ico name="hidden" /></span>}
                               <span className="ct-label">{lsiText(it.name, lang) || tr("(bez názvu)", "(untitled)")}</span>

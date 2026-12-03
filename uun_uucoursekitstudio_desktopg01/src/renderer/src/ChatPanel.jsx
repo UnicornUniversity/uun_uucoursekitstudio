@@ -15,6 +15,7 @@ import LinkPreview from "./LinkPreview.jsx";
 import { extractRulesProposal, bySection } from "./rulesProposal.js";
 import { initialModel, useDefaultModel } from "./defaultModel.js";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
+import { isItemDrag, itemAttachment } from "./dragItem.js";
 import { t, plural, locale } from "./i18n.js";
 
 const TOOL = {
@@ -63,7 +64,7 @@ const KIND_LABEL_SRC = { file: t("Soubor", "File"), bookkit: "uuBookKit", manage
 export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
   const notes = useNotes(dir);
   const noteList = notesList(notes);
-  const [finds, setFinds] = useState([]); // findings of the check attached to the next message: [{ label, text }]
+  const [finds, setFinds] = useState([]); // findings of the check and parts of the course (dragged from the tree, item: true) attached to the next message: [{ label, text, item? }]
   const [plansMenu, setPlansMenu] = useState(null); // the plans of all chats of the course: [{ chatId, index, title, state, … }]
   const [dock, setDock] = useState(readDock);
   const [tab, setTab] = useState("agent"); // agent | sources
@@ -254,7 +255,8 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
     const attList = all.map((a) => t(`„${a.title}“ [${a.id}]`, `“${a.title}” [${a.id}]`)).join(", ");
     let forAgent = display ? txt : all.length ? t(`${shown}\n\nPřiložené studijní materiály (už jsou mezi materiály kurzu; přečti je nástrojem source_read): ${attList}.`, `${shown}\n\nAttached study materials (already among the course materials; read them with the source_read tool): ${attList}.`) : shown;
     if (withNotes) forAgent += `\n\n${notesMessage(noteList)}`;
-    if (withFinds) forAgent = `${txt ? forAgent : t("Vyřeš tyto nálezy kontroly.", "Resolve these check findings.")}\n\n${finds.map((f) => f.text).join("\n\n")}`;
+    const findsAsk = finds.every((f) => f.item) ? t("Podívej se na tyto části kurzu.", "Look at these parts of the course.") : t("Vyřeš tyto nálezy kontroly.", "Resolve these check findings.");
+    if (withFinds) forAgent = `${txt ? forAgent : findsAsk}\n\n${finds.map((f) => f.text).join("\n\n")}`;
     // pasted screenshots: saved into the course folder, the agent opens them with its Read tool
     let pics = [];
     if (!display && shots.length) {
@@ -263,7 +265,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
       if (!txt && !all.length && !withNotes) forAgent = t("Podívej se na přiložený obrázek.", "Look at the attached picture.");
       forAgent += t(`\n\nPřiložené obrázky (snímky obrazovky od autora) – otevři je nástrojem Read: ${pics.join(", ")}`, `\n\nAttached pictures (screenshots from the author) – open them with the Read tool: ${pics.join(", ")}`);
     }
-    const shownText = withFinds ? `${txt || t("Vyřeš tyto nálezy kontroly.", "Resolve these check findings.")}\n${finds.map((f) => `• ${f.label}`).join("\n")}` : !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
+    const shownText = withFinds ? `${txt || findsAsk}\n${finds.map((f) => `• ${f.label}`).join("\n")}` : !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
     const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length, pictureFiles: pics } : {}), ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); if (withFinds) setFinds([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir, noteList.map((n) => n.key)); // only those sent: one written meanwhile stays
@@ -376,11 +378,16 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   const modelTitle = [...claudeModels.map((m) => ({ ...m, p: "Claude" })), ...(codex?.models ?? []).map((m) => ({ ...m, p: "Codex" }))].filter((m) => m.id === model).map((m) => `${m.p} · ${m.label}`)[0] ?? model;
   return (
     <aside id="chat" ref={panel} className={`${floating ? "floating" : ""}${floating && dock.collapsed ? " collapsed" : ""}${tab === "sources" ? " tab-sources" : ""}`} style={floatStyle}
-      onDragEnter={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true); } }}
-      onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); }}
+      onDragEnter={(e) => { if (isItemDrag(e)) { e.preventDefault(); setDrag("item"); } else if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag("files"); } }}
+      onDragOver={(e) => { if (isItemDrag(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } else if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
-      onDrop={(e) => { e.preventDefault(); setDrag(false); attachDrop(e.dataTransfer.files); }}>
-      {drag && <div id="drophint">{t("Pusťte soubory: přidají se ke studijním materiálům a ke zprávě", "Drop files: they are added to the study materials and to the message")}</div>}
+      onDrop={(e) => {
+        e.preventDefault(); setDrag(false);
+        // a part of the course from the tree: attached to the next message (the author writes what to do with it)
+        if (isItemDrag(e)) { const a = itemAttachment(e); if (a) setFinds((x) => (x.some((y) => y.text === a.text) ? x : [...x, a])); return; }
+        attachDrop(e.dataTransfer.files);
+      }}>
+      {drag && <div id="drophint">{drag === "item" ? t("Pusťte: položka kurzu se připojí ke zprávě pro agenta", "Drop: the course item is attached to the message for the agent") : t("Pusťte soubory: přidají se ke studijním materiálům a ke zprávě", "Drop files: they are added to the study materials and to the message")}</div>}
       {floating && dock.collapsed && (
         // minimized: a round bubble; a click opens the window again
         <button id="chatbubble" type="button" aria-label={t("Otevřít chat", "Open chat")} title={t("Otevřít chat", "Open chat")} onClick={toggleMin}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>{busy && <i className="bub-busy" />}</button>
@@ -437,9 +444,9 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
       <form id="form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         {finds.map((f, i) => (
           <div key={i} className="findchip" title={f.text}>
-            <span className="fc-i" aria-hidden="true">🔎</span>
-            <span className="nc-t"><b>{t("Nález kontroly", "Check finding")}</b><small>{f.label}</small></span>
-            <button type="button" aria-label={t("Odebrat nález", "Remove the finding")} onClick={() => setFinds((x) => x.filter((_, j) => j !== i))}>✕</button>
+            <span className="fc-i" aria-hidden="true">{f.item ? "📌" : "🔎"}</span>
+            <span className="nc-t"><b>{f.item ? t("Část kurzu", "Part of the course") : t("Nález kontroly", "Check finding")}</b><small>{f.label}</small></span>
+            <button type="button" aria-label={f.item ? t("Odebrat ze zprávy", "Remove from the message") : t("Odebrat nález", "Remove the finding")} onClick={() => setFinds((x) => x.filter((_, j) => j !== i))}>✕</button>
           </div>
         ))}
         {noteList.length > 0 && (
@@ -467,7 +474,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
         )}
         <div className="inputbox">
           <button id="attach" type="button" className="icon" title={t("Přiložit soubory (md, docx, html, txt) – nebo je přetáhněte do chatu; snímek obrazovky vložte ⌘V", "Attach files (md, docx, html, txt) – or drag them into the chat; paste a screenshot with ⌘V")} aria-label={t("Přiložit soubory", "Attach files")} disabled={busy || adding} onClick={attachPick}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" /></svg></button>
-          <textarea id="prompt" rows={3} placeholder={finds.length ? t("Napište, co s nálezem udělat (např. „přidej kartičku, otázku nech“)…", "Write what to do with the finding (e.g. “add a card, keep the question”)…") : suggestion ? `${suggestion}   ⇥ Tab` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
+          <textarea id="prompt" rows={3} placeholder={finds.length ? (finds.every((f) => f.item) ? t("Napište, co s tím udělat (např. „zkrať a přidej příklad“)…", "Write what to do with it (e.g. “shorten it and add an example”)…") : t("Napište, co s nálezem udělat (např. „přidej kartičku, otázku nech“)…", "Write what to do with the finding (e.g. “add a card, keep the question”)…")) : suggestion ? `${suggestion}   ⇥ Tab` : mode === "plan" ? t("Co má agent naplánovat? Nic se nezmění, dokud plán neschválíte.", "What should the agent plan? Nothing changes until you approve the plan.") : t("Co má agent udělat s kurzem…", "What should the agent do with the course…")} className={suggestion && !prompt ? "has-suggestion" : ""} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={keyDown} onPaste={onPaste} />
           {busy
             ? <button id="stop" type="button" title={t("Zastavit", "Stop")} onClick={() => call("agent:stop", dir)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /></svg><span className="lbl">{t("Zastavit", "Stop")}</span></button>
             : <button id="send" type="submit" title={t("Odeslat (Enter)", "Send (Enter)")} disabled={!prompt.trim() && !atts.length && !shots.length && !noteList.length && !finds.length}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg><span className="lbl">{t("Odeslat", "Send")}</span></button>}

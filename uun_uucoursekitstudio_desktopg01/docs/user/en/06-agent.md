@@ -42,7 +42,7 @@ You can attach to a message:
 - a **picture** (a screenshot): paste it with ⌘V or drop it (up to 10 MB); the agent looks at it,
 - a **link** to a uuBookKit book or a uuManagementKit document in the message: the app offers its pages to download, downloads them with your sign-in and attaches them as a material.
 
-Comments on the structure ([The course screen](03-course-screen.md#structure-and-comments-for-the-agent)), comments from the preview and check findings sent with **Discuss with the agent** go with the message too. Attachments are shown above the message field; the cross removes them.
+Comments on the structure ([The course screen](03-course-screen.md#structure-and-comments-for-the-agent)), comments from the preview and check findings sent with **Discuss with the agent** go with the message too. You can also **drag a block, topic, lesson, card, question or test from the course tree into the chat**: it is attached to the message as a *Part of the course*, and you just write what to do with it. Attachments are shown above the message field; the cross removes them.
 
 ## Plans
 
