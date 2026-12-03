@@ -45,6 +45,8 @@ Kartička má **Název**, **Zadání (líc)**, **Řešení (rub)**, **Studijní 
 
 Nad editorem kartičky i otázky je navigace lekce: **Zpět na obsah lekce**, **Předchozí položka** (⌥↑), seznam položek lekce a **Další položka** (⌥↓). Neuložené změny se při přechodu uloží. **Náhled** ukáže, jak položku uvidí student (i s neuloženými změnami); otázku si můžete **vyzkoušet jako student** a **Zkontrolovat** odpověď.
 
+**Komentovat** otevře pod hlavičkou komentář pro agenta (jako v náhledu kurzu, i s rychlými volbami jako *Chybná správná odpověď* nebo *Nejasné zadání*). Enter ho uloží; pošle se agentovi s příští zprávou v chatu a ve stromu kurzu je u položky 💬.
+
 ## Otázky
 
 | Typ | Název | Co student dělá |

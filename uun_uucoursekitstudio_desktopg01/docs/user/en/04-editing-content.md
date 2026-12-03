@@ -45,6 +45,8 @@ A card has a **Name**, **Task (front)**, **Solution (back)**, **Study material (
 
 Above the editor of a card or question is the lesson navigation: **Back to lesson content**, **Previous item** (⌥↑), the list of lesson items and **Next item** (⌥↓). Unsaved changes are saved as you move on. **Preview** shows how a student will see the item (unsaved changes included); you can **Try as a student** and **Check** the answer.
 
+**Comment** opens a comment for the agent under the head (as in the course preview, with quick picks like *Wrong correct answer* or *Unclear wording*). Enter saves it; it goes to the agent with your next chat message, and the course tree shows 💬 next to the item.
+
 ## Questions
 
 | Type | Name | What the student does |
