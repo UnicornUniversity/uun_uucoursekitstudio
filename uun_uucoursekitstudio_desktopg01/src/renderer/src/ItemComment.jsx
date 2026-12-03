@@ -30,10 +30,10 @@ export function CommentBox({ dir, k, meta, note, placeholder = t("Co tu upravit?
 }
 
 /**
- * The comment in the editor of a card or question: a "Comment" button for the tools of the editor and the box under its head. The box
+ * The comment in an editor (card, question, lesson, topic, block): a "Comment" button for the tools of the editor and the box under its head. The box
  * is shown while a comment is saved, or after the button opens it.
  */
-export function useItemComment(dir, k, meta) {
+export function useItemComment(dir, k, meta, { withTags = true, placeholder } = {}) {
   const notes = useNotes(dir);
   const note = notes[k]?.note;
   const [open, setOpen] = useState(false);
@@ -41,14 +41,14 @@ export function useItemComment(dir, k, meta) {
   const shown = open || Boolean(note);
   const button = (
     <button type="button" className={note ? "on" : ""} aria-pressed={shown} onClick={() => setOpen(note ? true : !open)}
-      title={note ? t(`Komentář pro agenta: ${note}`, `Comment for the agent: ${note}`) : t("Napsat agentovi, co na položce upravit; pošle se s příští zprávou v chatu", "Tell the agent what to change on this item; sent with your next chat message")}>
+      title={note ? t(`Komentář pro agenta: ${note}`, `Comment for the agent: ${note}`) : t("Napsat agentovi, co tu upravit; pošle se s příští zprávou v chatu", "Tell the agent what to change here; sent with your next chat message")}>
       <Ico name="comment" />{t("Komentovat", "Comment")}
     </button>
   );
   const box = shown && (
     <div className="cv-card ed-note">
       <label className="cp-lab">{t("Komentář pro agenta", "Comment for the agent")}</label>
-      <CommentBox dir={dir} k={k} meta={meta} note={note} withTags autoFocus={open && !note} />
+      <CommentBox dir={dir} k={k} meta={meta} note={note} withTags={withTags} {...(placeholder ? { placeholder } : {})} autoFocus={open && !note} />
       {!note && <div className="cp-csaved mute">{t("Pošle se agentovi s příští zprávou v chatu (Enter uloží)", "Sent to the agent with your next chat message (Enter saves)")}<button type="button" className="cp-x" onClick={() => setOpen(false)}>{t("Zavřít", "Close")}</button></div>}
     </div>
   );

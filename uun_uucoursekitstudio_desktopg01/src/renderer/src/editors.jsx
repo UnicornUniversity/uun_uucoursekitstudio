@@ -158,6 +158,7 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect, cou
   const [kind, oid] = entityKey.split("/");
   const [confirm, setConfirm] = useState(false);
   const toast = useToast();
+  const comment = useItemComment(dir, entityKey, { label: lsiText(d.data?.name, lang) }, { withTags: false, placeholder: kind === "block" ? t("Komentář k bloku: témata, pořadí, rozsah…", "Comment on the block: topics, order, scope…") : t("Komentář k tématu: název, pořadí lekcí, obrázek…", "Comment on the topic: name, lesson order, image…") });
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
   const child = kind === "block" ? ["addTopic", t("Přidat téma", "Add topic"), "topic"] : kind === "topic" ? ["addLesson", t("Přidat lekci", "Add lesson"), "lesson"] : null;
@@ -165,8 +166,10 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect, cou
     <Frame kicker={KIND_LABEL[kind]} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} actions={<>
       {child && <button type="button" onClick={async () => { const r = await mutate(child[0], oid, { lang }); if (r) onSelect(`${child[2]}/${r.result}`); }}><Ico name="plus" />{child[1]}</button>}
       <MoveButtons onMove={(dir1) => mutate("move", kind, oid, dir1)} />
+      {comment.button}
       <DeleteButton label={kind === "block" ? t("Smazat blok", "Delete block") : t("Smazat téma", "Delete topic")} onClick={() => setConfirm(true)} />
     </>}>
+      {comment.box}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <Uu5Field label={t("Popis", "Description")} value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
@@ -223,13 +226,16 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
   const toast = useToast();
   const loadContent = useCallback(() => call("course:lesson", dir, oid).then(setContent, (e) => toast(e.message, { err: true })), [dir, oid, toast]);
   useEffect(() => { loadContent(); }, [loadContent]);
+  const comment = useItemComment(dir, `lesson/${oid}`, { label: lsiText(d.data?.name, lang) }, { withTags: false, placeholder: t("Komentář k celé lekci: pořadí, chybějící témata, počet otázek…", "Comment on the whole lesson: order, missing topics, number of questions…") });
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); await loadContent(); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
   return (
     <Frame kicker={t("Lekce", "Lesson")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} actions={<>
       <MoveButtons onMove={(dir1) => mutate("move", "lesson", oid, dir1)} />
+      {comment.button}
       <DeleteButton label={t("Smazat lekci", "Delete lesson")} onClick={() => setConfirm(true)} />
     </>}>
+      {comment.box}
       <div className="cv-card">
         <div className="ed-head" style={{ marginBottom: 8 }}>
           <b>{t("Obsah lekce", "Lesson content")}</b><span className="mute">{content ? plural(content.items.length, ["položka", "položky", "položek"], ["item", "items"]) : ""}</span><span className="grow" />
