@@ -13,16 +13,13 @@ import { useCourseBackground, backgroundStyle } from "./CourseBackground.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 import { useTopicPicture } from "./TopicImage.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
-import { setNote, notesList } from "./structureNotes.js";
+import { notesList } from "./structureNotes.js";
+import { CommentBox } from "./ItemComment.jsx";
 import { t as tr, plural } from "./i18n.js";
 
 const plain = (v, lang) => lsiText(v, lang).replace(/<uu5string\s*\/>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const itemKey = (it) => `${it.type}/${it.oid}`;
 const kindLabel = (it) => (it.type === "knowledgeCard" ? tr("Kartička", "Card") : `${it.qtype ?? it.data?.type ?? ""} · ${QUESTION_LABEL[it.qtype ?? it.data?.type] ?? tr("otázka", "question")}`);
-const TAGS = [
-  tr("Chybná správná odpověď", "Wrong correct answer"), tr("Nejasné zadání", "Unclear wording"), tr("Překlep / gramatika", "Typo / grammar"), tr("Slabý distraktor", "Weak distractor"),
-  tr("Chybí obrázek", "Missing image"), tr("Příliš těžké", "Too hard"), tr("Příliš snadné", "Too easy"), tr("Neodpovídá cíli lekce", "Doesn’t fit the lesson goal"),
-];
 
 function TopicPicture({ dir, t, lang }) {
   const url = useTopicPicture(dir, t); // a new picture (assets/) first, else the one in uuCourseKit
@@ -46,22 +43,6 @@ function Progress({ p, small }) {
   );
 }
 
-/** A comment of the author on a part of the course (the same comments as on the Structure tab). */
-function CommentBox({ dir, k, meta, note, placeholder = tr("Co tu upravit?", "What should change here?"), withTags }) {
-  const [text, setText] = useState(note ?? "");
-  useEffect(() => setText(note ?? ""), [k, note]);
-  const save = (v) => setNote(dir, k, v, meta);
-  return (
-    <div className="cp-cbox">
-      <textarea className="field" rows={3} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (note ?? "") && save(text)}
-        onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(text); e.currentTarget.blur(); } }} aria-label={tr("Komentář", "Comment")} />
-      {withTags && (
-        <div className="cp-tags">{TAGS.map((t) => <button key={t} type="button" onClick={() => { const v = text.trim() ? `${text.trim()}; ${t.toLowerCase()}` : t; setText(v); save(v); }}>{t}</button>)}</div>
-      )}
-      {note && <div className="cp-csaved mute">{tr("Uloženo · pošle se agentovi s příští zprávou", "Saved · sent to the agent with your next message")}<button type="button" className="cp-x" onClick={() => { setText(""); save(""); }}>{tr("Smazat", "Delete")}</button></div>}
-    </div>
-  );
-}
 
 /** `start` = where to open ({ view: home | topic | lesson, topicOid, lessonOid, index }); `onEdit(lessonOid, key)` opens an editor (the preview remembers where it was). */
 /**

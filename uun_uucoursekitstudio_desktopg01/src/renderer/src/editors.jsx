@@ -11,6 +11,7 @@ import ItemPreview from "./ItemPreview.jsx";
 import TestRangesEditor from "./TestRangesEditor.jsx";
 import { TestSlot, TestMap } from "./TestSlots.jsx";
 import { t, plural } from "./i18n.js";
+import { useItemComment } from "./ItemComment.jsx";
 
 const STATES = [["underConstruction", t("V přípravě", "In preparation")], ["onReview", t("Prochází revizí", "In review")], ["published", t("Publikováno", "Published")], ["passive", t("Pasivní", "Passive")]];
 export const QUESTION_LABEL = {
@@ -315,10 +316,12 @@ const PreviewButton = ({ onClick }) => <button type="button" onClick={onClick} t
 
 export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `knowledgeCard/${oid}`, onChanged);
+  const comment = useItemComment(dir, `knowledgeCard/${oid}`, { label: lsiText(d.data?.name, lang), ...(nav?.lessonName ? { where: t(`lekce ${nav.lessonName}`, `lesson ${nav.lessonName}`) } : {}) });
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   return (
-    <Frame kicker={t("Kartička", "Card")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame kicker={t("Kartička", "Card")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}{comment.button}<PreviewButton onClick={() => setPreview(true)} /></>}>
+      {comment.box}
       {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
@@ -433,12 +436,14 @@ function Answers({ q, set, lang, dir }) {
 
 export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `question/${oid}`, onChanged);
+  const comment = useItemComment(dir, `question/${oid}`, { label: lsiText(d.data?.name, lang), ...(nav?.lessonName ? { where: t(`lekce ${nav.lessonName}`, `lesson ${nav.lessonName}`) } : {}) });
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   const q = d.data;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
-    <Frame kicker={t(`Otázka ${q.type}`, `Question ${q.type}`)} title={lsiText(q.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame kicker={t(`Otázka ${q.type}`, `Question ${q.type}`)} title={lsiText(q.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}{comment.button}<PreviewButton onClick={() => setPreview(true)} /></>}>
+      {comment.box}
       {preview && <ItemPreview kind="question" data={q} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
