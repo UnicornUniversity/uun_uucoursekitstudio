@@ -213,9 +213,9 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
             <div className="cp-stagecol">
               {crumbs}
               <div className="cp-nav">
-                <button type="button" className="icon" aria-label={tr("Předchozí", "Previous")} title={tr("Předchozí (←)", "Previous (←)")} disabled={index === 0 && lessonIdx <= 0} onClick={() => go(index - 1)}>‹</button>
+                <button type="button" className="icon" aria-label={tr("Předchozí", "Previous")} title={tr("Předchozí (←)", "Previous (←)")} disabled={index === 0 && lessonIdx <= 0} onClick={() => go(index - 1)}><Ico name="back" /></button>
                 <span>{items.length ? `${index + 1} / ${items.length}` : "—"}</span>
-                <button type="button" className="icon" aria-label={tr("Další", "Next")} title={tr("Další (→)", "Next (→)")} disabled={index >= items.length - 1 && lessonIdx >= lessons.length - 1} onClick={() => go(index + 1)}>›</button>
+                <button type="button" className="icon" aria-label={tr("Další", "Next")} title={tr("Další (→)", "Next (→)")} disabled={index >= items.length - 1 && lessonIdx >= lessons.length - 1} onClick={() => go(index + 1)}><Ico name="chevR" /></button>
               </div>
               <div className="cp-stage">
                 {!lesson ? <p className="mute">{tr("Načítám lekci…", "Loading lesson…")}</p> : !cur ? <p className="mute">{tr("Lekce zatím nemá kartičky ani otázky.", "This lesson has no cards or questions yet.")}</p> : !cur.data ? <p className="mute">{tr("Položka chybí.", "The item is missing.")}</p>

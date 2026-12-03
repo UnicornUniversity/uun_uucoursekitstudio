@@ -819,7 +819,8 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 .cp-stagecol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
 .cp-stagecol .cp-crumbs{align-self:stretch}
 .cp-nav{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-bottom:10px}
-.cp-nav .icon{font-size:20px;width:32px;height:32px}
+.cp-nav .icon{width:32px;height:32px;padding:0;display:grid;place-items:center}
+.cp-nav .icon .ico{width:16px;height:16px}
 .cp-stage{width:100%;max-width:760px;flex:1;display:flex;flex-direction:column;justify-content:center;padding:10px 0}
 .cp-sheet{padding:32px 36px;border-radius:16px;background:var(--panel);box-shadow:0 8px 28px rgba(0,0,0,.1);border:1px solid var(--line);flex:none;overflow:visible}
 .cp-sheet .ip-task{font-size:20px;text-align:center}
