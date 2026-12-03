@@ -390,6 +390,8 @@ select:where(:not([multiple]):not(.ip-gap)){-webkit-appearance:none;appearance:n
 /* the gaps and pair selects of the question preview: the same chevron off the edge (.ip-gap sets its own background, so it needs its own rule) */
 select.ip-gap{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;text-overflow:ellipsis}
 .ip-pair select.ip-gap{padding-right:34px;background-position:right 12px center}
+/* a checked answer is read-only, not unavailable: keep its text at full strength, without the chevron */
+select.ip-gap:disabled{color:var(--fg);opacity:1;background-image:none;cursor:default}
 select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px 15px;text-overflow:ellipsis}
 .inav .grow{flex:1}
 .re-inline .uu5-content, .re-inline [contenteditable]{min-height:0}
