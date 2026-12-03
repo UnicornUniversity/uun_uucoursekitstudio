@@ -6,6 +6,8 @@ import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
 import BmlEditor, { BML_TEMPLATE, bmlValueOf, withBmlValue } from "./BmlEditor.jsx";
 import { t } from "./i18n.js";
+import { call } from "./api.js";
+import { useCourseDir, useShownImages, imageTag } from "./inlineImage.js";
 
 export const UU5 = "<uu5string/>";
 export const isUu5 = (s) => /^\s*<uu5string\s*\/>/.test(String(s ?? ""));
@@ -60,10 +62,11 @@ export function LsiText({ label, help, value, lang, onChange, placeholder, wide 
 }
 
 /** Whether a uu5string holds components (uuBml diagrams, bricks…) beyond the formatting the visual editor handles. */
-export const hasComponents = (s) => /<(?:UuBml|Uu5Bricks|UU5|Uu5Elements|Uu5TilesBricks|Uu5CodeKit|Uu5ChartsBricks)[.\w]*\b/.test(String(s ?? ""));
+export const hasComponents = (s) => /<(?:UuBml|Uu5Bricks|Uu5ImagingBricks|UU5|Uu5Elements|Uu5TilesBricks|Uu5CodeKit|Uu5ChartsBricks)[.\w]*\b/.test(String(s ?? ""));
 
 /** Rendered uu5string (as uuCourseKit shows it). */
-export function Uu5Preview({ text, bare = false, inline = false }) {
+export function Uu5Preview({ text: raw, bare = false, inline = false }) {
+  const text = useShownImages(raw);
   const children = useMemo(() => {
     if (!text) return null;
     if (!isUu5(text)) return text;
@@ -73,16 +76,47 @@ export function Uu5Preview({ text, bare = false, inline = false }) {
   return <div className="uu5-content ef-preview">{children ?? <span className="mute">—</span>}</div>;
 }
 
-/** A short uu5string (an answer): the inline RichText editor, or the source when it holds components. */
+/** The text with a component added at its end (as a uu5string). */
+const appendTo = (text, tag) => `${isUu5(text) ? text : UU5 + (text || "")}${text && !/\n$/.test(text) ? "\n" : ""}${tag}`;
+const hasBmlIn = (s) => /<UuBml\.Draw\.Diagram\b/.test(String(s ?? ""));
+
+/** "Picture": the author picks a file, it is copied into assets/ of the course; `onPicked(tag)` gets the image brick to put into the text. */
+function usePickImage(onPicked) {
+  const dir = useCourseDir();
+  const [busy, setBusy] = useState(false);
+  const pick = async () => {
+    if (!dir || busy) return;
+    setBusy(true);
+    try { const r = await call("assets:pickImage", dir); if (r?.path) onPicked(imageTag(r.path)); } catch (e) { window.alert?.(e.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return { pick, busy, available: Boolean(dir) };
+}
+
+const ImageIco = () => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 17l-5-5-9 8" /></svg>;
+const DiagramIco = () => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="6" rx="1" /><rect x="14" y="15" width="7" height="6" rx="1" /><path d="M6.5 9v4.5h11V15" /></svg>;
+
+/** A short uu5string (an answer): the inline RichText editor, or the source when it holds components; a picture or a uuBml diagram can be added. */
 export function Uu5Inline({ value, lang, onChange, placeholder }) {
   const text = getLsi(value, lang);
   const [src, setSrc] = useState(() => hasComponents(text));
+  const [bml, setBml] = useState(false);
   const set = (s) => onChange(setLsi(value, lang, s));
+  // a component is edited in the source (the inline editor keeps only formatting) and shown in a small preview under it
+  const add = (tag) => { set(appendTo(text, tag)); setSrc(true); };
+  const img = usePickImage(add);
+  const hasBml = hasBmlIn(text);
   return (
-    <div className="u5i">
-      {src ? <input className="field mono" value={text} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(e.target.value)} />
-        : <RichEditor inline value={text} onChange={set} placeholder={placeholder ?? t("Text odpovědi…", "Answer text…")} />}
-      <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>
+    <div className="u5i-wrap">
+      <div className="u5i">
+        {src ? <input className="field mono" value={text} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(e.target.value)} />
+          : <RichEditor inline value={text} onChange={set} placeholder={placeholder ?? t("Text odpovědi…", "Answer text…")} />}
+        {img.available && <button type="button" className="icon u5i-t" disabled={img.busy} title={t("Vložit obrázek", "Insert a picture")} aria-label={t("Vložit obrázek", "Insert a picture")} onClick={img.pick}><ImageIco /></button>}
+        <button type="button" className={`icon u5i-t${hasBml ? " on" : ""}`} title={hasBml ? t("Upravit diagram uuBml", "Edit the uuBml diagram") : t("Vložit diagram uuBml", "Insert a uuBml diagram")} aria-label={hasBml ? t("Upravit diagram", "Edit diagram") : t("Vložit diagram", "Insert diagram")}
+          onClick={() => { if (!hasBml) add(BML_TEMPLATE); setBml(true); }}><DiagramIco /></button>
+        <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>
+      </div>
+      {src && /<(?:Uu5ImagingBricks\.Image|UuBml\.Draw\.Diagram)\b/.test(text) && <div className="u5i-prev"><Uu5Preview text={text} bare /></div>}
+      {bml && <BmlEditor value={bmlValueOf(hasBml ? text : appendTo(text, BML_TEMPLATE))} onClose={() => setBml(false)} onSave={(v) => { set(withBmlValue(getLsi(value, lang), v)); setBml(false); }} />}
     </div>
   );
 }
@@ -97,8 +131,11 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
   const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "split" : "visual"));
   const [bml, setBml] = useState(false);
   const set = (s) => onChange(setLsi(value, lang, s));
-  const hasBml = /<UuBml\.Draw\.Diagram\b/.test(text);
-  const insertBml = () => set(`${isUu5(text) ? text : UU5 + (text || "")}\n${BML_TEMPLATE}`);
+  const hasBml = hasBmlIn(text);
+  // a component is edited in the source with its preview beside it (the visual editor keeps only formatting)
+  const add = (tag) => { set(appendTo(text, tag)); if (mode === "visual") setMode("split"); };
+  const insertBml = () => add(BML_TEMPLATE);
+  const img = usePickImage(add);
   return (
     <div className="ef wide">
       <div className="ef-head">
@@ -106,6 +143,7 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
         <span className="grow" />
         {!plain && (
           <>
+            {img.available && <button type="button" className="quiet sm" disabled={img.busy} onClick={img.pick} title={t("Vloží obrázek ze souboru; do uuCourseKit se nahraje při publikaci", "Inserts a picture from a file; it is uploaded to uuCourseKit when you publish")}><ImageIco />{t("Obrázek", "Picture")}</button>}
             <button type="button" className="quiet sm" onClick={insertBml} title={t("Vloží prázdný uuBml diagram", "Inserts an empty uuBml diagram")}><Ico name="plus" />uuBml diagram</button>
             {hasBml && <button type="button" className="quiet sm" onClick={() => setBml(true)} title={t("Otevře editor diagramu", "Opens the diagram editor")}><Ico name="settings" />{t("Upravit diagram", "Edit diagram")}</button>}
           </>

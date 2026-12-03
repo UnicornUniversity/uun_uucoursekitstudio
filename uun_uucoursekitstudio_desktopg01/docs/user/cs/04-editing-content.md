@@ -20,6 +20,8 @@ Delší texty (zadání, řešení, popisy) jsou uu5string, formát obsahu uuCou
 
 Text s komponentami, které vizuální editor neumí (např. diagram uuBml), se otevře ve zdroji. Tlačítkem na liště vložíte **prázdný diagram uuBml** a **Upravit diagram** otevře editor diagramu přes celé okno. Krátké texty (odpovědi) mají vložený editor s přepínačem **Upravit zdroj** / **Upravit vizuálně**.
 
+**Obrázek** na liště vloží obrázek ze souboru (PNG, JPEG, GIF, WebP, SVG do 10 MB) jako `Uu5ImagingBricks.Image`, stejně jako ho vkládá uuCourseKit. Do publikace leží v kurzu (`assets/…`); při publikaci se nahraje do úložiště příloh kartičky, otázky nebo lekce v uuCourseKit a adresa v textu se přepíše. Obrázky, které už v uuCourseKit jsou, Studio v náhledu zobrazí (stáhne je s vaším přihlášením). Odpovědi mají vedle editoru tlačítka pro obrázek a diagram uuBml. Obrázky v textech nastavení kurzu se nenahrají – kurz nemá vlastní úložiště příloh.
+
 ## Nastavení kurzu
 
 **Nastavení kurzu** (nahoře ve stromu) obsahuje: **Název kurzu**, **Titulek**, **Popis**, **Úvod**, **Jazyky kurzu** (1–10 jazyků, do kterých lze obsah překládat), **Publikované jazyky** (které uvidí studenti), **Primární jazyk**, **Typ struktury** (Uzavřená, Otevřená, Se zkratkami), nastavení procvičování (**Otázek v procvičování**, **Délka procvičování (s)**), hranice **Minimum ke splnění (%)**, **Minimum na plný počet hvězd (%)**, **Počet hvězd**, texty před lekcí a před testy a autory (**Hlavní autoři**, **Další autoři**, **Technologičtí autoři**). Autora přidáte tlačítkem **Přidat autora** a vyhledáte v Plus4U People (jméno a uuIdentity se vyplní samy). V nastavení je také přehled **Testy kurzu** (viz [Testy](05-tests.md)).

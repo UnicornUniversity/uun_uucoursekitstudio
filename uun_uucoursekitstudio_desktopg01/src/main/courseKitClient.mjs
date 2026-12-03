@@ -75,6 +75,22 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     baseUri, get, post, postFile, listAll, getBinary,
     /** A file of an entity (an image of an answer, of a topic): uuEbc of the entity. Returns { type, data }. */
     getEntityFile: (kind, bid, oid, fileOid) => getBinary(`${baseUri}/${kind}/ebc/file/getDataByBidAndOid?${new URLSearchParams({ bid, oid, "uuEbcData.fileOid": fileOid })}`),
+    /** The attachments collection (uuEbc) of an entity, where uuCourseKit keeps the pictures of its texts. */
+    async attachmentsOf(kind, bid, oid) {
+      const r = await get(`${kind}/getByBidAndOid`, { bid, oid });
+      const d = r?.data ?? r, ebc = d?.uuEbcData ?? {};
+      const collectionOid = ebc.uuBbAttachmentsCollectionOid ?? ebc.attachmentsCollectionOid ?? null;
+      if (!collectionOid) throw new CourseKitError(`${kind} ${oid} has no attachments collection in uuCourseKit.`, { cmd: `${kind}/getByBidAndOid` });
+      return collectionOid;
+    },
+    /** Uploads a file into the attachments of an entity (uuEbc, as its editor in uuCourseKit does): image = { name, type, data }. Returns the file oid. */
+    async uploadEntityFile(kind, bid, oid, collectionOid, image) {
+      const r = await postFile(`${kind}/ebc/collection/createFileByBidAndOid`, { bid, oid, uuEbcData: { collectionOid, name: image.name } }, { ...image, field: "uuEbcData.data" });
+      const f = r?.createdFile ?? r?.data?.createdFile ?? r?.file ?? r?.data ?? r;
+      const fileOid = f?.oid ?? f?.fileOid ?? null;
+      if (!fileOid) throw new CourseKitError(`${kind}/ebc/collection/createFileByBidAndOid did not return the oid of the file.`, { cmd: `${kind}/ebc/collection/createFileByBidAndOid` });
+      return fileOid;
+    },
     /** Sets the image of an answer of a T04 / T05 question in one language: image = { name, type, data }. */
     addQuestionImage: (bid, oid, { language, index, desc, image }) => postFile("question/addImageByBidAndOid", { bid, oid, language, index, ...(desc ? { desc } : {}) }, { ...image, field: "image" }),
     /** The logo of the course as set in its Visual settings: { title, subtitle, imageUri, spec, background: { from, to, direction } }. */

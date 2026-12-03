@@ -29,6 +29,7 @@ import { useNotes } from "./structureNotes.js";
 import { t, plural } from "./i18n.js";
 import { useAgentAvailable } from "./agentAvailability.js";
 import UpdateStrips from "./UpdateStrips.jsx";
+import { CourseDirContext } from "./inlineImage.js";
 
 /** What the agent is asked to do with a guide the author gave for the rules. */
 const guideMessage = (id, title, scope) => t(
@@ -308,6 +309,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   }
 
   return (
+    <CourseDirContext.Provider value={dir}>
     <div id="dash" className={`cs${chatOpen && pulled && hasAgent ? " with-chat" : ""}${docked ? " with-tree" : ""}`}>
       {/* as uu5Mock Studio: the agent docked on the left, the work on the right */}
       {chatOpen && pulled && hasAgent && <ChatPanel onRulesWritten={() => { setRulesRev((n) => n + 1); call("rules:get", dir, "course").then((x) => setRulesCount((x.match(/^\s*[-*]\s+R-\d+/gm) ?? []).length), () => {}); }} onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => { planHandle?.close(); setTab("sources"); }} />}
@@ -443,6 +445,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       {changeReview && course && pulled && <ChangeReview key={changeReview.n} dir={dir} course={course} lang={editLang} scope={changeReview.scope} onClose={() => { setChangeReview(null); setRevision((r) => r + 1); }} onEdit={(lessonOid, key) => { setChangeReview(null); if (key) openItem(lessonOid, key); else select(`lesson/${lessonOid}`); }} onChanged={() => { setRevision((r) => r + 1); load(); }} />}
       {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>
+    </CourseDirContext.Provider>
   );
 }
 

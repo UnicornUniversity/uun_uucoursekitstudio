@@ -174,3 +174,35 @@ test("a new checkpoint and exam: tests created after the questions, the block li
   assert.equal(examDto.priorityRanges[0].hiddenQuestionsShare, 30);
   assert.ok(calls.some(([cmd, d]) => cmd === "question/updateByBidAndOid" && d.hiddenQuestion === true));
 });
+
+test("pictures inside texts go into the attachments of the entity and the texts get their addresses", async () => {
+  const base = model(), local = structuredClone(base);
+  const img = (rel) => `<Uu5ImagingBricks.Image src="${rel}" fileName="x.png" fit="contain"/>`;
+  local.knowledgeCard[OID.card1].solution = { cs: `<uu5string/>Text ${img("assets/aa-schema.png")}`, en: `<uu5string/><Uu5RichTextBricks.Block uu5String="<uu5string/>${img("assets/aa-schema.png").replace(/"/g, '\\"')}"/>` };
+  const q = E.addQuestion(local, OID.lesson1, "T02");
+  local.question[q].task = { cs: `<uu5string/>Co je na obrázku? ${img("assets/bb-flow.png")}` };
+  const { ops } = planOps({ changes: compare({ base: baseOf(base), local, remote: model() }), local, bid: BID });
+  const inline = ops.filter((o) => o.inline);
+  assert.deepEqual(inline.map((o) => [o.kind, o.inline.files]), [["knowledgeCard", ["assets/aa-schema.png"]], ["question", ["assets/bb-flow.png"]]]);
+  assert.ok(ops.indexOf(inline[1]) > ops.findIndex((o) => o.cmd === "question/createToBid"));
+  const calls = [], NEW = "c".repeat(24);
+  const client = {
+    baseUri: "https://h/uu-coursekit-maing02/" + "a".repeat(32),
+    post: async (cmd, dto) => { calls.push([cmd, dto]); return cmd.endsWith("createToBid") ? { data: { oid: NEW } } : { data: {} }; },
+    attachmentsOf: async (kind, bid, oid) => `col-${oid}`,
+    uploadEntityFile: async (kind, bid, oid, col, image) => { calls.push(["upload", { kind, oid, col, name: image.name }]); return "f".repeat(24); },
+  };
+  const r = await execute(ops, client, { readImage: async (file) => ({ name: file.split("/").pop(), type: "image/png", data: Buffer.from("x") }) });
+  assert.equal(r.failed, null);
+  assert.deepEqual(calls.filter(([c]) => c === "upload").map(([, d]) => d), [
+    { kind: "knowledgeCard", oid: OID.card1, col: `col-${OID.card1}`, name: "aa-schema.png" },
+    { kind: "question", oid: NEW, col: `col-${NEW}`, name: "bb-flow.png" },
+  ]);
+  const cardUpd = calls.filter(([c]) => c === "knowledgeCard/updateByBidAndOid").at(-1)[1];
+  assert.deepEqual(Object.keys(cardUpd).sort(), ["bid", "oid", "solution"]);
+  const url = `${client.baseUri}/knowledgeCard/ebc/file/getDataByBidAndOid?bid=${BID}&oid=${OID.card1}&uuEbcData.fileOid=${"f".repeat(24)}`;
+  assert.ok(cardUpd.solution.cs.includes(`src="${url}"`));
+  assert.ok(cardUpd.solution.en.includes(`src=\\"${url}\\"`));
+  assert.ok(!JSON.stringify(cardUpd).includes("assets/"));
+  assert.ok(calls.filter(([c]) => c === "question/updateByBidAndOid").at(-1)[1].task.cs.includes("/question/ebc/file/getDataByBidAndOid?"));
+});

@@ -9,6 +9,7 @@ import { L as tr } from "../uiLang.mjs";
 import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
 import { fieldChanges } from "../snapshots.mjs";
 import { backgroundOps } from "../courseBackground.mjs";
+import { IMAGE_KINDS, localImagesOf, fieldsWithImages, withImageUrls, entityFileUrl } from "../inlineImages.mjs";
 
 const isLocal = (oid) => /^local:/.test(String(oid ?? ""));
 const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
@@ -189,12 +190,35 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       add({ label: `${b.remove ? tr("Odebrat pozadí", "Remove background") : tr("Nahrát pozadí", "Upload background")} (${VAR[b.variant]}, ${b.size})`, kind: "course", key: "course", cmd: b.cmd, ...(b.file ? { file: b.file, field: b.field } : {}), dto: () => b.dto });
     }
   }
+  // pictures inside the texts (Uu5ImagingBricks.Image with src="assets/…"): into the attachments of the entity, then its texts point to them
+  for (const c of push.filter((x) => IMAGE_KINDS.includes(x.kind) && x.action !== "delete")) {
+    const data = L[c.key], files = localImagesOf(inlineFieldsOf(c.kind, data));
+    if (!files.length) continue;
+    add({ label: `${label(tr("Nahrát obrázky v textu", "Upload pictures in the text"), c)} (${files.length})`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/ebc/collection/createFileByBidAndOid`,
+      inline: { kind: c.kind, files, data }, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap) }) });
+  }
   // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first
   for (const kind of DELETE_ORDER) for (const c of push.filter((x) => x.action === "delete" && x.kind === kind)) {
     add({ label: label(tr("Uzavřít", "Close"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
     add({ label: label("Smazat", c), kind, key: c.key, cmd: `${CMD[kind]}/deleteByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
   }
   return { ops, blocked };
+}
+
+/** The fields of an entity whose pictures in the text are uploaded (the answers of T04 / T05 have their own pictures: addImage). */
+function inlineFieldsOf(kind, data) {
+  const out = {};
+  for (const k of fieldsWithImages(data)) if (PICK[kind]?.includes(k) && !(kind === "question" && k === "answerList" && (data.type === "T04" || data.type === "T05"))) out[k] = data[k];
+  return out;
+}
+
+/** Uploads the pictures of the texts of an entity and updates the texts with their addresses in uuCourseKit. */
+async function uploadInline(client, { kind, files, data }, { bid, oid }, readImage) {
+  const collectionOid = await client.attachmentsOf(kind, bid, oid), urls = {};
+  for (const rel of files) urls[rel] = entityFileUrl(client.baseUri, kind, { bid, oid, fileOid: await client.uploadEntityFile(kind, bid, oid, collectionOid, await readImage(rel)) });
+  const fields = withImageUrls(inlineFieldsOf(kind, data), urls);
+  if (Array.isArray(fields.answerList)) fields.answerList = fields.answerList.map((a) => (a && typeof a === "object" && !Array.isArray(a) && "imageFile" in a ? (({ imageFile, ...rest }) => rest)(a) : a)); // eslint-disable-line no-unused-vars
+  return client.post(`${kind}/updateByBidAndOid`, { bid, oid, ...clean(fields) });
 }
 
 /** Runs the plan: { done: [op ids], idMap, failed: { op, error } | null }. */
@@ -204,7 +228,8 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
     onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
     try {
       const dto = op.dto(idMap);
-      const r = op.upload
+      const r = op.inline ? await uploadInline(client, op.inline, dto, readImage)
+        : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
         : await client.post(op.cmd, dto);
@@ -255,6 +280,7 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
     const q = local.question[c.oid];
     if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: tr(`Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.`, `Answer ${i + 1} of the question “${Object.values(q.name ?? {}).find(Boolean) ?? ""}” has no picture: it will not be created in uuCourseKit.`) }); });
   }
+  if (localImagesOf(local.course).length && changes.some((c) => c.key === "course")) warnings.push({ key: "course", message: tr("Obrázky v textech nastavení kurzu se nenahrají: kurz nemá vlastní úložiště příloh. Vložte je do kartiček, otázek nebo popisů lekcí.", "Pictures in the texts of the course settings are not uploaded: the course has no attachments of its own. Put them into cards, questions or lesson descriptions.") });
   return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local };
 }
 

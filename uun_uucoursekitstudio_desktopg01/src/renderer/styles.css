@@ -307,6 +307,9 @@ html body[data-glass]{background:var(--glass-wash),var(--canvas)!important;backg
 .u5i > .re, .u5i > input{flex:1;min-width:0}
 .u5i-t{flex:none;width:30px;height:30px;font:600 11px ui-monospace,monospace;color:var(--mute)}
 .u5i-t.on{color:var(--acc)}
+.u5i-t .ico{width:15px;height:15px}
+.u5i-wrap{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0}
+.u5i-prev{border:1px dashed var(--line, rgba(0,0,0,.15));border-radius:8px;padding:6px 8px;max-height:260px;overflow:auto}
 /* preview of a card / question as the student sees it */
 #itemprev{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:45}
 #itemprev .card{width:min(780px,92vw);max-height:88vh;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
