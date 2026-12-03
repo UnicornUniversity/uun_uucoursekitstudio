@@ -80,10 +80,10 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
   const [filter, setFilter] = useState({ status: "open", severity: "", comments: false, changed: false });
   const [openLessons, setOpenLessons] = useState(() => new Set());
   const [sel, setSel] = useState(() => new Set());
+  const [next, setNext] = useState(null); // { id, n }: the finding that opens after one was resolved; n opens it again when chosen twice
   const notes = useNotes(dir); // a comment written in the preview or on the Structure tab shows here at once
   const load = useCallback(() => call("audit:report", dir).then(setR, (e) => toast(e.message, { err: true })), [dir, toast]);
   useEffect(() => { load(); }, [load, revision, tick, notes]);
-  const after = (fn) => async (...a) => { await fn(...a); setTick((n) => n + 1); };
   const changed = () => { setTick((n) => n + 1); onReload?.(); };
 
   if (!r) return <p className="mute">{t("Připravuji report…", "Preparing the report…")}</p>;
@@ -93,6 +93,20 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
   const byLesson = new Map();
   for (const f of r.findings) if (pass(f)) for (const lo of f.lessonOids?.length ? f.lessonOids.slice(0, 1) : ["—"]) { if (!byLesson.has(lo)) byLesson.set(lo, []); byLesson.get(lo).push(f); }
   const rowShown = (l) => (!filter.changed || l.agent === "changed" || l.manual.changed > 0) && (!filter.comments || l.notes.length > 0 || (byLesson.get(l.oid) ?? []).length > 0);
+  // the findings in the order they are shown (lessons of blocks and topics, then those outside lessons)
+  const shown = [...r.blocks.flatMap((b) => b.topics.flatMap((tp) => tp.lessons.filter(rowShown).flatMap((l) => byLesson.get(l.oid) ?? []))), ...(byLesson.get("—") ?? [])];
+  // after a fix is accepted or a finding closed, the next open finding in the list (or the one before, at the end) opens,
+  // its lesson unfolds and it comes into view: the author goes on from one finding to the next
+  const advance = (fn, when = () => true) => async (f, ...a) => {
+    const todo = (x) => x.id !== f.id && isOpen(x), i = shown.findIndex((x) => x.id === f.id);
+    const pick = when(...a) ? shown.slice(i + 1).find(todo) ?? shown.slice(0, Math.max(i, 0)).reverse().find(todo) : null;
+    await fn(f, ...a);
+    await load();
+    if (!pick) return;
+    const lo = pick.lessonOids?.[0] ?? "—";
+    setOpenLessons((s) => (s.has(lo) ? s : new Set(s).add(lo)));
+    setNext((cur) => ({ id: pick.id, n: (cur?.n ?? 0) + 1 }));
+  };
   // a comment of an author on the course (preview, Structure tab): it goes to the agent with the next chat message
   const noteRow = (n) => (
     <div key={n.key} className="rr-note">
@@ -116,8 +130,8 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
   const chip = (on, label, count, onClick) => <button type="button" className={`fchip${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>{label}{count != null && <span className="fchip-n">{count}</span>}</button>;
   const card = (f) => (
     <FindingCard key={f.id} f={f} name={names?.[f.key] ?? r.names?.[f.key]} names={r.names} lessonName={lessonName} entity={entities[f.key]} lang={lang}
-      onAccept={after(onAccept)} onStatus={after(onStatus)} onOpen={onOpen} onAsk={onAsk ? (x) => toAgent([x]) : null} loadEntity={loadEntity} busy={false}
-      dir={dir} onChanged={changed} selected={sel.has(f.id)} onSelect={onAsk && isOpen(f) ? select : null} />
+      onAccept={advance(onAccept)} onStatus={advance(onStatus, (status) => status === "rejected")} onOpen={onOpen} onAsk={onAsk ? (x) => toAgent([x]) : null} loadEntity={loadEntity} busy={false}
+      dir={dir} onChanged={changed} focus={next?.id === f.id ? next.n : 0} selected={sel.has(f.id)} onSelect={onAsk && isOpen(f) ? select : null} />
   );
 
   return (

@@ -132,7 +132,14 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
     if (!focus) return;
     setOpen(true);
     const id = setTimeout(() => {
-      const el = box.current, head = el?.previousElementSibling?.classList.contains("au-gh") ? el.previousElementSibling : el;
+      const el = box.current;
+      let head = el;
+      if (el?.previousElementSibling?.classList.contains("au-gh")) head = el.previousElementSibling;
+      // in the report (Kontrola): the first finding of a lesson brings its lesson row, and the block title when the lesson opens the block
+      else if (el && !el.previousElementSibling?.classList.contains("au-f") && el.closest(".rr-l")) {
+        head = el.closest(".rr-l");
+        if (head.previousElementSibling?.classList.contains("rr-bh")) head = head.previousElementSibling;
+      }
       if (!head) return;
       head.style.scrollMarginTop = `${(document.querySelector(".cv-tabsbar")?.offsetHeight ?? 0) + 12}px`;
       head.scrollIntoView({ block: "start", behavior: "smooth" });
