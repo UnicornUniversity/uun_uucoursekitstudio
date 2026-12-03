@@ -1995,7 +1995,10 @@ p.au-peek{padding:8px 12px}
 #coursepreview.has-bg :is(.cp-home,.cp-topic) .cp-crumbs button{color:var(--fg)}
 #coursepreview.has-bg .cp-test.miss{background:color-mix(in srgb,var(--panel) 60%,transparent)}
 /* scrolling the course page over its background: the content runs up to the top edge of the window and fades out there (no hard
-   cut of the surface below the title bar) */
+   cut of the surface below the title bar); only the course and topic pages – in a lesson or test the breadcrumb sits in that band */
 #coursepreview.has-bg{padding-top:0}
-#coursepreview.has-bg .cp-body{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 64px);mask-image:linear-gradient(to bottom,transparent 0,#000 64px)}
+#coursepreview.has-bg .cp-body:has(> :is(.cp-home,.cp-topic)){-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 64px);mask-image:linear-gradient(to bottom,transparent 0,#000 64px)}
 #coursepreview.has-bg :is(.cp-home,.cp-topic){margin-top:84px}
+/* the comment for the agent in the editor of a card or question (the same box as in the preview) */
+.ed-note{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.ed-tools button.on{border-color:#e0a030;color:var(--fg)}
