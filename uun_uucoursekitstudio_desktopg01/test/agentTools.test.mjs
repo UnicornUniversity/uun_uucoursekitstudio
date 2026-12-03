@@ -136,3 +136,22 @@ test("the agent reads and changes the personas of the persona test; a rule stays
   assert.ok(!WRITE_TOOLS.includes("persona_set"), "allowed in Plan mode, like the rules");
 });
 
+
+test("the agent draws a uuBml diagram from Mermaid into a text and reads it back", async () => {
+  const { call, dir } = await setup();
+  const key = `knowledgeCard/${OID.card1}`;
+  const r = await call("diagram_set", { key, field: "solution", lang: "cs", mermaid: "flowchart LR\n  b[(Mosquitto broker)] -->|application/+/device/+/event/up| m[mqtt in]\n  m -->|msg.payload| d[debug]" });
+  assert.equal(r.isError, undefined, JSON.stringify(r.json));
+  assert.equal(r.json.diagram.nodes, 3);
+  const sol = (await readModel(dir)).knowledgeCard[OID.card1].solution.cs;
+  assert.match(sol, /^<uu5string\/>[\s\S]*<UuBml\.Draw\.Diagram value="<uu5json\/>\{/);
+  const read = (await call("diagram_read", { key, field: "solution", lang: "cs" })).json;
+  assert.equal(read.diagrams.length, 1);
+  assert.match(read.diagrams[0].mermaid, /mqtt in[\s\S]*debug/);
+  await call("diagram_set", { key, field: "solution", lang: "cs", mermaid: "flowchart TD\n  a[Senzor] --> g[Brána]", mode: "replace", index: 0 });
+  const again = (await call("diagram_read", { key, field: "solution", lang: "cs" })).json.diagrams;
+  assert.equal(again.length, 1);
+  assert.match(again[0].mermaid, /Senzor[\s\S]*Brána/);
+  assert.equal((await call("diagram_set", { key, field: "solution", mermaid: "flowchart TD\n a-->b", mode: "replace", index: 3 })).isError, true);
+  assert.equal((await call("diagram_set", { key, field: "name", mermaid: "flowchart TD\n a-->b" })).isError, true);
+});

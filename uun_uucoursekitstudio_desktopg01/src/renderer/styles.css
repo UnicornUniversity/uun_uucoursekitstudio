@@ -309,7 +309,12 @@ html body[data-glass]{background:var(--glass-wash),var(--canvas)!important;backg
 .u5i-t.on{color:var(--acc)}
 .u5i-t .ico{width:15px;height:15px}
 .u5i-wrap{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0}
-.u5i-prev{border:1px dashed var(--line, rgba(0,0,0,.15));border-radius:8px;padding:6px 8px;max-height:260px;overflow:auto}
+/* the rendered text with its uu5string behind </> in the corner (shown on hover / focus) */
+.u5-prevbox{position:relative;flex:1;min-width:0}
+.u5i .u5-prevbox > .uu5-content{border:1px dashed var(--line);border-radius:8px;padding:6px 34px 6px 8px;max-height:260px;overflow:auto;display:block}
+.u5-srcbtn{position:absolute;top:6px;right:6px;height:24px;min-width:30px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--mute);font:600 11px ui-monospace,monospace;opacity:0;transition:opacity .12s;cursor:pointer;z-index:2}
+.u5-prevbox:hover .u5-srcbtn,.u5-srcbtn:focus-visible,.u5-srcbtn.on{opacity:1}
+.u5-srcbtn.on,.u5-srcbtn:hover{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 /* preview of a card / question as the student sees it */
 #itemprev{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:45}
 #itemprev .card{width:min(780px,92vw);max-height:88vh;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}

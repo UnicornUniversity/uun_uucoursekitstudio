@@ -95,27 +95,42 @@ function usePickImage(onPicked) {
 const ImageIco = () => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 17l-5-5-9 8" /></svg>;
 const DiagramIco = () => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="6" rx="1" /><rect x="14" y="15" width="7" height="6" rx="1" /><path d="M6.5 9v4.5h11V15" /></svg>;
 
+/** Pictures and diagrams: shown rendered first, their uu5string behind the </> button. */
+const hasMedia = (s) => /<(?:Uu5ImagingBricks\.Image|UuBml\.Draw\.Diagram)\b/.test(String(s ?? ""));
+
+/** The rendered text with a </> button in its corner (shown on hover or focus) that switches to its uu5string. */
+function PreviewBox({ text, bare = false, source = false, onSource }) {
+  return (
+    <div className={`u5-prevbox${source ? " src" : ""}`}>
+      <Uu5Preview text={text} bare={bare} />
+      <button type="button" className={`u5-srcbtn${source ? " on" : ""}`} onClick={onSource}
+        title={source ? t("Skrýt uu5string", "Hide the uu5string") : t("Zobrazit uu5string", "Show the uu5string")} aria-label={source ? t("Skrýt uu5string", "Hide the uu5string") : t("Zobrazit uu5string", "Show the uu5string")} aria-pressed={source}>{"</>"}</button>
+    </div>
+  );
+}
+
 /** A short uu5string (an answer): the inline RichText editor, or the source when it holds components; a picture or a uuBml diagram can be added. */
 export function Uu5Inline({ value, lang, onChange, placeholder }) {
   const text = getLsi(value, lang);
-  const [src, setSrc] = useState(() => hasComponents(text));
+  const media = hasMedia(text);
+  // a picture or a diagram is shown rendered, its uu5string behind </>; other components open in the source
+  const [src, setSrc] = useState(() => hasComponents(text) && !media);
   const [bml, setBml] = useState(false);
   const set = (s) => onChange(setLsi(value, lang, s));
-  // a component is edited in the source (the inline editor keeps only formatting) and shown in a small preview under it
-  const add = (tag) => { set(appendTo(text, tag)); setSrc(true); };
+  const add = (tag) => { set(appendTo(text, tag)); setSrc(false); };
   const img = usePickImage(add);
   const hasBml = hasBmlIn(text);
   return (
     <div className="u5i-wrap">
       <div className="u5i">
         {src ? <input className="field mono" value={text} placeholder={placeholder ?? `${UU5}…`} onChange={(e) => set(e.target.value)} />
+          : media ? <PreviewBox text={text} bare onSource={() => setSrc(true)} />
           : <RichEditor inline value={text} onChange={set} placeholder={placeholder ?? t("Text odpovědi…", "Answer text…")} />}
         {img.available && <button type="button" className="icon u5i-t" disabled={img.busy} title={t("Vložit obrázek", "Insert a picture")} aria-label={t("Vložit obrázek", "Insert a picture")} onClick={img.pick}><ImageIco /></button>}
         <button type="button" className={`icon u5i-t${hasBml ? " on" : ""}`} title={hasBml ? t("Upravit diagram uuBml", "Edit the uuBml diagram") : t("Vložit diagram uuBml", "Insert a uuBml diagram")} aria-label={hasBml ? t("Upravit diagram", "Edit diagram") : t("Vložit diagram", "Insert diagram")}
           onClick={() => { if (!hasBml) add(BML_TEMPLATE); setBml(true); }}><DiagramIco /></button>
-        <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>
+        {(!media || src) && <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? (media ? t("Zpět na náhled", "Back to the preview") : t("Upravit vizuálně", "Edit visually")) : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>}
       </div>
-      {src && /<(?:Uu5ImagingBricks\.Image|UuBml\.Draw\.Diagram)\b/.test(text) && <div className="u5i-prev"><Uu5Preview text={text} bare /></div>}
       {bml && <BmlEditor value={bmlValueOf(hasBml ? text : appendTo(text, BML_TEMPLATE))} onClose={() => setBml(false)} onSave={(v) => { set(withBmlValue(getLsi(value, lang), v)); setBml(false); }} />}
     </div>
   );
@@ -127,13 +142,14 @@ export function Uu5Inline({ value, lang, onChange, placeholder }) {
  */
 export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false }) {
   const text = getLsi(value, lang);
-  // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens in the source
-  const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "split" : "visual"));
+  // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens rendered, its uu5string
+  // behind the </> button in the corner of the preview
+  const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "preview" : "visual"));
   const [bml, setBml] = useState(false);
   const set = (s) => onChange(setLsi(value, lang, s));
   const hasBml = hasBmlIn(text);
-  // a component is edited in the source with its preview beside it (the visual editor keeps only formatting)
-  const add = (tag) => { set(appendTo(text, tag)); if (mode === "visual") setMode("split"); };
+  // a new picture or diagram is shown rendered (the visual editor keeps only formatting)
+  const add = (tag) => { set(appendTo(text, tag)); setMode("preview"); };
   const insertBml = () => add(BML_TEMPLATE);
   const img = usePickImage(add);
   return (
@@ -154,7 +170,7 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
       </div>
       {mode === "visual" ? <RichEditor value={text} onChange={set} placeholder={t("Pište text…", "Write text…")} /> : <div className={`ef-uu5 ${mode}`}>
         {mode !== "preview" && <textarea className="field mono" rows={rows} spellCheck={false} value={text} placeholder={plain ? "" : `${UU5}${t("Text…", "Text…")}`} onChange={(e) => set(e.target.value)} />}
-        {mode !== "source" && <Uu5Preview text={text} />}
+        {plain ? <Uu5Preview text={text} /> : <PreviewBox text={text} source={mode === "split"} onSource={() => setMode(mode === "split" ? "preview" : "split")} />}
       </div>}
       {help && <span className="ef-help">{help}</span>}
       {bml && <BmlEditor value={bmlValueOf(text)} onClose={() => setBml(false)} onSave={(v) => { set(withBmlValue(text, v)); setBml(false); }} />}

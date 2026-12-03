@@ -28,3 +28,9 @@ that library, and to convey the resulting work, under the following conditions:
 If you modify this program, you may extend this exception to your version of the
 program, but you are not obligated to do so. If you do not wish to do so, delete
 this exception statement from your version.
+
+
+Third-party code
+
+src/main/vendor/uubml (the uuBml diagram generator of the uu-uubml-diagram plugin,
+(C) Business Hub) is distributed under the MIT License.
