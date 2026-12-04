@@ -62,11 +62,14 @@ function TestStop({ test, missing, onOpen, onTry, lang }) {
   );
 }
 
-export default function CoursePreview({ start, dir, course, lang, languages, onLang, notes, onClose, onEdit, onOpenTest }) {
+/** Where the author stopped reviewing a course (this computer): { lessonOid, index }; Continue review in the tree starts from there. */
+export const reviewPlaceKey = (dir) => `ckstudio.reviewAt.${dir}`;
+
+export default function CoursePreview({ start, startMode = null, dir, course, lang, languages, onLang, notes, onClose, onEdit, onOpenTest }) {
   const tree = course.tree;
   const toast = useToast();
   const [at, setAt] = useState(() => start ?? { view: "home" }); // opens at what is selected in the editors (CourseScreen previewStart)
-  const [mode, setMode] = useState(() => { try { return localStorage.getItem("ckstudio.previewMode") ?? "view"; } catch { return "view"; } });
+  const [mode, setMode] = useState(() => { if (startMode) return startMode; try { return localStorage.getItem("ckstudio.previewMode") ?? "view"; } catch { return "view"; } });
   const [review, setReview] = useState({});
   const [logo, setLogo] = useState(null);
   const bgInfo = useCourseBackground(dir, course);
@@ -111,6 +114,11 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
   const mark = useCallback(async (key, ok) => {
     try { setReview(await call("review:set", dir, key, ok)); } catch (e) { toast(e.message, { err: true }); }
   }, [dir, toast]);
+  // the place in the review, so the author can come back to it from the tree (Continue review)
+  useEffect(() => {
+    if (mode !== "review" || at.view !== "lesson" || !at.lessonOid || !cur) return;
+    try { localStorage.setItem(reviewPlaceKey(dir), JSON.stringify({ lessonOid: at.lessonOid, index })); } catch { /* per viewer */ }
+  }, [dir, mode, at.view, at.lessonOid, index, cur]);
   const okAndNext = async () => { if (!curKey) return; await mark(curKey, true); go(1); };
 
   useEffect(() => {

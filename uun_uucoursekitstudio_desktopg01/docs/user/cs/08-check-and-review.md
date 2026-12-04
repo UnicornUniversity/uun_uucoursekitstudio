@@ -78,7 +78,9 @@ V režimu **Revidovat** je vedle panel revize položky:
 - **Komentář pro agenta** k položce, lekci nebo tématu (rychlé volby jako *Chybná správná odpověď*, *Nejasné zadání*, *Překlep / gramatika*); komentáře se pošlou agentovi s příští zprávou,
 - **Upravit** otevře editor a náhled si pamatuje, kde jste byli.
 
-Když se zrevidovaná položka později změní, ukáže **⚠ Změněno po revizi: projděte znovu**. Podíl zrevidovaného obsahu je na dlaždici **Zrevidováno** v Přehledu a zrevidované položky můžete jedním krokem publikovat ve [Stavech](09-states.md).
+Když se zrevidovaná položka později změní, ukáže **⚠ Změněno po revizi: projděte znovu**.
+
+Revize je vidět i ve stromu kurzu: zrevidovaná kartička nebo otázka má **✓**, změněná po revizi **⚠**, lekce a témata ukazují *zrevidováno/celkem* (hotové **✓**). Řádek **Pokračovat v revizi** nahoře ve struktuře otevře náhled v režimu **Revidovat** u první nezrevidované (nebo po revizi změněné) položky od místa, kde jste naposledy skončili; v novém kurzu se jmenuje **Začít revizi**. Podíl zrevidovaného obsahu je na dlaždici **Zrevidováno** v Přehledu a zrevidované položky můžete jedním krokem publikovat ve [Stavech](09-states.md).
 
 ## Testy v náhledu
 

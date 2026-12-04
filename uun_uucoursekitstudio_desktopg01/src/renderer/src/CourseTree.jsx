@@ -55,7 +55,20 @@ function SectionHead({ id, label, open, onToggle, extra = null }) {
   );
 }
 
-export default function CourseTree({ notes = {}, course = null, tree, tests = [], testIssues = {}, selected, item, onSelect, onSelectItem, lang, onAddBlock, onAddTest, onOpenTests, onOpenStructure, onSetState }) {
+/** The review marks of a list of item keys: { all, ok, changed }. */
+const reviewOf = (keys, review) => ({ all: keys.length, ok: keys.filter((k) => review[k] === "ok").length, changed: keys.filter((k) => review[k] === "changed").length });
+/** "reviewed/all" of a lesson or topic once something in it is reviewed (else the plain count), ⚠ when a reviewed item changed since. */
+function ReviewMeta({ r, count }) {
+  if (!r.ok && !r.changed) return count ? <span className="ct-n">{r.all}</span> : null;
+  const done = r.ok === r.all;
+  return (
+    <span className={`ct-n ct-rvn${done ? " done" : ""}`} title={tr(`Zrevidováno ${r.ok} z ${r.all}${r.changed ? `, ${r.changed} změněno po revizi` : ""}`, `Reviewed ${r.ok} of ${r.all}${r.changed ? `, ${r.changed} changed after review` : ""}`)}>
+      {r.changed > 0 && <b className="ct-rvw">⚠</b>}{done ? "✓" : `${r.ok}/${r.all}`}
+    </span>
+  );
+}
+
+export default function CourseTree({ notes = {}, review = {}, onResumeReview = null, course = null, tree, tests = [], testIssues = {}, selected, item, onSelect, onSelectItem, lang, onAddBlock, onAddTest, onOpenTests, onOpenStructure, onSetState }) {
   const [closed, setClosed] = useState({});
   const [shut, toggleSection] = useSections();
   const testRow = (te, depth) => {
@@ -70,6 +83,9 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
   const [openLessons, setOpenLessons] = useState({}); // lessons show their items when opened (and always the selected one)
   const toggle = (key) => setClosed((c) => ({ ...c, [key]: !c[key] }));
   const lessonOpen = (lk) => openLessons[lk] ?? selected === lk;
+  const itemKeysOf = (l) => (l.items ?? []).map((it) => `${it.type}/${it.oid}`);
+  const allItems = tree.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons.flatMap(itemKeysOf)));
+  const total = reviewOf(allItems, review);
   const sel = (key) => selected === key || (selected?.startsWith?.("lesson-item:") && selected.split(":")[1] === key);
   return (
     <div role="tree" aria-label={tr("Struktura kurzu", "Course structure")}>
@@ -78,6 +94,14 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
       <SectionHead id="structure" label={tr("Struktura", "Structure")} open={!shut.structure} onToggle={() => toggleSection("structure")}
         extra={onOpenStructure ? <button type="button" className="link ct-secopen" onClick={onOpenStructure} title={tr("Průchod kurzem: bloky, checkpointy a závěrečný test", "The course from start to end: blocks, checkpoints and the final test")}>{tr("Přehled", "Overview")}</button> : null} />
       {!shut.structure && <div id="ct-sec-structure">
+      {onResumeReview && total.all > 0 && (
+        <button type="button" className="ct-row ct-resume" onClick={onResumeReview} title={tr("Otevřít náhled v režimu Revidovat u další nezrevidované položky od místa, kde jste skončili", "Open the preview in Review mode at the next unreviewed item from where you stopped")}>
+          <span className="ct-tw"><Ico name="eye" /></span>
+          <span className="ct-label">{total.ok === 0 ? tr("Začít revizi", "Start review") : total.ok === total.all && !total.changed ? tr("Revize hotová", "Review done") : tr("Pokračovat v revizi", "Continue review")}</span>
+          <span className="ct-rvbar" aria-hidden="true"><i style={{ width: `${(100 * total.ok) / total.all}%` }} /></span>
+          <span className="ct-n">{total.ok}/{total.all}</span>
+        </button>
+      )}
       {tree.blocks.map((b) => {
         const bk = `block/${b.oid}`;
         return (
@@ -87,12 +111,12 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
               const tk = `topic/${t.oid}`;
               return (
                 <div key={tk}>
-                  <Row depth={1} label={lsiText(t.name, lang) || tr("(bez názvu)", "(untitled)")} open={!closed[tk]} onToggle={() => toggle(tk)} active={sel(tk)} onClick={() => onSelect(tk)} drag={{ key: tk, kind: tr("Téma", "Topic"), name: lsiText(t.name, lang), where: tr(`blok ${lsiText(b.name, lang)}`, `block ${lsiText(b.name, lang)}`) }} noted={notes[tk]?.note} state={t.state ?? null} onMenu={menuFor(tk, t, under.topic(t))} />
+                  <Row depth={1} label={lsiText(t.name, lang) || tr("(bez názvu)", "(untitled)")} badge={<ReviewMeta r={reviewOf(t.lessons.flatMap(itemKeysOf), review)} />} open={!closed[tk]} onToggle={() => toggle(tk)} active={sel(tk)} onClick={() => onSelect(tk)} drag={{ key: tk, kind: tr("Téma", "Topic"), name: lsiText(t.name, lang), where: tr(`blok ${lsiText(b.name, lang)}`, `block ${lsiText(b.name, lang)}`) }} noted={notes[tk]?.note} state={t.state ?? null} onMenu={menuFor(tk, t, under.topic(t))} />
                   {!closed[tk] && t.lessons.map((l) => {
                     const lk = `lesson/${l.oid}`, items = l.items ?? [];
                     return (
                       <div key={lk}>
-                        <Row depth={2} label={lsiText(l.name, lang) || tr("(bez názvu)", "(untitled)")} meta={items.length} open={lessonOpen(lk)} onToggle={items.length ? () => setOpenLessons((o) => ({ ...o, [lk]: !lessonOpen(lk) })) : undefined}
+                        <Row depth={2} label={lsiText(l.name, lang) || tr("(bez názvu)", "(untitled)")} badge={<ReviewMeta r={reviewOf(itemKeysOf(l), review)} count />} open={lessonOpen(lk)} onToggle={items.length ? () => setOpenLessons((o) => ({ ...o, [lk]: !lessonOpen(lk) })) : undefined}
                           active={sel(lk) && !item} onClick={() => onSelect(lk)} drag={{ key: lk, kind: tr("Lekce", "Lesson"), name: lsiText(l.name, lang), where: `${lsiText(b.name, lang)} › ${lsiText(t.name, lang)}` }} noted={notes[lk]?.note} state={l.state ?? null} onMenu={menuFor(lk, l, items.length)} />
                         {lessonOpen(lk) && items.map((it) => {
                           const ik = `${it.type}/${it.oid}`;
@@ -101,6 +125,8 @@ export default function CourseTree({ notes = {}, course = null, tree, tests = []
                               <StateDot state={it.state} size={7} />
                               <span className={`ct-kind ${it.type}`}>{ITEM_KIND(it)}</span>{it.hidden && <span className="ct-hid" title={tr("Skrytá otázka – jen v testech", "Hidden question – tests only")}><Ico name="hidden" /></span>}
                               <span className="ct-label">{lsiText(it.name, lang) || tr("(bez názvu)", "(untitled)")}</span>
+                              {review[ik] === "ok" && <span className="ct-rv ok" title={tr("Zrevidováno", "Reviewed")}>✓</span>}
+                              {review[ik] === "changed" && <span className="ct-rv changed" title={tr("Změněno po revizi: projděte znovu", "Changed after review: check again")}>⚠</span>}
                               {notes[ik] && <span className="ct-note" title={tr(`Komentář pro agenta: ${notes[ik].note}`, `Comment for the agent: ${notes[ik].note}`)}>💬</span>}
                             </button>
                           );

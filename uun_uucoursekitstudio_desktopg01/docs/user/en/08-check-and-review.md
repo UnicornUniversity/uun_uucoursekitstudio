@@ -80,6 +80,8 @@ In **Review** mode a panel for the item is shown alongside:
 
 When a reviewed item changes later, it shows **⚠ Changed after review: check again**. The share of reviewed content is on the **Reviewed** tile in Overview, and reviewed items can be published in one step on [States](09-states.md).
 
+The review shows in the course tree too: a reviewed card or question has **✓**, one changed after review **⚠**, and lessons and topics show *reviewed/all* (**✓** when done). The **Continue review** row at the top of the structure opens the preview in **Review** mode at the first item not reviewed (or changed since) from where you last stopped; in a new course it reads **Start review**.
+
 ## Tests in the preview
 
 On the course page of the preview each block ends with its **checkpoint** and the course with its **final test** — where a student meets them. A missing test is shown dashed. **Open in the editor** closes the preview and opens the test.

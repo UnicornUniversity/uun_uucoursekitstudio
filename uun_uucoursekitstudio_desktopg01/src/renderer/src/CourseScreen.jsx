@@ -23,7 +23,7 @@ import StructureView from "./StructureView.jsx";
 import StatesView from "./StatesView.jsx";
 import GraphicsView from "./GraphicsView.jsx";
 import { stateLabel } from "./states.jsx";
-import CoursePreview from "./CoursePreview.jsx";
+import CoursePreview, { reviewPlaceKey } from "./CoursePreview.jsx";
 import ChangeReview from "./ChangeReview.jsx";
 import { useNotes } from "./structureNotes.js";
 import { t, plural } from "./i18n.js";
@@ -269,7 +269,25 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     return { view: "home" };
   };
   const [previewAt, setPreviewAt] = useState(null);
-  const openPreview = () => { setPreviewAt(previewStart()); setPreviewOpen(true); };
+  const [previewMode, setPreviewMode] = useState(null); // null: the mode last used; "review" when opened to continue the review
+  const openPreview = () => { setPreviewAt(previewStart()); setPreviewMode(null); setPreviewOpen(true); };
+  // the review marks for the tree (✓ / ⚠, reviewed/all); read again when the preview closes, where the marks are set
+  const [review, setReview] = useState({});
+  useEffect(() => { if (pulled && !previewOpen) call("review:get", dir).then(setReview, () => {}); }, [dir, pulled, course, previewOpen]);
+  /** Continue review: the preview in Review mode at the first item not reviewed (or changed since) from where the author stopped, in course order. */
+  const resumeReview = async () => {
+    const marks = await call("review:get", dir).catch(() => review);
+    const seq = (course?.tree?.blocks ?? []).flatMap((b) => b.topics.flatMap((tp) => tp.lessons.flatMap((l) => (l.items ?? []).map((it, index) => ({ topicOid: tp.oid, lessonOid: l.oid, index, key: `${it.type}/${it.oid}` })))));
+    let from = 0;
+    try { const p = JSON.parse(localStorage.getItem(reviewPlaceKey(dir))); const i = p ? seq.findIndex((x) => x.lessonOid === p.lessonOid && x.index === p.index) : -1; if (i >= 0) from = i; } catch { /* no place yet */ }
+    const order = [...seq.slice(from), ...seq.slice(0, from)];
+    const next = order.find((x) => marks[x.key] !== "ok");
+    setReview(marks);
+    setPreviewAt(next ? { view: "lesson", topicOid: next.topicOid, lessonOid: next.lessonOid, index: next.index } : { view: "home" });
+    setPreviewMode("review");
+    setPreviewOpen(true);
+    if (!next) toast(t("Všechny kartičky a otázky jsou zrevidované.", "All cards and questions are reviewed."));
+  };
   const changed = () => load();
   /** The state of many entities at once (the tree menu, the tab States): local, undone with ⌘Z. Returns true when it went through. */
   async function setStates(keys, state, opts = {}) {
@@ -399,7 +417,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </button>
             </div>
             <div id="course-tree">
-              {course && pulled ? <CourseSearch dir={dir} lang={editLang} revision={revision} lessonName={lessonNameOf} onPick={pickHit} focusRef={findRef}><CourseTree notes={notes} course={course} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} onOpenTests={() => { setItem(null); setTab("tests"); }} onOpenStructure={() => { setItem(null); setTab("structure"); }} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /></CourseSearch> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
+              {course && pulled ? <CourseSearch dir={dir} lang={editLang} revision={revision} lessonName={lessonNameOf} onPick={pickHit} focusRef={findRef}><CourseTree notes={notes} review={review} onResumeReview={resumeReview} course={course} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} onOpenTests={() => { setItem(null); setTab("tests"); }} onOpenStructure={() => { setItem(null); setTab("structure"); }} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /></CourseSearch> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
             </div>
           </aside>
         )}
@@ -444,7 +462,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div>
       </section>
       {changeReview && course && pulled && <ChangeReview key={changeReview.n} dir={dir} course={course} lang={editLang} scope={changeReview.scope} onClose={() => { setChangeReview(null); setRevision((r) => r + 1); }} onEdit={(lessonOid, key) => { setChangeReview(null); if (key) openItem(lessonOid, key); else select(`lesson/${lessonOid}`); }} onChanged={() => { setRevision((r) => r + 1); load(); }} />}
-      {previewOpen && course && pulled && <CoursePreview start={previewAt} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
+      {previewOpen && course && pulled && <CoursePreview start={previewAt} startMode={previewMode} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>
     </CourseDirContext.Provider>
   );
