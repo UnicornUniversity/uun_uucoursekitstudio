@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { STUDIO_DIR, readModel } from "./courseStore.mjs";
 import { entityMap } from "./courseModel/normalize.mjs";
-import { fingerprint } from "./review.mjs";
+import { fingerprint, fpMatches } from "./review.mjs";
 import { updateAudit } from "./audit.mjs";
 import { listSnapshots, readSnapshotModel } from "./snapshots.mjs";
 
@@ -25,7 +25,7 @@ async function readJsonFile(dir, f) { try { return JSON.parse(await readFile(fil
 export async function carryStudioData(dir, idMap, before, after) {
   const was = Object.fromEntries(Object.entries(entityMap(before)).map(([k, e]) => [swapIds(k, idMap), e])), now = entityMap(after);
   /** The fingerprint of `key` now when `fp` held before the publish; else as it was (a mark of a changed entity stays changed). */
-  const refresh = (key, fp) => (was[key] && now[key] && fp === fingerprint(was[key]) ? fingerprint(now[key]) : fp);
+  const refresh = (key, fp) => (was[key] && now[key] && fpMatches(fp, was[key]) ? fingerprint(now[key]) : fp);
   const out = { review: 0, findings: 0, notes: 0 };
 
   const review = await readJsonFile(dir, "review.json");

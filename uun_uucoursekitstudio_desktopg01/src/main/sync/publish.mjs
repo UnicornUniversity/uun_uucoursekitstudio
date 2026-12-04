@@ -163,24 +163,29 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
 
   // 1–2. new entities, parents first; lists left out
   const creates = push.filter((c) => c.action === "create" || c.action === "recreate");
+  const needsListUpdate = creates.filter((c) => LISTS[c.kind] && (L[c.key][LISTS[c.kind][0]] ?? []).length).map((c) => c.key);
   for (const kind of CREATE_ORDER) for (const c of creates.filter((x) => x.kind === kind)) {
     const data = L[c.key];
-    add({ label: label(tr("Vytvořit", "Create"), c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, ...(kind === "topic" && data.image ? { file: data.image } : {}), dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
+    // a new topic with lessons is updated right after (its lessons): its picture goes with that update, not twice
+    const file = kind === "topic" && data.image && !needsListUpdate.includes(c.key) ? data.image : null;
+    add({ label: label(tr("Vytvořit", "Create"), c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, ...(file ? { file } : {}), dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
     if (data.state && data.state !== "initial") add({ label: label(tr("Nastavit stav", "Set state"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateByBidAndOid`, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), state: data.state }) });
   }
   // 3. updates (with the lists): new parents get their ordered children here, changed entities their content
   const updatedKeys = new Set(push.filter((c) => c.action === "update").map((c) => c.key));
-  const needsListUpdate = creates.filter((c) => LISTS[c.kind] && (L[c.key][LISTS[c.kind][0]] ?? []).length).map((c) => c.key);
   for (const kind of ["knowledgeCard", "question", "lesson", "topic", "block"]) {
     for (const key of [...new Set([...updatedKeys, ...needsListUpdate])].filter((k) => k.startsWith(`${kind}/`))) {
       const c = changes.find((x) => x.key === key), data = L[key];
       // only the state changed: setState below is enough (updateByBidAndOid does not take the state)
       if (updatedKeys.has(key) && c.fields?.length && c.fields.every((f) => f === "state")) continue;
-      // a new picture of a topic goes with its update (the binary field image); created topics sent theirs with the create
-      // a new picture of a topic goes with its update (the binary field image); created topics sent theirs with the create. Never the
-      // picture uuCourseKit has already: every upload is a new file in the attachments of the topic
-      const file = kind === "topic" && data.image && updatedKeys.has(key) && c.fields?.includes("image") ? data.image : null;
-      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${file ? tr(" + obrázek", " + picture") : ""}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
+      // uuCourseKit unlinks the picture of a topic from every update that comes without it, even an update of the name alone (tried on
+      // a course 2026-12-04; imageOid in the dtoIn does not keep it). So every update of a topic sends its picture (the binary field
+      // image): the new local one, or the one the topic has in uuCourseKit (keepImage). Each upload is a new file in the topic's
+      // collection, so topics are updated only when something of theirs changed (everythingElse leaves them out).
+      const file = kind === "topic" && typeof data.image === "string" && data.image ? data.image : null;
+      const keepImage = kind === "topic" && !file && data.imageOid && !isLocal(data.oid) ? data.imageOid : null;
+      const pic = file && (!updatedKeys.has(key) || c?.fields?.includes("image")) ? tr(" + obrázek", " + picture") : file || keepImage ? tr(" (s obrázkem)", " (with its picture)") : "";
+      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${pic}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), ...(keepImage ? { keepImage } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
   // states of the entities that were there before (a new one got its state right after it was created)
@@ -265,7 +270,7 @@ async function uploadInline(client, { kind, files, data }, { bid, oid }, readIma
 }
 
 /** Runs the plan: { done: [op ids], idMap, failed: { op, error } | null }. */
-export async function execute(ops, client, { onProgress = () => {}, readImage = async () => { throw new Error("No reader of pictures."); } } = {}) {
+export async function execute(ops, client, { onProgress = () => {}, readImage = async () => { throw new Error("No reader of pictures."); }, readKept = (dto, imageOid) => client.getEntityFile("topic", dto.bid, dto.oid, imageOid) } = {}) {
   const idMap = {}, done = [];
   const fail = (op, e) => ({ done, idMap, failed: { op: { id: op.id, label: op.label, cmd: op.cmd, key: op.key }, error: String(e?.message ?? e), code: e?.code ?? null, status: e?.status ?? null, errorMap: e?.errorMap ?? null } });
   for (let i = 0; i < ops.length; i++) {
@@ -285,6 +290,7 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
         : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
+        : op.keepImage ? await client.postFile(op.cmd, dto, { ...(await keptImage(dto, op.keepImage, readKept)), field: "image" })
         : await client.post(op.cmd, dto);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;
@@ -299,6 +305,15 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
   }
   onProgress({ step: "publish", done: ops.length, total: ops.length });
   return { done, idMap, failed: null };
+}
+
+/** The picture a topic has in uuCourseKit, sent with its update (without it the update unlinks the picture). */
+async function keptImage(dto, imageOid, readKept) {
+  let r = null;
+  try { r = await readKept(dto, imageOid); } catch { /* reported below */ }
+  if (!r?.data?.length) throw new Error(tr(`Obrázek tématu se nepodařilo načíst (${imageOid}): bez něj by ho úprava v uuCourseKit odpojila. Zkuste to znovu.`, `The picture of the topic could not be read (${imageOid}): without it the update would unlink it in uuCourseKit. Try again.`));
+  const ext = /png/.test(r.type ?? "") ? "png" : /svg/.test(r.type ?? "") ? "svg" : /webp/.test(r.type ?? "") ? "webp" : /gif/.test(r.type ?? "") ? "gif" : "jpg";
+  return { name: `${imageOid}.${ext}`, type: r.type ?? "image/png", data: Buffer.isBuffer(r.data) ? r.data : Buffer.from(r.data) };
 }
 
 /** uuCourseKit refuses to close an entity something still uses (questionIsInUse, testIsUsed, …). */
@@ -373,7 +388,8 @@ async function readCreated(dir, local, remoteState) {
  */
 export function everythingElse(changes, local, remote) {
   const L = entityMap(local), R = entityMap(remote), has = new Set(changes.map((c) => c.key));
-  return Object.keys(L).filter((key) => key in R && !has.has(key) && !isLocal(key.split("/")[1] ?? null)).sort()
+  // not the topics: an update of a topic uploads its picture again (uuCourseKit would unlink it otherwise), each time a new file
+  return Object.keys(L).filter((key) => key in R && !has.has(key) && !key.startsWith("topic/") && !isLocal(key.split("/")[1] ?? null)).sort()
     .map((key) => { const [kind, oid = null] = key.split("/"); return { key, kind, oid, status: "update", fields: [], name: L[key]?.name ?? null, full: true }; });
 }
 
@@ -399,9 +415,10 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local, created, sent };
 }
 
-// A topic updated with its lessons (lessonOidList, blockOid: what the form of uuCourseKit never sends) has been seen to lose its picture
-// in uuCourseKit (imageOid empty, the file still in its attachments). The pictures of the topics are kept in .studio/images before a
-// publish; a topic that lost its picture gets it back as a new local picture (assets/), uploaded by the next publish, and the window says so.
+// A topic updated without its picture loses it in uuCourseKit (imageOid empty, the file still in its collection): planOps sends the
+// picture with every update. The pictures of the topics are kept in .studio/images before a publish (the updates read them from there);
+// a topic that lost its picture all the same gets it back as a new local picture (assets/), uploaded by the next publish, and the
+// window says so.
 async function cacheTopicPictures(dir, client, local, bid) {
   if (!bid) return;
   for (const t of Object.values(local.topic ?? {})) {
@@ -437,7 +454,8 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
   await cacheTopicPictures(dir, client, pre.local, (await readProject(dir))?.course?.bid);
-  const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file) });
+  const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file),
+    readKept: (dto, imageOid) => cachedImage(dir, imageOid, () => client.getEntityFile("topic", dto.bid, dto.oid, imageOid)) });
   if (result.failed) {
     await writeFile(path.join(dir, STUDIO_DIR, "publish-error.json"), JSON.stringify({ at: now().toISOString(), done: result.done.length, total: pre.plan.length, ...result.failed }, null, 2)).catch(() => {});
     const after = applyIdMap(pre.local, result.idMap), A = entityMap(after), doneIds = new Set(result.done), sent = { ...pre.sent };

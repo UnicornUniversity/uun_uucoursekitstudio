@@ -47,7 +47,7 @@ The app compares three states: the last download, your working state and the bra
 
 ### Publish everything and the unified look
 
-With **Publish everything, not only the changes** ticked, every block, topic, lesson, card, question and test goes to uuCourseKit again, unchanged ones too. Changes made only in uuCourseKit are not overwritten.
+With **Publish everything, not only the changes** ticked, every block, lesson, card, question and test goes to uuCourseKit again, unchanged ones too. Changes made only in uuCourseKit are not overwritten. Topics go only when they changed: uuCourseKit unlinks the picture of a topic from every update that comes without it, so Studio sends the picture with each update of a topic, and each such upload adds a file to the attachments of the topic.
 
 The **Unify the look of cards and questions** button wraps the texts of the whole course in `Uu5Bricks.Section` with `Uu5RichTextBricks.Block`: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay as they are. New and edited cards and questions get this look automatically. **Undo** takes it back.
 

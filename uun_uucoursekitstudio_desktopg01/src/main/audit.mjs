@@ -6,7 +6,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { STUDIO_DIR } from "./courseStore.mjs";
-import { fingerprint } from "./review.mjs";
+import { fingerprint, fpMatches } from "./review.mjs";
 
 const FILE = "audit.json", PERSONAS = "personas.json";
 const fileOf = (dir, f) => path.join(dir, STUDIO_DIR, f);
@@ -101,7 +101,7 @@ export function clearUnrepeated(findings, { runId, keys, entities, at = new Date
   for (const f of findings) {
     if (f.origin !== "fact" || f.status !== "open" || f.keepOpen || f.runId === runId || !inLesson.has(f.key) || repeated.has(`${f.key}|${f.category}`)) continue;
     const e = entities[f.key];
-    if (!e || fingerprint(e) === f.fp) continue;
+    if (!e || fpMatches(f.fp, e)) continue;
     Object.assign(f, { status: "cleared", clearedBy: runId, clearedAt: at });
     changed = true;
   }
@@ -121,8 +121,9 @@ export function lessonFps(model, lessonOid) {
 /** Where the fact review of a lesson stands: "checked" (nothing changed since), "changed" (an item changed, came or went) or "unchecked". */
 export function lessonReviewState(model, lessonOid, rec) {
   if (!rec?.fps) return "unchecked";
-  const now = lessonFps(model, lessonOid), keys = new Set([...Object.keys(now), ...Object.keys(rec.fps)]);
-  for (const k of keys) if (now[k] !== rec.fps[k]) return "changed";
+  const now = lessonFps(model, lessonOid);
+  for (const k of Object.keys(now)) if (!(k in rec.fps)) return "changed";
+  for (const [k, fp] of Object.entries(rec.fps)) { const [kind, oid] = k.split("/"); if (!(k in now) || !fpMatches(fp, model[kind]?.[oid])) return "changed"; }
   return "checked";
 }
 
@@ -131,7 +132,7 @@ export function withStatus(findings, entities) {
   return findings.map((f) => {
     if (f.status !== "open") return f;
     if (!entities[f.key]) return { ...f, status: "gone" }; // the item was removed from the course: nothing left to fix
-    return fingerprint(entities[f.key]) !== f.fp ? { ...f, status: "stale" } : f;
+    return !fpMatches(f.fp, entities[f.key]) ? { ...f, status: "stale" } : f;
   });
 }
 

@@ -1,7 +1,7 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
 import { L } from "./uiLang.mjs";
-import { reviewState, setReviewed, readMarks, fingerprint } from "./review.mjs";
+import { reviewState, setReviewed, readMarks, fpMatches } from "./review.mjs";
 import { changesFor } from "./changes.mjs";
 import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
 import { readLogo } from "./courseLogo.mjs";
@@ -948,7 +948,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const RANK = { course: 0, block: 1, topic: 2, lesson: 3, knowledgeCard: 4, question: 4, test: 9 };
       const changes = r.changes.map((c) => {
         const lessons = lessonsOf(c), m = marks[c.key];
-        const reviewed = Boolean(m && m.fp === fingerprint(c.after ?? null));
+        const reviewed = Boolean(m && fpMatches(m.fp, c.after ?? null));
         const pos = c.after && c.kind !== "lesson" && lessons[0] ? (model.lesson[lessons[0]]?.itemList ?? []).findIndex((it) => it.oid === c.oid) : -1;
         return { ...c, lessons, reviewed, ...(reviewed ? { reviewedAt: m.at ?? null, reviewedBy: m.by ?? null, reviewedByMe: mine(m.by) } : {}), sort: [order.get(lessons[0]) ?? 1e6, RANK[c.kind] ?? 5, pos] };
       }).sort((a, b) => a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1] || a.sort[2] - b.sort[2]).map(({ sort, ...c }) => c);

@@ -4,12 +4,42 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { STUDIO_DIR } from "./courseStore.mjs";
+import { unlayout } from "./courseModel/layout.mjs";
 
 const FILE = "review.json";
 const hash = (v) => createHash("sha1").update(JSON.stringify(v ?? null)).digest("hex").slice(0, 16);
-/** The content of an entity without its state: publishing what was reviewed must not undo the review. */
-export const fingerprint = (e) => hash(e && typeof e === "object" ? { ...e, state: undefined } : e);
-const holds = (fp, e) => fp === fingerprint(e) || fp === hash(e); // marks made before the state was left out
+const deep = (v, f) => (Array.isArray(v) ? v.map((x) => deep(x, f)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, f)])) : typeof v === "string" ? f(v) : v);
+const noState = (e) => (e && typeof e === "object" ? { ...e, state: undefined } : e);
+/** A text as it reads: without the look (unlayout), the <uu5string/> mark and what uuCourseKit adds when it saves (zero-width spaces). */
+const textOf = (s) => unlayout(s).replace(/\u200b/g, "").replace(/^\s*<uu5string\s*\/>/, "").replace(/\s+/g, " ").replace(/ ?(<[^<>]*>) ?/g, "$1").trim(); // the look trims the spaces around pictures
+/** Empty texts (an LSI with empty languages, "") are no text: uuCourseKit gives back { cs: "" } for what was null. */
+function neutral(v) {
+  if (typeof v === "string") { const t = textOf(v); return t === "" ? null : t; }
+  if (Array.isArray(v)) return v.map(neutral);
+  if (v && typeof v === "object") {
+    const out = {};
+    for (const [k, x] of Object.entries(v)) { const n = neutral(x); if (n !== null && n !== undefined && !(typeof n === "object" && !Array.isArray(n) && !Object.keys(n).length)) out[k] = n; }
+    return out;
+  }
+  return v;
+}
+/**
+ * What an entity says, without its state, the look of its texts and what uuCourseKit changes when it saves them: publishing what was
+ * reviewed, wrapping its texts in the look of uuCourseKit (Section + Block, font sizes) or downloading it back must not undo a review or
+ * make a finding stale.
+ */
+export const fingerprint = (e) => hash(neutral(noState(e)));
+/**
+ * Does a fingerprint made earlier still hold for the entity? Also the fingerprints of earlier versions of the Studio: the whole entity
+ * (before the state was left out) and the texts as they were before the look wrapped them (plain, with or without <uu5string/>).
+ */
+export function fpMatches(fp, e) {
+  if (!fp) return false;
+  if (fp === fingerprint(e)) return true;
+  const unwrapped = deep(e, unlayout), plain = deep(e, (s) => { const u = unlayout(s); return u === s ? s : u.replace(/^<uu5string\/>/, ""); });
+  return [e, unwrapped, plain].some((x) => fp === hash(noState(x)) || fp === hash(x));
+}
+const holds = fpMatches;
 
 /** The raw marks: { [key]: { fp, at } } (also of entities that are gone: a removal can be marked as reviewed too). */
 export const readMarks = async (dir) => (await readRaw(dir)).marks;

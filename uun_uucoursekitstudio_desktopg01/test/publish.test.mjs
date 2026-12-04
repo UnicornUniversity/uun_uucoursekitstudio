@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { compare, planOps, toDtoIn, clean, execute, applyIdMap, previewPublish, publishCourse } from "../src/main/sync/publish.mjs";
+import { compare, planOps, toDtoIn, clean, execute, applyIdMap, previewPublish, publishCourse, everythingElse } from "../src/main/sync/publish.mjs";
 import { normalizeCourse, entityMap, hashOf } from "../src/main/courseModel/normalize.mjs";
 import * as E from "../src/main/courseModel/edit.mjs";
 import { createProject } from "../src/main/projects.mjs";
@@ -169,7 +169,7 @@ test("a new checkpoint and exam: tests created after the questions, the block li
   const blockDtos = calls.filter(([cmd]) => cmd === "block/updateByBidAndOid").map(([, d]) => d);
   assert.equal(blockDtos.at(-1).testOid, r.idMap[cp]);
   assert.ok(blockDtos.slice(0, -1).every((d) => !d.testOid || !d.testOid.startsWith("local:")));
-  const examDto = calls.find(([cmd, d]) => cmd === "test/createToBid" && d.hideTest)[1];
+  const examDto = ops.find((o) => o.creates === exam).dto(r.idMap);
   assert.equal("category" in examDto, false, "an exam is created without a category");
   assert.equal(examDto.limitType, "testLimit");
   assert.equal(examDto.priorityRanges[0].hiddenQuestionsShare, 30);
@@ -255,4 +255,32 @@ test("a topic update never uploads the picture uuCourseKit has; a topic that los
   assert.match(t.image, /^assets\//);
   const again = await previewPublish({ dir: p.dir, client });
   assert.ok(again.ops.some((o) => o.cmd === "topic/updateByBidAndOid"), "the next publish uploads the restored picture");
+});
+
+test("every topic update carries its picture (uuCourseKit unlinks it otherwise); a full publish leaves unchanged topics out", async () => {
+  const base = model(); base.topic[OID.topic1].imageOid = "6b12e41323f02eed2c5c2666";
+  const local = structuredClone(base), remote = structuredClone(base), bse = baseOf(base);
+  local.topic[OID.topic1].name = { cs: "Přejmenované téma" };
+  // a new topic with a lesson: created without its picture, the update with its lessons right after sends it (one upload)
+  const b = E.addBlock(local, { name: "Geometrie" }), t = E.addTopic(local, b, { name: "Úhly" }); local.topic[t].image = "assets/ef34gh-nove.png";
+  E.addLesson(local, t, { name: "Úvod" });
+  const { ops } = planOps({ changes: compare({ base: bse, local, remote }), local, bid: BID, configOid: OID.config });
+  const upd = ops.find((o) => o.key === `topic/${OID.topic1}` && o.cmd === "topic/updateByBidAndOid");
+  assert.equal(upd.keepImage, "6b12e41323f02eed2c5c2666");
+  assert.equal(ops.find((o) => o.key === `topic/${t}` && o.cmd === "topic/createToBid").file, undefined);
+  assert.equal(ops.find((o) => o.key === `topic/${t}` && o.cmd === "topic/updateByBidAndOid").file, "assets/ef34gh-nove.png");
+  const sent = [];
+  let n = 0;
+  const client = { post: async (cmd, dto) => { sent.push([cmd, dto, null]); return cmd.endsWith("createToBid") ? { data: { oid: (900 + ++n).toString(16).padStart(24, "0") } } : { data: {} }; },
+    postFile: async (cmd, dto, bin) => { sent.push([cmd, dto, bin]); return cmd.endsWith("createToBid") ? { data: { oid: (900 + ++n).toString(16).padStart(24, "0") } } : { data: {} }; } };
+  const r = await execute(ops, client, { readImage: async () => ({ name: "nove.png", type: "image/png", data: Buffer.from("new") }), readKept: async () => ({ type: "image/png", data: Buffer.from("kept") }) });
+  assert.equal(r.failed, null);
+  const kept = sent.find(([cmd, d]) => cmd === "topic/updateByBidAndOid" && d.oid === OID.topic1);
+  assert.equal(kept[2].field, "image"); assert.equal(kept[2].data.toString(), "kept");
+  assert.equal(sent.filter(([, , bin]) => bin?.data?.toString() === "new").length, 1, "the new picture is uploaded once");
+  // the picture cannot be read: the update is not sent without it
+  const r2 = await execute([upd], { post: async () => ({}), postFile: async () => ({}) }, { readKept: async () => { throw new Error("offline"); } });
+  assert.match(r2.failed.error, /odpojila|unlink/);
+  // full publish: no topic is sent only because everything is
+  assert.ok(everythingElse([], base, structuredClone(base)).every((c) => c.kind !== "topic"));
 });

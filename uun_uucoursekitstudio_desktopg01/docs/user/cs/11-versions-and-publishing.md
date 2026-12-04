@@ -47,7 +47,7 @@ Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev
 
 ### Publikovat vše a sjednocený vzhled
 
-Zaškrtnutím **Publikovat vše, nejen změny** se do uuCourseKit znovu pošlou všechny bloky, témata, lekce, kartičky, otázky a testy, i ty beze změny. Změny provedené jen v uuCourseKit se nepřepíšou.
+Zaškrtnutím **Publikovat vše, nejen změny** se do uuCourseKit znovu pošlou všechny bloky, lekce, kartičky, otázky a testy, i ty beze změny. Změny provedené jen v uuCourseKit se nepřepíšou. Témata se posílají jen se změnou: uuCourseKit by u každé úpravy tématu bez obrázku obrázek odpojil, proto Studio posílá obrázek s každou úpravou tématu. Každé takové nahrání ale v přílohách tématu přidá další soubor.
 
 Tlačítko **Sjednotit vzhled kartiček a otázek** obalí texty celého kurzu do `Uu5Bricks.Section` s `Uu5RichTextBricks.Block`: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou beze změny. Nové a upravené kartičky a otázky dostávají tento vzhled automaticky. Změnu vrátí **Zpět**.
 

@@ -60,6 +60,24 @@ export function wrap(text, layout) {
   return `${UU5}<Uu5Bricks.Section style=${style(l.section)}>${parts.join("")}</Uu5Bricks.Section>`;
 }
 
+const SECTION = /^\s*<uu5string\s*\/>\s*<Uu5Bricks\.Section\s+style="(?:[^"\\]|\\.)*"\s*>([\s\S]*)<\/Uu5Bricks\.Section>\s*$/;
+const BLOCK = /<Uu5RichTextBricks\.Block\s+style="(?:[^"\\]|\\.)*"\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>/g;
+/**
+ * The text without the look: the Blocks of a wrapped text (and the pictures between them) joined back into one uu5string, so that
+ * wrapping a text (or changing its font size) is not a change of what it says. A text that is not wrapped comes back as it is.
+ */
+export function unlayout(text) {
+  const m = typeof text === "string" ? SECTION.exec(text) : null;
+  if (!m) return text;
+  const rest = m[1].replace(BLOCK, "").replace(MEDIA, "");
+  if (rest.trim()) return text; // a Section of the author's own (other bricks in it)
+  const parts = [];
+  for (const b of m[1].matchAll(new RegExp(`${BLOCK.source}|${MEDIA.source}`, "g"))) {
+    parts.push(b[1] != null ? unesc(b[1]).replace(PREFIX, "") : b[0]);
+  }
+  return UU5 + parts.join("");
+}
+
 const mapLsi = (v, f) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, s]) => [k, typeof s === "string" ? f(s) : s])) : v);
 const wrapAnswer = (a) => (Array.isArray(a) ? a.map(wrapAnswer) : mapLsi(a, (s) => wrap(s, ANSWER)));
 
