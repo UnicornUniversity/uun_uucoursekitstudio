@@ -14,6 +14,8 @@ export function useDraft(dir, key, { onSaved, toast } = {}) {
   const [error, setError] = useState(null);
   const dataRef = useRef(null);
   dataRef.current = data;
+  const origRef = useRef(null);
+  origRef.current = orig;
 
   const reload = useCallback(() => {
     setError(null);
@@ -39,6 +41,16 @@ export function useDraft(dir, key, { onSaved, toast } = {}) {
     } catch (e) { toast?.(t(`Uložení se nepodařilo: ${e.message}`, `Couldn’t save: ${e.message}`), { err: true }); return false; }
     finally { setSaving(false); }
   }, [dir, key, reload, toast, onSaved]);
+
+  // leaving the editor (another item in the tree or the search, another tab of the course) saves what is not saved yet: before, only the
+  // arrows between items did, and a change (a diagram set to simple mode, say) was lost without a word
+  useEffect(() => () => {
+    const d = dataRef.current, o = origRef.current;
+    if (d == null || o == null || JSON.stringify(d) === JSON.stringify(o)) return;
+    call("course:mutate", dir, "updateEntity", key, d).then(
+      () => toast?.(t("Neuložené změny jsou uložené.", "Unsaved changes were saved.")),
+      (e) => { if (!/does not exist/.test(e.message)) toast?.(t(`Uložení se nepodařilo: ${e.message}`, `Couldn’t save: ${e.message}`), { err: true }); }); // a deleted item has nothing to save
+  }, [dir, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } };
