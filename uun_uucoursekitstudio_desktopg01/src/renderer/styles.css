@@ -2081,3 +2081,12 @@ p.au-peek{padding:8px 12px}
 #setup .cb-foot { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
 #setup .setup-fail { list-style: none; margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(229, 83, 75, .35); background: rgba(229, 83, 75, .07); border-radius: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
 #setup .setup-fail b { font-weight: 600; margin-right: 4px; }
+
+/* the setup dialogs (Claude Code, Codex, picture generation): the close cross in the corner, as in the other dialogs */
+:is(#setup,#imgenbox) > .card { position: relative; }
+:is(#setup,#imgenbox) > .card > .box-x { position: absolute; top: 14px; right: 14px; }
+:is(#setup,#imgenbox) > .card > h2 { padding-right: 36px; }
+#setup .cb-manual { margin-top: 10px; font-size: 12px; color: var(--mute); }
+#setup .cb-manual summary { cursor: pointer; }
+#setup .cb-manual > * + * { margin-top: 6px; }
+#setup .cb-manual .cb-foot { border-top: 0; padding-top: 2px; }

@@ -3,7 +3,7 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, on } from "./api.js";
-import { useToast } from "./ui.jsx";
+import { useToast, Confirm, Ico } from "./ui.jsx";
 import { t } from "./i18n.js";
 
 const MARK = { ok: "✓", disabled: "⚠", outdated: "⚠", missing: "✕" };
@@ -17,7 +17,10 @@ function Box({ id, title, onClose, children }) {
   }, [onClose]);
   return (
     <div id={id} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="card" role="dialog" aria-modal="true" aria-label={title}>{children}</div>
+      <div className="card" role="dialog" aria-modal="true" aria-label={title}>
+        <button type="button" className="dlg-x icon box-x" title={t("Zavřít (Esc)", "Close (Esc)")} aria-label={t("Zavřít", "Close")} onClick={onClose}><Ico name="cross" /></button>
+        {children}
+      </div>
     </div>
   );
 }
@@ -67,7 +70,7 @@ function Step({ state, title, children }) {
  * Access to uuCodebase, where the plugins come from: git, an SSH key that ssh offers without a prompt, the server of uuCodebase trusted,
  * access to each repository of the marketplaces — each with what to do (a command to copy, a button, a link into uuCodebase).
  */
-export function CodebaseAccess({ auto = true }) {
+export function CodebaseAccess({ auto = true, agent = "Codex" }) {
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState("");
   const toast = useToast();
@@ -75,6 +78,7 @@ export function CodebaseAccess({ auto = true }) {
   useEffect(() => { if (auto) check(); }, [auto]);
   const [pass, setPass] = useState("");
   const [made, setMade] = useState(null); // the key just created: { publicKey, file, agent }
+  const [storing, setStoring] = useState(null); // the key to store in uuCodebase, waiting for the confirmation
   const copyKey = (k) => navigator.clipboard.writeText(k.publicKey).then(() => toast(t("Veřejný klíč je ve schránce – vložte ho v uuCodebase.", "The public key is on the clipboard – paste it in uuCodebase.")));
   async function trust() {
     setBusy("trust");
@@ -96,6 +100,17 @@ export function CodebaseAccess({ auto = true }) {
     finally { setBusy(""); }
     await check();
   }
+  async function storeKey(k) {
+    setStoring(null); setBusy("store");
+    try {
+      const r = await call("setup:codebaseStoreKey", { publicKey: k.publicKey });
+      if (!r.ok) { toast(t(`Klíč se do uuCodebase uložit nepodařilo: ${r.message}. Vložte ho tam ručně (Kopírovat veřejný klíč, Otevřít uuCodebase).`, `Couldn’t store the key in uuCodebase: ${r.message}. Paste it there by hand (Copy public key, Open uuCodebase).`), { err: true, ms: 12000 }); return; }
+      toast(t("Klíč je uložený v uuCodebase.", "The key is stored in uuCodebase."));
+      await new Promise((res) => setTimeout(res, 1500)); // uuCodebase hands the key to its git server
+    } catch (e) { toast(e.message, { err: true }); }
+    finally { setBusy(""); }
+    await check();
+  }
   if (!st) return <section className="cb"><div className="cb-head"><h3>{t("Přístup do uuCodebase", "Access to uuCodebase")}</h3></div><p className="mute">{auto ? t("Kontroluji git, SSH klíč a přístup k repozitářům…", "Checking git, the SSH key and access to the repositories…") : ""}</p>{!auto && <button type="button" onClick={check}>{t("Zkontrolovat přístup", "Check access")}</button>}</section>;
   if (st.error) return <section className="cb"><p className="err">{st.error}</p></section>;
   const { git, key, host, repos, links, platform } = st;
@@ -104,7 +119,7 @@ export function CodebaseAccess({ auto = true }) {
   const repoText = (r) => r.ok ? t("přístup ověřen", "access verified")
     : r.problem === "hostkey" ? t("Nejdřív je potřeba ověřit server uuCodebase (výše).", "Verify the uuCodebase server first (above).")
     : r.problem === "network" ? t("uuCodebase není dostupný – zkontrolujte síť nebo VPN.", "uuCodebase is not reachable – check the network or VPN.")
-    : r.problem === "denied" ? t("Přístup odepřen. Uložte svůj veřejný klíč v uuCodebase (stránka Home → uložit veřejný klíč; stačí jednou pro všechny). Pokud už tam je, chybí vám přístup k repozitáři – požádejte jeho správce.", "Access refused. Store your public key in uuCodebase (the Home page → store public key; once is enough for all). If it is there already, you lack access to the repository – ask its manager.")
+    : r.problem === "denied" ? t("Přístup odepřen: uuCodebase váš klíč nezná. Pokud ho tam už máte, chybí vám přístup k repozitáři – požádejte jeho správce.", "Access refused: uuCodebase does not know your key. If it is there already, you lack access to the repository – ask its manager.")
     : r.message || t("Nepodařilo se připojit.", "Could not connect.");
   return (
     <section className="cb">
@@ -114,63 +129,65 @@ export function CodebaseAccess({ auto = true }) {
         <span className="grow" />
         <button type="button" className="cb-link" disabled={Boolean(busy)} onClick={check}>{busy === "check" ? t("Kontroluji…", "Checking…") : t("Zkontrolovat znovu", "Check again")}</button>
       </div>
-      {st.ok ? <p className="cb-intro">{t(`Git, SSH klíč i přístup k repozitářům fungují (${repos.map((r) => r.name).join(", ")}). Pokud instalace přesto selže, problém je v Codexu, ne v přístupu.`, `Git, the SSH key and access to the repositories work (${repos.map((r) => r.name).join(", ")}). If installing still fails, the problem is in Codex, not in access.`)}</p> : <>
+      {st.ok ? <p className="cb-intro">{t(`Git, SSH klíč i přístup k repozitářům fungují (${repos.map((r) => r.name).join(", ")}). Pokud instalace přesto selže, problém je v ${agent}, ne v přístupu.`, `Git, the SSH key and access to the repositories work (${repos.map((r) => r.name).join(", ")}). If installing still fails, the problem is in ${agent}, not in access.`)}</p> : <>
       <p className="cb-intro">{t("Pluginy se stahují z uuCodebase gitem přes váš SSH klíč, bez ptaní na heslo.", "The plugins are downloaded from uuCodebase by git with your SSH key, without asking for a password.")}</p>
       <ol className="cb-steps">
         <Step state={git.ok ? "ok" : "bad"} title={git.ok ? `Git ${git.version ?? ""}` : t("Git není nainstalovaný", "Git is not installed")}>
           {!git.ok && <div className="cb-acts"><button type="button" onClick={() => openUrl(links.gitInstall)}>{t("Jak nainstalovat git", "How to install git")} ↗</button></div>}
         </Step>
         <Step state={key.ok ? "ok" : key.problem === "agent" ? "warn" : "bad"} title={key.ok ? `${t("SSH klíč", "SSH key")} ${base(keyOf?.file)} · ${keyOf?.type}` : key.problem === "none" ? t("Nemáte SSH klíč", "You have no SSH key") : key.problem === "unused" ? t("SSH klíč se pro uuCodebase nepoužije", "The SSH key is not used for uuCodebase") : t("Klíč má heslo a není načtený", "The key has a passphrase and is not loaded")}>
-          {key.problem === "none" && !made && <>
-            <p>{t("Aplikace ho vytvoří za vás (ed25519) a veřejnou část zkopíruje do schránky. uuCodebase doporučuje heslo aspoň 12 znaků; aplikace klíč s heslem načte do ssh-agenta" + (mac ? " a Klíčenky, takže se na heslo už nikdo nezeptá." : ", takže ho git použije bez ptaní.") + " Bez hesla klíč chrání jen oprávnění souboru.", "The app creates it for you (ed25519) and copies its public part to the clipboard. uuCodebase recommends a passphrase of at least 12 characters; the app loads a key with a passphrase into ssh-agent" + (mac ? " and the Keychain, so nobody asks for it again." : ", so git uses it without asking.") + " Without a passphrase the key is protected only by the file permissions.")}</p>
+          {(key.problem === "none" || key.problem === "unused") && !made && <>
+            <p>{key.problem === "unused" ? t(`Klíč ${base(key.keys[0].file)} ssh pro uuCodebase sám nenabídne. Aplikace vytvoří nový klíč jen pro uuCodebase.`, `ssh does not offer the key ${base(key.keys[0].file)} to uuCodebase by itself. The app creates a new key just for uuCodebase.`) : t("Aplikace ho vytvoří za vás.", "The app creates one for you.")} {t("Heslo je nepovinné (uuCodebase doporučuje aspoň 12 znaků)" + (win ? "." : "; aplikace ho zadá do ssh-agenta" + (mac ? " a Klíčenky" : "") + ", takže se na něj nikdo ptát nebude."), "The passphrase is optional (uuCodebase recommends at least 12 characters)" + (win ? "." : "; the app gives it to ssh-agent" + (mac ? " and the Keychain" : "") + ", so nobody will be asked for it."))}</p>
             <div className="cb-key">
               <input type="password" value={pass} placeholder={t("Heslo klíče (nepovinné)", "Key passphrase (optional)")} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" />
               <button type="button" className="primary" disabled={Boolean(busy) || (pass.length > 0 && pass.length < 12)} onClick={makeKey}>{busy === "key" ? t("Vytvářím…", "Creating…") : t("Vytvořit SSH klíč", "Create SSH key")}</button>
             </div>
             {pass.length > 0 && pass.length < 12 && <p className="cb-hint">{t(`Ještě ${12 - pass.length} znaků.`, `${12 - pass.length} more characters.`)}</p>}
-            <details className="cb-alt"><summary>{t("nebo v terminálu", "or in a terminal")}</summary><Cmd text={'ssh-keygen -t ed25519 -C "jmeno.prijmeni@plus4u.net"'} /></details>
-          </>}
-          {key.problem === "unused" && <>
-            <p>{t(`Máte klíč ${base(key.keys[0].file)}, ale ssh ho sám nenabídne. Přidejte do ~/.ssh/config:`, `You have the key ${base(key.keys[0].file)}, but ssh does not offer it by itself. Add to ~/.ssh/config:`)}</p>
-            <Cmd text={`Host uucodebase.plus4u.net\n  IdentityFile ${home(key.keys[0].file)}\n  IdentitiesOnly yes`} />
           </>}
           {key.problem === "agent" && <>
-            <p>{t("Claude Code ani Codex se na heslo klíče zeptat neumí. Načtěte klíč do ssh-agenta (heslo zadáte jednou):", "Neither Claude Code nor Codex can ask for the passphrase. Load the key into ssh-agent (you type the passphrase once):")}</p>
+            <p>{t("Agent se na heslo klíče zeptat neumí. Načtěte klíč v terminálu do ssh-agenta (heslo zadáte jednou):", "The agent cannot ask for the passphrase. Load the key into ssh-agent in a terminal (you type the passphrase once):")}</p>
             {!key.agent && !win && <Cmd text={'eval "$(ssh-agent -s)"'} />}
             <Cmd text={mac ? `ssh-add --apple-use-keychain ${home(keyOf?.file)}` : `ssh-add ${home(keyOf?.file)}`} />
           </>}
           {made && <div className="cb-made">
-            <p>{t(<>Klíč <b>{base(made.file)}</b> je vytvořený a veřejná část je ve schránce. Teď ji vložte v uuCodebase: Home → uložit veřejný klíč (stačí jednou pro všechny repozitáře).</>, <>The key <b>{base(made.file)}</b> is created and its public part is on the clipboard. Now paste it in uuCodebase: Home → store public key (once is enough for all repositories).</>)}</p>
-            <div className="cb-acts">
-              <button type="button" onClick={() => copyKey(made)}>{t("Kopírovat znovu", "Copy again")}</button>
-              {repos[0] && <button type="button" className="primary" onClick={() => openUrl(repos[0].homeUrl)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</button>}
-            </div>
+            <p>{t(<>Klíč <b>{base(made.file)}</b> je vytvořený. Teď ho uložte do uuCodebase – aplikace to udělá s vaším přihlášením Plus4U.</>, <>The key <b>{base(made.file)}</b> is created. Now store it in uuCodebase – the app does it with your Plus4U sign-in.</>)}</p>
+            <div className="cb-acts"><button type="button" className="primary" disabled={Boolean(busy)} onClick={() => setStoring({ key: made })}>{busy === "store" ? t("Ukládám…", "Storing…") : t("Uložit do uuCodebase", "Store in uuCodebase")}</button></div>
           </div>}
-          {keyOf && key.problem !== "none" && !made && <div className="cb-acts"><button type="button" onClick={() => copyKey(keyOf)}>{t("Kopírovat veřejný klíč", "Copy public key")}</button></div>}
         </Step>
         <Step state={host.ok ? "ok" : "bad"} title={host.ok ? t("Server uuCodebase je ověřený", "The uuCodebase server is verified") : t("Server uuCodebase zatím není ověřený", "The uuCodebase server is not verified yet")}>
           {!host.ok && <>
-            <p>{t("Bez toho se git nepřipojí. Aplikace stáhne klíč serveru, porovná ho s oficiálním otiskem z návodu uuCodebase a jen když sedí, uloží ho do ~/.ssh/known_hosts.", "Without it git does not connect. The app reads the server key, compares it with the official fingerprint from the uuCodebase guide and stores it in ~/.ssh/known_hosts only when it matches.")}</p>
-            <p className="cb-fp">{st.fingerprint}</p>
+            <p>{t("Aplikace porovná klíč serveru s oficiálním otiskem uuCodebase a jen když sedí, uloží ho mezi důvěryhodné.", "The app compares the server key with the official fingerprint of uuCodebase and trusts it only when it matches.")}</p>
             <div className="cb-acts"><button type="button" className="primary" disabled={Boolean(busy)} onClick={trust}>{busy === "trust" ? t("Ověřuji…", "Verifying…") : t("Ověřit a důvěřovat", "Verify and trust")}</button></div>
           </>}
         </Step>
         {repos.map((r) => (
           <Step key={r.url} state={r.ok ? "ok" : r.problem === "hostkey" ? "wait" : "bad"} title={r.name}>
             <p>{repoText(r)}</p>
-            {r.problem === "denied" && <div className="cb-acts">
-              {keyOf && <button type="button" onClick={() => copyKey(keyOf)}>{t("Kopírovat veřejný klíč", "Copy public key")}</button>}
-              <button type="button" className="primary" onClick={() => openUrl(r.homeUrl)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</button>
+            {r.problem === "denied" && !made && keyOf && key.ok && <div className="cb-acts">
+              <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => setStoring({ key: keyOf })}>{busy === "store" ? t("Ukládám…", "Storing…") : t("Uložit klíč do uuCodebase", "Store the key in uuCodebase")}</button>
             </div>}
           </Step>
         ))}
       </ol>
       </>}
-      <div className="cb-foot">
-        {st.ok && repos[0] && <a onClick={() => openUrl(repos[0].homeUrl)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</a>}
-        <a onClick={() => openUrl(links.keyGuide)}>{t("Návod: SSH klíč pro uuCodebase", "Guide: an SSH key for uuCodebase")} ↗</a>
-        <a onClick={() => openUrl(links.guide)}>{t("Uživatelská příručka uuCodebase", "uuCodebase user guide")} ↗</a>
-      </div>
+      {storing && <Confirm title={t("Uložit klíč do uuCodebase?", "Store the key in uuCodebase?")}
+        detail={t(`Aplikace uloží veřejný klíč ${base(storing.key.file)} do uuCodebase s vaším přihlášením Plus4U. uuCodebase si pamatuje jeden klíč na uživatele: nahradí ten, který tam máte. Pokud git s jiným klíčem používáte na jiném počítači, tam přestane fungovat – pak tam použijte tento klíč, nebo klíč vložte v uuCodebase ručně.`, `The app stores the public key ${base(storing.key.file)} in uuCodebase with your Plus4U sign-in. uuCodebase keeps one key per user: this replaces the one there. If you use git with another key on another computer, it stops working there – use this key there too, or paste the key in uuCodebase by hand.`)}
+        okText={t("Uložit", "Store")} onCancel={() => setStoring(null)} onOk={() => storeKey(storing.key)} />}
+      {!st.ok && <details className="cb-manual">
+        <summary>{t("Nastavit ručně", "Set up by hand")}</summary>
+        {(made ?? keyOf) && <p>{t("Veřejný klíč vložte v uuCodebase na stránce Home (uložit veřejný klíč).", "Paste the public key in uuCodebase on the Home page (store public key).")}</p>}
+        <div className="cb-acts">
+          {(made ?? keyOf) && <button type="button" onClick={() => copyKey(made ?? keyOf)}>{t("Kopírovat veřejný klíč", "Copy public key")}</button>}
+          <button type="button" onClick={() => openUrl(links.home)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</button>
+        </div>
+        {key.problem === "none" && !made && <><p>{t("Klíč v terminálu:", "A key in a terminal:")}</p><Cmd text={'ssh-keygen -t ed25519 -C "jmeno.prijmeni@plus4u.net"'} /></>}
+        {key.problem === "unused" && !made && <><p>{t(`Nebo použijte svůj klíč ${base(key.keys[0].file)}: přidejte do ~/.ssh/config`, `Or use your key ${base(key.keys[0].file)}: add to ~/.ssh/config`)}</p><Cmd text={`Host uucodebase.plus4u.net\n  IdentityFile ${home(key.keys[0].file)}\n  IdentitiesOnly yes`} /></>}
+        {!host.ok && <p className="cb-fp">{t("Otisk serveru", "Server fingerprint")}: {st.fingerprint}</p>}
+        <div className="cb-foot">
+          <a onClick={() => openUrl(links.keyGuide)}>{t("Návod: SSH klíč pro uuCodebase", "Guide: an SSH key for uuCodebase")} ↗</a>
+          <a onClick={() => openUrl(links.guide)}>{t("Uživatelská příručka uuCodebase", "uuCodebase user guide")} ↗</a>
+        </div>
+      </details>}
     </section>
   );
 }
@@ -200,7 +217,7 @@ export function ClaudeSetupDialog({ onClose }) {
       <p id="setup-text">{text}</p>
       <Plugins list={st?.plugins} />
       {st?.state === "missing" && <pre id="setup-code">curl -fsSL https://claude.ai/install.sh | bash</pre>}
-      {(showCb || (bad.length > 0 && st?.state !== "missing" && st?.state !== "loggedOut")) && <CodebaseAccess key={round} />}
+      {(showCb || (bad.length > 0 && st?.state !== "missing" && st?.state !== "loggedOut")) && <CodebaseAccess key={round} agent="Claude Code" />}
       {log.length > 0 && <ol id="setup-steps">{log.map((s) => <li key={s.label} className={s.state}>{s.label}{s.state === "run" ? " …" : s.state === "ok" ? " ✓" : " ✕"}</li>)}</ol>}
       {updates && <p className="mute">{updates.checked ? (updates.updates.length ? `${t("Aktualizace", "Updates")}: ${updates.updates.map((u) => `${u.name} ${u.installed ?? ""} → ${u.latest ?? ""}`).join(", ")}` : t("Všechny pluginy jsou aktuální.", "All plugins are up to date.")) : t("Aktualizace se nepodařilo zjistit (síť nebo přístup k uuCodebase).", "Could not check for updates (network or access to uuCodebase).")}</p>}
       <div className="row">
@@ -211,7 +228,6 @@ export function ClaudeSetupDialog({ onClose }) {
         <button type="button" disabled={Boolean(busy)} onClick={() => { setSt(null); load(true); }}>{t("Zkontrolovat znovu", "Check again")}</button>
         {st?.state === "loggedOut" && <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => run("login", () => call("setup:claudeLogin"))}>{t("Přihlásit", "Sign in")}</button>}
         {bad.length > 0 && st?.state !== "loggedOut" && st?.state !== "missing" && <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => run("install", () => call("setup:claudeInstallPlugins"))}>{busy === "install" ? t("Instaluji…", "Installing…") : t("Nainstalovat pluginy", "Install plugins")}</button>}
-        <button type="button" onClick={onClose}>{t("Zavřít", "Close")}</button>
       </div>
     </Box>
   );
@@ -250,7 +266,6 @@ export function CodexSetupDialog({ onClose }) {
             } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); setRound((n) => n + 1); }
           }}>{busy ? t("Instaluji…", "Installing…") : t("Nainstalovat / aktualizovat pluginy", "Install / update plugins")}</button>
         )}
-        <button type="button" onClick={onClose}>{t("Zavřít", "Close")}</button>
       </div>
     </Box>
   );

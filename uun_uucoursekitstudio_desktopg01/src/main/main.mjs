@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
     safeStorage, BrowserWindow, session, partition: "persist:plus4u",
     onChange: () => win?.webContents.send("account:changed"),
   });
-  const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+  const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, auth, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({
     photoDir: path.join(app.getPath("userData"), "photos"),
     setup,
