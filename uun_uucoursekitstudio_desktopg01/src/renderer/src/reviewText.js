@@ -21,8 +21,8 @@ export function findingText(f, { comments = f.comments } = {}) {
   const fix = f.proposal || f.newCard ? JSON.stringify({ ...(f.proposal ? { proposal: f.proposal } : {}), ...(f.newCard ? { newCard: f.newCard } : {}) }) : "";
   const notes = (comments ?? []).map((c) => `- ${who(c.by)} (${day(c.at)}): ${c.text}`).join("\n");
   return t(
-    `Nález kontroly k ${f.key} (${CAT[f.category] ?? f.category}, ${SEV[f.severity] ?? f.severity}): ${f.claim}\n${f.explanation ?? ""}${f.sources?.length ? `\nZdroje: ${f.sources.map((s) => s.url).join(", ")}` : ""}${fix ? `\nNavržená oprava (zatím nepřijatá): ${fix}` : ""}${notes ? `\nKomentáře autorů:\n${notes}` : ""}`,
-    `Check finding on ${f.key} (${CAT[f.category] ?? f.category}, ${SEV[f.severity] ?? f.severity}): ${f.claim}\n${f.explanation ?? ""}${f.sources?.length ? `\nSources: ${f.sources.map((s) => s.url).join(", ")}` : ""}${fix ? `\nProposed fix (not accepted yet): ${fix}` : ""}${notes ? `\nComments of the authors:\n${notes}` : ""}`,
+    `Nález kontroly ${f.id} k ${f.key} (${CAT[f.category] ?? f.category}, ${SEV[f.severity] ?? f.severity}): ${f.claim}\n${f.explanation ?? ""}${f.sources?.length ? `\nZdroje: ${f.sources.map((s) => s.url).join(", ")}` : ""}${fix ? `\nNavržená oprava (zatím nepřijatá): ${fix}` : ""}${notes ? `\nKomentáře autorů:\n${notes}` : ""}`,
+    `Check finding ${f.id} on ${f.key} (${CAT[f.category] ?? f.category}, ${SEV[f.severity] ?? f.severity}): ${f.claim}\n${f.explanation ?? ""}${f.sources?.length ? `\nSources: ${f.sources.map((s) => s.url).join(", ")}` : ""}${fix ? `\nProposed fix (not accepted yet): ${fix}` : ""}${notes ? `\nComments of the authors:\n${notes}` : ""}`,
   ).replace(/\n\n+/g, "\n");
 }
 

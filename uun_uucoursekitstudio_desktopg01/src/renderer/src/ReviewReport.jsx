@@ -121,6 +121,17 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
   const openList = r.findings.filter(isOpen);
   const picked = r.findings.filter((f) => sel.has(f.id) && isOpen(f)); // a finding resolved meanwhile drops out of the selection
   const toAgent = (list) => { if (!onAsk || !list.length) return; for (const f of list) onAsk({ label: findingLabel(f, r.names, lang), text: findingText(f) }); setSel(new Set()); toast(t(`Do chatu připojeno: ${plural(list.length, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}. Napište, co s nimi, a odešlete.`, `Attached to the chat: ${plural(list.length, ["finding", "findings"], ["finding", "findings"])}. Say what to do and send.`)); };
+  // the bulk "Not a problem": the selected findings leave the open list at once (the Resolved filter has them, each can be reopened)
+  const rejectMany = async (list) => {
+    if (!list.length) return;
+    try {
+      await call("audit:setStatus", dir, list.map((f) => f.id), "rejected");
+      setSel(new Set()); changed();
+      toast(t(`Označeno „Není to chyba“: ${plural(list.length, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}. Najdete je ve filtru Vyřešené, kde je lze znovu otevřít.`, `Marked “Not a problem”: ${plural(list.length, ["finding", "findings"], ["finding", "findings"])}. The Resolved filter has them; each can be reopened.`));
+    } catch (e) { toast(e.message, { err: true }); }
+  };
+  // what the author sees: the open findings of the unfolded lessons and those outside lessons
+  const visibleOpen = shown.filter((f) => isOpen(f) && openLessons.has(f.lessonOids?.[0] ?? "—"));
   const md = () => reportMarkdown(r, { lang });
   const copy = async () => { try { await navigator.clipboard.writeText(md()); toast(t("Report zkopírován jako Markdown.", "Report copied as Markdown.")); } catch (e) { toast(e.message, { err: true }); } };
   const save = async () => { try { const p = await call("audit:reportSave", dir, md()); if (p) toast(t(`Report uložen: ${p}`, `Report saved: ${p}`)); } catch (e) { toast(e.message, { err: true }); } };
@@ -131,7 +142,7 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
   const card = (f) => (
     <FindingCard key={f.id} f={f} name={names?.[f.key] ?? r.names?.[f.key]} names={r.names} lessonName={lessonName} entity={entities[f.key]} lang={lang}
       onAccept={advance(onAccept)} onStatus={advance(onStatus, (status) => status === "rejected")} onOpen={onOpen} onAsk={onAsk ? (x) => toAgent([x]) : null} loadEntity={loadEntity} busy={false}
-      dir={dir} onChanged={changed} focus={next?.id === f.id ? next.n : 0} selected={sel.has(f.id)} onSelect={onAsk && isOpen(f) ? select : null} />
+      dir={dir} onChanged={changed} focus={next?.id === f.id ? next.n : 0} selected={sel.has(f.id)} onSelect={isOpen(f) ? select : null} />
   );
 
   return (
@@ -171,6 +182,7 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
           <span className="fsep" />
           {chip(filter.comments, t("S komentářem", "With comments"), null, () => setFilter({ ...filter, comments: !filter.comments }))}
           {chip(filter.changed, t("Změněno po kontrole", "Changed since the check"), null, () => setFilter({ ...filter, changed: !filter.changed }))}
+          {visibleOpen.length > 1 && <><span className="grow" /><button type="button" className="quiet sm" onClick={() => setSel((s) => { const all = visibleOpen.every((f) => s.has(f.id)), n = new Set(s); for (const f of visibleOpen) { if (all) n.delete(f.id); else n.add(f.id); } return n; })} title={t("Vybere otevřené nálezy v rozbalených lekcích", "Selects the open findings in the unfolded lessons")}>{visibleOpen.every((f) => sel.has(f.id)) ? t("Zrušit výběr zobrazených", "Deselect the shown") : t(`Vybrat zobrazené (${visibleOpen.length})`, `Select the shown (${visibleOpen.length})`)}</button></>}
         </div>
         {r.blocks.filter((b) => b.topics.some((tp) => tp.lessons.some(rowShown))).map((b) => (
           <div key={b.oid} className="rr-block">
@@ -196,11 +208,12 @@ export default function ReviewReport({ dir, lang, revision, names, lessonName, e
         ))}
         {r.otherNotes?.length > 0 && <div className="rr-block"><div className="rr-bh">{t("Komentáře ke kurzu, blokům a tématům", "Comments on the course, blocks and topics")}</div><div className="rr-fs">{r.otherNotes.map(noteRow)}</div></div>}
         {byLesson.get("—")?.length > 0 && <div className="rr-block"><div className="rr-bh">{t("Mimo lekce", "Outside lessons")}</div><div className="rr-fs">{byLesson.get("—").map(card)}</div></div>}
-        {onAsk && picked.length > 0 && (
+        {picked.length > 0 && (
           <div className="stv-bulk rr-bulk" role="toolbar" aria-label={t("Vybrané nálezy", "Selected findings")}>
             <b>{t(`Vybráno: ${plural(picked.length, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}`, `Selected: ${plural(picked.length, ["finding", "findings"], ["finding", "findings"])}`)}</b>
             <span className="grow" />
-            <button type="button" className="primary" onClick={() => toAgent(picked)} title={t("Připojí nálezy ke zprávě v chatu; napíšete, co s nimi, a odešlete", "Attaches the findings to a chat message; say what to do and send")}><Ico name="sparkle" />{t("Předat agentovi", "Pass to the agent")}</button>
+            <button type="button" onClick={() => rejectMany(picked)} title={t("Uzavře vybrané nálezy jako „Není to chyba“ (ve filtru Vyřešené je lze znovu otevřít)", "Closes the selected findings as “Not a problem” (the Resolved filter can reopen them)")}><Ico name="check" />{t("Není chyba", "Not a problem")}</button>
+            {onAsk && <button type="button" className="primary" onClick={() => toAgent(picked)} title={t("Připojí nálezy ke zprávě v chatu; napíšete, co s nimi, a odešlete", "Attaches the findings to a chat message; say what to do and send")}><Ico name="sparkle" />{t("Předat agentovi", "Pass to the agent")}</button>}
             <button type="button" className="icon" aria-label={t("Zrušit výběr", "Clear selection")} title={t("Zrušit výběr", "Clear selection")} onClick={() => setSel(new Set())}><Ico name="cross" /></button>
           </div>
         )}

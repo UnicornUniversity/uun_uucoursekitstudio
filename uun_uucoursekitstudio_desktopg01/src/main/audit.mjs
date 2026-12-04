@@ -35,6 +35,32 @@ export function updateAudit(dir, fn) {
   return next;
 }
 
+/**
+ * Rejects ("not a problem") or reopens findings by their ids, in one write; a check without a model (`auto:…`) is dismissed by its id.
+ * `note` is added to each as a comment of `by` (why it is not a problem). Returns { changed, missing } (ids).
+ */
+export function setFindingStatus(dir, ids, status, by = { name: null, uuIdentity: null }, note = "") {
+  const now = new Date().toISOString(), body = String(note ?? "").trim().slice(0, 4000), reject = status === "rejected";
+  return updateAudit(dir, (a) => {
+    const changed = [], missing = [];
+    for (const id of [...new Set([].concat(ids).map(String))]) {
+      if (id.startsWith("auto:")) { if (reject) a.dismissed[id] = true; else delete a.dismissed[id]; (a.dismissedAt ??= {})[id] = { at: now, by, on: reject }; }
+      else {
+        const f = a.findings.find((x) => x.id === id);
+        if (!f) { missing.push(id); continue; }
+        // reopened after a new review closed it: the author keeps it open, a later review does not close it again
+        if (f.status === "cleared" && !reject) { f.keepOpen = true; delete f.clearedBy; delete f.clearedAt; }
+        f.status = reject ? "rejected" : "open";
+        Object.assign(f, { statusAt: now, statusBy: by });
+        if (reject) f.rejectedAt = now; else delete f.rejectedAt;
+      }
+      if (body) ((a.comments ??= {})[id] ??= []).push({ id: newId(), at: now, by, text: body });
+      changed.push(id);
+    }
+    return { changed, missing };
+  });
+}
+
 /** A finding of the agent or of the persona test, with the fingerprint of its entity now. */
 export function makeFinding(entity, { runId, key, category, severity = "warning", claim = "", explanation = "", sources = [], proposal = null, newCard = null, origin = "fact", data }) {
   return {

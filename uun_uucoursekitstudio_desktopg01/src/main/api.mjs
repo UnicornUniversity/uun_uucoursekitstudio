@@ -21,7 +21,7 @@ import { courseStats, drawTest } from "./courseModel/stats.mjs";
 import { searchCourse } from "./courseModel/search.mjs";
 import { sectionCoverage, staleCoverage } from "./coverage.mjs";
 import { branchEbc, shareState, uploadShared, downloadShared, dismissShared } from "./branchShare.mjs";
-import { readAudit, updateAudit, withStatus, readPersonas, writePersonas, personaSuccess, supersede, retireOldGuessable, lsiOf, newId } from "./audit.mjs";
+import { readAudit, updateAudit, setFindingStatus, withStatus, readPersonas, writePersonas, personaSuccess, supersede, retireOldGuessable, lsiOf, newId } from "./audit.mjs";
 import { heuristicFindings } from "./auditHeuristics.mjs";
 import { createAuditRunner } from "./auditRunner.mjs";
 import { buildReport } from "./reviewReport.mjs";
@@ -476,21 +476,12 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       return { materials: sectionCoverage(materials, a.coverage ?? {}, lessons), lessons: a.coverage ?? {}, stale: staleCoverage(list, a.coverage ?? {}, lessons), lastRun: runs.at(-1) ?? null, running: run ? { kind: run.kind, ...(audits.progress?.(dir) ?? {}) } : null };
     },
     "audit:stop": async (dir) => audits.stop(await inRoot(dir)),
-    /** Rejects or reopens a finding (status rejected | open); a check without a model is dismissed by its id. */
+    /** Rejects or reopens a finding, or many at once (`id` an array: the bulk "Not a problem"); status rejected | open. */
     "audit:setStatus": async (dir, id, status) => {
       dir = await inRoot(dir);
-      const by = await whoAmI(), now = new Date().toISOString();
-      return updateAudit(dir, (a) => {
-        if (String(id).startsWith("auto:")) { if (status === "rejected") a.dismissed[id] = true; else delete a.dismissed[id]; (a.dismissedAt ??= {})[id] = { at: now, by, on: status === "rejected" }; return true; }
-        const f = a.findings.find((x) => x.id === id);
-        if (!f) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
-        // reopened after a new review closed it: the author keeps it open, a later review does not close it again
-        if (f.status === "cleared" && status !== "rejected") { f.keepOpen = true; delete f.clearedBy; delete f.clearedAt; }
-        f.status = status === "rejected" ? "rejected" : "open";
-        Object.assign(f, { statusAt: now, statusBy: by });
-        if (f.status === "rejected") f.rejectedAt = now; else delete f.rejectedAt;
-        return true;
-      });
+      const r = await setFindingStatus(dir, id, status, await whoAmI());
+      if (!Array.isArray(id) && r.missing.length) throw new Error(L("Nález neexistuje.", "The finding does not exist."));
+      return Array.isArray(id) ? r : true;
     },
     /** Applies the proposal of a finding to its entity (an undoable change of the course) and marks the finding accepted. */
     "audit:accept": async (dir, id, edited, choice = "all") => { // choice: "proposal" | "newCard" | "all" (a finding may offer both)

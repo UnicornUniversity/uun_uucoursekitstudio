@@ -164,3 +164,25 @@ test("the agent draws a uuBml diagram from Mermaid into a text and reads it back
   assert.equal((await call("diagram_set", { key, field: "task", lang: "cs" })).isError, true);
   assert.equal((await call("diagram_set", { key, field: "name", mermaid: "flowchart TD\n a-->b" })).isError, true);
 });
+
+test("the agent lists findings and closes many at once as not a problem, with a note", async () => {
+  const { dir, call } = await setup();
+  const { updateAudit, readAudit } = await import("../src/main/audit.mjs");
+  await updateAudit(dir, (a) => { a.findings.push(
+    { id: "f1", key: `question/${OID.q1}`, category: "bloom", severity: "info", origin: "persona", status: "open", claim: "A" },
+    { id: "f2", key: `question/${OID.q1}`, category: "guessable", severity: "info", origin: "persona", status: "open", claim: "B" },
+    { id: "f3", key: `question/${OID.q1}`, category: "bloom", severity: "info", origin: "persona", status: "accepted", claim: "C" }); });
+  const l = (await call("findings_list", { category: "bloom" })).json;
+  assert.deepEqual(l.findings.map((f) => f.id), ["f1"]);
+  const r = (await call("finding_set_status", { ids: ["f1", "f2", "nope"], note: "Je to v pořádku." })).json;
+  assert.deepEqual(r.changed, ["f1", "f2"]);
+  assert.deepEqual(r.missing, ["nope"]);
+  const a = await readAudit(dir);
+  assert.deepEqual(a.findings.map((f) => f.status), ["rejected", "rejected", "accepted"]);
+  assert.equal(a.comments.f1[0].text, "Je to v pořádku.");
+  assert.equal(a.findings[0].statusBy.name, "Agent");
+  assert.equal((await call("findings_list")).json.count, 0);
+  await call("finding_set_status", { ids: ["f2"], status: "open" });
+  assert.equal((await readAudit(dir)).findings[1].status, "open");
+  assert.ok(WRITE_TOOLS.includes("finding_set_status"));
+});

@@ -110,6 +110,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const load = useCallback(() => call("course:open", dir).then(setCourse, (e) => toast(e.message, { err: true })), [dir, toast]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => on("pull:progress", (p) => setPulling(p)), []);
+  useEffect(() => on("audit:changed", (p) => { if (p.dir?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop()) setRevision((r) => r + 1); }), [dir]); // the agent closed findings
   useEffect(() => on("course:changed", (p) => { if (p.dir?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop()) { setRevision((r) => r + 1); load(); } }), [dir, load]);
   useEffect(() => { try { localStorage.setItem("ckstudio.chat", chatOpen ? "1" : "0"); } catch { /* per viewer */ } }, [chatOpen]);
 

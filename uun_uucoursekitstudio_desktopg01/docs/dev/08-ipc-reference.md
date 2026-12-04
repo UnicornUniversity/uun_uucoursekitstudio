@@ -128,7 +128,7 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `audit:get` | `dir` → runs, findings (with the checks without a model), personas, answers, success, names, the running run and its progress |
 | `audit:run` | `dir, opts` → `{ runId, total }`; events `audit:progress` |
 | `audit:stop` | `dir` → stops the run |
-| `audit:setStatus` | `dir, id, "rejected" | "open"` |
+| `audit:setStatus` | `dir, id | id[], "rejected" | "open"` (an array: bulk, returns `{ changed, missing }`) |
 | `audit:accept` | `dir, id, edited?, choice` → the result of applying the proposal |
 | `audit:clear` | `dir, { origin? }` → removes findings (and persona answers) |
 | `audit:personas`, `audit:setPersonas` | `dir` (, `list`) |

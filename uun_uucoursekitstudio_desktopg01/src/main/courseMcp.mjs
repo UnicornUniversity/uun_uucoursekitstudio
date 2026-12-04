@@ -15,7 +15,7 @@ import { topicPrompt, styleRules, backgroundRules } from "./imagePrompt.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
-import { readPersonas, writePersonas, BLOOM } from "./audit.mjs";
+import { readPersonas, writePersonas, BLOOM, readAudit, setFindingStatus } from "./audit.mjs";
 import { diagramFromMermaid, withDiagram, withDiagramsSimpleMode, readDiagrams } from "./uubmlDiagram.mjs";
 
 export const SERVER = "course-studio";
@@ -27,7 +27,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -73,7 +73,7 @@ function testCheckOf(model, oid) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, images = null, fetchLink = null, copyBackground = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
@@ -334,6 +334,21 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     tool("question_set_hidden", "Make questions hidden (hidden: true — students never see them in the lesson; only tests with a share of hidden questions show them) or visible again. A hidden question stays in its lesson so it belongs to the ranges of tests. A hidden question cannot be a competition question.", {
       oids: z.array(ref).min(1), hidden: z.boolean().optional(),
     }, guard(async ({ oids, hidden }) => report(await change("setHidden", oids, hidden !== false), {}))),
+    tool("findings_list", "The findings of the Check tab (fact review, persona test): id, item key, category, severity, claim, origin, status. Default: the open ones. Use it to find findings the author speaks about (e.g. all 'bloom' findings of a lesson) before closing them with finding_set_status.", {
+      status: z.enum(["open", "rejected", "all"]).optional(), category: z.string().optional(), key: z.string().optional(),
+    }, guard(async ({ status = "open", category, key }) => {
+      const a = await readAudit(dir);
+      const want = (f) => (status === "all" || (status === "open" ? f.status === "open" || f.status === "stale" : f.status === status)) && (!category || f.category === category) && (!key || f.key === key);
+      const list = a.findings.filter(want);
+      return text({ count: list.length, findings: list.slice(0, 300).map((f) => ({ id: f.id, key: f.key, category: f.category, severity: f.severity, origin: f.origin, status: f.status, claim: f.claim })) });
+    })),
+    tool("finding_set_status", "Close findings of the Check tab as 'not a problem' (status 'rejected') or reopen them ('open'), many at once by their ids (the id stands in each finding the author attaches: 'Check finding <id> on …', or comes from findings_list). Use it when the author says a finding is fine, not an error, or not to be solved — do not change the course for it then. `note` (optional) is added to each finding as a comment: why it is not a problem.", {
+      ids: z.array(z.string()).min(1), status: z.enum(["rejected", "open"]).optional(), note: z.string().optional(),
+    }, guard(async ({ ids, status = "rejected", note }) => {
+      const r = await setFindingStatus(dir, ids, status, { name: "Agent", uuIdentity: null }, note);
+      if (r.changed.length) onAudit();
+      return text({ ok: !r.missing.length, ...r, ...(r.missing.length ? { hint: "Unknown ids: take them from findings_list." } : {}) });
+    })),
     tool("item_move", "Move a card or question within a lesson by delta places.", { lessonOid: ref, oid: ref, delta: z.number().int() },
       guard(async ({ lessonOid, oid, delta }) => {
         const model = await readModel(dir), it = model.lesson[lessonOid]?.itemList?.find((i) => i.oid === oid);
