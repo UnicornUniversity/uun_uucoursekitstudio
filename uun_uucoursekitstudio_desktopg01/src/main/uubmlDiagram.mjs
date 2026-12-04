@@ -12,17 +12,36 @@ const { parseDiagram, toReadableMermaid, summarize } = require("./vendor/uubml/b
 const UU5 = "<uu5string/>";
 const TAG = "<UuBml.Draw.Diagram";
 
+/** Simple mode of the diagram (prop of the brick): shown without name, description, toolbar and download buttons, as a picture of the text. */
+export function withSimpleMode(tag, on = true) {
+  const rest = tag.slice(TAG.length).replace(/\s+simpleMode=(?:true|false|\\*"(?:true|false)\\*")/g, "");
+  return `${TAG}${on ? " simpleMode=true" : ""}${rest}`;
+}
+
+/** The text with simple mode on / off for its diagram number `index` (all its diagrams when not given). Returns { text, count }. */
+export function withDiagramsSimpleMode(text, on = true, index) {
+  let s = String(text ?? ""), count = 0;
+  const all = diagramsIn(s);
+  if (index != null && !all[index]) throw new Error(`The text has no diagram number ${index} (it has ${all.length}).`);
+  for (const [i, d] of [...all.entries()].reverse()) {
+    if (index != null && i !== index) continue;
+    s = s.slice(0, d.start) + withSimpleMode(s.slice(d.start, d.end), on) + s.slice(d.end);
+    count++;
+  }
+  return { text: s, count };
+}
+
 /**
  * A diagram from Mermaid (flowchart / graph, stateDiagram-v2, classDiagram, erDiagram, C4, mindmap, timeline).
  * `overlay` adds what Mermaid cannot say (icon type, importance, badge … per node id; see the plugin's mermaid-convert).
  * Returns { tag: the <UuBml.Draw.Diagram …/> element, report: { nodes, edges, groups, notes, crossings, layoutIssues, warnings } }.
  */
-export function diagramFromMermaid(mermaid, { direction, overlay } = {}) {
+export function diagramFromMermaid(mermaid, { direction, overlay, simpleMode = true } = {}) {
   let ir = parseMermaid(String(mermaid ?? ""));
   if (direction) ir.direction = direction;
   if (overlay) ir = applyOverlay(ir, overlay);
   const { builder, report } = layoutDiagram(ir);
-  const tag = builder.toUu5String().replace(/^<uu5string\/>/, "");
+  const tag = withSimpleMode(builder.toUu5String().replace(/^<uu5string\/>/, ""), simpleMode);
   return {
     tag,
     report: {

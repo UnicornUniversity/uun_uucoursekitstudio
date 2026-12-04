@@ -16,7 +16,7 @@ import { readLogo } from "./courseLogo.mjs";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 import { readPersonas, writePersonas, BLOOM } from "./audit.mjs";
-import { diagramFromMermaid, withDiagram, readDiagrams } from "./uubmlDiagram.mjs";
+import { diagramFromMermaid, withDiagram, withDiagramsSimpleMode, readDiagrams } from "./uubmlDiagram.mjs";
 
 export const SERVER = "course-studio";
 const text = (t) => ({ content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t, null, 2) }] });
@@ -121,30 +121,39 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       const r = await images.generate(dir, a);
       return text(r.file ? { ok: true, path: r.file, reused: Boolean(r.reused) } : { ok: false, message: r.message });
     })),
-    tool("diagram_set", "Draw a uuBml diagram (UuBml.Draw.Diagram, as uuCourseKit shows it) into a uu5string text: write it as Mermaid and the app lays it out and puts it into the text itself (no Node.js or script of yours is needed; never write the diagram JSON yourself). Use it for flows, architectures, processes, data paths (e.g. a Node-RED flow: broker → mqtt in → debug), state machines, ER models. Mermaid kinds: flowchart/graph (TD | LR), stateDiagram-v2, classDiagram, erDiagram, C4Context/C4Container, mindmap, timeline (no sequenceDiagram). Node shapes pick icons: [text] box, [(text)] database, ((text)) circle, {text} decision, [[text]] subroutine; edge labels -->|label|; subgraph = a group. `overlay` sets what Mermaid cannot: { nodes: { <mermaid id>: { importance: 'objective'|'high'|'normal'|'low'|'problem', type, badge } }, edges: { … } }. Labels in the editing language. Target: `field` of the entity (task, solution, instruction, desc, startDesc, successFeedback…) in `lang`, or an answer of answerList (answerIndex) of T02 / T03 / T07; mode append (default: after the text), prepend (before it), replace (the diagram number `index` of the text; read it first with diagram_read). Returns the layout report: fix warnings or layoutIssues by simplifying the Mermaid.", {
+    tool("diagram_set", "Draw a uuBml diagram (UuBml.Draw.Diagram, as uuCourseKit shows it) into a uu5string text: write it as Mermaid and the app lays it out and puts it into the text itself (no Node.js or script of yours is needed; never write the diagram JSON yourself). Use it for flows, architectures, processes, data paths (e.g. a Node-RED flow: broker → mqtt in → debug), state machines, ER models. Mermaid kinds: flowchart/graph (TD | LR), stateDiagram-v2, classDiagram, erDiagram, C4Context/C4Container, mindmap, timeline (no sequenceDiagram). Node shapes pick icons: [text] box, [(text)] database, ((text)) circle, {text} decision, [[text]] subroutine; edge labels -->|label|; subgraph = a group. `overlay` sets what Mermaid cannot: { nodes: { <mermaid id>: { importance: 'objective'|'high'|'normal'|'low'|'problem', type, badge } }, edges: { … } }. Labels in the editing language. Target: `field` of the entity (task, solution, instruction, desc, startDesc, successFeedback…) in `lang`, or an answer of answerList (answerIndex) of T02 / T03 / T07; mode append (default: after the text), prepend (before it), replace (the diagram number `index` of the text; read it first with diagram_read). Returns the layout report: fix warnings or layoutIssues by simplifying the Mermaid. A diagram is in simple mode (simpleMode, default true: shown as a picture, without its name, toolbar and download buttons). Without `mermaid` the tool only sets simpleMode of the diagrams already in the text (the one number `index`, or all of them) and keeps them as they are — use that to turn simple mode on or off for an existing diagram.", {
       key: z.string().describe("'<kind>/<oid>' of a card, question, lesson, topic, block or test"), field: z.string(), lang: z.string().optional(), answerIndex: z.number().int().min(0).optional(),
-      mermaid: z.string(), direction: z.enum(["TD", "LR", "BT", "RL"]).optional(), overlay: z.record(z.string(), z.any()).optional(),
+      mermaid: z.string().optional().describe("The diagram as Mermaid; leave out to only set simpleMode of the diagrams in the text"),
+      direction: z.enum(["TD", "LR", "BT", "RL"]).optional(), overlay: z.record(z.string(), z.any()).optional(),
       mode: z.enum(["append", "prepend", "replace"]).optional(), index: z.number().int().min(0).optional(),
-    }, guard(async ({ key, field, lang, answerIndex, mermaid, direction, overlay, mode, index }) => {
+      simpleMode: z.boolean().optional().describe("Simple mode of the diagram (default true): no name, toolbar or download buttons"),
+    }, guard(async ({ key, field, lang, answerIndex, mermaid, direction, overlay, mode, index, simpleMode = true }) => {
       const cur = entityMap(await readModel(dir))[key];
       if (!cur) return fail(`Not found: ${key}`);
       const l = lang || langOf();
-      let tag, rep;
-      try { ({ tag, report: rep } = diagramFromMermaid(mermaid, { direction, overlay })); } catch (e) { return fail(`The Mermaid could not be turned into a diagram: ${e?.message ?? e}`); }
+      let edit, rep, count = 0;
+      if (mermaid?.trim()) {
+        let tag;
+        try { ({ tag, report: rep } = diagramFromMermaid(mermaid, { direction, overlay, simpleMode })); } catch (e) { return fail(`The Mermaid could not be turned into a diagram: ${e?.message ?? e}`); }
+        edit = (t) => withDiagram(t, tag, { mode, index });
+      } else {
+        edit = (t) => { const r = withDiagramsSimpleMode(t, simpleMode, index); count = r.count; return r.text; };
+      }
       let patch;
       if (field === "answerList") {
         const list = Array.isArray(cur.answerList) ? structuredClone(cur.answerList) : [];
         const a = list[answerIndex ?? -1];
         if (!a || typeof a !== "object" || Array.isArray(a)) return fail("answerIndex must point to a text answer (an LSI map) of T02 / T03 / T07.");
-        a[l] = withDiagram(a[l], tag, { mode, index });
+        a[l] = edit(a[l]);
         patch = { answerList: list };
       } else {
         if (["name", "oid", "type", "state"].includes(field)) return fail(`${field} is not a uu5string text.`);
         const v = cur[field];
         if (v != null && (typeof v !== "object" || Array.isArray(v))) return fail(`${field} is not a text (LSI map) of ${key}.`);
-        patch = { [field]: { ...(v ?? {}), [l]: withDiagram(v?.[l], tag, { mode, index }) } };
+        patch = { [field]: { ...(v ?? {}), [l]: edit(v?.[l]) } };
       }
-      return report(await change("updateEntity", key, { ...cur, ...patch }), { key, field, lang: l, diagram: rep });
+      if (!mermaid?.trim() && !count) return fail("The text has no uuBml diagram to set simpleMode of (draw one with mermaid).");
+      return report(await change("updateEntity", key, { ...cur, ...patch }), { key, field, lang: l, ...(rep ? { diagram: rep } : { simpleMode, diagrams: count }) });
     })),
     tool("diagram_read", "The uuBml diagrams of a text as Mermaid (with a short summary of icons and positions): to check a diagram, or to change it — edit the Mermaid and write it back with diagram_set mode 'replace' and its index.", {
       key: z.string(), field: z.string(), lang: z.string().optional(), answerIndex: z.number().int().min(0).optional(),

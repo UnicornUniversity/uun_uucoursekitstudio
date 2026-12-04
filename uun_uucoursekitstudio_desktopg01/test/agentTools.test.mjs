@@ -144,7 +144,7 @@ test("the agent draws a uuBml diagram from Mermaid into a text and reads it back
   assert.equal(r.isError, undefined, JSON.stringify(r.json));
   assert.equal(r.json.diagram.nodes, 3);
   const sol = (await readModel(dir)).knowledgeCard[OID.card1].solution.cs;
-  assert.match(sol, /^<uu5string\/>[\s\S]*<UuBml\.Draw\.Diagram value="<uu5json\/>\{/);
+  assert.match(sol, /^<uu5string\/>[\s\S]*<UuBml\.Draw\.Diagram simpleMode=true value="<uu5json\/>\{/); // simple mode: no toolbar, no download buttons
   const read = (await call("diagram_read", { key, field: "solution", lang: "cs" })).json;
   assert.equal(read.diagrams.length, 1);
   assert.match(read.diagrams[0].mermaid, /mqtt in[\s\S]*debug/);
@@ -153,5 +153,14 @@ test("the agent draws a uuBml diagram from Mermaid into a text and reads it back
   assert.equal(again.length, 1);
   assert.match(again[0].mermaid, /Senzor[\s\S]*Brána/);
   assert.equal((await call("diagram_set", { key, field: "solution", mermaid: "flowchart TD\n a-->b", mode: "replace", index: 3 })).isError, true);
+  // without mermaid: only the simple mode of the diagrams already there
+  const off = await call("diagram_set", { key, field: "solution", lang: "cs", simpleMode: false });
+  assert.equal(off.json.diagrams, 1);
+  const plain = (await readModel(dir)).knowledgeCard[OID.card1].solution.cs;
+  assert.doesNotMatch(plain, /simpleMode/);
+  assert.match(plain, /mqtt in|Senzor/);
+  await call("diagram_set", { key, field: "solution", lang: "cs", index: 0 });
+  assert.match((await readModel(dir)).knowledgeCard[OID.card1].solution.cs, /<UuBml\.Draw\.Diagram simpleMode=true value=/);
+  assert.equal((await call("diagram_set", { key, field: "task", lang: "cs" })).isError, true);
   assert.equal((await call("diagram_set", { key, field: "name", mermaid: "flowchart TD\n a-->b" })).isError, true);
 });

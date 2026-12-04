@@ -4,7 +4,7 @@ import { RichEditor } from "./RichEditor.jsx";
 import React from "react";
 import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
-import BmlEditor, { BML_TEMPLATE, bmlValueOf, withBmlValue } from "./BmlEditor.jsx";
+import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "./BmlEditor.jsx";
 import { t } from "./i18n.js";
 import { call } from "./api.js";
 import { useCourseDir, useShownImages, imageTag } from "./inlineImage.js";
@@ -131,7 +131,7 @@ export function Uu5Inline({ value, lang, onChange, placeholder }) {
           onClick={() => { if (!hasBml) add(BML_TEMPLATE); setBml(true); }}><DiagramIco /></button>
         {(!media || src) && <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? (media ? t("Zpět na náhled", "Back to the preview") : t("Upravit vizuálně", "Edit visually")) : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>}
       </div>
-      {bml && <BmlEditor value={bmlValueOf(hasBml ? text : appendTo(text, BML_TEMPLATE))} onClose={() => setBml(false)} onSave={(v) => { set(withBmlValue(getLsi(value, lang), v)); setBml(false); }} />}
+      {bml && <BmlEditor value={bmlValueOf(hasBml ? text : appendTo(text, BML_TEMPLATE))} simpleMode={hasBml ? bmlSimpleOf(text) : true} onClose={() => setBml(false)} onSave={(v, sm) => { set(withBmlValue(getLsi(value, lang), v, sm)); setBml(false); }} />}
     </div>
   );
 }
@@ -173,7 +173,7 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
         {plain ? <Uu5Preview text={text} /> : <PreviewBox text={text} source={mode === "split"} onSource={() => setMode(mode === "split" ? "preview" : "split")} />}
       </div>}
       {help && <span className="ef-help">{help}</span>}
-      {bml && <BmlEditor value={bmlValueOf(text)} onClose={() => setBml(false)} onSave={(v) => { set(withBmlValue(text, v)); setBml(false); }} />}
+      {bml && <BmlEditor value={bmlValueOf(text)} simpleMode={bmlSimpleOf(text)} onClose={() => setBml(false)} onSave={(v, sm) => { set(withBmlValue(text, v, sm)); setBml(false); }} />}
     </div>
   );
 }

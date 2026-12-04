@@ -124,6 +124,8 @@ input.field:focus,textarea.field:focus,select.field:focus{outline:2px solid colo
 .ct-add:hover{color:var(--fg)}
 /* the uuBml diagram editor covers the window */
 #bml-editor{position:fixed;inset:0;z-index:70;background:var(--panel);display:flex;flex-direction:column}
+/* the uuBml editor has no dark variant: light colours even in the dark theme */
+:root[data-theme="dark"] #bml-editor{color-scheme:light;--bg:#f3f4f6;--panel:#ffffff;--line:#dcdfe5;--fg:#1d1f24;--mute:#667085;--acc:#2f6df6;--code:#eceff4;--pre:#f0f2f6;--canvas:#f4f5f7;--dot:#d9dce2;background:var(--panel);color:var(--fg)}
 #bml-editor > *{flex:1;min-height:0}
 .bml-msg{display:grid;place-items:center;align-content:center;gap:12px}
 body[data-glass] .ef-preview{background:var(--glass-thin);border-color:var(--glass-stroke)}
