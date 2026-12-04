@@ -849,6 +849,11 @@ body[data-glass][data-chat="float"] #dash > #chat:not(.collapsed){background:var
 .cp-dots button.ok{background:color-mix(in srgb,#2fa36b 18%,var(--panel));border-color:color-mix(in srgb,#2fa36b 55%,transparent)}
 .cp-dots button.changed{background:color-mix(in srgb,#e0a030 18%,var(--panel))}
 .cp-dots button.noted::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#e0a030;border:2px solid var(--canvas)}
+.cp-dots button.hid{border-style:dashed;font-style:italic}
+.cp-hidq{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto 10px;padding:8px 12px;border-radius:8px;border:1px dashed var(--line);background:var(--panel);color:var(--mute);font-size:12.5px}
+.cp-hidq .ico{width:14px;height:14px;flex:none}
+.cp-hidbadge{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 6px;border-radius:6px;border:1px dashed var(--line);text-transform:none;letter-spacing:0}
+.cp-hidbadge .ico{width:11px;height:11px}
 .cp-review{flex:none;width:340px;align-self:flex-start;position:sticky;top:0;display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 6px 20px rgba(0,0,0,.08)}
 .cp-review h3{margin:0;font-size:15px;line-height:1.3}
 .cp-review h4{margin:0;font-size:13.5px}

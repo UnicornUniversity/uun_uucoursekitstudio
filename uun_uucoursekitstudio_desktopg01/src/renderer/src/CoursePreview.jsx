@@ -19,6 +19,7 @@ import { t as tr, plural } from "./i18n.js";
 
 const plain = (v, lang) => lsiText(v, lang).replace(/<uu5string\s*\/>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const itemKey = (it) => `${it.type}/${it.oid}`;
+const isHiddenQ = (it) => it.type === "question" && !!(it.hidden ?? it.data?.hiddenQuestion); // tests only: the student never meets it in a lesson
 const kindLabel = (it) => (it.type === "knowledgeCard" ? tr("Kartička", "Card") : `${it.qtype ?? it.data?.type ?? ""} · ${QUESTION_LABEL[it.qtype ?? it.data?.type] ?? tr("otázka", "question")}`);
 
 function TopicPicture({ dir, t, lang }) {
@@ -91,26 +92,33 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
   useEffect(() => { body.current?.scrollTo?.(0, 0); }, [at.view, at.topicOid, at.lessonOid]);
 
   const items = lesson && lesson.oid === at.lessonOid ? lesson.items : [];
-  const index = Math.min(at.index ?? 0, Math.max(items.length - 1, 0));
-  const cur = items[index] ?? null;
+  // View only shows the lesson as the student meets it: without the hidden questions (they appear in tests only). Review shows
+  // them all, marked. `at.index` stays an index into the whole lesson, so switching the mode keeps the place.
+  const shown = items.map((_, i) => i).filter((i) => mode === "review" || !isHiddenQ(items[i]));
+  const want = at.index ?? 0;
+  const after = shown.findIndex((i) => i >= want);
+  const pos = !shown.length ? -1 : after >= 0 ? after : shown.length - 1; // a hidden one asked for in View only: the next shown
+  const index = pos >= 0 ? shown[pos] : 0;
+  const cur = pos >= 0 ? items[index] ?? null : null;
   const curKey = cur ? itemKey(cur) : null;
   const lessonIdx = lessons.findIndex((l) => l.oid === at.lessonOid);
-  const go = (i) => {
-    if (i >= 0 && i < items.length) return setAt({ ...at, index: i });
-    const next = lessons[lessonIdx + (i < 0 ? -1 : 1)];
-    if (next) setAt({ view: "lesson", topicOid: next.topic.oid, lessonOid: next.oid, index: i < 0 ? 9999 : 0 });
+  const go = (step) => {
+    const p = pos + step;
+    if (p >= 0 && p < shown.length) return setAt({ ...at, index: shown[p] });
+    const next = lessons[lessonIdx + (step < 0 ? -1 : 1)];
+    if (next) setAt({ view: "lesson", topicOid: next.topic.oid, lessonOid: next.oid, index: step < 0 ? 9999 : 0 });
   };
   const mark = useCallback(async (key, ok) => {
     try { setReview(await call("review:set", dir, key, ok)); } catch (e) { toast(e.message, { err: true }); }
   }, [dir, toast]);
-  const okAndNext = async () => { if (!curKey) return; await mark(curKey, true); go(index + 1); };
+  const okAndNext = async () => { if (!curKey) return; await mark(curKey, true); go(1); };
 
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("[aria-modal=true]")) return;
       if (e.key === "Escape") { e.stopPropagation(); onClose(); }
-      else if (at.view === "lesson" && e.key === "ArrowRight") go(index + 1);
-      else if (at.view === "lesson" && e.key === "ArrowLeft") go(index - 1);
+      else if (at.view === "lesson" && e.key === "ArrowRight") go(1);
+      else if (at.view === "lesson" && e.key === "ArrowLeft") go(-1);
       else if (at.view === "lesson" && mode === "review" && e.key.toLowerCase() === "r" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); okAndNext(); }
       else if (at.view === "lesson" && mode === "review" && e.key.toLowerCase() === "c" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); document.querySelector(".cp-review textarea")?.focus(); }
       else return;
@@ -191,14 +199,14 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
             {mode === "review" && <CommentBox dir={dir} k={`topic/${topic.oid}`} meta={{ label: lsiText(topic.name, lang), where: tr(`blok ${lsiText(topic.block.name, lang)}`, `block ${lsiText(topic.block.name, lang)}`) }} note={notes[`topic/${topic.oid}`]?.note} placeholder={tr("Komentář k tématu: název, pořadí lekcí, obrázek…", "Comment on the topic: name, lesson order, image…")} />}
             <div className="cp-lessons">
               {topic.lessons.map((l) => {
-                const its = l.items ?? [], cards = its.filter((i) => i.type === "knowledgeCard").length;
+                const all = l.items ?? [], hid = all.filter(isHiddenQ).length, its = mode === "review" ? all : all.filter((i) => !isHiddenQ(i)), cards = its.filter((i) => i.type === "knowledgeCard").length;
                 const p = progress(its.map(itemKey), review, notes);
                 return (
                   <article key={l.oid} className={`cp-lesson${review[`lesson/${l.oid}`] === "ok" ? " done" : ""}`}>
                     <div className="cp-lmain">
                       <h3><button type="button" className="link" onClick={() => setAt({ view: "lesson", topicOid: topic.oid, lessonOid: l.oid, index: 0 })}>{lsiText(l.name, lang) || tr("(bez názvu)", "(untitled)")}</button>{notes[`lesson/${l.oid}`] && <span title={notes[`lesson/${l.oid}`].note}> 💬</span>}</h3>
                       {plain(l.desc, lang) && <p>{plain(l.desc, lang)}</p>}
-                      <div className="cp-lmeta mute"><span>{plural(its.length - cards, ["otázka", "otázky", "otázek"], ["question", "questions"])}</span><span>{plural(cards, ["kartička", "kartičky", "kartiček"], ["card", "cards"])}</span>{mode === "review" && <Progress p={p} small />}</div>
+                      <div className="cp-lmeta mute"><span>{plural(its.length - cards, ["otázka", "otázky", "otázek"], ["question", "questions"])}{mode === "review" && hid > 0 ? tr(` (z toho ${hid} skryt${hid === 1 ? "á" : hid < 5 ? "é" : "ých"})`, ` (${hid} hidden)`) : ""}</span><span>{plural(cards, ["kartička", "kartičky", "kartiček"], ["card", "cards"])}</span>{mode === "review" && <Progress p={p} small />}</div>
                     </div>
                     <button type="button" className="cp-go" disabled={!its.length} onClick={() => setAt({ view: "lesson", topicOid: topic.oid, lessonOid: l.oid, index: 0 })}>{mode === "review" ? tr("Revidovat lekci", "Review lesson") : tr("Projít lekci", "Go through lesson")}</button>
                   </article>
@@ -213,24 +221,24 @@ export default function CoursePreview({ start, dir, course, lang, languages, onL
             <div className="cp-stagecol">
               {crumbs}
               <div className="cp-nav">
-                <button type="button" className="icon" aria-label={tr("Předchozí", "Previous")} title={tr("Předchozí (←)", "Previous (←)")} disabled={index === 0 && lessonIdx <= 0} onClick={() => go(index - 1)}><Ico name="back" /></button>
-                <span>{items.length ? `${index + 1} / ${items.length}` : "—"}</span>
-                <button type="button" className="icon" aria-label={tr("Další", "Next")} title={tr("Další (→)", "Next (→)")} disabled={index >= items.length - 1 && lessonIdx >= lessons.length - 1} onClick={() => go(index + 1)}><Ico name="chevR" /></button>
+                <button type="button" className="icon" aria-label={tr("Předchozí", "Previous")} title={tr("Předchozí (←)", "Previous (←)")} disabled={pos <= 0 && lessonIdx <= 0} onClick={() => go(-1)}><Ico name="back" /></button>
+                <span>{pos >= 0 ? `${pos + 1} / ${shown.length}` : "—"}</span>
+                <button type="button" className="icon" aria-label={tr("Další", "Next")} title={tr("Další (→)", "Next (→)")} disabled={pos >= shown.length - 1 && lessonIdx >= lessons.length - 1} onClick={() => go(1)}><Ico name="chevR" /></button>
               </div>
               <div className="cp-stage">
-                {!lesson ? <p className="mute">{tr("Načítám lekci…", "Loading lesson…")}</p> : !cur ? <p className="mute">{tr("Lekce zatím nemá kartičky ani otázky.", "This lesson has no cards or questions yet.")}</p> : !cur.data ? <p className="mute">{tr("Položka chybí.", "The item is missing.")}</p>
-                  : <div className="cp-sheet ip-body uu5-content" key={`${curKey}#${lang}`}>{cur.type === "knowledgeCard" ? <StudentCard card={cur.data} lang={lang} onContinue={() => go(index + 1)} /> : <QuestionPreview q={{ ...cur.data, oid: cur.oid }} dir={dir} lang={lang} reveal={mode === "review"} key={mode} />}</div>}
+                {!lesson ? <p className="mute">{tr("Načítám lekci…", "Loading lesson…")}</p> : !cur ? <p className="mute">{items.length ? tr("Lekce má jen skryté otázky: student je potká jen v testech. Ukáže je režim revize.", "The lesson has hidden questions only: the student meets them in tests only. Review mode shows them.") : tr("Lekce zatím nemá kartičky ani otázky.", "This lesson has no cards or questions yet.")}</p> : !cur.data ? <p className="mute">{tr("Položka chybí.", "The item is missing.")}</p>
+                  : <>{isHiddenQ(cur) && <div className="cp-hidq" role="note"><Ico name="hidden" />{tr("Skrytá otázka – student ji v lekci neuvidí, objeví se jen v testech.", "Hidden question – the student does not see it in the lesson, it appears in tests only.")}</div>}<div className="cp-sheet ip-body uu5-content" key={`${curKey}#${lang}`}>{cur.type === "knowledgeCard" ? <StudentCard card={cur.data} lang={lang} onContinue={() => go(1)} /> : <QuestionPreview q={{ ...cur.data, oid: cur.oid }} dir={dir} lang={lang} reveal={mode === "review"} key={mode} />}</div></>}
               </div>
               <div className="cp-dots" role="tablist" aria-label={tr("Položky lekce", "Lesson items")}>
-                {items.map((it, i) => {
-                  const k = itemKey(it);
-                  return <button key={k} type="button" role="tab" aria-selected={i === index} className={`${i === index ? "on" : ""} ${review[k] ?? ""}${notes[k] ? " noted" : ""} ${it.type === "knowledgeCard" ? "card" : "q"}`} title={`${i + 1}. ${lsiText(it.data?.name, lang)}${review[k] === "ok" ? tr(" · zrevidováno", " · reviewed") : review[k] === "changed" ? tr(" · změněno po revizi", " · changed after review") : ""}${notes[k] ? ` · 💬 ${notes[k].note}` : ""}`} onClick={() => setAt({ ...at, index: i })}>{it.type === "knowledgeCard" ? tr("ZK", "KC") : i + 1}</button>;
+                {shown.map((i, p) => {
+                  const it = items[i], k = itemKey(it), hid = isHiddenQ(it);
+                  return <button key={k} type="button" role="tab" aria-selected={i === index} className={`${i === index ? "on" : ""} ${review[k] ?? ""}${notes[k] ? " noted" : ""}${hid ? " hid" : ""} ${it.type === "knowledgeCard" ? "card" : "q"}`} title={`${p + 1}. ${lsiText(it.data?.name, lang)}${hid ? tr(" · skrytá otázka", " · hidden question") : ""}${review[k] === "ok" ? tr(" · zrevidováno", " · reviewed") : review[k] === "changed" ? tr(" · změněno po revizi", " · changed after review") : ""}${notes[k] ? ` · 💬 ${notes[k].note}` : ""}`} onClick={() => setAt({ ...at, index: i })}>{it.type === "knowledgeCard" ? tr("ZK", "KC") : p + 1}</button>;
                 })}
               </div>
             </div>
             {mode === "review" && cur && (
               <aside className="cp-review" aria-label={tr("Revize položky", "Item review")}>
-                <div className="cp-rk mute">{kindLabel({ ...cur, qtype: cur.data?.type })}</div>
+                <div className="cp-rk mute">{kindLabel({ ...cur, qtype: cur.data?.type })}{isHiddenQ(cur) && <span className="cp-hidbadge" title={tr("Skrytá otázka – jen v testech", "Hidden question – tests only")}><Ico name="hidden" />{tr("Skrytá", "Hidden")}</span>}</div>
                 <h3>{lsiText(cur.data?.name, lang) || tr("(bez názvu)", "(untitled)")}</h3>
                 <div className={`cp-state ${review[curKey] ?? "none"}`}>{review[curKey] === "ok" ? tr("✓ Zrevidováno", "✓ Reviewed") : review[curKey] === "changed" ? tr("⚠ Změněno po revizi: projděte znovu", "⚠ Changed after review: check again") : tr("Zatím nezrevidováno", "Not reviewed yet")}</div>
                 <div className="cp-ract">
