@@ -232,18 +232,27 @@ test("publishing everything on request sends every entity, not only the changes,
   assert.equal(E.applyLayoutAll(m), 0, "idempotent");
 });
 
-test("an update of a topic sends its picture again: uuCourseKit drops the picture of a topic updated without it", async () => {
+test("a topic update never uploads the picture uuCourseKit has; a topic that lost its picture gets it back from the cache", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
   const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
-  const posts = [], files = [], fetched = [];
-  const client = { ...fakeClient(remoteCourse()), post: async (cmd, dto) => { posts.push([cmd, dto]); return { data: {} }; },
+  const remote = remoteCourse();
+  const files = [], fetched = [];
+  let pulls = 0;
+  const base = fakeClient(remote);
+  const client = { ...base, post: async () => ({ data: {} }),
     postFile: async (cmd, dto, bin) => { files.push([cmd, dto, bin]); return { data: {} }; },
-    getEntityFile: async (kind, bid, oid, fileOid) => { fetched.push([kind, oid, fileOid]); return { type: "image/png", data: Buffer.from("png") }; } };
+    getEntityFile: async (kind, bid, oid, fileOid) => { fetched.push([kind, oid, fileOid]); return { type: "image/png", data: Buffer.from("png") }; },
+    // uuCourseKit dropped the pictures of the topics: the download after the publish has none
+    loadStructure: async (...a) => { const st = await base.loadStructure(...a); if (pulls++ > 0) JSON.stringify(st, (k, v) => { if (v && typeof v === "object" && "imageOid" in v && "lessonList" in v) v.imageOid = null; return v; }); return st; } };
   await pull({ dir: p.dir, client });
   const r = await publishCourse({ dir: p.dir, client, full: true });
   assert.equal(r.ok, true);
-  assert.ok(!posts.some(([cmd]) => cmd === "topic/updateByBidAndOid"), "no topic update without its picture");
-  const topicUpdates = files.filter(([cmd]) => cmd === "topic/updateByBidAndOid");
-  assert.ok(topicUpdates.length > 0);
-  for (const [, dto, bin] of topicUpdates) { assert.equal(bin.field, "image"); assert.ok(fetched.some(([k, oid]) => k === "topic" && oid === dto.oid)); }
+  assert.equal(files.length, 0, "no picture uploaded again");
+  assert.ok(fetched.length > 0, "the pictures of the topics are cached before the publish");
+  assert.ok(r.lostPictures?.length > 0 && r.lostPictures.every((x) => x.restored));
+  const m = await readModel(p.dir);
+  const t = Object.values(m.topic).find((x) => x.image);
+  assert.match(t.image, /^assets\//);
+  const again = await previewPublish({ dir: p.dir, client });
+  assert.ok(again.ops.some((o) => o.cmd === "topic/updateByBidAndOid"), "the next publish uploads the restored picture");
 });

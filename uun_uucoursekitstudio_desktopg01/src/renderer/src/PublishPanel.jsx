@@ -52,6 +52,12 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
     else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); onDone?.(); await check({}, false); }
     else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
     else { toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 }); await check(resolutions); setResult(r); }
+    // uuCourseKit dropped the picture of a topic: it is back as a new local picture, the next publish uploads it
+    if (r.ok && r.lostPictures?.length) {
+      const names = r.lostPictures.map((x) => lsiText(x.name, lang)).join(", "), back = r.lostPictures.every((x) => x.restored);
+      toast(back ? t(`uuCourseKit při publikaci odpojil obrázek témat: ${names}. Studio je obnovilo ze zálohy, nahrají se další publikací.`, `uuCourseKit dropped the picture of topics when publishing: ${names}. Studio restored them from its copy; the next publish uploads them.`)
+        : t(`uuCourseKit při publikaci odpojil obrázek témat: ${names}. Některé se nepodařilo obnovit, nastavte je znovu.`, `uuCourseKit dropped the picture of topics when publishing: ${names}. Some could not be restored; set them again.`), { err: !back, ms: 12000 });
+    }
     // the shared data went to the branch attachments with it: say so only when it did not go smoothly
     if (r.ok && r.share?.error) toast(t(`Sdílená data se do větve nenahrála: ${r.share.error}`, `The shared data was not uploaded to the branch: ${r.share.error}`), { err: true, ms: 9000 });
     else if (r.ok && r.share?.conflict) toast(t("Sdílená data se nenahrála: ve větvi jsou novější od jiného autora. Viz Sdílená data kurzu níže.", "The shared data was not uploaded: the branch has newer data from another author. See Shared course data below."), { err: true, ms: 9000 });

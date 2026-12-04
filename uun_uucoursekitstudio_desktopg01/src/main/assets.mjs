@@ -38,6 +38,16 @@ export async function readAsset(dir, rel) {
 
 export const toDataUrl = ({ type, data }) => `data:${type};base64,${Buffer.from(data).toString("base64")}`;
 
+/** Writes a picture ({ type, data }) into assets/ under a new name from `label`; returns its path ("assets/…"). */
+export async function saveAsset(dir, { type, data }, label = "picture") {
+  const ext = EXT_OF[type] ?? ".png";
+  const slug = String(label).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "picture";
+  const rel = `${ASSETS_DIR}/${randomBytes(3).toString("hex")}-${slug}${ext}`;
+  await mkdir(path.join(dir, ASSETS_DIR), { recursive: true });
+  await writeFile(path.join(dir, rel), data);
+  return rel;
+}
+
 /** A picture already in uuCourseKit, downloaded once into .studio/images. `download()` returns { type, data }. */
 export async function cachedImage(dir, fileOid, download) {
   if (!/^[0-9a-f]{24}$/i.test(String(fileOid))) throw new Error("Invalid file id.");

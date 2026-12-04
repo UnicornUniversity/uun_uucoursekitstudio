@@ -177,12 +177,10 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       // only the state changed: setState below is enough (updateByBidAndOid does not take the state)
       if (updatedKeys.has(key) && c.fields?.length && c.fields.every((f) => f === "state")) continue;
       // a new picture of a topic goes with its update (the binary field image); created topics sent theirs with the create
-      // uuCourseKit drops the picture of a topic an update comes without: every update of a topic sends its picture (the new local one,
-      // or the one in uuCourseKit, downloaded again: keepImage)
-      const file = kind === "topic" && typeof data.image === "string" && data.image ? data.image : null;
-      const keepImage = kind === "topic" && !file && data.imageOid ? data.imageOid : null;
-      const newPicture = file && updatedKeys.has(key) && c.fields?.includes("image");
-      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${newPicture ? tr(" + obrázek", " + picture") : ""}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), ...(keepImage ? { keepImage } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
+      // a new picture of a topic goes with its update (the binary field image); created topics sent theirs with the create. Never the
+      // picture uuCourseKit has already: every upload is a new file in the attachments of the topic
+      const file = kind === "topic" && data.image && updatedKeys.has(key) && c.fields?.includes("image") ? data.image : null;
+      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${file ? tr(" + obrázek", " + picture") : ""}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
   // states of the entities that were there before (a new one got its state right after it was created)
@@ -287,7 +285,6 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
         : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
-        : op.keepImage ? await client.postFile(op.cmd, dto, { ...(await keptImage(client, dto, op.keepImage)), field: "image" })
         : await client.post(op.cmd, dto);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;
@@ -302,14 +299,6 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
   }
   onProgress({ step: "publish", done: ops.length, total: ops.length });
   return { done, idMap, failed: null };
-}
-
-/** The picture a topic has in uuCourseKit, to send with its update (without it the update drops the picture). */
-async function keptImage(client, dto, imageOid) {
-  const r = await client.getEntityFile("topic", dto.bid, dto.oid, imageOid);
-  if (!r?.data?.length) throw new Error(tr(`Obrázek tématu se nepodařilo stáhnout (${imageOid}): bez něj by ho úprava v uuCourseKit smazala.`, `The picture of the topic could not be downloaded (${imageOid}): without it the update would delete it in uuCourseKit.`));
-  const ext = /png/.test(r.type ?? "") ? "png" : /svg/.test(r.type ?? "") ? "svg" : /webp/.test(r.type ?? "") ? "webp" : "jpg";
-  return { name: `${imageOid}.${ext}`, type: r.type ?? "image/png", data: Buffer.isBuffer(r.data) ? r.data : Buffer.from(r.data) };
 }
 
 /** uuCourseKit refuses to close an entity something still uses (questionIsInUse, testIsUsed, …). */
@@ -355,7 +344,7 @@ export { keyOf, isLocal };
 import { readModel, writeModel, readProject, readRemote } from "../courseStore.mjs";
 import { createSnapshot } from "../snapshots.mjs";
 import { fetchRemote, pull } from "./pull.mjs";
-import { readAsset } from "../assets.mjs";
+import { readAsset, cachedImage, saveAsset } from "../assets.mjs";
 import { carryStudioData, deriveIdMap, swapIds as swapIdsIn } from "../idRemap.mjs";
 import { listSnapshots, readSnapshotModel } from "../snapshots.mjs";
 import { readFile, writeFile, rm } from "node:fs/promises";
@@ -410,6 +399,34 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local, created, sent };
 }
 
+// A topic updated with its lessons (lessonOidList, blockOid: what the form of uuCourseKit never sends) has been seen to lose its picture
+// in uuCourseKit (imageOid empty, the file still in its attachments). The pictures of the topics are kept in .studio/images before a
+// publish; a topic that lost its picture gets it back as a new local picture (assets/), uploaded by the next publish, and the window says so.
+async function cacheTopicPictures(dir, client, local, bid) {
+  if (!bid) return;
+  for (const t of Object.values(local.topic ?? {})) {
+    if (!t.imageOid || isLocal(t.oid)) continue;
+    try { await cachedImage(dir, t.imageOid, () => client.getEntityFile("topic", bid, t.oid, t.imageOid)); } catch { /* not restorable: it is reported */ }
+  }
+}
+/** Topics that had a picture in uuCourseKit before the publish and have none after it: [{ key, name, restored }]. */
+async function restoreLostTopicPictures(dir, before) {
+  const model = await readModel(dir), out = [];
+  for (const [oid, t] of Object.entries(model.topic ?? {})) {
+    const was = before.topic?.[oid];
+    if (!was?.imageOid || t.imageOid || t.image || was.image) continue;
+    let restored = false;
+    try {
+      const img = await cachedImage(dir, was.imageOid, async () => { throw new Error("not cached"); });
+      const rel = await saveAsset(dir, img, Object.values(t.name ?? {}).find(Boolean) ?? "topic");
+      model.topic[oid] = { ...t, image: rel }; restored = true;
+    } catch { /* the picture was not kept */ }
+    out.push({ key: `topic/${oid}`, name: t.name ?? null, restored });
+  }
+  if (out.some((x) => x.restored)) await writeModel(dir, model);
+  return out;
+}
+
 /**
  * Publishes the working state. Conflicts must be resolved (resolutions). A snapshot is made first. After a full success the course is
  * downloaded again (the working state = the branch); after a failure the new entities keep the oids they got, so a retry continues.
@@ -419,6 +436,7 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
   if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
+  await cacheTopicPictures(dir, client, pre.local, (await readProject(dir))?.course?.bid);
   const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file) });
   if (result.failed) {
     await writeFile(path.join(dir, STUDIO_DIR, "publish-error.json"), JSON.stringify({ at: now().toISOString(), done: result.done.length, total: pre.plan.length, ...result.failed }, null, 2)).catch(() => {});
@@ -436,6 +454,7 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   await rm(createdFile(dir), { force: true });
   onProgress({ step: "refresh" });
   const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false });
+  const lostPictures = await restoreLostTopicPictures(dir, pre.local);
   await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
-  return { ok: true, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues };
+  return { ok: true, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
 }
