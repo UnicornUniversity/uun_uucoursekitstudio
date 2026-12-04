@@ -177,8 +177,12 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       // only the state changed: setState below is enough (updateByBidAndOid does not take the state)
       if (updatedKeys.has(key) && c.fields?.length && c.fields.every((f) => f === "state")) continue;
       // a new picture of a topic goes with its update (the binary field image); created topics sent theirs with the create
-      const file = kind === "topic" && data.image && updatedKeys.has(key) && c.fields?.includes("image") ? data.image : null;
-      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${file ? tr(" + obrázek", " + picture") : ""}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
+      // uuCourseKit drops the picture of a topic an update comes without: every update of a topic sends its picture (the new local one,
+      // or the one in uuCourseKit, downloaded again: keepImage)
+      const file = kind === "topic" && typeof data.image === "string" && data.image ? data.image : null;
+      const keepImage = kind === "topic" && !file && data.imageOid ? data.imageOid : null;
+      const newPicture = file && updatedKeys.has(key) && c.fields?.includes("image");
+      add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${newPicture ? tr(" + obrázek", " + picture") : ""}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), ...(keepImage ? { keepImage } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
   // states of the entities that were there before (a new one got its state right after it was created)
@@ -283,6 +287,7 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
         : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
+        : op.keepImage ? await client.postFile(op.cmd, dto, { ...(await keptImage(client, dto, op.keepImage)), field: "image" })
         : await client.post(op.cmd, dto);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;
@@ -297,6 +302,14 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
   }
   onProgress({ step: "publish", done: ops.length, total: ops.length });
   return { done, idMap, failed: null };
+}
+
+/** The picture a topic has in uuCourseKit, to send with its update (without it the update drops the picture). */
+async function keptImage(client, dto, imageOid) {
+  const r = await client.getEntityFile("topic", dto.bid, dto.oid, imageOid);
+  if (!r?.data?.length) throw new Error(tr(`Obrázek tématu se nepodařilo stáhnout (${imageOid}): bez něj by ho úprava v uuCourseKit smazala.`, `The picture of the topic could not be downloaded (${imageOid}): without it the update would delete it in uuCourseKit.`));
+  const ext = /png/.test(r.type ?? "") ? "png" : /svg/.test(r.type ?? "") ? "svg" : /webp/.test(r.type ?? "") ? "webp" : "jpg";
+  return { name: `${imageOid}.${ext}`, type: r.type ?? "image/png", data: Buffer.isBuffer(r.data) ? r.data : Buffer.from(r.data) };
 }
 
 /** uuCourseKit refuses to close an entity something still uses (questionIsInUse, testIsUsed, …). */

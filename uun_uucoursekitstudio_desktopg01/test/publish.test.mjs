@@ -76,7 +76,8 @@ test("execute maps local ids to the oids uuCourseKit returns and stops at the fi
   const changes = compare({ base: baseOf(model()), local, remote: model() });
   const { ops } = planOps({ changes, local, bid: BID });
   let n = 0; const calls = [];
-  const client = { post: async (cmd, dto) => { calls.push([cmd, dto]); if (cmd.endsWith("createToBid")) return { data: { oid: (900 + ++n).toString(16).padStart(24, "0") } }; return { data: {} }; } };
+  const client = { post: async (cmd, dto) => { calls.push([cmd, dto]); if (cmd.endsWith("createToBid")) return { data: { oid: (900 + ++n).toString(16).padStart(24, "0") } }; return { data: {} }; },
+    postFile: async (cmd, dto) => { calls.push([cmd, dto]); return { data: {} }; }, getEntityFile: async () => ({ type: "image/png", data: Buffer.from("png") }) };
   const r = await execute(ops, client);
   assert.equal(r.failed, null);
   assert.equal(Object.keys(r.idMap).length, 2);
@@ -229,4 +230,20 @@ test("publishing everything on request sends every entity, not only the changes,
   assert.ok(E.applyLayoutAll(m) > 0);
   assert.match(m.question[OID.q1].task.cs ?? Object.values(m.question[OID.q1].task)[0], /Uu5Bricks\.Section|^[^<]/);
   assert.equal(E.applyLayoutAll(m), 0, "idempotent");
+});
+
+test("an update of a topic sends its picture again: uuCourseKit drops the picture of a topic updated without it", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const posts = [], files = [], fetched = [];
+  const client = { ...fakeClient(remoteCourse()), post: async (cmd, dto) => { posts.push([cmd, dto]); return { data: {} }; },
+    postFile: async (cmd, dto, bin) => { files.push([cmd, dto, bin]); return { data: {} }; },
+    getEntityFile: async (kind, bid, oid, fileOid) => { fetched.push([kind, oid, fileOid]); return { type: "image/png", data: Buffer.from("png") }; } };
+  await pull({ dir: p.dir, client });
+  const r = await publishCourse({ dir: p.dir, client, full: true });
+  assert.equal(r.ok, true);
+  assert.ok(!posts.some(([cmd]) => cmd === "topic/updateByBidAndOid"), "no topic update without its picture");
+  const topicUpdates = files.filter(([cmd]) => cmd === "topic/updateByBidAndOid");
+  assert.ok(topicUpdates.length > 0);
+  for (const [, dto, bin] of topicUpdates) { assert.equal(bin.field, "image"); assert.ok(fetched.some(([k, oid]) => k === "topic" && oid === dto.oid)); }
 });
