@@ -71,8 +71,8 @@ export function checkTest(model, oid, order = lessonOrder(model)) {
   const sum = ranges.reduce((s, r) => s + (r.priority ?? 0), 0);
   if (ranges.length && sum !== 100) out.push(issue("error", "prioritySum", W(`Součet podílů rozsahů je ${sum} %, musí být 100 %.`, `The shares of the ranges add up to ${sum} %, they must make 100 %.`)));
   if (t.minScoreToPass != null && t.minScoreToFullStar != null && t.minScoreToFullStar < t.minScoreToPass) out.push(issue("error", "thresholds", W("Skóre pro výbornou je nižší než skóre pro splnění.", "The score for excellent is below the score to pass.")));
-  if (t.limitType === "testLimit" && !t.maxDuration) out.push(issue("error", "noDuration", W("Test s časovým limitem nemá nastavenou dobu.", "A time limited test has no duration.")));
-  if (t.limitType !== "testLimit" && !t.maxQuestionNumber) out.push(issue("error", "noCount", W("Test s počtem otázek nemá nastavený počet.", "A test limited by questions has no number of questions.")));
+  if (t.limitType === "testLimit" && !t.maxDuration) out.push(issue("error", "noDuration", W("Test s limitem na test nemá nastavenou maximální dobu.", "A test with a limit per test has no max duration.")));
+  if (t.limitType !== "testLimit" && !t.maxQuestionNumber) out.push(issue("error", "noCount", W("Test s limitem na otázku nemá nastavený počet otázek.", "A test with a limit per question has no number of questions.")));
 
   const blockLessons = kind === "checkpoint" ? new Set(order.filter((l) => l.blockOid === blockOfTest(model, oid)).map((l) => l.oid)) : null;
   let hiddenNeeded = 0, timeSum = 0, timeCount = 0;
@@ -81,7 +81,8 @@ export function checkTest(model, oid, order = lessonOrder(model)) {
     if (!r.range.startPoint || !r.range.endPoint) { out.push(issue("error", "rangePoints", W(`Rozsah ${n} nemá začátek nebo konec.`, `Range ${n} has no start or end.`), { range: r.index })); continue; }
     if (!r.lessons.length) { out.push(issue("error", "rangeLessons", W(`Rozsah ${n} ukazuje na lekce, které v kurzu nejsou.`, `Range ${n} points to lessons that are not in the course.`), { range: r.index })); continue; }
     const a = order.findIndex((l) => l.oid === r.range.startPoint), b = order.findIndex((l) => l.oid === r.range.endPoint);
-    if (a > b) out.push(issue("warning", "rangeOrder", W(`Rozsah ${n} začíná za svým koncem.`, `Range ${n} starts after its end.`), { range: r.index }));
+    // uuCourseKit takes the lessons from the start to the end: a range that starts after its end has no lessons there
+    if (a > b) out.push(issue("error", "rangeOrder", W(`Rozsah ${n} začíná za svým koncem (lekce se přeuspořádaly): v uuCourseKit nemá žádné lekce ani otázky.`, `Range ${n} starts after its end (the lessons were reordered): in uuCourseKit it has no lessons or questions.`), { range: r.index }));
     if (blockLessons && r.lessons.some((l) => !blockLessons.has(l))) out.push(issue("warning", "rangeOutsideBlock", W(`Rozsah ${n} checkpointu sahá mimo lekce jeho bloku.`, `Range ${n} of the checkpoint reaches outside the lessons of its block.`), { range: r.index }));
     if (r.need.visible > r.pool.visible) out.push(issue("error", "fewVisible", W(`Rozsah ${n}: test z něj bere ${r.need.visible} viditelných otázek, k dispozici je ${r.pool.visible}.`, `Range ${n}: the test takes ${r.need.visible} visible questions from it, there are ${r.pool.visible}.`), { range: r.index, need: r.need.visible, have: r.pool.visible }));
     else if (r.need.visible && r.pool.visible < r.need.visible * 2) out.push(issue("info", "smallVisible", W(`Rozsah ${n}: jen ${r.pool.visible} viditelných otázek na ${r.need.visible} v testu – při opakování uvidí student stejné otázky.`, `Range ${n}: only ${r.pool.visible} visible questions for ${r.need.visible} in the test – a student who repeats it sees the same ones.`), { range: r.index }));
@@ -94,7 +95,7 @@ export function checkTest(model, oid, order = lessonOrder(model)) {
     }
     for (const lo of r.lessons) for (const it of model.lesson[lo]?.itemList ?? []) { const q = model.question?.[it.oid]; if (it.type === "question" && live(q) && q.timeLimit) { timeSum += q.timeLimit; timeCount++; } }
   }
-  if (t.hideTest && !hiddenNeeded && ranges.length) out.push(issue("info", "examWithoutHidden", W("Skrytý test (zkouška) nepoužívá skryté otázky – obsahuje jen otázky, které student zná z lekcí.", "The hidden test (exam) uses no hidden questions – only questions the students know from the lessons.")));
+  if (kind === "exam" && !hiddenNeeded && ranges.length) out.push(issue("info", "examWithoutHidden", W("Skrytý test (zkouška) nepoužívá skryté otázky – obsahuje jen otázky, které student zná z lekcí.", "The hidden test (exam) uses no hidden questions – only questions the students know from the lessons.")));
   if (timeCount && t.maxQuestionNumber && t.maxDuration) {
     const expect = Math.round((timeSum / timeCount) * t.maxQuestionNumber);
     if (t.limitType !== "testLimit" && expect > t.maxDuration) out.push(issue("warning", "tooShort", W(`Otázky mají dohromady limit asi ${Math.round(expect / 60)} min, test trvá ${Math.round(t.maxDuration / 60)} min.`, `The questions take about ${Math.round(expect / 60)} min by their limits, the test lasts ${Math.round(t.maxDuration / 60)} min.`)));

@@ -323,6 +323,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const model = await readModel(dir);
       const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
       const result = Edit[op](model, ...args);
+      Edit.orderRanges(model); // lessons moved: the ranges of tests keep their start before their end
+      Edit.numberCheckpoints(model); // "1. kontrolní bod", "2. kontrolní bod" … by the order of the blocks
       const after = entityMap(model);
       const changed = Object.keys(after).filter((k) => before[k] !== hashOf(after[k]));
       const removed = Object.keys(before).filter((k) => !(k in after));

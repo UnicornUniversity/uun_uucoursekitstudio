@@ -25,12 +25,12 @@ Nabídka **Přidat test** ukazuje jen to, co jde vytvořit: **Checkpoint bloku**
 
 Nový test začíná s výchozím nastavením podle druhu:
 
-| Druh | Omezení | Otázek | Doba | Splnění | Výborně | Skryté otázky |
+| Druh | Časový limit | Otázek | Doba | Splnění | Výborně | Skryté otázky |
 | --- | --- | --- | --- | --- | --- | --- |
-| Checkpoint | počet otázek | 20 | 40 min | 60 % | 90 % | 0 % |
-| Závěrečný test | počet otázek | 30 | 60 min | 60 % | 90 % | 0 % |
-| Zkušební test | počet otázek | 20 | 40 min | 60 % | 90 % | 0 % |
-| Zkouška | časový limit | až 30 | 15 min | 1 % | 90 % | 30 % |
+| Checkpoint | limit na test | 20 | 40 min | 60 % | 90 % | 0 % |
+| Závěrečný test | limit na test | 30 | 60 min | 60 % | 90 % | 0 % |
+| Zkušební test | limit na test | 20 | 40 min | 60 % | 90 % | 0 % |
+| Zkouška | limit na test | až 30 | 15 min | 1 % | 90 % | 30 % |
 
 Všechny začínají s 30 % otázek vybíraných z dříve chybně zodpovězených; zkouška je skrytá a míchá otázky mezi rozsahy.
 
@@ -39,9 +39,9 @@ Všechny začínají s 30 % otázek vybíraných z dříve chybně zodpovězený
 Test otevřete ve stromu nebo na záložce Testy. Editor obsahuje:
 
 - **Druh testu** (u checkpointu i **Blok**), **Název**, **Popis**, **Kategorie**,
-- **Omezení testu**: **Počet otázek** (pevný počet otázek, doba je horní mez) nebo **Časový limit** (test skončí, když vyprší čas; počet otázek je maximum, typické pro zkoušku); **Počet otázek** a **Max. doba testu (min)**,
+- **Časový limit testu**: **Limit na test** (výchozí; jeden časový limit pro celý test, počet otázek je maximum) nebo **Limit na otázku** (každá otázka má svůj časový limit, maximální doba testu je horní mez); **Počet otázek** a **Max. doba testu (min)**,
 - **Podíl dříve chybně zodpovězených (%)**, **Minimum ke splnění (%)**, **Minimum na výbornou (%)**,
-- **Skrytý test** (není v menu kurzu, jen odkazem), **Po testu zobrazit odpovědi**, **Míchat otázky mezi rozsahy**, **Hodnotit rozsahy zvlášť** (každý rozsah má vlastní minimum ke splnění),
+- **Zobrazit test mezi zkušebními testy** (vypnuté: test není v menu kurzu ani mezi zkušebními testy, student se k němu dostane jen odkazem; u checkpointu a závěrečného testu se nenabízí, ty jsou v menu kurzu vždy), **Po testu zobrazit odpovědi**, **Míchat otázky mezi rozsahy**, **Hodnotit rozsahy zvlášť** (každý rozsah má vlastní minimum ke splnění),
 - **Otázky testu – rozsahy lekcí (1–10)**,
 - **Smazat test** (test se odpojí od bloku nebo kurzu a smaže; vrátíte ho ⌘Z).
 

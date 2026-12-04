@@ -119,7 +119,7 @@ export function CustomTestDialog({ onCreate, onCancel }) {
   const [name, setName] = useState("");
   const [place, setPlace] = useState("visible");
   const [category, setCategory] = useState(null);
-  const [limitType, setLimitType] = useState("questionLimit");
+  const [limitType, setLimitType] = useState("testLimit");
   const [hiddenShare, setHiddenShare] = useState(0);
   return (
     <Dialog boxId="dialog" as="form" title={t("Vlastní test", "Custom test")} onClose={onCancel} onSubmit={() => onCreate({ name: name.trim() || undefined, place, category, limitType, hiddenShare })}>
@@ -136,9 +136,9 @@ export function CustomTestDialog({ onCreate, onCancel }) {
         ["scanTest", t("Rozřazovací", "Placement"), t("Zjistí úroveň studenta.", "Finds the level of the student.")],
         ["finalExam", t("Závěrečná zkouška", "Final exam"), t("Zkouška na konci kurzu (není to závěrečný test kurzu).", "An exam at the end of the course (not the final test of the course).")],
       ]} />
-      <Seg label={t("Limit", "Limit")} value={limitType} onChange={setLimitType} options={[
-        ["questionLimit", t("Čas na otázku", "Time per question"), t("Každá otázka má svůj čas.", "Each question has its own time.")],
-        ["testLimit", t("Čas na celý test", "Time for the whole test"), t("Jeden časový limit pro celý test.", "One time limit for the whole test.")],
+      <Seg label={t("Časový limit testu", "Time limit of the test")} value={limitType} onChange={setLimitType} options={[
+        ["questionLimit", t("Limit na otázku", "Limit per question"), t("Každá otázka má svůj čas.", "Each question has its own time.")],
+        ["testLimit", t("Limit na test", "Limit per test"), t("Jeden časový limit pro celý test.", "One time limit for the whole test.")],
       ]} />
       <div className="ctd-f">
         <label className="field-label" htmlFor="ctd-hid">{t("Podíl skrytých otázek", "Share of hidden questions")}</label>

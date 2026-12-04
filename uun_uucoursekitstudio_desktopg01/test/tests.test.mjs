@@ -31,7 +31,7 @@ test("addTest links a checkpoint to its block, splits ranges by topics and passe
   assert.equal(m.block[OID.block].testOid, oid);
   const t = m.test[oid];
   assert.equal(t.category, "checkpoint");
-  assert.equal(t.limitType, "questionLimit");
+  assert.equal(t.limitType, "testLimit"); // Limit na test by default
   assert.equal(t.priorityRanges.length, 2); // two topics
   assert.equal(t.priorityRanges.reduce((s, r) => s + r.priority, 0), 100);
   assert.deepEqual([t.priorityRanges[0].startPoint, t.priorityRanges[0].endPoint], [OID.lesson1, OID.lesson2]);
@@ -69,6 +69,9 @@ test("setTestKind moves a test between kinds", () => {
   assert.equal(testKindOf(m, OID.test1), "exam");
   E.setTestKind(m, OID.test1, "checkpoint", { blockOid: OID.block });
   assert.equal(m.block[OID.block].testOid, OID.test1);
+  assert.equal(m.test[OID.test1].hideTest, true, "uuCourseKit: a checkpoint is not among the trial tests");
+  assert.equal(testKindOf(m, OID.test1), "checkpoint");
+  E.setTestKind(m, OID.test1, "trialTest");
   assert.equal(m.test[OID.test1].hideTest, false);
 });
 
@@ -105,8 +108,10 @@ test("checkTest reports a wrong sum, a missing pool of visible and hidden questi
   assert.deepEqual(r.need, { total: 10, hidden: 3, visible: 7 });
   assert.deepEqual(codes(checkTest(m, OID.test1)).sort(), ["fewHidden", "fewVisible"]);
   E.setTestRange(m, OID.test1, 0, { priority: 90, hiddenQuestionsShare: null });
-  m.test[OID.test1].hideTest = true;
+  m.test[OID.test1].hideTest = true; // uuCourseKit's "not among the trial tests": a final test with it is no exam
   assert.ok(codes(checkTest(m, OID.test1)).includes("prioritySum"));
+  assert.ok(!codes(checkTest(m, OID.test1)).includes("examWithoutHidden"));
+  E.setTestKind(m, OID.test1, "exam");
   assert.ok(codes(checkTest(m, OID.test1)).includes("examWithoutHidden"));
 });
 
@@ -155,4 +160,33 @@ test("testShares: a range without a pool is lost", () => {
   const m = fresh();
   const { lost } = testShares(m, OID.test1); // 30 % hidden, no hidden questions in the course
   assert.ok(Math.abs(lost - 30) < 1e-9);
+});
+
+test("a range whose start is after its end (lessons reordered) is an error, and the next change swaps its points", () => {
+  const m = fresh();
+  const oid = E.addTest(m, { kind: "checkpoint", blockOid: OID.block });
+  const r = m.test[oid].priorityRanges[0];
+  m.test[oid].priorityRanges[0] = { ...r, startPoint: r.endPoint, endPoint: r.startPoint };
+  if (r.startPoint !== r.endPoint) {
+    assert.ok(checkTest(m, oid).some((i) => i.code === "rangeOrder" && i.severity === "error"));
+    assert.equal(E.orderRanges(m), 1);
+    assert.equal(m.test[oid].priorityRanges[0].startPoint, r.startPoint);
+    assert.ok(!checkTest(m, oid).some((i) => i.code === "rangeOrder"));
+  }
+});
+
+test("checkpoints are named by the order of their blocks, as in uuCourseKit; a name written by hand stays", () => {
+  assert.equal(E.checkpointName(1, "cs"), "1. kontrolní bod");
+  assert.equal(E.checkpointName(1, "en"), "1st Checkpoint");
+  assert.equal(E.checkpointName(2, "en"), "2nd Checkpoint");
+  assert.equal(E.checkpointName(3, "en"), "3rd Checkpoint");
+  assert.equal(E.checkpointName(11, "en"), "11th Checkpoint");
+  const m = fresh();
+  const oid = E.addTest(m, { kind: "checkpoint", blockOid: OID.block });
+  E.numberCheckpoints(m);
+  const n = m.course.blockOidList.filter((b) => m.block[b]?.testOid).indexOf(OID.block) + 1;
+  assert.equal(m.test[oid].name.cs, `${n}. kontrolní bod`);
+  m.test[oid].name = { cs: "Opakování základů" };
+  assert.equal(E.numberCheckpoints(m), 0);
+  assert.equal(m.test[oid].name.cs, "Opakování základů");
 });

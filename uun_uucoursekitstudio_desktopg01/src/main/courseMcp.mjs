@@ -80,6 +80,8 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     const model = await readModel(dir);
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
     const result = Edit[op](model, ...args);
+    Edit.orderRanges(model); // lessons moved: the ranges of tests keep their start before their end
+    Edit.numberCheckpoints(model); // "1. kontrolní bod", "2. kontrolní bod" … by the order of the blocks
     const after = entityMap(model);
     const changed = Object.keys(after).filter((k) => before[k] !== hashOf(after[k]));
     const removed = Object.keys(before).filter((k) => !(k in after));
@@ -326,7 +328,7 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       const r = await change("addTest", { kind, blockOid, name, lang: lang || langOf(), settings });
       return report(r, { oid: r.result, key: `test/${r.result}`, check: testCheckOf(await readModel(dir), r.result) });
     })),
-    tool("test_update", "Change the settings of a test: patch of name, desc, limitType (questionLimit = a fixed number of questions | testLimit = a time limit, typical for an exam), maxQuestionNumber (1–100), maxDuration (seconds, 60–18000), wrongAnswersShare, minScoreToPass, minScoreToFullStar, hideTest, displayActivityLog, shuffleRanges, evaluateRanges, priorityRanges (whole list). kind moves the test to another kind (checkpoint needs blockOid). Returns the check of the test (shares summing to 100 %, enough visible and hidden questions in each range …).", {
+    tool("test_update", "Change the settings of a test: patch of name, desc, limitType (testLimit = 'Limit na test': one time limit for the whole test, the default | questionLimit = 'Limit na otázku': each question has its own time limit), maxQuestionNumber (1–100), maxDuration (seconds, 60–18000), wrongAnswersShare, minScoreToPass, minScoreToFullStar, hideTest, displayActivityLog, shuffleRanges, evaluateRanges, priorityRanges (whole list). kind moves the test to another kind (checkpoint needs blockOid). Returns the check of the test (shares summing to 100 %, enough visible and hidden questions in each range …).", {
       oid: ref, patch: z.record(z.string(), z.any()).optional(), kind: z.enum(["checkpoint", "finalTest", "trialTest", "exam"]).optional(), blockOid: ref.optional(),
     }, guard(async ({ oid, patch, kind, blockOid }) => {
       let r = { changed: [], removed: [], problems: {} };

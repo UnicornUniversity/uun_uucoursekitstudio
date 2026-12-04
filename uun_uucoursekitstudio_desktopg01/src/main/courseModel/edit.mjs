@@ -197,6 +197,44 @@ export function updateEntity(model, key, data) {
   model[kind][oid] = applyLayout(kind, { ...data, ...keep });
 }
 
+/**
+ * Ranges of tests whose start is after their end in the order of the course (lessons moved after the ranges were made) get their points
+ * swapped: uuCourseKit takes the lessons from the start to the end, so such a range would have none. Returns how many were fixed.
+ */
+export function orderRanges(model) {
+  const pos = new Map(lessonOrder(model).map((l, i) => [l.oid, i]));
+  let n = 0;
+  for (const t of Object.values(model.test ?? {})) {
+    if (!(t.priorityRanges ?? []).some((r) => pos.get(r.startPoint) > pos.get(r.endPoint))) continue;
+    t.priorityRanges = t.priorityRanges.map((r) => (pos.get(r.startPoint) > pos.get(r.endPoint) ? (n++, { ...r, startPoint: r.endPoint, endPoint: r.startPoint }) : r));
+  }
+  return n;
+}
+
+// Checkpoints are named by the order of their blocks, as in the courses made in uuCourseKit: "1. kontrolní bod", "1st Checkpoint".
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+export const checkpointName = (n, lang) => (lang === "cs" || lang === "sk" ? `${n}. kontrolní bod` : `${ordinal(n)} Checkpoint`);
+const DEFAULT_CHECKPOINT = /^\s*(checkpoint(\s*\d+)?|kontrolní bod|\d+\.\s*kontrolní bod|\d+(st|nd|rd|th)\s+checkpoint)\s*$/i;
+
+/**
+ * Names the checkpoints 1., 2. … by the order of their blocks in the course. Only a name the author did not write is changed (empty,
+ * "Checkpoint", or a numbered one): a checkpoint renamed by hand keeps its name. Returns how many were renamed.
+ */
+export function numberCheckpoints(model) {
+  const langs = languagesOf(model);
+  let n = 0, renamed = 0;
+  for (const bo of model.course?.blockOidList ?? []) {
+    const t = model.test?.[model.block?.[bo]?.testOid];
+    if (!t) continue;
+    n++;
+    const names = t.name ?? {};
+    if (!Object.values(names).every((v) => !v || DEFAULT_CHECKPOINT.test(String(v)))) continue;
+    const next = Object.fromEntries(langs.map((l) => [l, checkpointName(n, l)]));
+    if (JSON.stringify(next) !== JSON.stringify(Object.fromEntries(langs.map((l) => [l, names[l]])))) { model.test[t.oid] = { ...t, name: { ...names, ...next } }; renamed++; }
+  }
+  return renamed;
+}
+
 /** Every card and question of the course in the layout of courseModel/layout.mjs (texts downloaded from uuCourseKit included). */
 export function applyLayoutAll(model) {
   let n = 0;
@@ -319,7 +357,7 @@ export const CUSTOM_CATEGORIES = [null, "prerequisiteTest", "scanTest", "finalEx
  * A test of an own combination: `place` trial (among the trial tests) | hidden (hideTest, by its link only) | visible (on its own),
  * `category` one of CUSTOM_CATEGORIES, `limitType` questionLimit | testLimit, `hiddenShare` % of hidden questions in its ranges.
  */
-function addCustomTest(model, { name, lang = "cs", place = "visible", category = null, limitType = "questionLimit", hiddenShare = 0 } = {}) {
+function addCustomTest(model, { name, lang = "cs", place = "visible", category = null, limitType = "testLimit", hiddenShare = 0 } = {}) {
   if (!CUSTOM_PLACES.includes(place)) throw new Error(`Unknown place of a test: ${place} (${CUSTOM_PLACES.join(", ")}).`);
   if (!CUSTOM_CATEGORIES.includes(category ?? null)) throw new Error(`Unknown category of a test: ${category} (${CUSTOM_CATEGORIES.filter(Boolean).join(", ")}).`);
   if (!["questionLimit", "testLimit"].includes(limitType)) throw new Error(`Unknown limit type: ${limitType} (questionLimit, testLimit).`);
@@ -369,8 +407,8 @@ export function setTestKind(model, oid, kind, { blockOid } = {}) {
   if (model.course.finalTestOid === oid) model.course = { ...model.course, finalTestOid: null };
   model.course = { ...model.course, trialTestOidList: (model.course.trialTestOidList ?? []).filter((o) => o !== oid) };
   const next = { ...t };
-  if (kind === "checkpoint") { need(model, "block", blockOid); model.block[blockOid] = { ...model.block[blockOid], testOid: oid }; next.blockOid = blockOid; next.category = "checkpoint"; next.hideTest = false; }
-  else if (kind === "finalTest") { model.course = { ...model.course, finalTestOid: oid }; next.category = "finalTest"; next.hideTest = false; }
+  if (kind === "checkpoint") { need(model, "block", blockOid); model.block[blockOid] = { ...model.block[blockOid], testOid: oid }; next.blockOid = blockOid; next.category = "checkpoint"; next.hideTest = true; }
+  else if (kind === "finalTest") { model.course = { ...model.course, finalTestOid: oid }; next.category = "finalTest"; next.hideTest = true; }
   else if (kind === "trialTest") { model.course = { ...model.course, trialTestOidList: [...model.course.trialTestOidList, oid] }; if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = false; }
   else if (kind === "exam") { if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = true; }
   else throw new Error(`Unknown kind of test: ${kind}`);

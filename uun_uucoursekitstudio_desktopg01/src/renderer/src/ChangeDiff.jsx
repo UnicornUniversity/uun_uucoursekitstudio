@@ -20,7 +20,7 @@ export const FIELD = {
   // a lesson, a test, the course
   minScoreToPass: t("minimum pro splnění (%)", "minimum to pass (%)"), minScoreToFullStar: t("minimum pro plnou hvězdu (%)", "minimum for a full star (%)"),
   category: t("kategorie", "category"), limitType: t("omezení testu", "test limit"), maxDuration: t("časový limit (s)", "time limit (s)"), maxQuestionNumber: t("počet otázek", "number of questions"),
-  hideTest: t("skrytý test (zkouška)", "hidden test (exam)"), priorityRanges: t("rozsahy otázek", "question ranges"), shuffleRanges: t("zamíchat rozsahy", "shuffle the ranges"),
+  hideTest: t("nezobrazovat mezi zkušebními testy", "not among the trial tests"), priorityRanges: t("rozsahy otázek", "question ranges"), shuffleRanges: t("zamíchat rozsahy", "shuffle the ranges"),
   evaluateRanges: t("hodnotit po rozsazích", "evaluate by ranges"), displayActivityLog: t("zobrazit průběh", "show the activity log"), wrongAnswersShare: t("podíl chybných odpovědí", "share of wrong answers"),
   blockOid: t("blok", "block"), topicOid: t("téma", "topic"), testOid: t("checkpoint", "checkpoint"), image: t("obrázek", "picture"),
   finalTestOid: t("závěrečný test", "final test"), languages: t("jazyky", "languages"), primaryLanguage: t("hlavní jazyk", "primary language"), publishedLanguages: t("publikované jazyky", "published languages"),

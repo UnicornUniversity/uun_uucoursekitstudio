@@ -25,12 +25,12 @@ The **Add test** menu shows only what can be created: a **Block checkpoint** for
 
 A new test starts with presets by its kind:
 
-| Kind | Limit | Questions | Duration | Pass | Excellent | Hidden questions |
+| Kind | Time limit | Questions | Duration | Pass | Excellent | Hidden questions |
 | --- | --- | --- | --- | --- | --- | --- |
-| Checkpoint | number of questions | 20 | 40 min | 60 % | 90 % | 0 % |
-| Final test | number of questions | 30 | 60 min | 60 % | 90 % | 0 % |
-| Trial test | number of questions | 20 | 40 min | 60 % | 90 % | 0 % |
-| Exam | time limit | up to 30 | 15 min | 1 % | 90 % | 30 % |
+| Checkpoint | limit per test | 20 | 40 min | 60 % | 90 % | 0 % |
+| Final test | limit per test | 30 | 60 min | 60 % | 90 % | 0 % |
+| Trial test | limit per test | 20 | 40 min | 60 % | 90 % | 0 % |
+| Exam | limit per test | up to 30 | 15 min | 1 % | 90 % | 30 % |
 
 All start with 30 % of questions picked from those answered wrong before; the exam is hidden and shuffles questions between ranges.
 
@@ -39,9 +39,9 @@ All start with 30 % of questions picked from those answered wrong before; the ex
 Open a test in the tree or on the Tests tab. The editor holds:
 
 - **Kind of test** (for a checkpoint also its **Block**), **Name**, **Description**, **Category**,
-- **Test limit**: **Number of questions** (a fixed number of questions, the duration is an upper bound) or **Time limit** (the test ends when the time is up; the number of questions is the most a student can get, typical for an exam); **Number of questions** and **Max duration of the test (min)**,
+- **Time limit of the test**: **Limit per test** (the default; one time limit for the whole test, the number of questions is the most a student gets) or **Limit per question** (each question has its own time limit, the max duration of the test is an upper bound); **Number of questions** and **Max duration of the test (min)**,
 - **Share of previously wrong answers (%)**, **Minimum to pass (%)**, **Minimum for excellent (%)**,
-- **Hidden test** (not in the course menu, reached only by its link), **Show answers after the test**, **Shuffle questions between ranges**, **Evaluate ranges separately** (each range has its own minimum to pass),
+- **Show the test among the trial tests** (off: the test is neither in the course menu nor among the trial tests, students reach it by its link only; not offered for a checkpoint and the final test, which are always in the course menu), **Show answers after the test**, **Shuffle questions between ranges**, **Evaluate ranges separately** (each range has its own minimum to pass),
 - **Questions of the test – lesson ranges (1–10)**,
 - **Delete test** (the test is unlinked from its block or course and deleted; undo with ⌘Z).
 
