@@ -202,7 +202,9 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   }
   // tests reference lessons and questions: after them
   for (const c of push.filter((x) => x.kind === "test" && (x.action === "create" || x.action === "update"))) {
-    const data = L[c.key];
+    // a checkpoint needs its block (uuCourseKit checkpointIsNotValid); a downloaded test has no blockOid, the block holds testOid
+    const own = L[c.key], blockOid = own?.blockOid ?? (own?.category === "checkpoint" ? Object.values(local.block ?? {}).find((x) => x.testOid === c.oid)?.oid : undefined);
+    const data = blockOid && !own.blockOid ? { ...own, blockOid } : own;
     add({ label: label(c.action === "create" ? tr("Vytvořit", "Create") : tr("Upravit", "Update"), c), kind: "test", key: c.key, cmd: c.action === "create" ? "test/createToBid" : "test/updateByBidAndOid", creates: c.action === "create" ? c.oid : undefined, dto: (idMap) => toDtoIn("test", data, { bid, create: c.action === "create", idMap }) });
   }
   // blocks whose checkpoint was created just now: the link to it
@@ -364,9 +366,19 @@ async function readCreated(dir, local, remoteState) {
 }
 
 /**
+ * Publishing everything, not only the changes (on request, e.g. after the look of texts changed): every entity that is here and in
+ * uuCourseKit and has no change of its own is sent as an update too. What changed only in uuCourseKit (incoming) is not overwritten.
+ */
+export function everythingElse(changes, local, remote) {
+  const L = entityMap(local), R = entityMap(remote), has = new Set(changes.map((c) => c.key));
+  return Object.keys(L).filter((key) => key in R && !has.has(key) && !isLocal(key.split("/")[1] ?? null)).sort()
+    .map((key) => { const [kind, oid = null] = key.split("/"); return { key, kind, oid, status: "update", fields: [], name: L[key]?.name ?? null, full: true }; });
+}
+
+/**
  * What a publish would do now: { changes, ops: [{ id, label, cmd }], blocked }. Reads the branch, writes nothing.
  */
-export async function previewPublish({ dir, client, resolutions = {}, onProgress = () => {} }) {
+export async function previewPublish({ dir, client, resolutions = {}, onProgress = () => {}, full = false }) {
   const project = await readProject(dir), bid = project?.course?.bid;
   if (!bid) throw new Error("The project is not linked to a course branch.");
   const [local, remoteState] = await Promise.all([readModel(dir), readRemote(dir)]);
@@ -374,6 +386,7 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const remote = await fetchRemote(client, bid, onProgress);
   const created = await readCreated(dir, local, remoteState), sent = await readSent(dir);
   const changes = compare({ base: remoteState.entities, local, remote: remote.model, created, sent });
+  if (full) changes.push(...everythingElse(changes, local, remote.model));
   const { ops, blocked } = planOps({ changes, local, bid, configOid: local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid, resolutions });
   const warnings = [];
   for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
@@ -388,8 +401,8 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
  * Publishes the working state. Conflicts must be resolved (resolutions). A snapshot is made first. After a full success the course is
  * downloaded again (the working state = the branch); after a failure the new entities keep the oids they got, so a retry continues.
  */
-export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date() }) {
-  const pre = await previewPublish({ dir, client, resolutions, onProgress });
+export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date(), full = false }) {
+  const pre = await previewPublish({ dir, client, resolutions, onProgress, full });
   if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
   if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });

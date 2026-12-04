@@ -11,6 +11,7 @@ import ItemPreview from "./ItemPreview.jsx";
 import TestRangesEditor from "./TestRangesEditor.jsx";
 import { TestSlot, TestMap } from "./TestSlots.jsx";
 import { t, plural } from "./i18n.js";
+import { layoutOf } from "../../main/courseModel/layout.mjs";
 import { useItemComment } from "./ItemComment.jsx";
 
 const STATES = [["underConstruction", t("V přípravě", "In preparation")], ["onReview", t("Prochází revizí", "In review")], ["published", t("Publikováno", "Published")], ["passive", t("Pasivní", "Passive")]];
@@ -331,8 +332,8 @@ export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
       {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
-        <Uu5Field label={t("Zadání (líc)", "Task (front)")} value={d.data.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={6} />
-        <Uu5Field label={t("Řešení (rub)", "Solution (back)")} value={d.data.solution} lang={lang} onChange={(v) => d.set({ solution: v })} rows={8} />
+        <Uu5Field label={t("Zadání (líc)", "Task (front)")} value={d.data.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={6} layout={layoutOf("knowledgeCard", "task")} />
+        <Uu5Field label={t("Řešení (rub)", "Solution (back)")} value={d.data.solution} lang={lang} onChange={(v) => d.set({ solution: v })} rows={8} layout={layoutOf("knowledgeCard", "solution")} />
         <LsiText label={t("Studijní materiál (odkaz)", "Study material (link)")} value={d.data.studyMaterial} lang={lang} onChange={(v) => d.set({ studyMaterial: v })} wide />
         <Select label={t("Stav", "State")} value={d.data.state} onChange={(v) => d.set({ state: v })} options={STATES} />
       </div>
@@ -342,7 +343,7 @@ export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
 
 // ---- question ----------------------------------------------------------------------------------------------
 const lsiInput = (v, set, lang, placeholder) => <input className="field" value={getLsi(v, lang)} placeholder={placeholder} onChange={(e) => set(setLsi(v, lang, e.target.value))} />;
-const uu5Input = (v, set, lang, placeholder) => <Uu5Inline value={v} lang={lang} onChange={set} placeholder={placeholder} />;
+const uu5Input = (v, set, lang, placeholder, layout) => <Uu5Inline value={v} lang={lang} onChange={set} placeholder={placeholder} layout={layout} />;
 
 /** The picture of an answer of T04 / T05 in one language: a new one (assets/…, uploaded on publish) or the one already in uuCourseKit. */
 function AnswerImage({ dir, qOid, answer, lang, onChange }) {
@@ -395,11 +396,11 @@ function Answers({ q, set, lang, dir }) {
   const firstCorrect = (i) => (i === 0 ? <span className="ok" title={t("Správná odpověď", "Correct answer")}>✓</span> : <span className="mute">{i + 1}.</span>);
   switch (q.type) {
     case "T01": case "T02":
-      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ [lang]: q.type === "T02" ? UU5 : "" })} marker={firstCorrect} addLabel={t("Přidat odpověď", "Add answer")} render={(a, s) => (q.type === "T02" ? uu5Input : lsiInput)(a, s, lang)} />;
+      return <ListEditor items={al} onChange={setList} min={2} max={5} make={() => ({ [lang]: q.type === "T02" ? UU5 : "" })} marker={firstCorrect} addLabel={t("Přidat odpověď", "Add answer")} render={(a, s) => (q.type === "T02" ? uu5Input : lsiInput)(a, s, lang, undefined, layoutOf("question", "answer", q.type))} />;
     case "T03": {
       const correct = new Set(q.correctAnswerIndexList ?? []);
       const change = (answerList) => set({ answerList, correctAnswerIndexList: [...correct].filter((i) => i < answerList.length) });
-      return <ListEditor items={al} onChange={change} min={2} max={5} make={() => ({ [lang]: UU5 })} addLabel={t("Přidat odpověď", "Add answer")} marker={(i) => <input type="checkbox" title={t("Správná", "Correct")} checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} />} render={(a, s) => uu5Input(a, s, lang)} />;
+      return <ListEditor items={al} onChange={change} min={2} max={5} make={() => ({ [lang]: UU5 })} addLabel={t("Přidat odpověď", "Add answer")} marker={(i) => <input type="checkbox" title={t("Správná", "Correct")} checked={correct.has(i)} onChange={(e) => { const c = new Set(correct); e.target.checked ? c.add(i) : c.delete(i); set({ correctAnswerIndexList: [...c].sort() }); }} />} render={(a, s) => uu5Input(a, s, lang, undefined, layoutOf("question", "answer", q.type))} />;
     }
     case "T04": case "T05": {
       const correct = new Set(q.correctAnswerIndexList ?? []);
@@ -412,7 +413,7 @@ function Answers({ q, set, lang, dir }) {
       return (
         <>
           <span className="ef-seg" role="radiogroup" aria-label={t("Skupiny", "Groups")}>{[[2, t("Páry", "Pairs")], [3, t("Trojice", "Triples")]].map(([n, l]) => <button key={n} type="button" role="radio" aria-checked={cols === n} onClick={() => setList(al.map((row) => Array.from({ length: n }, (_, i) => row[i] ?? { [lang]: UU5 })))}>{l}</button>)}</span>
-          <ListEditor items={al} onChange={setList} min={2} max={5} make={() => Array.from({ length: cols }, () => ({ [lang]: UU5 }))} addLabel={cols === 3 ? t("Přidat trojici", "Add triple") : t("Přidat pár", "Add pair")} render={(row, s) => <div className={cols === 3 ? "ef-grid3" : "ef-grid2"}>{row.map((a, i) => <React.Fragment key={i}>{uu5Input(a, (v) => s(row.map((x, n) => (n === i ? v : x))), lang)}</React.Fragment>)}</div>} />
+          <ListEditor items={al} onChange={setList} min={2} max={5} make={() => Array.from({ length: cols }, () => ({ [lang]: UU5 }))} addLabel={cols === 3 ? t("Přidat trojici", "Add triple") : t("Přidat pár", "Add pair")} render={(row, s) => <div className={cols === 3 ? "ef-grid3" : "ef-grid2"}>{row.map((a, i) => <React.Fragment key={i}>{uu5Input(a, (v) => s(row.map((x, n) => (n === i ? v : x))), lang, undefined, layoutOf("question", "answer", q.type))}</React.Fragment>)}</div>} />
           <Toggle label={t("Odpovědi ve skupinách", "Answers in groups")} help={t("Míchají se jen v rámci sloupců.", "Shuffled only within columns.")} value={q.groupAnswers} onChange={(v) => set({ groupAnswers: v })} />
         </>
       );
@@ -420,7 +421,7 @@ function Answers({ q, set, lang, dir }) {
     case "T07":
       return (
         <>
-          <ListEditor items={al} onChange={setList} min={2} max={10} make={() => ({ [lang]: UU5 })} addLabel={t("Přidat položku", "Add item")} render={(a, s) => uu5Input(a, s, lang)} />
+          <ListEditor items={al} onChange={setList} min={2} max={10} make={() => ({ [lang]: UU5 })} addLabel={t("Přidat položku", "Add item")} render={(a, s) => uu5Input(a, s, lang, undefined, layoutOf("question", "answer", q.type))} />
           <span className="ef-help">{t("Pořadí v seznamu je správné pořadí.", "The order in the list is the correct order.")}</span>
           <Toggle label={t("Vodorovně", "Horizontal")} help={t("Např. skládání věty.", "E.g. building a sentence.")} value={q.horizontal} onChange={(v) => set({ horizontal: v })} />
           <Select label={t("Označení položek", "Item labels")} value={q.labelAnswers ?? "noLabels"} onChange={(v) => set({ labelAnswers: v })} options={[["noLabels", t("Bez označení", "None")], ["numbers", t("Čísla", "Numbers")], ["letters", t("Písmena", "Letters")]]} />
@@ -454,7 +455,7 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
         <Uu5Field label={t("Instrukce", "Instruction")} value={q.instruction} lang={lang} onChange={(v) => d.set({ instruction: v })} rows={2} />
-        <Uu5Field label={t("Zadání", "Task")} value={q.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={gaps ? 2 : 5} plain={gaps}
+        <Uu5Field label={t("Zadání", "Task")} value={q.task} lang={lang} onChange={(v) => d.set({ task: v })} rows={gaps ? 2 : 5} plain={gaps} layout={layoutOf("question", "task", q.type)}
           help={gaps ? (q.type === "T01" ? t("Místo mezery napište $1. První možnost v odpovědích je správná.", "Write $1 in place of the gap. The first option in the answers is correct.") : t("Mezery označte $1, $2 … (tolik, kolik je mezer v odpovědích). První možnost každé mezery je správná.", "Mark the gaps $1, $2 … (as many as there are gaps in the answers). The first option of each gap is correct.")) : t("Do zadání můžete vložit i uuBml diagram.", "You can also insert a uuBml diagram into the task.")} />
       </div>
       <div className="cv-card ed-form">

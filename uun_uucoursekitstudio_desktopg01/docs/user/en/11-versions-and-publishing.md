@@ -45,6 +45,12 @@ The app compares three states: the last download, your working state and the bra
 
 **Check again** repeats the comparison. When the course is the same as in uuCourseKit, you see *The course is the same as in uuCourseKit. Nothing to publish.*
 
+### Publish everything and the unified look
+
+With **Publish everything, not only the changes** ticked, every block, topic, lesson, card, question and test goes to uuCourseKit again, unchanged ones too. Changes made only in uuCourseKit are not overwritten.
+
+The **Unify the look of cards and questions** button wraps the texts of the whole course in `Uu5Bricks.Section` with `Uu5RichTextBricks.Block`: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay as they are. New and edited cards and questions get this look automatically. **Undo** takes it back.
+
 ### Conflicts
 
 A conflict is an item changed both here and in uuCourseKit since the last download. For each, choose **Which version applies**: **Mine** or **From uuCourseKit** (for an item deleted in uuCourseKit also **Restore mine** or **Delete**). The buttons in the head of the group decide all of them at once: **All mine** / **All from uuCourseKit**, **Restore all mine** / **Delete all**. You cannot publish until the conflicts are resolved. Your version is also kept in the **Before publishing** version.

@@ -206,3 +206,27 @@ test("pictures inside texts go into the attachments of the entity and the texts 
   assert.ok(!JSON.stringify(cardUpd).includes("assets/"));
   assert.ok(calls.filter(([c]) => c === "question/updateByBidAndOid").at(-1)[1].task.cs.includes("/question/ebc/file/getDataByBidAndOid?"));
 });
+
+test("a downloaded checkpoint without blockOid gets the block that points to it (uuCourseKit checkpointIsNotValid)", () => {
+  const local = { course: {}, block: { b1: { oid: "b1", testOid: "t1" } }, topic: {}, lesson: {}, knowledgeCard: {}, question: {}, test: { t1: { oid: "t1", name: { cs: "Checkpoint" }, category: "checkpoint", state: "published" } } };
+  const { ops } = planOps({ changes: [{ kind: "test", key: "test/t1", oid: "t1", status: "update" }], local, bid: "b" });
+  const op = ops.find((o) => o.cmd === "test/updateByBidAndOid");
+  assert.equal(op.dto({}).blockOid, "b1");
+});
+
+test("publishing everything on request sends every entity, not only the changes, and applyLayoutAll wraps downloaded texts", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const client = fakeClient(remoteCourse());
+  await pull({ dir: p.dir, client });
+  const changesOnly = await previewPublish({ dir: p.dir, client });
+  assert.equal(changesOnly.ops.length, 0);
+  const all = await previewPublish({ dir: p.dir, client, full: true });
+  const m = await readModel(p.dir);
+  const cmds = all.ops.map((o) => o.cmd);
+  assert.ok(cmds.includes("question/updateByBidAndOid") && cmds.includes("lesson/updateByBidAndOid") && cmds.includes("block/updateByBidAndOid"));
+  assert.equal(cmds.filter((c) => c === "question/updateByBidAndOid").length, Object.keys(m.question).length);
+  assert.ok(E.applyLayoutAll(m) > 0);
+  assert.match(m.question[OID.q1].task.cs ?? Object.values(m.question[OID.q1].task)[0], /Uu5Bricks\.Section|^[^<]/);
+  assert.equal(E.applyLayoutAll(m), 0, "idempotent");
+});

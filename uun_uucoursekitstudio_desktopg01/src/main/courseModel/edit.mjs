@@ -5,6 +5,7 @@
 // that publishing replaces with the oid from uuCourseKit.
 import { randomBytes } from "node:crypto";
 import { QUESTION_TYPES } from "./schemas.mjs";
+import { applyLayout } from "./layout.mjs";
 import { TEST_PRESETS, HIDDEN_SHARE, testKindOf } from "./testKinds.mjs";
 import { lessonOrder, poolOf } from "./testCheck.mjs";
 
@@ -44,7 +45,7 @@ export function addLesson(model, topicOid, { name = "Nová lekce", lang = "cs" }
 export function addCard(model, lessonOid, { lang = "cs", name = lang === "cs" || lang === "sk" ? "Nová kartička" : "New card", task = "<uu5string/>", solution = "<uu5string/>", index } = {}) {
   const lesson = need(model, "lesson", lessonOid);
   const oid = newLocalId();
-  model.knowledgeCard[oid] = { oid, name: lsi(lang, name), state: "underConstruction", task: lsi(lang, task), solution: lsi(lang, solution), taskLayout: null, solutionLayout: null, lessonOidList: [lessonOid] };
+  model.knowledgeCard[oid] = applyLayout("knowledgeCard", { oid, name: lsi(lang, name), state: "underConstruction", task: lsi(lang, task), solution: lsi(lang, solution), taskLayout: null, solutionLayout: null, lessonOidList: [lessonOid] });
   insertItem(lesson, { oid, type: "knowledgeCard" }, index);
   return oid;
 }
@@ -79,7 +80,7 @@ export function addQuestion(model, lessonOid, type, { lang = "cs", index } = {})
   if (!QUESTION_TYPES[type]) throw new Error(`Unknown question type: ${type}`);
   const lesson = need(model, "lesson", lessonOid);
   const oid = newLocalId();
-  model.question[oid] = { oid, ...questionTemplate(type, lang), usageList: [{ oid: lessonOid, type: "lesson" }] };
+  model.question[oid] = applyLayout("question", { oid, ...questionTemplate(type, lang), usageList: [{ oid: lessonOid, type: "lesson" }] });
   insertItem(lesson, { oid, type: "question" }, index);
   return oid;
 }
@@ -193,7 +194,17 @@ export function updateEntity(model, key, data) {
   const [kind, oid] = key.split("/");
   const cur = need(model, kind, oid);
   const keep = { oid, ...(kind === "block" ? { topicOidList: cur.topicOidList } : {}), ...(kind === "topic" ? { lessonOidList: cur.lessonOidList, blockOid: cur.blockOid } : {}), ...(kind === "lesson" ? { topicOid: cur.topicOid, itemList: cur.itemList } : {}), ...(kind === "knowledgeCard" ? { lessonOidList: cur.lessonOidList } : {}), ...(kind === "question" ? { usageList: cur.usageList } : {}) };
-  model[kind][oid] = { ...data, ...keep };
+  model[kind][oid] = applyLayout(kind, { ...data, ...keep });
+}
+
+/** Every card and question of the course in the layout of courseModel/layout.mjs (texts downloaded from uuCourseKit included). */
+export function applyLayoutAll(model) {
+  let n = 0;
+  for (const kind of ["knowledgeCard", "question"]) for (const [oid, e] of Object.entries(model[kind] ?? {})) {
+    const next = applyLayout(kind, e);
+    if (JSON.stringify(next) !== JSON.stringify(e)) { model[kind][oid] = next; n++; }
+  }
+  return n;
 }
 
 /** Adds a language to texts: copies nothing, the author fills it in (or the agent translates, phase 2 of the product). */

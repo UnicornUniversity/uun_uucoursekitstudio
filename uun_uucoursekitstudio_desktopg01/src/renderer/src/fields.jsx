@@ -6,6 +6,7 @@ import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
 import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "./BmlEditor.jsx";
 import { t } from "./i18n.js";
+import { wrap, unwrap } from "../../main/courseModel/layout.mjs";
 import { call } from "./api.js";
 import { useCourseDir, useShownImages, imageTag } from "./inlineImage.js";
 
@@ -109,14 +110,20 @@ function PreviewBox({ text, bare = false, source = false, onSource }) {
   );
 }
 
+/**
+ * The text the editor works on: with a `layout` (courseModel/layout.mjs: the Section + RichText Block of card and question texts) the
+ * uu5string inside the wrapper; the editor's changes are wrapped again. A text with its own Section is edited as it is.
+ */
+const shown = (text, layout) => (layout ? unwrap(text) ?? text : text);
+
 /** A short uu5string (an answer): the inline RichText editor, or the source when it holds components; a picture or a uuBml diagram can be added. */
-export function Uu5Inline({ value, lang, onChange, placeholder }) {
-  const text = getLsi(value, lang);
+export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {
+  const text = shown(getLsi(value, lang), layout);
   const media = hasMedia(text);
   // a picture or a diagram is shown rendered, its uu5string behind </>; other components open in the source
   const [src, setSrc] = useState(() => hasComponents(text) && !media);
   const [bml, setBml] = useState(false);
-  const set = (s) => onChange(setLsi(value, lang, s));
+  const set = (s) => onChange(setLsi(value, lang, layout ? wrap(s, layout) : s));
   const add = (tag) => { set(appendTo(text, tag)); setSrc(false); };
   const img = usePickImage(add);
   const hasBml = hasBmlIn(text);
@@ -131,7 +138,7 @@ export function Uu5Inline({ value, lang, onChange, placeholder }) {
           onClick={() => { if (!hasBml) add(BML_TEMPLATE); setBml(true); }}><DiagramIco /></button>
         {(!media || src) && <button type="button" className={`icon u5i-t${src ? " on" : ""}`} title={src ? (media ? t("Zpět na náhled", "Back to the preview") : t("Upravit vizuálně", "Edit visually")) : t("Upravit zdroj (uu5string)", "Edit source (uu5string)")} aria-label={src ? t("Upravit vizuálně", "Edit visually") : t("Upravit zdroj", "Edit source")} onClick={() => setSrc(!src)}>{"</>"}</button>}
       </div>
-      {bml && <BmlEditor value={bmlValueOf(hasBml ? text : appendTo(text, BML_TEMPLATE))} simpleMode={hasBml ? bmlSimpleOf(text) : true} onClose={() => setBml(false)} onSave={(v, sm) => { set(withBmlValue(getLsi(value, lang), v, sm)); setBml(false); }} />}
+      {bml && <BmlEditor value={bmlValueOf(hasBml ? text : appendTo(text, BML_TEMPLATE))} simpleMode={hasBml ? bmlSimpleOf(text) : true} onClose={() => setBml(false)} onSave={(v, sm) => { set(withBmlValue(text, v, sm)); setBml(false); }} />}
     </div>
   );
 }
@@ -140,13 +147,13 @@ export function Uu5Inline({ value, lang, onChange, placeholder }) {
  * uu5string content of one language: the source and its live preview side by side. The toolbar inserts a uuBml diagram and opens the
  * diagram editor (UuBml.Draw.Diagram in edit mode) for a diagram in the text.
  */
-export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false }) {
-  const text = getLsi(value, lang);
+export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false, layout }) {
+  const text = shown(getLsi(value, lang), layout);
   // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens rendered, its uu5string
   // behind the </> button in the corner of the preview
   const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "preview" : "visual"));
   const [bml, setBml] = useState(false);
-  const set = (s) => onChange(setLsi(value, lang, s));
+  const set = (s) => onChange(setLsi(value, lang, layout ? wrap(s, layout) : s));
   const hasBml = hasBmlIn(text);
   // a new picture or diagram is shown rendered (the visual editor keeps only formatting)
   const add = (tag) => { set(appendTo(text, tag)); setMode("preview"); };

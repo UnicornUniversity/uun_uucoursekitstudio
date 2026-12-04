@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { unwrap } from "../src/main/courseModel/layout.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -43,7 +44,8 @@ test("the agent builds structure and content; the window hears about it", async 
   assert.equal(q.ok, true, JSON.stringify(q.problems));
   const m = await readModel(dir);
   assert.deepEqual(m.lesson[l.oid].itemList.map((i) => i.type), ["knowledgeCard", "question"]);
-  assert.equal(m.question[q.oid].answerList[0].cs, "<uu5string/>90°");
+  assert.equal(unwrap(m.question[q.oid].answerList[0].cs), "<uu5string/>90°"); // answers 15 px (courseModel/layout.mjs)
+  assert.equal(unwrap(m.knowledgeCard[c.oid].task.cs), "<uu5string/>Co je pravý úhel?");
   assert.ok(changes.includes(`question/${q.oid}`));
 });
 

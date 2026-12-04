@@ -45,6 +45,12 @@ Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev
 
 **Zkontrolovat znovu** porovnání zopakuje. Když se kurz od uuCourseKit neliší, uvidíte *Kurz je stejný jako v uuCourseKit. Není co publikovat.*
 
+### Publikovat vše a sjednocený vzhled
+
+Zaškrtnutím **Publikovat vše, nejen změny** se do uuCourseKit znovu pošlou všechny bloky, témata, lekce, kartičky, otázky a testy, i ty beze změny. Změny provedené jen v uuCourseKit se nepřepíšou.
+
+Tlačítko **Sjednotit vzhled kartiček a otázek** obalí texty celého kurzu do `Uu5Bricks.Section` s `Uu5RichTextBricks.Block`: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou beze změny. Nové a upravené kartičky a otázky dostávají tento vzhled automaticky. Změnu vrátí **Zpět**.
+
 ### Konflikty
 
 Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Která verze platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Tlačítka v hlavičce skupiny rozhodnou všechny najednou: **Vše moje** / **Vše z uuCourseKit**, **Obnovit všechny moje** / **Smazat všechny**. Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.

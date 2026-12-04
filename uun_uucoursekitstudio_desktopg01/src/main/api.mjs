@@ -48,7 +48,7 @@ import { listAgents, readLimits } from "@uun/uustudio-core";
  * auth: { status(), login(), logout(), tokenFor(uri, { interactive }) } (plus4uAuth of the core)
  * emit(channel, payload): sends an event to the window (pull progress)
  */
-const MUTATIONS = new Set(["setStates", "addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity", "addTest", "removeTest", "setTestKind", "setTrialTests", "setTestRange", "removeTestRange", "autoRanges", "setHidden"]);
+const MUTATIONS = new Set(["setStates", "applyLayoutAll", "addBlock", "addTopic", "addLesson", "addCard", "addQuestion", "linkItem", "unlinkItem", "move", "reparent", "removeStructure", "updateEntity", "addTest", "removeTest", "setTestKind", "setTrialTests", "setTestRange", "removeTestRange", "autoRanges", "setHidden"]);
 const KIND_CS = { course: "kurzu", block: "bloku", topic: "tématu", lesson: "lekce", knowledgeCard: "kartičky", question: "otázky", test: "testu" };
 const KIND_EN = { course: "course", block: "block", topic: "topic", lesson: "lesson", knowledgeCard: "card", question: "question", test: "test" };
 const kindOf = (kind) => L(KIND_CS[kind] ?? "položky", KIND_EN[kind] ?? "item");
@@ -68,6 +68,7 @@ function changeLabel(op, args) {
     case "removeStructure": return L(`Smazání ${kindOf(kind)}`, `Delete ${kindOf(kind)}`);
     case "updateEntity": return L(`Úprava ${kindOf(kind)}`, `Edit ${kindOf(kind)}`);
     case "setStates": return L("Změna stavu", "Change of state");
+    case "applyLayoutAll": return L("Sjednocení vzhledu kartiček a otázek", "Unified look of cards and questions");
     case "addTest": return L("Přidání testu", "Add test");
     case "removeTest": return L("Smazání testu", "Delete test");
     case "setTestKind": return L("Změna druhu testu", "Change kind of test");
@@ -203,9 +204,9 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
 
   const publishing = new Map(), lastPublish = new Map(); // dir → { progress } of a running publish; dir → the result of the last one
   /** A publish and what goes with it (the shared data, the taken pack); `onProgress` gets its steps. */
-  async function publishRun(dir, resolutions, onProgress) {
+  async function publishRun(dir, resolutions, onProgress, { full = false } = {}) {
     const project = await readProject(dir);
-    const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress });
+    const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress, full });
     emit("course:changed", { dir, keys: [] });
     // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
     if (r.ok) {
@@ -829,23 +830,23 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "rules:add": async (dir, scope, text, section) => (scope === "global" ? appendGlobalRule(root, text, section) : appendRule(await inRoot(dir), text, section)),
     /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */
-    "publish:preview": async (dir, resolutions) => {
+    "publish:preview": async (dir, resolutions, { full = false } = {}) => {
       dir = await inRoot(dir);
       if (publishing.has(dir)) throw new Error("Publishing is running: wait until it ends.");
       const project = await readProject(dir);
-      const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
+      const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, full, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
       return { changes: r.changes, ops: r.ops, blocked: r.blocked, warnings: r.warnings, target: project.course };
     },
     /** Whether a publish of the course runs (the panel may have been left and opened again): { running, progress, last }. */
     "publish:status": async (dir) => { dir = await inRoot(dir); const p = publishing.get(dir); return { running: Boolean(p), progress: p?.progress ?? null, last: lastPublish.get(dir) ?? null }; },
-    "publish:run": async (dir, resolutions) => {
+    "publish:run": async (dir, resolutions, { full = false } = {}) => {
       dir = await inRoot(dir);
       // one publish of a course at a time: a second one would send the same operations again
       if (publishing.has(dir)) throw new Error("Publishing of this course is already running.");
       const state = { progress: null };
       publishing.set(dir, state);
       try {
-        const r = await publishRun(dir, resolutions, (p) => { state.progress = p; emit("publish:progress", { dir, ...p }); });
+        const r = await publishRun(dir, resolutions, (p) => { state.progress = p; emit("publish:progress", { dir, ...p }); }, { full: Boolean(full) });
         lastPublish.set(dir, r);
         emit("publish:done", { dir, result: r });
         return r;
