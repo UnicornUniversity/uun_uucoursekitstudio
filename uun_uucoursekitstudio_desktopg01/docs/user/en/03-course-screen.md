@@ -11,7 +11,7 @@ The course screen has three parts: the **agent** on the left (the chat, see [The
 - **Publish**: opens the Publishing tab; the number on the button is the number of local changes (⇧⌘P). Before the first download **Download course** is in its place.
 - The Plus4U **account button**.
 
-Under the header is a line with the branch (`branch <bid> · downloaded <when> · local changes: N`) and, for a course in several languages, the **Editing language** switch.
+Under the header is a line with the branch (`branch <bid> · open in uuCourseKit ↗ · downloaded <when> · local changes: N`); the link opens the course with this branch in the browser and, for a course in several languages, the **Editing language** switch.
 
 ## The editing language
 

@@ -13,6 +13,8 @@ import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
 import { topicPrompt, styleRules, backgroundRules } from "./imagePrompt.mjs";
 import { readLogo } from "./courseLogo.mjs";
+import { readAsset, cachedImage } from "./assets.mjs";
+import { sniff } from "./attachments.mjs";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 import { readPersonas, writePersonas, BLOOM, readAudit, setFindingStatus } from "./audit.mjs";
@@ -176,6 +178,25 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       const cur = entityMap(await readModel(dir))[`topic/${topicOid}`];
       await change("updateEntity", `topic/${topicOid}`, { ...cur, image: r.file });
       return text({ ok: true, topicOid, path: r.file, reused: Boolean(r.reused) });
+    })),
+    tool("image_view", "Look at a picture: the picture of a topic (topicOid: its new one in assets/, else the one in uuCourseKit), or a file of the course by path — a picture in assets/ (\"assets/…\") or one the author sent in the chat (\".studio/attachments/…\"). Use it before regenerating pictures to keep their motifs, and to see a sample the author sent.", {
+      topicOid: ref.optional(), path: z.string().optional(),
+    }, guard(async ({ topicOid, path: rel }) => {
+      let img;
+      if (topicOid) {
+        const tp = (await readModel(dir)).topic?.[topicOid];
+        if (!tp) return fail(`topic ${topicOid} does not exist.`);
+        if (typeof tp.image === "string" && tp.image) img = await readAsset(dir, tp.image);
+        else if (tp.imageOid) img = await cachedImage(dir, tp.imageOid, async () => { throw new Error("The picture of this topic in uuCourseKit is not downloaded yet: open the tab Grafika once, then try again."); });
+        else return text({ ok: false, message: "The topic has no picture." });
+      } else if (/^\.studio\/attachments\/[\w-]+\.(png|jpg|webp|gif)$/.test(String(rel ?? ""))) {
+        const data = await readFile(path.join(dir, rel)), type = sniff(data);
+        if (!type) return fail("Not a picture.");
+        img = { type, data };
+      } else if (rel) img = await readAsset(dir, rel);
+      else return fail("Give topicOid or path.");
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(img.type)) return text({ ok: false, message: `This picture (${img.type}) cannot be shown.` });
+      return { content: [{ type: "image", data: Buffer.from(img.data).toString("base64"), mimeType: img.type }] };
     })),
     tool("course_background_get", "The background of the course as uuStudyEngine shows it: variant 'full' around the course (menu, topics), 'dimmed' while the student studies (lessons, tests). For each: image (none | remote = in uuCourseKit | new = waits for publish | removed), the colour config (mainColor, textTone light|dark = the colour of the text over it, gradient) and the look uuStudyEngine resolves (without a config the colours of the course logo). Also the rules for the background (section 'Pozadí kurzu' of the rules, colours in 'Grafika').", {},
       guard(async () => {

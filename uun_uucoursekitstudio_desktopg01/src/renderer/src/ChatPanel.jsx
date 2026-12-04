@@ -263,13 +263,13 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
       try { pics = await call("chat:saveImages", dir, shots.map(({ mime, data }) => ({ mime, data }))); }
       catch (e) { toast(e.message, { err: true }); return; }
       if (!txt && !all.length && !withNotes) forAgent = t("Podívej se na přiložený obrázek.", "Look at the attached picture.");
-      forAgent += t(`\n\nPřiložené obrázky (snímky obrazovky od autora) – otevři je nástrojem Read: ${pics.join(", ")}`, `\n\nAttached pictures (screenshots from the author) – open them with the Read tool: ${pics.join(", ")}`);
+      forAgent += t(`\n\nPřiložené obrázky od autora (snímek obrazovky, vzor…): ${pics.join(", ")}. Pokud je u zprávy nevidíš, otevři je nástrojem Read nebo image_view.`, `\n\nPictures attached by the author (a screenshot, a sample…): ${pics.join(", ")}. If you do not see them with this message, open them with the Read tool or image_view.`);
     }
     const shownText = withFinds ? `${txt || findsAsk}\n${finds.map((f) => `• ${f.label}`).join("\n")}` : !display && !txt && pics.length && !all.length && !withNotes ? t("Podívej se na přiložený obrázek.", "Look at the attached picture.") : shown;
     const list = [...ref.current.entries.filter((e) => e.kind !== "planAction"), { kind: "user", text: shownText, plan, ...(rulesOnly ? { rulesOnly: true } : {}), attachments: all, ...(pics.length ? { pictures: pics.length, pictureFiles: pics } : {}), ...(withNotes ? { notes: noteList } : {}) }];
     setEntries(list); persist(list); setPrompt(""); setAtts([]); setShots([]); if (withFinds) setFinds([]); setSuggestion(""); setBusy(true); setWork(t("Přemýšlím…", "Thinking…"));
     if (withNotes) clearNotes(dir, noteList.map((n) => n.key)); // only those sent: one written meanwhile stays
-    try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly }); }
+    try { await call("agent:send", dir, { chatId, prompt: forAgent, model, plan, economy: eco, context, lang, rulesOnly, pictures: pics }); }
     catch (e) { setBusy(false); setWork(""); setEntries((p) => [...p, { kind: "err", text: e.message }]); }
   }
   async function linkPicked(picked) {

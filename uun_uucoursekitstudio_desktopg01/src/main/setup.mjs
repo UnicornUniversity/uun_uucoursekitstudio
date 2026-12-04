@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { toTile, TILE } from "./topicPicture.mjs";
 import { patternFiles, pictureFiles } from "./courseBackground.mjs";
-import { claudeEnv, codexEnv, codexPlugins, imageGen, loadPrerequisites } from "@uun/uustudio-core";
+import { claudeEnv, codexEnv, codexPlugins, codebaseAccess, imageGen, loadPrerequisites, marketplaceGroups } from "@uun/uustudio-core";
 
 const EXT = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" };
 
@@ -111,6 +111,16 @@ export function createSetup({ userDataDir, safeStorage, nativeImage = null, emit
         const r = await codexPlugins.ensureCodexPlugins({ bin, cfg: loadPrerequisites({ userDataDir }) });
         return { ...r, plugins: codexPlugins.codexPluginStates(loadPrerequisites({ userDataDir })) };
       },
+      // access to uuCodebase, where the marketplaces of the plugins are (git, the SSH key, the server key, each repository)
+      "setup:codebaseCheck": async () => {
+        const sources = marketplaceGroups(loadPrerequisites({ userDataDir })).map((g) => g.marketplace.source);
+        const { CODEBASE, gitInstallUrl } = codebaseAccess;
+        return { ...(await codebaseAccess.checkCodebaseAccess({ sources })), platform: process.platform, links: { guide: CODEBASE.guide, keyGuide: CODEBASE.keyGuide, gitGuide: CODEBASE.gitGuide, gitInstall: gitInstallUrl() }, fingerprint: CODEBASE.fingerprint };
+      },
+      /** Trusts the server of uuCodebase after checking its key against the official fingerprint. */
+      "setup:codebaseTrust": () => codebaseAccess.trustCodebaseHost(),
+      /** Creates an SSH key for uuCodebase (ed25519, an optional passphrase loaded into ssh-agent); never overwrites one. */
+      "setup:codebaseKey": ({ passphrase } = {}) => codebaseAccess.generateCodebaseKey({ passphrase }),
       // picture generation
       "imagegen:status": imageStatus,
       "imagegen:save": async ({ enabled, key, model } = {}) => {

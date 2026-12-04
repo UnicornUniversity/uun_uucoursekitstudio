@@ -11,7 +11,7 @@ Obrazovka kurzu má tři části: vlevo **agenta** (chat, viz [Agent](06-agent.m
 - **Publikovat**: otevře záložku Publikace; číslo na tlačítku je počet lokálních změn (⇧⌘P). Před prvním stažením je na jeho místě **Stáhnout kurz**.
 - **Tlačítko účtu** Plus4U.
 
-Pod hlavičkou je řádek s větví (`větev <bid> · staženo <kdy> · lokální změny: N`) a u vícejazyčného kurzu přepínač **Jazyk úprav**.
+Pod hlavičkou je řádek s větví (`větev <bid> · otevřít v uuCourseKit ↗ · staženo <kdy> · lokální změny: N`); odkaz otevře kurz s touto větví v prohlížeči a u vícejazyčného kurzu přepínač **Jazyk úprav**.
 
 ## Jazyk úprav
 

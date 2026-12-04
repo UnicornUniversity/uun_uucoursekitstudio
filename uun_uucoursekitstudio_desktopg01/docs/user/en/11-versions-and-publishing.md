@@ -47,7 +47,7 @@ The app compares three states: the last download, your working state and the bra
 
 ### Conflicts
 
-A conflict is an item changed both here and in uuCourseKit since the last download. For each, choose **Which version applies**: **Mine** or **From uuCourseKit** (for an item deleted in uuCourseKit also **Restore mine** or **Delete**). You cannot publish until the conflicts are resolved. Your version is also kept in the **Before publishing** version.
+A conflict is an item changed both here and in uuCourseKit since the last download. For each, choose **Which version applies**: **Mine** or **From uuCourseKit** (for an item deleted in uuCourseKit also **Restore mine** or **Delete**). The buttons in the head of the group decide all of them at once: **All mine** / **All from uuCourseKit**, **Restore all mine** / **Delete all**. You cannot publish until the conflicts are resolved. Your version is also kept in the **Before publishing** version.
 
 ### Publishing itself
 
@@ -59,7 +59,7 @@ The operations run in the right order: parents before children, tests after less
 
 ### When publishing stops
 
-If an operation fails, publishing stops (*Publishing stopped*) and shows how many operations completed and where the error happened. Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in **Versions**.
+If an operation fails, publishing stops (*Publishing stopped*) and shows how many operations completed and where the error happened. Created items already have their uuCourseKit ids, so publishing again picks up where it stopped: the items it managed to create are only updated and put in place (not created again); review marks, Check findings and comments move to the new ids. Publishing keeps running when you switch to another tab; when you come back you see its progress, and a second publish of the same course cannot start meanwhile. The state before publishing is in **Versions**.
 
 ## Changes in the course
 

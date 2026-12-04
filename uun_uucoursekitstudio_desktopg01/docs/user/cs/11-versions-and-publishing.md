@@ -47,7 +47,7 @@ Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev
 
 ### Konflikty
 
-Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Která verze platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.
+Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Která verze platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Tlačítka v hlavičce skupiny rozhodnou všechny najednou: **Vše moje** / **Vše z uuCourseKit**, **Obnovit všechny moje** / **Smazat všechny**. Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.
 
 ### Publikování
 
@@ -59,7 +59,7 @@ Operace jdou ve správném pořadí: nadřazené položky před podřízenými, 
 
 ### Když se publikace zastaví
 
-Selže-li operace, publikace se zastaví (*Publikace se zastavila*) a ukáže, kolik operací proběhlo a kde nastala chyba. Vytvořené položky už mají id z uuCourseKit, takže další publikace naváže tam, kde skončila. Stav před publikací najdete ve **Verzích**.
+Selže-li operace, publikace se zastaví (*Publikace se zastavila*) a ukáže, kolik operací proběhlo a kde nastala chyba. Vytvořené položky už mají id z uuCourseKit, takže další publikace naváže tam, kde skončila: položky, které stihla vytvořit, jen upraví a zařadí (nevytvoří je znovu); zrevidované položky, nálezy kontroly a komentáře se přenesou na nová id. Publikace běží dál, i když přejdete na jinou záložku; po návratu uvidíte její průběh a druhou publikaci téhož kurzu nelze mezitím spustit. Stav před publikací najdete ve **Verzích**.
 
 ## Změny v kurzu
 

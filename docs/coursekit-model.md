@@ -21,7 +21,7 @@ Načtení: `branch/load {id: bid}` (branch uuObject, config přes `branchConfigO
 | `name`, `title` | shortLsiUU5String |
 | `desc`, `intro` | longLsiUU5String |
 | `structureType` | `shortcut` \| `open` \| `closed` |
-| `blockOidList` | id[1..10] — pořadí bloků |
+| `blockList` (zápis i čtení; `blockOidList` server ignoruje jako nepodporovaný klíč) | id[1..10] — pořadí bloků |
 | `activityQuestionNumber` | 0–100 |
 | `activityMaxDuration` | 10–3600 s |
 | `activityMinScoreToPass`, `activityMinScoreToFullStar` | 0–100 % |
@@ -86,6 +86,8 @@ Obrázky odpovědí T04/T05: `question/addImageByBidAndOid { bid, oid, image: bi
 
 - uuCourseKit UI volá čtení jako **GET s query**: `branch/load?id=<bid>`, `branch/loadStructure?id=<bid>`, `lesson/loadContentByBidAndOid?bid&oid`, `test/loadByBidAndOid?bid&oid&addQuestionsData=true`.
 - Obrázky: `topic/ebc/file/getDataByBidAndOid?bid&oid&uuEbcData.fileOid=<imageOid>`, soubory lekce `lesson/ebc/collection/listFilesByBidAndOid?bid&oid&uuEbcData.collectionOid=…` → binárky jsou v uuEbc kolekcích entity (pattern `<entita>/ebc/...ByBidAndOid`).
+- Nahrání souboru do kolekce entity (branchable brick): `<entita>/ebc/collection/createFileToBid` (multipart) s dtoIn `{ oid, bid, branchLockSecret?, uuEbcData: { collectionOid, name, data } }`, binárka jako pole `uuEbcData.data`; vrací kolekci a `createdFile` (jeho `oid` jde do textu jako `fileOid`). Obecný `…/ebc/collection/createFile` je jen pro simple/historizable bricky a `…createFileByBidAndOid` neexistuje.
+- Mazání: entitu nejde uzavřít, dokud ji něco používá (`question/setStateClosedByBidAndOid/questionIsInUse` s `paramMap.usageList` [{ oid, type: "lesson" }], u testu `testIsUsed`). Studio proto maže v kolech: odmítnutou entitu zkusí znovu, až budou smazané ty, které ji používají.
 - Nastavení kurzu je v `branch/load` → `data.branchConfig.data`; pořadí bloků se čte jako `blockList`, zkušební testy `trialTestsOrder`. Kartička v `lessonContentList` má `type: "knowledgeCard"` a `lessonList`. Podrobně viz `phase0-findings.md`.
 - `topic.imageOid` (ne `image`) při čtení; `lesson.uuEccData` obsahuje `mainPageOid` a `pageList` (uuEcc stránka lekce).
 - Texty mohou mít jen některé jazyky (`name: {en}`), prázdné řetězce i `null` hodnoty (`startDesc: {en: null}`).
@@ -106,10 +108,10 @@ URL: `https://{gateway}/uu-coursekit-maing02/{awid}/{cmd}`, POST pro zápis, GET
 
 ## Pořadí zápisu při publikaci (z referencí)
 
-1. bloky (`topicOidList` později) → 2. témata (`lessonOidList` později) → 3. lekce (bez `itemList`) → 4. kartičky (`lessonOidList`) a otázky (`usageList`) → 5. obrázky (`addImageByBidAndOid`, `topic.image`) → 6. `lesson.itemList`, `topic.lessonOidList`, `block.topicOidList`, `branchConfig.blockOidList` → 7. testy (`priorityRanges` odkazují lekce a otázky) → 8. `finalTestOid`, `trialTestsOrder`.
+1. bloky (`topicOidList` později) → 2. témata (`lessonOidList` později) → 3. lekce (bez `itemList`) → 4. kartičky (`lessonOidList`) a otázky (`usageList`) → 5. obrázky (`addImageByBidAndOid`, `topic.image`) → 6. `lesson.itemList`, `topic.lessonOidList`, `block.topicOidList`, `branchConfig.blockList` → 7. testy (`priorityRanges` odkazují lekce a otázky) → 8. `finalTestOid`, `trialTestsOrder`.
 
 ## Testy ve Studiu (druhy a skryté otázky)
 
 Ověřeno na kurzu IoT Essentials (2026-11-30): checkpoint bloku má `category: checkpoint`, `questionLimit`, 20 otázek, 40 min, `wrongAnswersShare` 30, splnění 60 %, výborně 90 %. Certifikační zkouška BIOT: `category: null`, `hideTest: true`, `limitType: testLimit`, `maxDuration: 900`, `maxQuestionNumber: 30`, `minScoreToPass: 1`, `shuffleRanges: true`, jeden rozsah přes celý kurz s `hiddenQuestionsShare: 30`. Skrytá otázka (`question.hiddenQuestion: true`) zůstává v `itemList` své lekce (tím patří do rozsahu testu), ale student ji v lekci nevidí; nejde kombinovat s `isForCompetition`.
 
-Publikace: test se vytváří po lekcích a otázkách; `block.testOid` nového checkpointu se pošle druhým `block/updateByBidAndOid` po `test/createToBid`, `finalTestOid` a `trialTestsOrder` v `branch/updateConfig` na konci.
+Publikace: test se vytváří po lekcích a otázkách; `block.testOid` nového checkpointu se pošle druhým `block/updateByBidAndOid` po `test/createToBid`, `finalTestOid` a `trialTestsOrder` v `branch/updateConfig` na konci, až po mazání (pořadí bloků pak jmenuje jen bloky, které zůstávají). Test vytvořený s `category: finalTest` už závěrečným testem je: znovu ho poslat jako `finalTestOid` uuCourseKit odmítne (`branch/updateConfig/testIsUsed`). Úspěšná odpověď `question/updateByBidAndOid` nese v `uuAppErrorMap` i záznamy `identity`, `clientIdentity` a `applicationIdentity` bez typu: nejsou to chyby.

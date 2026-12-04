@@ -11,7 +11,7 @@ xattr -dr com.apple.quarantine "/Applications/uuCourseKit Studio.app"
 ## Agent neodpovídá nebo hlásí chybu
 
 - Otevřete **Nastavení… → Claude Code a pluginy → Otevřít…** a zkontrolujte, že je Claude Code nainstalovaný a přihlášený. **Zkontrolovat znovu** stav obnoví.
-- Chybějící pluginy nainstalujte tlačítkem **Nainstalovat pluginy**. Instalace z uuCodebase potřebuje přístup přes SSH; když selže, ověřte, že máte k uuCodebase nastavený klíč SSH.
+- Chybějící pluginy nainstalujte tlačítkem **Nainstalovat pluginy**. Instalace z uuCodebase potřebuje přístup přes SSH; když selže, projděte v témže dialogu část **Přístup do uuCodebase** – ukáže, který krok chybí (git, klíč SSH, ověření serveru, přístup k repozitáři) a co s ním.
 - Vyčerpané předplatné ukáže kroužek **Limity předplatného** v chatu; zkuste jiný model nebo počkejte, až se limit obnoví.
 - U Codexu se přihlaste v Terminálu příkazem `codex login`.
 - Agent se zasekl: **Zastavit** a zkuste to znovu, případně v **nové konverzaci** (⇧⌘N). Dlouhé konverzace jsou dražší; **Eco** šetří tokeny.

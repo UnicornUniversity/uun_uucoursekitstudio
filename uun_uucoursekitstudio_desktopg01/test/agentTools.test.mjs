@@ -186,3 +186,24 @@ test("the agent lists findings and closes many at once as not a problem, with a 
   assert.equal((await readAudit(dir)).findings[1].status, "open");
   assert.ok(WRITE_TOOLS.includes("finding_set_status"));
 });
+
+test("image_view shows the agent a topic's new picture and a picture sent in the chat", async () => {
+  const { mkdir } = await import("node:fs/promises");
+  const { saveChatImages } = await import("../src/main/attachments.mjs");
+  const root = await mkdtemp(path.join(os.tmpdir(), "cktools-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+  await mkdir(path.join(p.dir, "assets"), { recursive: true });
+  await writeFile(path.join(p.dir, "assets", "ab12cd-t.png"), png);
+  const { tools } = createCourseTools({ dir: p.dir });
+  const run = (args) => tools.find((x) => x.name === "image_view").handler(args, {});
+  const model = await readModel(p.dir), topicOid = Object.keys(model.topic)[0];
+  await tools.find((x) => x.name === "entity_update").handler({ key: `topic/${topicOid}`, patch: { image: "assets/ab12cd-t.png" } }, {});
+  const r = await run({ topicOid });
+  assert.equal(r.content[0].type, "image");
+  assert.equal(r.content[0].mimeType, "image/png");
+  const [sent] = await saveChatImages(p.dir, [{ mime: "image/png", data: png.toString("base64") }]);
+  assert.equal((await run({ path: sent })).content[0].type, "image");
+  assert.equal((await run({ path: "../../etc/passwd" })).isError, true);
+});

@@ -18,7 +18,33 @@ const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
  * Differences between the working state and the branch, seen from the last pull.
  * base: { [key]: { hash, rev } } (remote.json entities) · local, remote: models · returns [{ key, kind, oid, status, fields }]
  */
-export function compare({ base = {}, local, remote }) {
+/** An object without empty values (null, "", false, [], {}): uuCourseKit leaves out what the studio keeps as empty, and the reverse. */
+const dropEmpty = (v) => {
+  if (Array.isArray(v)) return v.map(dropEmpty);
+  if (!v || typeof v !== "object") return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) { const y = dropEmpty(x); if (y == null || y === "" || y === false || (Array.isArray(y) && !y.length) || (typeof y === "object" && !Array.isArray(y) && !Object.keys(y).length)) continue; out[k] = y; }
+  return out;
+};
+/**
+ * Whether publishing `l` over `r` would change anything in uuCourseKit: what it sends (the dtoIn and the state) compared, not the whole
+ * entity, which uuCourseKit returns in its own form (a block with its whole test, empty fields left out…).
+ */
+export function sameForPublish(kind, l, r) {
+  if (kind === "course" || !l || !r) return false;
+  try {
+    // only what an update would send: a field the studio does not have is not sent, so uuCourseKit keeps its own value
+    const dl = { ...toDtoIn(kind, l, { bid: "" }), state: l.state ?? "initial" }, dr = { ...toDtoIn(kind, r, { bid: "" }), state: r.state ?? "initial" };
+    // a new picture to upload: always a change (that a stopped publish uploaded this very one, `sent` of compare says; a picture the
+    // topic has in uuCourseKit says nothing, it may be the one the new picture replaces)
+    if (kind === "topic" && typeof l.image === "string" && /^assets\//.test(l.image)) return false;
+    if (IMAGE_KINDS.includes(kind) && localImagesOf(inlineFieldsOf(kind, l)).length) return false; // pictures in the text not uploaded yet
+    const eq = (a, b) => JSON.stringify(dropEmpty({ v: a })) === JSON.stringify(dropEmpty({ v: b }));
+    return Object.keys(dl).filter((k) => k !== "bid").every((k) => eq(dl[k], dr[k]));
+  } catch { return false; } // a reference to an entity not created yet: it is a change
+}
+
+export function compare({ base = {}, local, remote, created = new Set(), sent = {} }) {
   const L = entityMap(local), R = entityMap(remote), out = [];
   const keys = [...new Set([...Object.keys(base), ...Object.keys(L), ...Object.keys(R)])].sort();
   for (const key of keys) {
@@ -26,10 +52,14 @@ export function compare({ base = {}, local, remote }) {
     const b = base[key], l = L[key], r = R[key];
     const hl = l && hashOf(l), hr = r && hashOf(r);
     const push = (status, fields = []) => out.push({ key, kind, oid, status, fields, name: (l ?? r)?.name ?? null });
+    // a stopped publish sent this content already (all its operations went through): not sent again until it changes here
+    const update = (fields) => { if (!(sent[key] && sent[key] === hl)) push("update", fields); };
     if (l && isLocal(oid)) { push("create"); continue; }
     if (!b) {
-      if (l && r) { if (hl !== hr) push("update", fieldChanges(r, l)); }
-      else if (l) push("remoteDeleted");
+      // a topic a stopped publish created went with its picture: the picture still named by its local file is in uuCourseKit already
+      if (l && r) { if (hl !== hr && !sameForPublish(kind, l, r)) update(fieldChanges(r, l)); }
+      // created by a publish that stopped before it linked the entity into the structure: uuCourseKit has it, the download cannot see it
+      else if (l) { if (created.has(oid)) update(fieldChanges({}, l)); else push("remoteDeleted"); } // every field: its state too
       else if (r) push("incoming", []);
       continue;
     }
@@ -38,9 +68,9 @@ export function compare({ base = {}, local, remote }) {
     if (!l) { push(rc ? "conflict" : "delete"); continue; } // deleted here (and changed there: a conflict)
     if (!r) { push(lc ? "conflict" : "remoteDeleted"); continue; } // deleted there
     if (!lc && !rc) continue;
-    if (lc && !rc) push("update", fieldChanges(r, l));
+    if (lc && !rc) { if (!sameForPublish(kind, l, r)) update(fieldChanges(r, l)); }
     else if (!lc && rc) push("incoming", fieldChanges(l, r));
-    else if (hl !== hr) push("conflict", fieldChanges(r, l));
+    else if (hl !== hr && !sameForPublish(kind, l, r)) push("conflict", fieldChanges(r, l)); // changed on both sides to the same: nothing to decide
   }
   return out;
 }
@@ -100,7 +130,9 @@ export function toDtoIn(kind, data, { bid, create = false, idMap = {}, configOid
   if (kind === "test" && create && !["checkpoint", "finalTest"].includes(dto.category)) delete dto.category;
   if (kind === "course") {
     if (dto.trialTestOidList) { dto.trialTestsOrder = dto.trialTestOidList; delete dto.trialTestOidList; }
-    if (!dto.blockOidList?.length) delete dto.blockOidList;
+    // the order of the blocks is written as blockList (read as blockList too); blockOidList is ignored by branch/updateConfig
+    if (dto.blockOidList?.length) dto.blockList = dto.blockOidList;
+    delete dto.blockOidList;
     if (!dto.trialTestsOrder?.length) delete dto.trialTestsOrder;
   }
   // a block points to its checkpoint, which is created after the blocks: the link waits for the test (planOps links it after)
@@ -180,28 +212,35 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
     add({ label: label(tr("Napojit checkpoint", "Link checkpoint"), c), kind: "block", key: `block/${b.oid}`, cmd: "block/updateByBidAndOid", dto: (idMap) => toDtoIn("block", { ...b, oid: resolveRefs(b.oid, idMap) }, { bid, idMap }) });
   }
   // the course settings last of the content: the order of the blocks, the final test and the trial tests
+  let courseOp = null;
   if (updatedKeys.has("course") || creates.some((c) => c.kind === "block") || [local.course?.finalTestOid, ...(local.course?.trialTestOidList ?? [])].some((o) => newTests.has(o))) {
-    add({ label: tr("Upravit nastavení kurzu", "Update course settings"), kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", L.course, { bid, idMap, configOid }) });
+    // a test of the category finalTest is the final test already: uuCourseKit refuses to add it again (branch/updateConfig/testIsUsed)
+    const course = L[`test/${L.course?.finalTestOid}`]?.category === "finalTest" ? { ...L.course, finalTestOid: undefined } : L.course;
+    courseOp = { label: tr("Upravit nastavení kurzu", "Update course settings"), kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", course, { bid, idMap, configOid }) };
   }
   // a new background of the course: one picture per variant and size (or its removal), each its own updateConfig
+  const bgOps = []; // after the settings, at the end too
   if (updatedKeys.has("course")) {
     const VAR = { full: tr("plné", "full"), dimmed: tr("ztlumené", "dimmed") };
     for (const b of backgroundOps(L.course, { bid, configOid })) {
-      add({ label: `${b.remove ? tr("Odebrat pozadí", "Remove background") : tr("Nahrát pozadí", "Upload background")} (${VAR[b.variant]}, ${b.size})`, kind: "course", key: "course", cmd: b.cmd, ...(b.file ? { file: b.file, field: b.field } : {}), dto: () => b.dto });
+      bgOps.push({ label: `${b.remove ? tr("Odebrat pozadí", "Remove background") : tr("Nahrát pozadí", "Upload background")} (${VAR[b.variant]}, ${b.size})`, kind: "course", key: "course", cmd: b.cmd, ...(b.file ? { file: b.file, field: b.field } : {}), dto: () => b.dto });
     }
   }
   // pictures inside the texts (Uu5ImagingBricks.Image with src="assets/…"): into the attachments of the entity, then its texts point to them
   for (const c of push.filter((x) => IMAGE_KINDS.includes(x.kind) && x.action !== "delete")) {
     const data = L[c.key], files = localImagesOf(inlineFieldsOf(c.kind, data));
     if (!files.length) continue;
-    add({ label: `${label(tr("Nahrát obrázky v textu", "Upload pictures in the text"), c)} (${files.length})`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/ebc/collection/createFileByBidAndOid`,
+    add({ label: `${label(tr("Nahrát obrázky v textu", "Upload pictures in the text"), c)} (${files.length})`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/ebc/collection/createFileToBid`,
       inline: { kind: c.kind, files, data }, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap) }) });
   }
   // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first
   for (const kind of DELETE_ORDER) for (const c of push.filter((x) => x.action === "delete" && x.kind === kind)) {
-    add({ label: label(tr("Uzavřít", "Close"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
-    add({ label: label("Smazat", c), kind, key: c.key, cmd: `${CMD[kind]}/deleteByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
+    add({ label: label(tr("Uzavřít", "Close"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }), deletes: c.key });
+    add({ label: label("Smazat", c), kind, key: c.key, cmd: `${CMD[kind]}/deleteByBidAndOid`, dto: () => ({ bid, oid: c.oid }), deletes: c.key });
   }
+  // 5. the settings of the course last: the order of the blocks then names only the blocks that stay
+  if (courseOp) add(courseOp);
+  for (const op of bgOps) add(op);
   return { ops, blocked };
 }
 
@@ -224,7 +263,17 @@ async function uploadInline(client, { kind, files, data }, { bid, oid }, readIma
 /** Runs the plan: { done: [op ids], idMap, failed: { op, error } | null }. */
 export async function execute(ops, client, { onProgress = () => {}, readImage = async () => { throw new Error("No reader of pictures."); } } = {}) {
   const idMap = {}, done = [];
-  for (const [i, op] of ops.entries()) {
+  const fail = (op, e) => ({ done, idMap, failed: { op: { id: op.id, label: op.label, cmd: op.cmd, key: op.key }, error: String(e?.message ?? e), code: e?.code ?? null, status: e?.status ?? null, errorMap: e?.errorMap ?? null } });
+  for (let i = 0; i < ops.length; i++) {
+    const op = ops[i];
+    if (op.deletes) {
+      // the deletes (close, then delete, per entity): an entity still used by another one that is deleted too (a question by its
+      // lesson) waits until that one is gone; the order of the kinds alone does not say who uses whom
+      let j = i; while (j < ops.length && ops[j].deletes) j++;
+      const r = await runDeletes(ops.slice(i, j), client, done, (label) => onProgress({ step: "publish", done: done.length, total: ops.length, label }));
+      if (r) return fail(r.op, r.error);
+      i = j - 1; continue;
+    }
     onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
     try {
       const dto = op.dto(idMap);
@@ -240,11 +289,40 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
       }
       done.push(op.id);
     } catch (e) {
-      return { done, idMap, failed: { op: { id: op.id, label: op.label, cmd: op.cmd }, error: String(e?.message ?? e), code: e?.code ?? null } };
+      // the whole answer of uuCourseKit: its message alone ("identity") does not say what to fix
+      return fail(op, e);
     }
   }
   onProgress({ step: "publish", done: ops.length, total: ops.length });
   return { done, idMap, failed: null };
+}
+
+/** uuCourseKit refuses to close an entity something still uses (questionIsInUse, testIsUsed, …). */
+const inUse = (e) => /(InUse|IsUsed|InUsage)$/i.test(String(e?.code ?? "")) || /in use|is used/i.test(String(e?.message ?? ""));
+
+/**
+ * Runs the delete operations (pairs close + delete of one entity) in rounds: an entity refused as in use waits for the next round,
+ * after the others are deleted. Stops when a round deletes nothing more. Returns null, or { op, error } of the first failure.
+ */
+async function runDeletes(ops, client, done, progress) {
+  let pending = [...new Set(ops.map((o) => o.deletes))];
+  const of = (key) => ops.filter((o) => o.deletes === key);
+  while (pending.length) {
+    const waiting = []; let firstInUse = null;
+    for (const key of pending) {
+      let refused = null;
+      for (const op of of(key)) {
+        if (done.includes(op.id)) continue;
+        progress(op.label);
+        try { await client.post(op.cmd, op.dto({})); done.push(op.id); }
+        catch (e) { if (inUse(e)) { refused = { op, error: e }; break; } return { op, error: e }; }
+      }
+      if (refused) { waiting.push(key); firstInUse ??= refused; }
+    }
+    if (waiting.length === pending.length) return firstInUse; // nothing moved: it is used by something that stays
+    pending = waiting;
+  }
+  return null;
 }
 
 /** Local ids replaced by oids in the whole model (files of new entities are renamed by writing the model again). */
@@ -263,6 +341,27 @@ import { readModel, writeModel, readProject, readRemote } from "../courseStore.m
 import { createSnapshot } from "../snapshots.mjs";
 import { fetchRemote, pull } from "./pull.mjs";
 import { readAsset } from "../assets.mjs";
+import { carryStudioData, deriveIdMap, swapIds as swapIdsIn } from "../idRemap.mjs";
+import { listSnapshots, readSnapshotModel } from "../snapshots.mjs";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { STUDIO_DIR } from "../courseStore.mjs";
+
+// The oids a publish that stopped has already created in uuCourseKit (.studio/published.json): until a publish goes through, they are
+// sent as updates, not taken for entities deleted in uuCourseKit (and created a second time).
+const createdFile = (dir) => path.join(dir, STUDIO_DIR, "published.json");
+/** What sent content a stopped publish recorded: { [key]: hash of the entity sent } (all its operations went through). */
+async function readSent(dir) { try { return JSON.parse(await readFile(createdFile(dir), "utf8")).sent ?? {}; } catch { return {}; } }
+async function readCreated(dir, local, remoteState) {
+  try { return new Set(JSON.parse(await readFile(createdFile(dir), "utf8")).oids ?? []); } catch { /* none recorded */ }
+  // a publish of an older version that stopped (it recorded nothing): what became oids since the snapshot before it, after the last download
+  // (it may have been run again: every run since the download created some)
+  const out = new Set();
+  for (const snap of (await listSnapshots(dir)).filter((x) => x.kind === "before-publish" && (!remoteState?.pulledAt || x.createdAt > remoteState.pulledAt))) {
+    for (const oid of Object.values(deriveIdMap(await readSnapshotModel(dir, snap.id), local))) out.add(oid);
+  }
+  return out;
+}
 
 /**
  * What a publish would do now: { changes, ops: [{ id, label, cmd }], blocked }. Reads the branch, writes nothing.
@@ -273,7 +372,8 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const [local, remoteState] = await Promise.all([readModel(dir), readRemote(dir)]);
   if (!remoteState) throw new Error("Download the course first: publishing compares with the last download.");
   const remote = await fetchRemote(client, bid, onProgress);
-  const changes = compare({ base: remoteState.entities, local, remote: remote.model });
+  const created = await readCreated(dir, local, remoteState), sent = await readSent(dir);
+  const changes = compare({ base: remoteState.entities, local, remote: remote.model, created, sent });
   const { ops, blocked } = planOps({ changes, local, bid, configOid: local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid, resolutions });
   const warnings = [];
   for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
@@ -281,7 +381,7 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
     if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: tr(`Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.`, `Answer ${i + 1} of the question “${Object.values(q.name ?? {}).find(Boolean) ?? ""}” has no picture: it will not be created in uuCourseKit.`) }); });
   }
   if (localImagesOf(local.course).length && changes.some((c) => c.key === "course")) warnings.push({ key: "course", message: tr("Obrázky v textech nastavení kurzu se nenahrají: kurz nemá vlastní úložiště příloh. Vložte je do kartiček, otázek nebo popisů lekcí.", "Pictures in the texts of the course settings are not uploaded: the course has no attachments of its own. Put them into cards, questions or lesson descriptions.") });
-  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local };
+  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local, created, sent };
 }
 
 /**
@@ -295,10 +395,21 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
   const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file) });
   if (result.failed) {
-    await writeModel(dir, applyIdMap(pre.local, result.idMap));
+    await writeFile(path.join(dir, STUDIO_DIR, "publish-error.json"), JSON.stringify({ at: now().toISOString(), done: result.done.length, total: pre.plan.length, ...result.failed }, null, 2)).catch(() => {});
+    const after = applyIdMap(pre.local, result.idMap), A = entityMap(after), doneIds = new Set(result.done), sent = { ...pre.sent };
+    // the entities all of whose operations went through: a retry does not send them again (the course settings always go again)
+    for (const key of new Set(pre.plan.map((o) => o.key))) {
+      const k = swapIdsIn(key, result.idMap);
+      if (k !== "course" && A[k] && pre.plan.filter((o) => o.key === key).every((o) => doneIds.has(o.id))) sent[k] = hashOf(A[k]);
+    }
+    await writeFile(createdFile(dir), JSON.stringify({ oids: [...new Set([...pre.created, ...Object.values(result.idMap)])], sent }, null, 2));
+    await writeModel(dir, after);
+    await carryStudioData(dir, result.idMap, pre.local, after); // review marks, Check and comments follow the new oids
     return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap };
   }
+  await rm(createdFile(dir), { force: true });
   onProgress({ step: "refresh" });
   const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false });
+  await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
   return { ok: true, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues };
 }

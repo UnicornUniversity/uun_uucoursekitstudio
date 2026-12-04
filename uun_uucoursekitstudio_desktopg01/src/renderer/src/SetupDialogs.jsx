@@ -36,19 +36,160 @@ function Plugins({ list }) {
   );
 }
 
+/** The reason of a failed install in one line: the error of Codex without the command line around it. */
+const short = (m) => { const l = String(m ?? "").split(/\n| Command failed: /).map((x) => x.trim()).filter(Boolean); return (l[0] ?? "").replace(/^Error:\s*/, "").slice(0, 200); };
+const openUrl = (url) => call("help:openUrl", url).catch(() => {});
+const base = (f) => String(f ?? "").split(/[\\/]/).pop();
+const home = (f) => String(f ?? "").replace(/^(\/Users\/[^/]+|\/home\/[^/]+|[A-Z]:\\Users\\[^\\]+)/, "~");
+
+/** A command to copy into a terminal. */
+function Cmd({ text }) {
+  const toast = useToast();
+  return (
+    <div className="cb-cmd">
+      <pre>{text}</pre>
+      <button type="button" className="cb-copy" onClick={() => navigator.clipboard.writeText(text).then(() => toast(t("Zkopírováno.", "Copied.")))}>{t("Kopírovat", "Copy")}</button>
+    </div>
+  );
+}
+
+/** One step of the access check: its state (ok | bad | warn | wait), what it is, what to do. */
+function Step({ state, title, children }) {
+  return (
+    <li className={`cb-step ${state}`}>
+      <span className="cb-dot" aria-hidden="true">{state === "ok" ? "✓" : state === "bad" ? "✕" : state === "warn" ? "!" : "…"}</span>
+      <div className="cb-body"><b>{title}</b>{children}</div>
+    </li>
+  );
+}
+
+/**
+ * Access to uuCodebase, where the plugins come from: git, an SSH key that ssh offers without a prompt, the server of uuCodebase trusted,
+ * access to each repository of the marketplaces — each with what to do (a command to copy, a button, a link into uuCodebase).
+ */
+export function CodebaseAccess({ auto = true }) {
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState("");
+  const toast = useToast();
+  const check = () => { setBusy("check"); return call("setup:codebaseCheck").then(setSt, (e) => setSt({ error: e.message })).finally(() => setBusy("")); };
+  useEffect(() => { if (auto) check(); }, [auto]);
+  const [pass, setPass] = useState("");
+  const [made, setMade] = useState(null); // the key just created: { publicKey, file, agent }
+  const copyKey = (k) => navigator.clipboard.writeText(k.publicKey).then(() => toast(t("Veřejný klíč je ve schránce – vložte ho v uuCodebase.", "The public key is on the clipboard – paste it in uuCodebase.")));
+  async function trust() {
+    setBusy("trust");
+    try {
+      const r = await call("setup:codebaseTrust");
+      toast(r.ok ? t("Server uuCodebase je ověřený a přidaný mezi důvěryhodné.", "The uuCodebase server is verified and trusted.") : r.message, { err: !r.ok, ms: 8000 });
+    } catch (e) { toast(e.message, { err: true }); }
+    await check();
+  }
+  async function makeKey() {
+    setBusy("key");
+    try {
+      const r = await call("setup:codebaseKey", { passphrase: pass });
+      if (!r.ok) { toast(r.message, { err: true, ms: 8000 }); return; }
+      setMade(r); setPass("");
+      await navigator.clipboard.writeText(r.publicKey).catch(() => {});
+      toast(t("Klíč je vytvořený a veřejná část je ve schránce – vložte ji v uuCodebase.", "The key is created and its public part is on the clipboard – paste it in uuCodebase."), { ms: 8000 });
+    } catch (e) { toast(e.message, { err: true }); }
+    finally { setBusy(""); }
+    await check();
+  }
+  if (!st) return <section className="cb"><div className="cb-head"><h3>{t("Přístup do uuCodebase", "Access to uuCodebase")}</h3></div><p className="mute">{auto ? t("Kontroluji git, SSH klíč a přístup k repozitářům…", "Checking git, the SSH key and access to the repositories…") : ""}</p>{!auto && <button type="button" onClick={check}>{t("Zkontrolovat přístup", "Check access")}</button>}</section>;
+  if (st.error) return <section className="cb"><p className="err">{st.error}</p></section>;
+  const { git, key, host, repos, links, platform } = st;
+  const keyOf = key.keys.find((k) => k.used && /ed25519/.test(k.type)) ?? key.keys.find((k) => k.used) ?? key.keys[0];
+  const win = platform === "win32", mac = platform === "darwin";
+  const repoText = (r) => r.ok ? t("přístup ověřen", "access verified")
+    : r.problem === "hostkey" ? t("Nejdřív je potřeba ověřit server uuCodebase (výše).", "Verify the uuCodebase server first (above).")
+    : r.problem === "network" ? t("uuCodebase není dostupný – zkontrolujte síť nebo VPN.", "uuCodebase is not reachable – check the network or VPN.")
+    : r.problem === "denied" ? t("Přístup odepřen. Uložte svůj veřejný klíč v uuCodebase (stránka Home → uložit veřejný klíč; stačí jednou pro všechny). Pokud už tam je, chybí vám přístup k repozitáři – požádejte jeho správce.", "Access refused. Store your public key in uuCodebase (the Home page → store public key; once is enough for all). If it is there already, you lack access to the repository – ask its manager.")
+    : r.message || t("Nepodařilo se připojit.", "Could not connect.");
+  return (
+    <section className="cb">
+      <div className="cb-head">
+        <h3>{t("Přístup do uuCodebase", "Access to uuCodebase")}</h3>
+        <span className={`cb-sum ${st.ok ? "ok" : "bad"}`}>{st.ok ? t("vše v pořádku", "all fine") : t("je potřeba něco nastavit", "needs setting up")}</span>
+        <span className="grow" />
+        <button type="button" className="cb-link" disabled={Boolean(busy)} onClick={check}>{busy === "check" ? t("Kontroluji…", "Checking…") : t("Zkontrolovat znovu", "Check again")}</button>
+      </div>
+      {st.ok ? <p className="cb-intro">{t(`Git, SSH klíč i přístup k repozitářům fungují (${repos.map((r) => r.name).join(", ")}). Pokud instalace přesto selže, problém je v Codexu, ne v přístupu.`, `Git, the SSH key and access to the repositories work (${repos.map((r) => r.name).join(", ")}). If installing still fails, the problem is in Codex, not in access.`)}</p> : <>
+      <p className="cb-intro">{t("Pluginy se stahují z uuCodebase gitem přes váš SSH klíč, bez ptaní na heslo.", "The plugins are downloaded from uuCodebase by git with your SSH key, without asking for a password.")}</p>
+      <ol className="cb-steps">
+        <Step state={git.ok ? "ok" : "bad"} title={git.ok ? `Git ${git.version ?? ""}` : t("Git není nainstalovaný", "Git is not installed")}>
+          {!git.ok && <div className="cb-acts"><button type="button" onClick={() => openUrl(links.gitInstall)}>{t("Jak nainstalovat git", "How to install git")} ↗</button></div>}
+        </Step>
+        <Step state={key.ok ? "ok" : key.problem === "agent" ? "warn" : "bad"} title={key.ok ? `${t("SSH klíč", "SSH key")} ${base(keyOf?.file)} · ${keyOf?.type}` : key.problem === "none" ? t("Nemáte SSH klíč", "You have no SSH key") : key.problem === "unused" ? t("SSH klíč se pro uuCodebase nepoužije", "The SSH key is not used for uuCodebase") : t("Klíč má heslo a není načtený", "The key has a passphrase and is not loaded")}>
+          {key.problem === "none" && !made && <>
+            <p>{t("Aplikace ho vytvoří za vás (ed25519) a veřejnou část zkopíruje do schránky. uuCodebase doporučuje heslo aspoň 12 znaků; aplikace klíč s heslem načte do ssh-agenta" + (mac ? " a Klíčenky, takže se na heslo už nikdo nezeptá." : ", takže ho git použije bez ptaní.") + " Bez hesla klíč chrání jen oprávnění souboru.", "The app creates it for you (ed25519) and copies its public part to the clipboard. uuCodebase recommends a passphrase of at least 12 characters; the app loads a key with a passphrase into ssh-agent" + (mac ? " and the Keychain, so nobody asks for it again." : ", so git uses it without asking.") + " Without a passphrase the key is protected only by the file permissions.")}</p>
+            <div className="cb-key">
+              <input type="password" value={pass} placeholder={t("Heslo klíče (nepovinné)", "Key passphrase (optional)")} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" />
+              <button type="button" className="primary" disabled={Boolean(busy) || (pass.length > 0 && pass.length < 12)} onClick={makeKey}>{busy === "key" ? t("Vytvářím…", "Creating…") : t("Vytvořit SSH klíč", "Create SSH key")}</button>
+            </div>
+            {pass.length > 0 && pass.length < 12 && <p className="cb-hint">{t(`Ještě ${12 - pass.length} znaků.`, `${12 - pass.length} more characters.`)}</p>}
+            <details className="cb-alt"><summary>{t("nebo v terminálu", "or in a terminal")}</summary><Cmd text={'ssh-keygen -t ed25519 -C "jmeno.prijmeni@plus4u.net"'} /></details>
+          </>}
+          {key.problem === "unused" && <>
+            <p>{t(`Máte klíč ${base(key.keys[0].file)}, ale ssh ho sám nenabídne. Přidejte do ~/.ssh/config:`, `You have the key ${base(key.keys[0].file)}, but ssh does not offer it by itself. Add to ~/.ssh/config:`)}</p>
+            <Cmd text={`Host uucodebase.plus4u.net\n  IdentityFile ${home(key.keys[0].file)}\n  IdentitiesOnly yes`} />
+          </>}
+          {key.problem === "agent" && <>
+            <p>{t("Claude Code ani Codex se na heslo klíče zeptat neumí. Načtěte klíč do ssh-agenta (heslo zadáte jednou):", "Neither Claude Code nor Codex can ask for the passphrase. Load the key into ssh-agent (you type the passphrase once):")}</p>
+            {!key.agent && !win && <Cmd text={'eval "$(ssh-agent -s)"'} />}
+            <Cmd text={mac ? `ssh-add --apple-use-keychain ${home(keyOf?.file)}` : `ssh-add ${home(keyOf?.file)}`} />
+          </>}
+          {made && <div className="cb-made">
+            <p>{t(<>Klíč <b>{base(made.file)}</b> je vytvořený a veřejná část je ve schránce. Teď ji vložte v uuCodebase: Home → uložit veřejný klíč (stačí jednou pro všechny repozitáře).</>, <>The key <b>{base(made.file)}</b> is created and its public part is on the clipboard. Now paste it in uuCodebase: Home → store public key (once is enough for all repositories).</>)}</p>
+            <div className="cb-acts">
+              <button type="button" onClick={() => copyKey(made)}>{t("Kopírovat znovu", "Copy again")}</button>
+              {repos[0] && <button type="button" className="primary" onClick={() => openUrl(repos[0].homeUrl)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</button>}
+            </div>
+          </div>}
+          {keyOf && key.problem !== "none" && !made && <div className="cb-acts"><button type="button" onClick={() => copyKey(keyOf)}>{t("Kopírovat veřejný klíč", "Copy public key")}</button></div>}
+        </Step>
+        <Step state={host.ok ? "ok" : "bad"} title={host.ok ? t("Server uuCodebase je ověřený", "The uuCodebase server is verified") : t("Server uuCodebase zatím není ověřený", "The uuCodebase server is not verified yet")}>
+          {!host.ok && <>
+            <p>{t("Bez toho se git nepřipojí. Aplikace stáhne klíč serveru, porovná ho s oficiálním otiskem z návodu uuCodebase a jen když sedí, uloží ho do ~/.ssh/known_hosts.", "Without it git does not connect. The app reads the server key, compares it with the official fingerprint from the uuCodebase guide and stores it in ~/.ssh/known_hosts only when it matches.")}</p>
+            <p className="cb-fp">{st.fingerprint}</p>
+            <div className="cb-acts"><button type="button" className="primary" disabled={Boolean(busy)} onClick={trust}>{busy === "trust" ? t("Ověřuji…", "Verifying…") : t("Ověřit a důvěřovat", "Verify and trust")}</button></div>
+          </>}
+        </Step>
+        {repos.map((r) => (
+          <Step key={r.url} state={r.ok ? "ok" : r.problem === "hostkey" ? "wait" : "bad"} title={r.name}>
+            <p>{repoText(r)}</p>
+            {r.problem === "denied" && <div className="cb-acts">
+              {keyOf && <button type="button" onClick={() => copyKey(keyOf)}>{t("Kopírovat veřejný klíč", "Copy public key")}</button>}
+              <button type="button" className="primary" onClick={() => openUrl(r.homeUrl)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</button>
+            </div>}
+          </Step>
+        ))}
+      </ol>
+      </>}
+      <div className="cb-foot">
+        {st.ok && repos[0] && <a onClick={() => openUrl(repos[0].homeUrl)}>{t("Otevřít uuCodebase", "Open uuCodebase")} ↗</a>}
+        <a onClick={() => openUrl(links.keyGuide)}>{t("Návod: SSH klíč pro uuCodebase", "Guide: an SSH key for uuCodebase")} ↗</a>
+        <a onClick={() => openUrl(links.guide)}>{t("Uživatelská příručka uuCodebase", "uuCodebase user guide")} ↗</a>
+      </div>
+    </section>
+  );
+}
+
 /** Claude Code: installed, signed in, the plugins; install / repair them, check for updates and update. */
 export function ClaudeSetupDialog({ onClose }) {
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState("");
   const [log, setLog] = useState([]);
   const [updates, setUpdates] = useState(null);
+  const [round, setRound] = useState(0); // a new check of access after each install
+  const [showCb, setShowCb] = useState(false); // the access to uuCodebase asked for, though all plugins are there
   const toast = useToast();
   const load = (refresh) => call("setup:claude", refresh).then(setSt, (e) => setSt({ state: "error", error: e.message }));
   useEffect(() => { load(true); return on("setup:progress", (p) => { if (p.kind === "claude") setLog((l) => [...l.filter((x) => x.label !== p.label), p]); }); }, []);
   async function run(label, fn) {
     setBusy(label); setLog([]);
     try { const r = await fn(); if (r?.ok === false) toast(r.error?.message ?? t("Nepodařilo se.", "Failed."), { err: true, ms: 8000 }); } catch (e) { toast(e.message, { err: true }); }
-    finally { setBusy(""); load(true); }
+    finally { setBusy(""); load(true); setRound((n) => n + 1); }
   }
   const bad = st?.plugins?.filter((p) => p.state !== "ok") ?? [];
   const title = !st ? "Claude Code" : st.state === "missing" ? t("Claude Code není nainstalovaný", "Claude Code is not installed") : st.state === "loggedOut" ? t("Claude Code není přihlášený", "Claude Code is not signed in") : st.state === "pluginsMissing" ? t("Chybí pluginy", "Plugins missing") : st.state === "error" ? "Claude Code" : t("Claude Code je připravený", "Claude Code is ready");
@@ -59,12 +200,14 @@ export function ClaudeSetupDialog({ onClose }) {
       <p id="setup-text">{text}</p>
       <Plugins list={st?.plugins} />
       {st?.state === "missing" && <pre id="setup-code">curl -fsSL https://claude.ai/install.sh | bash</pre>}
+      {(showCb || (bad.length > 0 && st?.state !== "missing" && st?.state !== "loggedOut")) && <CodebaseAccess key={round} />}
       {log.length > 0 && <ol id="setup-steps">{log.map((s) => <li key={s.label} className={s.state}>{s.label}{s.state === "run" ? " …" : s.state === "ok" ? " ✓" : " ✕"}</li>)}</ol>}
       {updates && <p className="mute">{updates.checked ? (updates.updates.length ? `${t("Aktualizace", "Updates")}: ${updates.updates.map((u) => `${u.name} ${u.installed ?? ""} → ${u.latest ?? ""}`).join(", ")}` : t("Všechny pluginy jsou aktuální.", "All plugins are up to date.")) : t("Aktualizace se nepodařilo zjistit (síť nebo přístup k uuCodebase).", "Could not check for updates (network or access to uuCodebase).")}</p>}
       <div className="row">
         <span className="grow" />
         {st?.state && st.state !== "missing" && st.state !== "loggedOut" && <button type="button" disabled={Boolean(busy)} onClick={async () => { setBusy("check"); try { setUpdates(await call("setup:claudeCheckUpdates")); } catch (e) { toast(e.message, { err: true }); } finally { setBusy(""); } }}>{busy === "check" ? t("Kontroluji…", "Checking…") : t("Zkontrolovat aktualizace", "Check for updates")}</button>}
         {updates?.updates?.length > 0 && <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => run("update", () => call("setup:claudeUpdatePlugins", updates.updates.map((u) => u.id))).then(() => setUpdates(null))}>{t("Aktualizovat", "Update")} ({updates.updates.length})</button>}
+        {!bad.length && !showCb && st?.state && st.state !== "missing" && <button type="button" onClick={() => setShowCb(true)}>{t("Přístup do uuCodebase", "Access to uuCodebase")}</button>}
         <button type="button" disabled={Boolean(busy)} onClick={() => { setSt(null); load(true); }}>{t("Zkontrolovat znovu", "Check again")}</button>
         {st?.state === "loggedOut" && <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => run("login", () => call("setup:claudeLogin"))}>{t("Přihlásit", "Sign in")}</button>}
         {bad.length > 0 && st?.state !== "loggedOut" && st?.state !== "missing" && <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => run("install", () => call("setup:claudeInstallPlugins"))}>{busy === "install" ? t("Instaluji…", "Installing…") : t("Nainstalovat pluginy", "Install plugins")}</button>}
@@ -81,14 +224,20 @@ export function CodexSetupDialog({ onClose }) {
   const toast = useToast();
   const load = () => call("setup:codex").then(setSt, (e) => setSt({ installed: false, text: e.message }));
   useEffect(() => { load(); }, []);
+  const [failed, setFailed] = useState([]);
+  const [round, setRound] = useState(0); // a new check of access after each install
+  const [showCb, setShowCb] = useState(false); // the access to uuCodebase asked for, though all plugins are there
   const bad = st?.plugins?.filter((p) => p.state !== "ok") ?? [];
   return (
     <Box id="setup" title={t("Codex a pluginy", "Codex and plugins")} onClose={onClose}>
       <h2 id="setup-title">{!st ? "Codex" : !st.installed ? t("Codex není nainstalovaný", "Codex is not installed") : !st.loggedIn ? t("Codex není přihlášený", "Codex is not signed in") : t("Codex je připravený", "Codex is ready")}</h2>
       <p id="setup-text">{!st ? t("Zjišťuji stav…", "Checking status…") : !st.installed ? t("Codex je volitelný druhý agent (předplatné ChatGPT). Nainstalujte Codex CLI a přihlaste se příkazem codex login.", "Codex is an optional second agent (ChatGPT subscription). Install the Codex CLI and sign in with codex login.") : `Codex ${st.version ?? ""}${st.loggedIn ? "" : t(" · nepřihlášený (codex login)", " · not signed in (codex login)")}. ${bad.length ? t("Některé pluginy chybějí nebo potřebují aktualizaci.", "Some plugins are missing or need an update.") : t("Pluginy jsou nainstalované.", "Plugins are installed.")}`}</p>
       <Plugins list={st?.plugins} />
+      {failed.length > 0 && <ul className="setup-fail">{failed.map((f) => <li key={f.id}><b>{f.id.split("@")[0]}</b> {short(f.message)}</li>)}</ul>}
+      {(showCb || (st?.installed && bad.length > 0)) && <CodebaseAccess key={round} />}
       <div className="row">
         <span className="grow" />
+        {!bad.length && !showCb && st?.installed && <button type="button" onClick={() => setShowCb(true)}>{t("Přístup do uuCodebase", "Access to uuCodebase")}</button>}
         <button type="button" disabled={busy} onClick={() => { setSt(null); load(); }}>{t("Zkontrolovat znovu", "Check again")}</button>
         {st?.installed && bad.length > 0 && (
           <button type="button" className="primary" disabled={busy} onClick={async () => {
@@ -96,8 +245,9 @@ export function CodexSetupDialog({ onClose }) {
             try {
               const r = await call("setup:codexEnsurePlugins");
               setSt((s) => ({ ...s, plugins: r.plugins }));
-              toast(r.failed?.length ? `${t("Nepodařilo se", "Failed")}: ${r.failed.map((f) => `${f.id.split("@")[0]} (${f.message})`).join(", ")}` : t(`Hotovo: nainstalováno ${r.installed.length}, aktualizováno ${r.updated.length}.`, `Done: ${r.installed.length} installed, ${r.updated.length} updated.`), { err: Boolean(r.failed?.length), ms: 8000 });
-            } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); }
+              setFailed(r.failed ?? []);
+              toast(r.failed?.length ? t(`Nepodařilo se nainstalovat ${r.failed.length} ${r.failed.length === 1 ? "plugin" : "pluginy"} – podrobnosti v okně.`, `${r.failed.length} plugin(s) failed – details in the window.`) : t(`Hotovo: nainstalováno ${r.installed.length}, aktualizováno ${r.updated.length}.`, `Done: ${r.installed.length} installed, ${r.updated.length} updated.`), { err: Boolean(r.failed?.length), ms: 6000 });
+            } catch (e) { toast(e.message, { err: true }); } finally { setBusy(false); setRound((n) => n + 1); }
           }}>{busy ? t("Instaluji…", "Installing…") : t("Nainstalovat / aktualizovat pluginy", "Install / update plugins")}</button>
         )}
         <button type="button" onClick={onClose}>{t("Zavřít", "Close")}</button>

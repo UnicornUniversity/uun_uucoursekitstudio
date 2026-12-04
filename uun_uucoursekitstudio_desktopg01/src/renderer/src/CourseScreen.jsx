@@ -131,6 +131,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const editLang = lang && languages.includes(lang) ? lang : course?.course?.primaryLanguage ?? languages[0];
   const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
+  // the course with its branch in uuCourseKit (the address it was linked with, ?bid=)
+  const kitUrl = (() => { const c = course?.project?.course; if (!c?.baseUri || !c?.bid) return null; return c.url || `${c.baseUri}/home?bid=${c.bid}`; })();
   // Undo / Redo of course changes (deletes, moves, saves): ⌘Z / ⇧⌘Z outside a text field, or Edit ▸ Undo / Redo
   const editable = (el) => Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
   async function travel(which) {
@@ -427,7 +429,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">
-              {t("větev", "branch")} {course.project?.course?.bid} · {pulled ? t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`) : t("zatím nestaženo", "not downloaded yet")}
+              {t("větev", "branch")} {course.project?.course?.bid}{kitUrl && <> · <a className="link" href={kitUrl} target="_blank" rel="noreferrer" title={t("Otevřít kurz s touto větví v uuCourseKit (v prohlížeči)", "Open the course with this branch in uuCourseKit (in the browser)")}>{t("otevřít v uuCourseKit ↗", "open in uuCourseKit ↗")}</a></>} · {pulled ? t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`) : t("zatím nestaženo", "not downloaded yet")}
               {course.localChanges.length > 0 && <> · <button type="button" className="link" onClick={() => reviewChanges("unpublished")} title={t("Projít nepublikované změny s obsahem před a po", "Review the unpublished changes with the content before and after")}>{t(`lokální změny: ${course.localChanges.length}`, `local changes: ${course.localChanges.length}`)}</button></>}
               </span>
               {languages.length > 1 && (

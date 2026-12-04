@@ -2030,3 +2030,54 @@ p.au-peek{padding:8px 12px}
 .ct-resume .ct-label{flex:0 1 auto}
 .ct-rvbar{flex:1;min-width:24px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--mute) 22%,transparent);overflow:hidden}
 .ct-rvbar i{display:block;height:100%;background:#1e9e5a;border-radius:2px}
+/* one choice for a whole group of the publish (conflicts, deleted in uuCourseKit) */
+.pub-ghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pub-all{margin-left:auto;display:inline-flex;gap:6px}
+.pub-all button{font-size:12px;padding:4px 10px}
+.pub-all button[aria-pressed=true]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
+/* one choice for a whole group of the publish (conflicts, deleted in uuCourseKit) */
+.pub-ghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pub-all{margin-left:auto;display:inline-flex;gap:6px}
+.pub-all button{font-size:12px;padding:4px 10px}
+.pub-all button[aria-pressed=true]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
+
+.pub-err pre{max-height:220px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-word;margin:6px 0 0}
+
+/* Access to uuCodebase in the setup dialogs (SetupDialogs.jsx CodebaseAccess): a checklist, each step with what to do */
+#setup .card { width: min(600px, 94vw); }
+#setup .cb { margin: 4px 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+#setup .cb-head { display: flex; align-items: center; gap: 8px; }
+#setup .cb-head h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+#setup .cb-head .grow { flex: 1; }
+#setup .cb-sum { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+#setup .cb-sum.ok { background: rgba(58, 166, 85, .14); color: #2e8a46; }
+#setup .cb-sum.bad { background: rgba(224, 160, 48, .16); color: #a86f0e; }
+#setup .cb-link { border: 0; background: none; color: var(--acc); padding: 2px 4px; font-size: 12px; cursor: pointer; }
+#setup .cb-intro { margin: 6px 0 10px; font-size: 12px; color: var(--mute); }
+#setup .cb-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+#setup .cb-step { display: flex; gap: 10px; align-items: flex-start; }
+#setup .cb-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--mute); margin-top: 1px; }
+#setup .cb-step.ok .cb-dot { background: #3aa655; }
+#setup .cb-step.bad .cb-dot { background: #e5534b; }
+#setup .cb-step.warn .cb-dot { background: #e0a030; }
+#setup .cb-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+#setup .cb-body b { font-weight: 600; font-size: 13px; }
+#setup .cb-step.ok .cb-body b { font-weight: 500; }
+#setup .cb-body p { margin: 0; font-size: 12.5px; color: var(--mute); line-height: 1.45; }
+#setup .cb-cmd { display: flex; gap: 6px; align-items: stretch; }
+#setup .cb-cmd pre { flex: 1; margin: 0; font: 11.5px/1.45 ui-monospace, Menlo, monospace; background: var(--panel); white-space: pre-wrap; }
+#setup .cb-copy { flex: none; font-size: 11.5px; padding: 4px 10px; }
+#setup .cb-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+#setup .cb-acts button { font-size: 12px; padding: 5px 11px; }
+#setup .cb-key { display: flex; gap: 6px; margin: 6px 0 2px; }
+#setup .cb-key input { flex: 1; min-width: 0; font-size: 12px; padding: 5px 8px; }
+#setup .cb-key button { font-size: 12px; padding: 5px 11px; white-space: nowrap; }
+#setup .cb-hint { font-size: 11px; color: var(--mute); margin: 2px 0 0; }
+#setup .cb-alt { font-size: 11px; color: var(--mute); margin-top: 6px; }
+#setup .cb-alt summary { cursor: pointer; }
+#setup .cb-made { border-left: 3px solid var(--ok, #2e7d32); padding: 4px 0 4px 10px; margin: 6px 0; }
+#setup .cb-made .cb-acts { margin-top: 6px; }
+#setup .cb-fp { font: 11px ui-monospace, Menlo, monospace; color: var(--mute); word-break: break-all; }
+#setup .cb-foot { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
+#setup .setup-fail { list-style: none; margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(229, 83, 75, .35); background: rgba(229, 83, 75, .07); border-radius: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+#setup .setup-fail b { font-weight: 600; margin-right: 4px; }

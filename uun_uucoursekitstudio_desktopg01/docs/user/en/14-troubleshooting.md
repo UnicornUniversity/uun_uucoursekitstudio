@@ -11,7 +11,7 @@ xattr -dr com.apple.quarantine "/Applications/uuCourseKit Studio.app"
 ## The agent does not answer or reports an error
 
 - Open **Settings… → Claude Code and plugins → Open…** and check that Claude Code is installed and signed in. **Check again** refreshes the state.
-- Install missing plugins with **Install plugins**. Installing from uuCodebase needs SSH access; if it fails, check that you have an SSH key set up for uuCodebase.
+- Install missing plugins with **Install plugins**. Installing from uuCodebase needs SSH access; if it fails, go through **Access to uuCodebase** in the same dialog – it shows which step is missing (git, the SSH key, the server verified, access to the repository) and what to do.
 - A used-up subscription shows in the **Subscription limits** ring in the chat; try another model or wait until the limit resets.
 - For Codex, sign in with `codex login` in Terminal.
 - The agent is stuck: **Stop** and try again, possibly in a **new conversation** (⇧⌘N). Long conversations cost more; **Eco** saves tokens.

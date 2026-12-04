@@ -65,7 +65,7 @@ test("dtoIn: no technical fields, no nulls, lists left out on create, references
   assert.deepEqual(created, { bid: BID, name: { cs: "L" }, topicOid: OID.topic1 });
   assert.throws(() => toDtoIn("lesson", { oid: OID.lesson1, name: { cs: "L" }, itemList: [{ oid: "local:x", type: "question" }] }, { bid: BID }), /not been created/);
   const cfg = toDtoIn("course", m.course, { bid: BID, configOid: OID.config });
-  assert.equal(cfg.oid, OID.config); assert.deepEqual(cfg.blockOidList, [OID.block]); assert.equal("trialTestOidList" in cfg, false);
+  assert.equal(cfg.oid, OID.config); assert.deepEqual(cfg.blockList, [OID.block]); assert.equal("blockOidList" in cfg, false); assert.equal("trialTestOidList" in cfg, false);
   const img = toDtoIn("question", { oid: "local:i", type: "T04", name: { cs: "Obr" }, answerList: [{ imageOid: null, desc: { cs: "a" } }] }, { bid: BID, create: true });
   assert.equal(img.type, "T04"); assert.equal("answerList" in img, false);
   assert.deepEqual(clean({ a: null, b: { cs: "x", en: null }, c: { cs: "" }, d: [1, null] }), { b: { cs: "x" }, d: [1, null] });

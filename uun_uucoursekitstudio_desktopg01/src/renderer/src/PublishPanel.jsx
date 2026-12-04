@@ -1,7 +1,7 @@
 // Publish: what changed here and in uuCourseKit since the last download, the conflicts to decide, the calls that will be made, and the
 // publish itself with its progress. Nothing is written to uuCourseKit until the author confirms.
 import React from "react";
-import { useState, useEffect, useCallback } from "uu5g05";
+import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
@@ -30,31 +30,47 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   const [result, setResult] = useState(null);
   const toast = useToast();
 
-  useEffect(() => on("publish:progress", (p) => setProgress(p)), []);
+  // the publish runs in the app, not in this panel: leaving the tab and coming back shows it still running, and its end arrives as an event
+  useEffect(() => on("publish:progress", (p) => { if (!p?.dir || p.dir === dir) setProgress(p); }), [dir]);
   const check = useCallback(async (res = resolutions) => {
     setLoading(true); setResult(null);
     try { setPreview(await call("publish:preview", dir, res)); } catch (e) { toast(t(`Kontrola se nepodařila: ${e.message}`, `Check failed: ${e.message}`), { err: true }); }
     finally { setLoading(false); setProgress(null); }
   }, [dir, resolutions, toast]);
-  useEffect(() => { if (account?.signedIn) check({}); }, [dir, account?.signedIn]);
+  useEffect(() => {
+    if (!account?.signedIn) return;
+    let live = true;
+    call("publish:status", dir).then((st) => { if (!live) return; if (st.running) { setRunning(true); setProgress(st.progress); } else check({}); }, () => live && check({}));
+    return () => { live = false; };
+  }, [dir, account?.signedIn]);
+  const doneSeen = useRef(false);
+  async function finish(r) {
+    setRunning(false); setProgress(null); setResult(r);
+    if (r.ok && r.nothing) toast(t("Není co publikovat.", "Nothing to publish."));
+    else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); onDone?.(); await check({}); }
+    else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
+    else { toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 }); await check(resolutions); setResult(r); }
+    // the shared data went to the branch attachments with it: say so only when it did not go smoothly
+    if (r.ok && r.share?.error) toast(t(`Sdílená data se do větve nenahrála: ${r.share.error}`, `The shared data was not uploaded to the branch: ${r.share.error}`), { err: true, ms: 9000 });
+    else if (r.ok && r.share?.conflict) toast(t("Sdílená data se nenahrála: ve větvi jsou novější od jiného autora. Viz Sdílená data kurzu níže.", "The shared data was not uploaded: the branch has newer data from another author. See Shared course data below."), { err: true, ms: 9000 });
+    setShareRev((n) => n + 1);
+  }
+  useEffect(() => on("publish:done", (e) => {
+    if (e?.dir && e.dir !== dir) return;
+    doneSeen.current = true;
+    if (e.result) finish(e.result);
+    else { setRunning(false); setProgress(null); toast(t(`Publikace se nepodařila: ${e.error}`, `Publishing failed: ${e.error}`), { err: true }); }
+  }), [dir, resolutions]);
 
   const decide = (key, v) => { const r = { ...resolutions, [key]: v }; setResolutions(r); check(r); };
+  /** One choice for every row of a group (Restore all mine, Delete all, All mine, All from uuCourseKit). */
+  const chooseAll = (keys, v) => { const r = { ...resolutions }; for (const k of keys) r[k] = v; setResolutions(r); check(r); };
   async function run() {
-    setConfirm(false); setRunning(true);
-    try {
-      const r = await call("publish:run", dir, resolutions);
-      setResult(r);
-      if (r.ok && r.nothing) toast(t("Není co publikovat.", "Nothing to publish."));
-      else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); onDone?.(); await check({}); }
-      else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
-      else toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 });
-      // the shared data went to the branch attachments with it: say so only when it did not go smoothly
-      if (r.ok && r.share?.error) toast(t(`Sdílená data se do větve nenahrála: ${r.share.error}`, `The shared data was not uploaded to the branch: ${r.share.error}`), { err: true, ms: 9000 });
-      else if (r.ok && r.share?.conflict) toast(t("Sdílená data se nenahrála: ve větvi jsou novější od jiného autora. Viz Sdílená data kurzu níže.", "The shared data was not uploaded: the branch has newer data from another author. See Shared course data below."), { err: true, ms: 9000 });
-      setShareRev((n) => n + 1);
-    } catch (e) { toast(t(`Publikace se nepodařila: ${e.message}`, `Publishing failed: ${e.message}`), { err: true }); }
-    finally { setRunning(false); setProgress(null); }
+    setConfirm(false); setRunning(true); doneSeen.current = false;
+    // the result comes as publish:done (also to a panel opened again while it ran); a refusal before the start comes only here
+    try { await call("publish:run", dir, resolutions); } catch (e) { if (!doneSeen.current) { setRunning(false); setProgress(null); toast(t(`Publikace se nepodařila: ${e.message}`, `Publishing failed: ${e.message}`), { err: true }); } }
   }
+
 
   if (!account?.signedIn) return <SignInCard account={account} onAccountChange={onAccountChange} />;
   const changes = preview?.changes ?? [];
@@ -71,7 +87,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
       <ShareCard dir={dir} revision={shareRev} />
       {(loading || running) && <div className="cv-progress"><span className="st run" />{running ? (progress?.step === "publish" ? `${progress.label ?? t("Publikuji", "Publishing")} (${progress.done + 1}/${progress.total})` : progress?.step === "refresh" || progress?.step === "lessons" ? t("Stahuji výsledek z uuCourseKit…", "Downloading the result from uuCourseKit…") : t("Publikuji…", "Publishing…")) : progress?.step === "lessons" ? t(`Porovnávám s uuCourseKit (${progress.done}/${progress.total})…`, `Comparing with uuCourseKit (${progress.done}/${progress.total})…`) : t("Porovnávám s uuCourseKit…", "Comparing with uuCourseKit…")}</div>}
       {result && !result.ok && result.failed && (
-        <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div><div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
+        <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div>{(result.failed.code || result.failed.errorMap) && <details className="pub-err"><summary className="mute">{t("Podrobnosti chyby z uuCourseKit", "Error details from uuCourseKit")}{result.failed.code ? `: ${result.failed.code}` : ""}</summary><pre>{JSON.stringify(result.failed.errorMap ?? { code: result.failed.code }, null, 2)}</pre></details>}<div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
       )}
       {preview && !loading && changes.length === 0 && <div className="cv-card">{t("Kurz je stejný jako v uuCourseKit. Není co publikovat.", "The course is the same as in uuCourseKit. Nothing to publish.")}</div>}
       {preview && changes.length > 0 && (
@@ -81,11 +97,19 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
       {preview && GROUPS.map(([status, title]) => {
         const items = changes.filter((c) => c.status === status);
         if (!items.length) return null;
-        const decideAll = status === "conflict" || status === "remoteDeleted"; // these need a decision on every row: always all of them
-        const shown = decideAll || openAll[status] ? items : items.slice(0, LIST_MAX);
+        const needsChoice = status === "conflict" || status === "remoteDeleted"; // these need a decision on every row: always all of them
+        const shown = needsChoice || openAll[status] ? items : items.slice(0, LIST_MAX);
         return (
           <div key={status} id={`pub-${status}`} className={`cv-card pub-group ${status}`}>
-            <b>{title} ({items.length})</b>
+            <div className="pub-ghead"><b>{title} ({items.length})</b>
+              {needsChoice && items.length > 1 && (
+                <span className="pub-all">
+                  {[["mine", status === "remoteDeleted" ? t("Obnovit všechny moje", "Restore all mine") : t("Vše moje", "All mine")], ["theirs", status === "remoteDeleted" ? t("Smazat všechny", "Delete all") : t("Vše z uuCourseKit", "All from uuCourseKit")]].map(([v, l]) => (
+                    <button key={v} type="button" disabled={loading || running} aria-pressed={items.every((c) => resolutions[c.key] === v)} onClick={() => chooseAll(items.map((c) => c.key), v)}>{l}</button>
+                  ))}
+                </span>
+              )}
+            </div>
             {shown.map((c) => (
               <div key={c.key} className="pub-row">
                 <span className="li-kind">{KIND_LABEL[c.kind] ?? c.kind}</span>
@@ -98,7 +122,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
               </div>
             ))}
             {shown.length < items.length && <button type="button" className="link pub-more" onClick={() => setOpenAll((o) => ({ ...o, [status]: true }))}>{t(`Zobrazit všech ${items.length}`, `Show all ${items.length}`)}</button>}
-            {!decideAll && openAll[status] && items.length > LIST_MAX && <button type="button" className="link pub-more" onClick={() => setOpenAll((o) => ({ ...o, [status]: false }))}>{t("Zobrazit méně", "Show less")}</button>}
+            {!needsChoice && openAll[status] && items.length > LIST_MAX && <button type="button" className="link pub-more" onClick={() => setOpenAll((o) => ({ ...o, [status]: false }))}>{t("Zobrazit méně", "Show less")}</button>}
           </div>
         );
       })}

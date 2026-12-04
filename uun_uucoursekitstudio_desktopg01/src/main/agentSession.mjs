@@ -29,6 +29,11 @@ export function updateState(dir, fn) {
   return next;
 }
 
+/** The files of pictures sent in the chat (only .studio/attachments of the course), as absolute paths. */
+export const chatPictures = (dir, list) => (Array.isArray(list) ? list : [])
+  .filter((rel) => /^\.studio\/attachments\/[\w-]+\.(png|jpg|webp|gif)$/.test(String(rel)))
+  .map((rel) => path.join(dir, rel));
+
 /** "codex:<model>" runs Codex, anything else Claude (empty = the default model of Claude Code). */
 export const providerOfModel = (model) => (/^codex(:|$)/.test(String(model ?? "")) ? "codex" : "claude");
 
@@ -64,7 +69,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     };
   }
 
-  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false }) {
+  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false, pictures = [] }) {
     const provider = providerOfModel(model);
     let s = sessions.get(dir);
     if (s?.busy) throw new Error("The agent is still working on the previous request.");
@@ -91,7 +96,9 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       : plan ? `[Mode: Plan — do not change the course now; answer with a plan.]\n\n${prompt}`
       : `[Mode: Agent — change the course now with the course-studio tools (find them with ToolSearch if needed); they are available for this message, whatever earlier messages said.]\n\n${prompt}`;
     prompt = tagged;
-    try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan: plan || rulesOnly, economy }); }
+    // pictures pasted into the chat: Claude opens them with its Read tool (named in the prompt), Codex gets them attached to the prompt
+    const attached = provider === "codex" ? chatPictures(dir, pictures) : [];
+    try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan: plan || rulesOnly, economy, images: attached }); }
     finally { s.busy = false; }
     return { chatId: chat.id };
   }

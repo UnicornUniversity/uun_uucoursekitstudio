@@ -10,10 +10,18 @@ export class CourseKitError extends Error {
   }
 }
 
-/** The first error of a uuAppErrorMap: { code, message } or null. */
-export function firstError(errorMap) {
-  for (const [code, e] of Object.entries(errorMap ?? {})) if (!e?.type || e.type === "error") return { code, message: e?.message ?? code };
-  return null;
+/**
+ * The first error of a uuAppErrorMap: { code, message } or null. A successful answer (`ok`) fails only on an entry of type "error": the
+ * map may carry other entries (uuCourseKit adds identity, clientIdentity and applicationIdentity, without a type, to a question update).
+ * A failed answer takes an entry of type "error", else the first one with a message.
+ */
+export function firstError(errorMap, { ok = false } = {}) {
+  const entries = Object.entries(errorMap ?? {});
+  const typed = entries.find(([, e]) => e?.type === "error");
+  if (typed) return { code: typed[0], message: typed[1]?.message ?? typed[0] };
+  if (ok) return null;
+  const msg = entries.find(([, e]) => !e?.type && typeof e?.message === "string");
+  return msg ? { code: msg[0], message: msg[1].message } : null;
 }
 
 export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch, timeout = 60000 }) {
@@ -30,7 +38,7 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     });
     let body = {};
     try { body = await res.json(); } catch { /* no JSON */ }
-    const err = firstError(body.uuAppErrorMap);
+    const err = firstError(body.uuAppErrorMap, { ok: res.ok });
     if (!res.ok || err) {
       const msg = err?.message || `HTTP ${res.status}`;
       throw new CourseKitError(`${cmd}: ${msg}`, { cmd, status: res.status, code: err?.code, errorMap: body.uuAppErrorMap });
@@ -66,7 +74,7 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     const res = await fetch(`${baseUri}/${cmd}`, { method: "POST", headers: { Authorization: `Bearer ${await token()}`, Accept: "application/json", "Content-Type": contentType }, body, signal: AbortSignal.timeout(timeout * 2) });
     let out = {};
     try { out = await res.json(); } catch { /* no JSON */ }
-    const err = firstError(out.uuAppErrorMap);
+    const err = firstError(out.uuAppErrorMap, { ok: res.ok });
     if (!res.ok || err) throw new CourseKitError(`${cmd}: ${err?.message || `HTTP ${res.status}`}`, { cmd, status: res.status, code: err?.code, errorMap: out.uuAppErrorMap });
     return out;
   }
@@ -85,10 +93,10 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     },
     /** Uploads a file into the attachments of an entity (uuEbc, as its editor in uuCourseKit does): image = { name, type, data }. Returns the file oid. */
     async uploadEntityFile(kind, bid, oid, collectionOid, image) {
-      const r = await postFile(`${kind}/ebc/collection/createFileByBidAndOid`, { bid, oid, uuEbcData: { collectionOid, name: image.name } }, { ...image, field: "uuEbcData.data" });
+      const r = await postFile(`${kind}/ebc/collection/createFileToBid`, { bid, oid, uuEbcData: { collectionOid, name: image.name } }, { ...image, field: "uuEbcData.data" });
       const f = r?.createdFile ?? r?.data?.createdFile ?? r?.file ?? r?.data ?? r;
       const fileOid = f?.oid ?? f?.fileOid ?? null;
-      if (!fileOid) throw new CourseKitError(`${kind}/ebc/collection/createFileByBidAndOid did not return the oid of the file.`, { cmd: `${kind}/ebc/collection/createFileByBidAndOid` });
+      if (!fileOid) throw new CourseKitError(`${kind}/ebc/collection/createFileToBid did not return the oid of the file.`, { cmd: `${kind}/ebc/collection/createFileToBid` });
       return fileOid;
     },
     /** Sets the image of an answer of a T04 / T05 question in one language: image = { name, type, data }. */

@@ -44,11 +44,12 @@ test("a Codex model runs Codex with the tools over HTTP; chats are kept per proj
   const dir = await project();
   const seen = [];
   const sessions = createAgentSessions({
-    makeCodex: (o) => ({ async send(prompt, model, opts) { seen.push({ model, t: await o.turn(opts) }); }, stop() {} }),
+    makeCodex: (o) => ({ async send(prompt, model, opts) { seen.push({ model, images: opts.images, t: await o.turn(opts) }); }, stop() {} }),
     startHttp: async () => ({ url: "http://127.0.0.1:1/mcp/t", close: async () => {} }),
   });
-  await sessions.send(dir, { prompt: "x", model: "codex:gpt-5" });
+  await sessions.send(dir, { prompt: "x", model: "codex:gpt-5", pictures: [".studio/attachments/1-ab.png", "../../etc/passwd"] });
   assert.equal(seen[0].model, "gpt-5");
+  assert.deepEqual(seen[0].images, [path.join(dir, ".studio/attachments/1-ab.png")]); // pasted pictures go to Codex attached; nothing outside
   assert.deepEqual(seen[0].t.httpServers, { "course-studio": "http://127.0.0.1:1/mcp/t" });
   assert.equal(providerOfModel("opus"), "claude");
   const first = (await sessions.chats(dir)).current;

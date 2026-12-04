@@ -15,6 +15,7 @@ import { readModel, readProject, readRemote, writeEntity, deleteEntity, RULES_FI
 import * as Edit from "./courseModel/edit.mjs";
 import { hashOf } from "./courseModel/normalize.mjs";
 import { courseTree, entityMap } from "./courseModel/normalize.mjs";
+import { repairOrphanIds } from "./idRemap.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { courseStats, drawTest } from "./courseModel/stats.mjs";
@@ -200,8 +201,26 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
   }
   const latestPersona = (a) => [...a.runs].reverse().find((r) => r.kind === "persona" && a.answers[r.personaId])?.personaId ?? Object.keys(a.answers)[0] ?? null;
 
+  const publishing = new Map(), lastPublish = new Map(); // dir → { progress } of a running publish; dir → the result of the last one
+  /** A publish and what goes with it (the shared data, the taken pack); `onProgress` gets its steps. */
+  async function publishRun(dir, resolutions, onProgress) {
+    const project = await readProject(dir);
+    const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress });
+    emit("course:changed", { dir, keys: [] });
+    // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
+    if (r.ok) {
+      onProgress({ step: "share" });
+      try { r.share = await api["share:upload"](dir); } catch (e) { r.share = { error: String(e?.message ?? e) }; }
+      // the changes taken over from another author are published now: the pack in the branch says so (the sender sees it)
+      try { r.pack = await closeTakenPack(dir); } catch (e) { r.pack = { error: String(e?.message ?? e) }; }
+    }
+    return r;
+  }
+
   async function openCourse(dir) {
     dir = await inRoot(dir);
+    // side data left on local ids by a publish of an older version: moved to the oids the entities got
+    await repairOrphanIds(dir).catch(() => null);
     const [project, model, remote] = await Promise.all([readProject(dir), readModel(dir), readRemote(dir)]);
     const tree = courseTree(model);
     const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
@@ -812,23 +831,28 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */
     "publish:preview": async (dir, resolutions) => {
       dir = await inRoot(dir);
+      if (publishing.has(dir)) throw new Error("Publishing is running: wait until it ends.");
       const project = await readProject(dir);
       const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
       return { changes: r.changes, ops: r.ops, blocked: r.blocked, warnings: r.warnings, target: project.course };
     },
+    /** Whether a publish of the course runs (the panel may have been left and opened again): { running, progress, last }. */
+    "publish:status": async (dir) => { dir = await inRoot(dir); const p = publishing.get(dir); return { running: Boolean(p), progress: p?.progress ?? null, last: lastPublish.get(dir) ?? null }; },
     "publish:run": async (dir, resolutions) => {
       dir = await inRoot(dir);
-      const project = await readProject(dir);
-      const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
-      emit("course:changed", { dir, keys: [] });
-      // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
-      if (r.ok) {
-        emit("publish:progress", { dir, step: "share" });
-        try { r.share = await api["share:upload"](dir); } catch (e) { r.share = { error: String(e?.message ?? e) }; }
-        // the changes taken over from another author are published now: the pack in the branch says so (the sender sees it)
-        try { r.pack = await closeTakenPack(dir); } catch (e) { r.pack = { error: String(e?.message ?? e) }; }
-      }
-      return r;
+      // one publish of a course at a time: a second one would send the same operations again
+      if (publishing.has(dir)) throw new Error("Publishing of this course is already running.");
+      const state = { progress: null };
+      publishing.set(dir, state);
+      try {
+        const r = await publishRun(dir, resolutions, (p) => { state.progress = p; emit("publish:progress", { dir, ...p }); });
+        lastPublish.set(dir, r);
+        emit("publish:done", { dir, result: r });
+        return r;
+      } catch (e) {
+        emit("publish:done", { dir, error: String(e?.message ?? e) });
+        throw e;
+      } finally { publishing.delete(dir); }
     },
     // ---- unpublished changes handed to another author through the attachments of the branch (changePack.mjs) ----
     /** The pack of changes in the branch: { remote, manifest, mine, taken, dismissed, local } (manifest without the content). */
