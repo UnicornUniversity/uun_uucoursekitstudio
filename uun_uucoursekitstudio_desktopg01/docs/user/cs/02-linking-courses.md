@@ -36,7 +36,18 @@ Kurz je teď v počítači a můžete s ním pracovat i **offline**. Do uuCourse
 
 ## Znovu stáhnout
 
-**Kurz → Stáhnout z uuCourseKit** (⇧⌘R) nebo v nabídce kurzu **Stáhnout znovu z uuCourseKit** načte aktuální stav větve. Pozor: stažení **přepíše** pracovní stav kurzu. Lokální změny se neztratí, uloží se do verze **Před stažením**, ze které je obnovíte. Pokud máte neodeslané změny, nejdřív je [publikujte](11-versions-and-publishing.md#publikace).
+Stažení spustíte tlačítkem **Stáhnout** v hlavičce (vedle **Publikovat**), kliknutím na **staženo …** v řádku s větví, zkratkou ⇧⌘R (**Kurz → Stáhnout z uuCourseKit**) nebo v nabídce kurzu položkou **Stáhnout znovu**. Načte aktuální stav větve.
+
+- **Bez lokálních změn** se kurz stáhne hned.
+- **S lokálními změnami** se aplikace nejdřív zeptá:
+  - **Stáhnout a zachovat moje změny** převezme změny z uuCourseKit a vaše změny nechá připravené k publikaci. Pokud se položka od posledního stažení změnila u vás i v uuCourseKit, u každé zvolíte **Moje**, nebo **Z uuCourseKit** (případně **Vše moje** / **Vše z uuCourseKit**). Do uuCourseKit se nic nezapíše.
+  - **Stáhnout a přepsat moje změny** udělá z kurzu přesnou kopii větve.
+
+V obou případech se stav před stažením uloží do verze **Před stažením**, ze které ho obnovíte.
+
+### Změny v uuCourseKit
+
+Aplikace při otevření kurzu a pak každých 15 minut zjistí, jestli se kurz v uuCourseKit od posledního stažení změnil. Když ano, ukáže počet změn na tlačítku **Stáhnout** a v řádku s větví (**v uuCourseKit N nových změn**). Nic se přitom nestahuje: změny převezmete až stažením.
 
 ## Kde kurzy leží
 

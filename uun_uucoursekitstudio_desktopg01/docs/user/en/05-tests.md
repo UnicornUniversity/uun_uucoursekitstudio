@@ -9,8 +9,8 @@ uuCourseKit knows a test by its category, its hiding and where the course points
 | **Checkpoint** | the test at the end of a block, shown in the course menu | at most one per block |
 | **Final test** | the final test of the whole course | at most one per course |
 | **Trial test** | a practice test among the trial tests | there can be several |
-| **Exam** | a hidden test (e.g. a certification exam), students reach it by its link only | usually time limited, with a share of hidden questions |
-| **Other test** | another category (prerequisite, placement…) | kept as it is |
+| **Exam** | a test with a **limit per test** (one time limit for the whole test, e.g. a certification exam) outside the course menu and the trial tests | a new exam is hidden (students reach it by its link) and has a share of hidden questions |
+| **Other test** | a test with a limit per question, another category (prerequisite, placement…) | kept as it is |
 
 ## Adding a test
 

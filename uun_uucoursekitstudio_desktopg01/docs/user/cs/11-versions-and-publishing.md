@@ -15,7 +15,7 @@ Záložka **Verze** (nebo **Kurz → Verze**) ukazuje uložené verze celého ku
 | Druh | Kdy |
 | --- | --- |
 | **Stažení z uuCourseKit** | po každém stažení kurzu |
-| **Před stažením** | před stažením, které přepíše lokální změny |
+| **Před stažením** | před stažením z uuCourseKit, když máte lokální změny |
 | **Před publikací** | před každou publikací |
 | **Před obnovením** | před obnovením položek z verze |
 | **Ruční verze** | když ji uložíte sami |
@@ -26,7 +26,7 @@ U verze je počet lekcí, kartiček a otázek a tlačítko **Porovnat s aktuáln
 
 ## Nové stažení
 
-**Kurz → Stáhnout z uuCourseKit** (⇧⌘R) načte aktuální stav větve a **přepíše** pracovní stav. Lokální změny jsou pak ve verzi **Před stažením**. Neodeslané změny proto nejdřív publikujte, nebo je po stažení obnovte z verze.
+Tlačítko **Stáhnout** v hlavičce (⇧⌘R) načte aktuální stav větve. Když máte lokální změny, zvolíte, jestli je **zachovat** (převezmou se jen změny z uuCourseKit, konflikty rozhodnete) nebo **přepsat**. Stav před stažením je vždy ve verzi **Před stažením**. Podrobnosti: [Znovu stáhnout](02-linking-courses.md#znovu-stáhnout).
 
 ## Publikace
 
@@ -72,10 +72,12 @@ Selže-li operace, publikace se zastaví (*Publikace se zastavila*) a ukáže, k
 **Změny v kurzu** ukážou jen to, co se změnilo, položku po položce v pořadí kurzu. U každé změny uvidíte, jak ji uvidí student, **co se změnilo** (původní hodnota přeškrtnutě, nová zeleně) a otevřené nálezy kontroly k položce. Otevřete je:
 
 - odkazem **lokální změny: N** v hlavičce kurzu nebo kartou **Změny k revizi** v Reportu (záložka Kontrola),
-- po stažení z uuCourseKit odkazem **Projít změny** v hlášce (co přišlo ze serveru),
+- po stažení z uuCourseKit odkazem **Projít změny** v hlášce, odkazem **ze serveru N změn** v řádku s větví nebo řádkem **Co přišlo ze serveru** v Reportu,
 - v **Verzích** tlačítkem **Projít změny od této verze**.
 
 Nahoře zvolíte, které změny: **Nepublikované změny**, **Co přišlo ze serveru**, **Převzaté od kolegy** nebo **Od zvolené verze**. Šipkami (nebo **Další**) přecházíte mezi změnami. Ke změně můžete napsat komentář, otevřít ji v editoru nebo ji **vrátit** (předchozí stav zůstane ve Verzích). Revizi obsahu děláte na záložce Kontrola a v náhledu.
+
+Změny ze serveru už v kurzu máte, nic se s nimi nepublikuje ani nepotvrzuje. Když je projdete, klikněte na **Beru na vědomí** (v okně změn nebo v Reportu). Odkaz v řádku s větví a řádek v Reportu zmizí, seznam zůstane v okně změn pod **Co přišlo ze serveru**. Další stažení, které přinese změny, je nabídne znovu.
 
 ## Předání změn kolegovi k publikaci
 

@@ -8,10 +8,11 @@ The course screen has three parts: the **agent** on the left (the chat, see [The
 - **Plan to approve**: appears when the agent proposed a plan and is waiting for you. A click opens it ([Plans](06-agent.md#plans)).
 - **Agent**: shows a hidden chat (⇧⌘L).
 - **Preview**: the course as a student sees it, and the review (⌥⌘V, see [Preview and review](08-check-and-review.md#preview-and-review)).
+- **Download**: loads the current state from uuCourseKit (⇧⌘R); with local changes it asks whether to keep or overwrite them ([Downloading again](02-linking-courses.md#downloading-again)). The number on the button is the number of changes in uuCourseKit since the last download.
 - **Publish**: opens the Publishing tab; the number on the button is the number of local changes (⇧⌘P). Before the first download **Download course** is in its place.
 - The Plus4U **account button**.
 
-Under the header is a line with the branch (`branch <bid> · open in uuCourseKit ↗ · downloaded <when> · local changes: N`); the link opens the course with this branch in the browser and, for a course in several languages, the **Editing language** switch.
+Under the header is a line with the branch (`branch <bid> · open in uuCourseKit ↗ · downloaded <when> · N new changes in uuCourseKit · local changes: N`); clicking **downloaded …** downloads the course, the link opens the course with this branch in the browser and, for a course in several languages, the **Editing language** switch.
 
 ## The editing language
 

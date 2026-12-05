@@ -5,7 +5,7 @@
 // questions; within the range the visible part is spread over the lessons by their number of visible questions and the hidden part by
 // their hidden ones (as if uuCourseKit drew evenly from the pool of the range).
 import { lessonOrder, rangeLessons } from "./testCheck.mjs";
-import { testKindOf, blockOfTest } from "./testKinds.mjs";
+import { testKindOf, blockOfTest, compareTests } from "./testKinds.mjs";
 
 const live = (e) => e && e.state !== "closed";
 
@@ -53,8 +53,7 @@ export function courseStats(model, { sources = [], review = {}, lessonExtras = {
   const counts = Object.fromEntries(order.map((l) => [l.oid, lessonCounts(model, l.oid)]));
   const cards = Object.values(model.knowledgeCard ?? {}).filter(live), questions = Object.values(model.question ?? {}).filter(live);
   // final test, checkpoints in the order of their blocks, trial tests in their order, exams, the rest
-  const KIND_ORDER = ["finalTest", "checkpoint", "trialTest", "exam", "other"], blocks = model.course?.blockOidList ?? [], trial = model.course?.trialTestOidList ?? [];
-  const tests = Object.values(model.test ?? {}).filter(live).sort((a, b) => KIND_ORDER.indexOf(testKindOf(model, a.oid)) - KIND_ORDER.indexOf(testKindOf(model, b.oid)) || blocks.indexOf(blockOfTest(model, a.oid)) - blocks.indexOf(blockOfTest(model, b.oid)) || trial.indexOf(a.oid) - trial.indexOf(b.oid));
+  const tests = Object.values(model.test ?? {}).filter(live).sort((a, b) => compareTests(model, a, b));
   const byKind = {};
   for (const t of tests) { const k = testKindOf(model, t.oid); byKind[k] = (byKind[k] ?? 0) + 1; }
   const types = {}, states = {};

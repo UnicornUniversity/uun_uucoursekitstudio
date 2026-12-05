@@ -478,13 +478,13 @@ export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
 }
 
 // ---- test --------------------------------------------------------------------------------------------------
-const TEST_KIND_LABEL = { checkpoint: t("Checkpoint bloku", "Block checkpoint"), finalTest: t("Závěrečný test kurzu", "Final test of the course"), trialTest: t("Zkušební test", "Trial test"), exam: t("Zkouška (skrytý test)", "Exam (hidden test)"), other: t("Jiný test", "Other test") };
+const TEST_KIND_LABEL = { checkpoint: t("Checkpoint bloku", "Block checkpoint"), finalTest: t("Závěrečný test kurzu", "Final test of the course"), trialTest: t("Zkušební test", "Trial test"), exam: t("Zkouška", "Exam"), other: t("Jiný test", "Other test") };
 const TEST_KIND_HELP = {
   checkpoint: t("Test na konci bloku, student ho vidí v menu kurzu.", "The test at the end of a block, shown in the course menu."),
   finalTest: t("Závěrečný test celého kurzu.", "The final test of the whole course."),
   trialTest: t("Procvičovací test mezi zkušebními testy.", "A practice test among the trial tests."),
-  exam: t("Skrytý test (např. certifikační zkouška): student k němu přijde jen odkazem, obvykle s časovým limitem a podílem skrytých otázek.", "A hidden test (e.g. a certification exam): students reach it by its link only, usually time limited and with a share of hidden questions."),
-  other: t("Test s jinou kategorií (vstupní, rozřazovací…) – ponechán, jak je.", "A test of another category (prerequisite, placement…) – kept as it is."),
+  exam: t("Test s limitem na celý test (např. certifikační zkouška) mimo menu kurzu a zkušební testy; nová zkouška je skrytá (student k ní přijde odkazem) a má podíl skrytých otázek.", "A test with one limit for the whole test (e.g. a certification exam) outside the course menu and the trial tests; a new exam is hidden (students reach it by its link) and has a share of hidden questions."),
+  other: t("Jiný test (s limitem na otázku, vstupní, rozřazovací…) – ponechán, jak je.", "Another test (with a limit per question, prerequisite, placement…) – kept as it is."),
 };
 export { TEST_KIND_LABEL };
 

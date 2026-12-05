@@ -11,14 +11,16 @@ const hash = (v) => createHash("sha1").update(JSON.stringify(v ?? null)).digest(
 const deep = (v, f) => (Array.isArray(v) ? v.map((x) => deep(x, f)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, f)])) : typeof v === "string" ? f(v) : v);
 const noState = (e) => (e && typeof e === "object" ? { ...e, state: undefined } : e);
 /** A text as it reads: without the look (unlayout), the <uu5string/> mark and what uuCourseKit adds when it saves (zero-width spaces). */
-const textOf = (s) => unlayout(s).replace(/\u200b/g, "").replace(/^\s*<uu5string\s*\/>/, "").replace(/\s+/g, " ").replace(/ ?(<[^<>]*>) ?/g, "$1").trim(); // the look trims the spaces around pictures
+const textOfV1 = (s) => unlayout(s).replace(/\u200b/g, "").replace(/^\s*<uu5string\s*\/>/, "").replace(/\s+/g, " ").replace(/ ?(<[^<>]*>) ?/g, "$1").trim(); // the look trims the spaces around pictures
+// …and around components whose attributes hold markup (a diagram: value="<uu5json/>…"), which the tag pattern above cannot see
+const textOf = (s) => textOfV1(s).replace(/ (?=<[A-Z])/g, "").replace(/\/> /g, "/>");
 /** Empty texts (an LSI with empty languages, "") are no text: uuCourseKit gives back { cs: "" } for what was null. */
-function neutral(v) {
-  if (typeof v === "string") { const t = textOf(v); return t === "" ? null : t; }
-  if (Array.isArray(v)) return v.map(neutral);
+function neutral(v, tf = textOf) {
+  if (typeof v === "string") { const t = tf(v); return t === "" ? null : t; }
+  if (Array.isArray(v)) return v.map((x) => neutral(x, tf));
   if (v && typeof v === "object") {
     const out = {};
-    for (const [k, x] of Object.entries(v)) { const n = neutral(x); if (n !== null && n !== undefined && !(typeof n === "object" && !Array.isArray(n) && !Object.keys(n).length)) out[k] = n; }
+    for (const [k, x] of Object.entries(v)) { const n = neutral(x, tf); if (n !== null && n !== undefined && !(typeof n === "object" && !Array.isArray(n) && !Object.keys(n).length)) out[k] = n; }
     return out;
   }
   return v;
@@ -36,6 +38,9 @@ export const fingerprint = (e) => hash(neutral(noState(e)));
 export function fpMatches(fp, e) {
   if (!fp) return false;
   if (fp === fingerprint(e)) return true;
+  // made before the spaces around components were left out: as it was then, also with the space the look took away before a component
+  const spacedV1 = (s) => textOfV1(unlayout(s).replace(/([^\s>"])(<[A-Z])/g, "$1 $2"));
+  if (fp === hash(neutral(noState(e), textOfV1)) || fp === hash(neutral(noState(e), spacedV1))) return true;
   const unwrapped = deep(e, unlayout), plain = deep(e, (s) => { const u = unlayout(s); return u === s ? s : u.replace(/^<uu5string\/>/, ""); });
   return [e, unwrapped, plain].some((x) => fp === hash(noState(x)) || fp === hash(x));
 }

@@ -320,7 +320,7 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       }
       return report(r, { oid: r.result, key });
     })),
-    tool("test_add", "Add a test. kind: checkpoint (the test of a block, blockOid required; replaces its checkpoint), finalTest (the final test of the course), trialTest (a practice test among the trial tests), exam (a hidden test reached by its link, time limited, 30 % hidden questions). It gets the settings of its kind and ranges by topics (shares by the number of questions); change them with test_update / test_range_set. Returns the oid and the check of the test.", {
+    tool("test_add", "Add a test. kind: checkpoint (the test of a block, blockOid required; replaces its checkpoint), finalTest (the final test of the course), trialTest (a practice test among the trial tests), exam (a test with one time limit for the whole test, 'Limit na test'; starts hidden, reached by its link, 30 % hidden questions). It gets the settings of its kind and ranges by topics (shares by the number of questions); change them with test_update / test_range_set. Returns the oid and the check of the test.", {
       kind: z.enum(["checkpoint", "finalTest", "trialTest", "exam"]), blockOid: ref.optional(), name: z.string().optional(), lang: z.string().optional(),
       settings: z.record(z.string(), z.any()).optional().describe("attributes to set right away, e.g. { maxQuestionNumber: 25, maxDuration: 1800 }"),
     }, guard(async ({ kind, blockOid, name, lang, settings }) => {

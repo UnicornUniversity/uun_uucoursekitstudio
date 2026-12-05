@@ -44,7 +44,7 @@ export async function changesFor(dir, scope = "unpublished") {
     const inc = await readJson(path.join(dir, INCOMING_FILE));
     if (!inc) return { scope, from: null, changes: [] };
     const [a, b] = await Promise.all([readSnapshotModel(dir, inc.from), readSnapshotModel(dir, inc.to)]);
-    return { scope, from: { kind: "pull", id: inc.from, at: inc.at }, changes: changeSet(a, b) };
+    return { scope, from: { kind: "pull", id: inc.from, at: inc.at }, seenAt: inc.seenAt ?? null, changes: changeSet(a, b) };
   }
   if (scope === "taken") {
     const tk = await readJson(path.join(dir, TAKEN_FILE));
@@ -60,6 +60,15 @@ export async function changesFor(dir, scope = "unpublished") {
 }
 
 /** After a pull: what came from uuCourseKit since the previous base (nothing on the first pull). */
+/** The author went through what the last download brought: it is no longer offered (the list stays in Changes in the course). */
+export async function markIncomingSeen(dir, now = new Date()) {
+  const f = path.join(dir, INCOMING_FILE), inc = await readJson(f);
+  if (!inc) return null;
+  const v = { ...inc, seenAt: now.toISOString() };
+  await writeJson(f, v);
+  return v;
+}
+
 export async function recordIncoming(dir, fromId, toId, at) {
   if (!fromId) return null;
   const keys = diffModels(await readSnapshotModel(dir, fromId), await readSnapshotModel(dir, toId)).map((c) => c.key);

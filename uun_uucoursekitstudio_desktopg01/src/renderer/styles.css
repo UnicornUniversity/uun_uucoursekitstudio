@@ -2091,3 +2091,54 @@ p.au-peek{padding:8px 12px}
 #setup .cb-manual summary { cursor: pointer; }
 #setup .cb-manual > * + * { margin-top: 6px; }
 #setup .cb-manual .cb-foot { border-top: 0; padding-top: 2px; }
+
+/* ---- downloading from uuCourseKit: the button beside Publish, the dialog (keep / overwrite local changes, conflicts) ---- */
+#dash-top #syncbtn.news{color:var(--acc)}
+#dash-top #syncbtn.spin .ico{animation:au-spin 1s linear infinite}
+.cv-sub .link.sync-news{color:var(--acc);font-weight:600}
+#dialog .card:has(.sync-dlg){width:min(560px,92vw)}
+.sync-dlg{display:flex;flex-direction:column;gap:10px}
+.sync-dlg p{margin:0;line-height:1.5}
+.sync-dlg .sync-opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer;height:auto}
+.sync-dlg .sync-opt span{font-size:12.5px;color:var(--mute);line-height:1.45;white-space:normal}
+.sync-dlg .sync-opt:hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.sync-dlg .sync-opt.primary{border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
+.sync-dlg .sync-opt.primary b{color:var(--acc)}
+.sync-dlg .sync-list{max-height:min(50vh,420px);overflow:auto}
+.sync-dlg .row{display:flex;align-items:center;gap:8px;margin-top:4px}
+.sync-dlg .row .grow{flex:1}
+.sync-dlg .row .primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.sync-dlg .pub-all{margin-left:0;align-self:flex-end}
+.sync-err{color:#ff7b7b}
+
+/* ---- the head of the findings (Check): the state as a segmented switch like the tabs, filter chips of one height, the search in the row ---- */
+.au-fhead{gap:10px;row-gap:10px;margin-bottom:10px}
+.au-fhead .au-ftitle{font-size:15px;margin-right:2px}
+.au-fhead .fchip{box-sizing:border-box;height:30px;padding:0 12px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-weight:500}
+.au-fhead .fchip:hover{background:var(--code)}
+.au-fhead .fchip.on{background:color-mix(in srgb,var(--acc) 12%,var(--panel));border-color:color-mix(in srgb,var(--acc) 45%,transparent);color:var(--acc);font-weight:600}
+.au-fhead .fchip.on .fchip-n{color:inherit;opacity:.75}
+.au-fhead .fchips.fseg{flex-wrap:nowrap;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.au-fhead .fseg .fchip{height:26px;border:0;background:transparent}
+.au-fhead .fseg .fchip:hover{background:var(--code)}
+.au-fhead .fseg .fchip.on{background:color-mix(in srgb,var(--acc) 14%,transparent);border:0}
+.au-fhead .fsep{height:20px}
+.au-fhead .au-find{box-sizing:border-box;height:32px;flex:1 1 220px;max-width:none;min-width:180px;margin:0;background:var(--panel)}
+.au-fhead .au-find input{height:28px;padding:0!important;margin:0;border:0!important;border-radius:0;background:none!important;box-shadow:none!important;outline:none}
+body[data-glass] .au-fhead :is(.fchip:not(.on),.fchips.fseg,.au-find){background:var(--glass-thin);border-color:var(--glass-stroke)}
+body[data-glass] .au-fhead .fseg .fchip:not(.on){background:transparent}
+/* a separator left alone at the start of a wrapped row looks broken: the groups are told apart by a wider gap instead */
+.au-fhead .fsep{display:none}
+.au-fhead .fsep + .fchips{margin-left:8px}
+/* what the last download brought, marked as gone through */
+.rr-chrow button .ico,.crv-head button .ico{width:14px;height:14px}
+.rr-chrow button,.crv-head > button{display:inline-flex;align-items:center;gap:6px}
+.crv-head .primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.crv-seen{display:inline-flex;align-items:center;gap:5px;color:var(--viz-good,#2e9e5b)}
+.crv-seen .ico{width:14px;height:14px}
+.rr-chact{display:inline-flex;gap:8px;flex-wrap:nowrap;margin-left:auto}
+/* "Add test" in the course tree: a row like "Add block", its menu above it (the row is at the bottom of the scrolled tree) */
+.ct-atm{display:block;padding:0}
+.ct-atm>button.ct-row{width:100%;justify-content:flex-start;border:0;background:none;box-shadow:none}
+.ct-atm>button.ct-row>.ico{width:12px;height:12px;margin-left:2px;opacity:.7}
+.atm.up .atm-menu{top:auto;bottom:calc(100% + 4px)}

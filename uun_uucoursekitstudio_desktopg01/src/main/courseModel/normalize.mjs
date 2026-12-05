@@ -58,7 +58,9 @@ export function normalizeCourse({ branch, structure, lessonContents = [], tests 
   meta.course = { ...cfgMeta, branch: { id: branch?.data?.id, oid: branch?.data?.oid, code: branch?.data?.code, name: branch?.data?.name, state: branch?.data?.state, branchConfigOid: branch?.data?.branchConfigOid } };
 
   for (const b of structure?.blockList ?? []) {
-    const { topicList = [], ...block } = b;
+    // the block's test comes along as a whole response (data, rts, rBid): rts is new on every load, so a block kept with it would look
+    // changed in uuCourseKit after every download; the test itself is an entity of its own (tests), the block keeps testOid
+    const { topicList = [], test: _test, ...block } = b; // eslint-disable-line no-unused-vars
     put("block", b, { ...split(block).data, topicOidList: topicList.map((t) => t.oid) });
     for (const t of topicList) {
       const { lessonList = [], ...topic } = t;

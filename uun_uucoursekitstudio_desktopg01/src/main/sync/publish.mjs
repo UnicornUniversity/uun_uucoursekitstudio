@@ -370,8 +370,8 @@ import { STUDIO_DIR } from "../courseStore.mjs";
 // sent as updates, not taken for entities deleted in uuCourseKit (and created a second time).
 const createdFile = (dir) => path.join(dir, STUDIO_DIR, "published.json");
 /** What sent content a stopped publish recorded: { [key]: hash of the entity sent } (all its operations went through). */
-async function readSent(dir) { try { return JSON.parse(await readFile(createdFile(dir), "utf8")).sent ?? {}; } catch { return {}; } }
-async function readCreated(dir, local, remoteState) {
+export async function readSent(dir) { try { return JSON.parse(await readFile(createdFile(dir), "utf8")).sent ?? {}; } catch { return {}; } }
+export async function readCreated(dir, local, remoteState) {
   try { return new Set(JSON.parse(await readFile(createdFile(dir), "utf8")).oids ?? []); } catch { /* none recorded */ }
   // a publish of an older version that stopped (it recorded nothing): what became oids since the snapshot before it, after the last download
   // (it may have been run again: every run since the download created some)

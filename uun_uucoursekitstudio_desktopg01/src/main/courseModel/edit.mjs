@@ -410,7 +410,7 @@ export function setTestKind(model, oid, kind, { blockOid } = {}) {
   if (kind === "checkpoint") { need(model, "block", blockOid); model.block[blockOid] = { ...model.block[blockOid], testOid: oid }; next.blockOid = blockOid; next.category = "checkpoint"; next.hideTest = true; }
   else if (kind === "finalTest") { model.course = { ...model.course, finalTestOid: oid }; next.category = "finalTest"; next.hideTest = true; }
   else if (kind === "trialTest") { model.course = { ...model.course, trialTestOidList: [...model.course.trialTestOidList, oid] }; if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = false; }
-  else if (kind === "exam") { if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = true; }
+  else if (kind === "exam") { if (next.category === "checkpoint" || next.category === "finalTest") next.category = null; next.hideTest = true; if (next.limitType !== "testLimit") { next.limitType = "testLimit"; next.maxDuration ||= TEST_PRESETS.exam.maxDuration; } }
   else throw new Error(`Unknown kind of test: ${kind}`);
   model.test[oid] = next;
   return kind;

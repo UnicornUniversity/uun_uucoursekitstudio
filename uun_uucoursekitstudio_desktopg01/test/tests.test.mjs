@@ -25,6 +25,17 @@ test("the kind of a test comes from its links, category and hiding", () => {
   assert.ok(validateEntity("test", m.test["local:exam1"]).ok);
 });
 
+test("an exam is a test with a limit for the whole test, hidden or not; with a limit per question it is another test", () => {
+  const m = fresh();
+  m.test["local:e"] = { oid: "local:e", ...BIOT, hideTest: false };
+  assert.equal(testKindOf(m, "local:e"), "exam", "visible, Limit na test: an exam");
+  m.test["local:e"] = { ...m.test["local:e"], limitType: "questionLimit", hideTest: true };
+  assert.equal(testKindOf(m, "local:e"), "other", "hidden, Limit na otázku: another test");
+  E.setTestKind(m, "local:e", "exam");
+  assert.equal(m.test["local:e"].limitType, "testLimit", "made an exam: gets the limit for the whole test");
+  assert.equal(testKindOf(m, "local:e"), "exam");
+});
+
 test("addTest links a checkpoint to its block, splits ranges by topics and passes the schema", () => {
   const m = fresh();
   const oid = E.addTest(m, { kind: "checkpoint", blockOid: OID.block });
@@ -189,4 +200,15 @@ test("checkpoints are named by the order of their blocks, as in uuCourseKit; a n
   m.test[oid].name = { cs: "Opakování základů" };
   assert.equal(E.numberCheckpoints(m), 0);
   assert.equal(m.test[oid].name.cs, "Opakování základů");
+});
+
+test("tests are ordered as the course goes: final test, checkpoints by their blocks, trial tests, exams, others", async () => {
+  const { compareTests } = await import("../src/main/courseModel/testKinds.mjs");
+  const model = { course: { blockOidList: ["b1", "b2", "b3", "b4"], trialTestOidList: [] },
+    block: { b1: { oid: "b1", testOid: "c1" }, b2: { oid: "b2", testOid: "c2" }, b3: { oid: "b3", testOid: "c3" }, b4: { oid: "b4", testOid: "c4" } },
+    test: { f: { oid: "f", category: "finalTest", name: { cs: "Závěrečný test" } }, c4: { oid: "c4", category: "checkpoint", name: { cs: "4. kontrolní bod" } },
+      c3: { oid: "c3", category: "checkpoint", name: { cs: "3. kontrolní bod" } }, c1: { oid: "c1", category: "checkpoint", name: { cs: "1. kontrolní bod" } },
+      c2: { oid: "c2", category: "checkpoint", name: { cs: "2. kontrolní bod" } } } };
+  const order = Object.values(model.test).sort((a, b) => compareTests(model, a, b)).map((t) => t.oid);
+  assert.deepEqual(order, ["f", "c1", "c2", "c3", "c4"]);
 });

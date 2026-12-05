@@ -9,8 +9,8 @@ uuCourseKit pozná test podle kategorie, skrytí a místa, kde na něj kurz odka
 | **Checkpoint** | test na konci bloku, student ho vidí v menu kurzu | nejvýš jeden na blok |
 | **Závěrečný test** | závěrečný test celého kurzu | nejvýš jeden v kurzu |
 | **Zkušební test** | procvičovací test mezi zkušebními testy | může jich být víc |
-| **Zkouška** | skrytý test (např. certifikační zkouška), student se k němu dostane jen odkazem | obvykle s časovým limitem a podílem skrytých otázek |
-| **Jiný test** | jiná kategorie (vstupní, rozřazovací…) | ponechá se, jak je |
+| **Zkouška** | test s **limitem na test** (jeden časový limit pro celý test, např. certifikační zkouška) mimo menu kurzu a zkušební testy | nová zkouška je skrytá (student se k ní dostane odkazem) a má podíl skrytých otázek |
+| **Jiný test** | test s limitem na otázku, jiná kategorie (vstupní, rozřazovací…) | ponechá se, jak je |
 
 ## Přidání testu
 

@@ -19,6 +19,7 @@ import SourcesPanel from "./SourcesPanel.jsx";
 import { ShareOffer } from "./ShareData.jsx";
 import { TakeOffer } from "./ChangePack.jsx";
 import PublishPanel from "./PublishPanel.jsx";
+import { SyncDialog } from "./SyncDialog.jsx";
 import StructureView from "./StructureView.jsx";
 import StatesView from "./StatesView.jsx";
 import GraphicsView from "./GraphicsView.jsx";
@@ -114,23 +115,57 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   useEffect(() => on("course:changed", (p) => { if (p.dir?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop()) { setRevision((r) => r + 1); load(); } }), [dir, load]);
   useEffect(() => { try { localStorage.setItem("ckstudio.chat", chatOpen ? "1" : "0"); } catch { /* per viewer */ } }, [chatOpen]);
 
-  async function doPull() {
+  // what changed in uuCourseKit since the last download (sync.mjs remoteStatus): checked when the course opens, after every download
+  // and every 15 minutes; a failure only leaves the last answer
+  const [remoteNews, setRemoteNews] = useState(null);
+  const [syncAsk, setSyncAsk] = useState(false);
+  // a check is applied only when it is the latest one and compared with the download the window shows: one that started before a
+  // download and ends after it would bring back the changes the download has just taken
+  const checkSeq = useRef(0), shownPull = useRef(null);
+  const checkRemote = useCallback(async () => {
+    const seq = ++checkSeq.current;
+    try {
+      const r = await call("course:remoteStatus", dir);
+      if (r && seq === checkSeq.current && r.pulledAt === shownPull.current) setRemoteNews(r);
+    } catch { /* offline, signed out: try again later */ }
+  }, [dir]);
+  async function doPull(opts = {}) {
     setPulling({ step: "branch" });
     try {
-      const r = await call("course:pull", dir);
-      setLastPull(r);
-      if (r.incoming) setTimeout(() => toast(<>{t(`Ze serveru přišlo ${r.incoming} změn.`, `${r.incoming} changes came from the server.`)} <button type="button" className="link" onClick={() => reviewChanges("incoming")}>{t("Projít změny", "Review them")}</button></>, { ms: 10000 }), 6200);
-      toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
+      const r = await call("course:pull", dir, opts);
+      if (r?.ok === false) return r; // undecided conflicts: nothing written, the dialog asks
+      setLastPull(r); checkSeq.current++; setRemoteNews(null);
+      if (r.incoming) setTimeout(() => toast(<>{t(`Ze serveru ${r.incoming === 1 ? "přišla" : r.incoming < 5 ? "přišly" : "přišlo"} ${plural(r.incoming, ["změna", "změny", "změn"], ["change", "changes"])}.`, `${plural(r.incoming, [], ["change", "changes"])} came from the server.`)} <button type="button" className="link" onClick={() => reviewChanges("incoming")}>{t("Projít změny", "Review them")}</button></>, { ms: 10000 }), 6200);
+      if (r.merged) toast(t(`Staženo z uuCourseKit. Vaše změny (${r.keptLocal}) zůstaly zachované a čekají na publikaci.`, `Downloaded from uuCourseKit. Your changes (${r.keptLocal}) were kept and wait to be published.`), { ms: 6000 });
+      else toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
         `Course downloaded: ${r.counts.lesson} lessons, ${r.counts.knowledgeCard} cards, ${r.counts.question} questions, ${r.counts.test} tests.${r.localChangesKept ? ` Local changes (${r.localChangesKept}) are kept in the version “Before download”.` : ""}`), { ms: 6000 });
       await load();
-    } catch (e) { toast(t(`Stažení se nepodařilo: ${e.message}`, `Download failed: ${e.message}`), { err: true }); }
+      return r;
+    } catch (e) { toast(t(`Stažení se nepodařilo: ${e.message}`, `Download failed: ${e.message}`), { err: true }); throw e; }
     finally { setPulling(null); }
+  }
+  // every way of downloading (button, ⇧⌘R, the course menu, "downloaded …"): local changes are never overwritten without asking
+  function requestPull() {
+    if (pulling || !account?.signedIn) return;
+    if (course?.remote && course?.localChanges?.length) setSyncAsk(true);
+    else doPull().catch(() => {});
   }
 
   const languages = course?.course?.languages?.length ? course.course.languages : ["cs"];
   const editLang = lang && languages.includes(lang) ? lang : course?.course?.primaryLanguage ?? languages[0];
   const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
+  const pulledAt = course?.remote?.pulledAt;
+  shownPull.current = pulledAt ?? null;
+  useEffect(() => {
+    if (!pulledAt || !account?.signedIn) return undefined;
+    checkRemote();
+    const id = setInterval(checkRemote, 15 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [pulledAt, account?.signedIn, checkRemote]);
+  const syncTitle = !account?.signedIn ? t("Pro stažení se přihlaste do Plus4U", "Sign in to Plus4U to download")
+    : remoteNews?.total ? t(`V uuCourseKit ${remoteNews.total === 1 ? "je" : remoteNews.total < 5 ? "jsou" : "je"} ${plural(remoteNews.total, ["nová změna", "nové změny", "nových změn"], [])} od posledního stažení (${formatTs(pulledAt)}). Stáhnout (⇧⌘R)`, `uuCourseKit has ${plural(remoteNews.total, [], ["new change", "new changes"])} since the last download (${formatTs(pulledAt)}). Download (⇧⌘R)`)
+    : t(`Stáhnout aktuální stav z uuCourseKit (⇧⌘R) · staženo ${formatTs(pulledAt)}`, `Download the current state from uuCourseKit (⇧⌘R) · downloaded ${formatTs(pulledAt)}`);
   // the course with its branch in uuCourseKit (the address it was linked with, ?bid=)
   const kitUrl = (() => { const c = course?.project?.course; if (!c?.baseUri || !c?.bid) return null; return c.url || `${c.baseUri}/home?bid=${c.bid}`; })();
   // Undo / Redo of course changes (deletes, moves, saves): ⌘Z / ⇧⌘Z outside a text field, or Edit ▸ Undo / Redo
@@ -179,7 +214,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "course:sources") { aside(); setTab("sources"); }
     else if (id === "course:versions") { aside(); setTab("versions"); }
     else if (id === "course:publish") { aside(); setTab("publish"); }
-    else if (id === "course:pull") { if (!pulling && account?.signedIn) doPull(); }
+    else if (id === "course:pull") requestPull();
     else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
     else if (id === "chat:toggle") { if (hasAgent) setChatOpen((o) => !o); }
     else if (id === "chat:new") { if (hasAgent) setChatOpen(true); }
@@ -359,7 +394,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                   </div>
                   <div className="pm-grp">
                     <div className="pm-h">uuCourseKit</div>
-                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); doPull(); }}><Ico name="download" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
+                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); requestPull(); }}><Ico name="download" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
                     {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><Ico name="open" /><span>{t("Otevřít v uuCourseKit", "Open in uuCourseKit")}</span></button>}
                   </div>
                   <div className="pm-grp">
@@ -384,9 +419,14 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             <div id="projsw" className="tbgroup" role="group" aria-label={t("Kurz", "Course")}>
               {!(chatOpen && hasAgent) && agentsNow && <button type="button" disabled={!hasAgent} title={hasAgent ? t("Zobrazit agenta (⇧⌘L)", "Show agent (⇧⌘L)") : t("Agent není k dispozici: nainstalujte a přihlaste Claude Code nebo Codex (Nastavení…)", "No agent available: install and sign in to Claude Code or Codex (Settings…)")} onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
               {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title={t("Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)", "Preview and review: see the course as a student, go through lessons, mark and comment (⌥⌘V)")} onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>{t("Náhled", "Preview")}</span></button>}
+              {pulled && (
+                <button id="syncbtn" type="button" className={`${pulling ? "spin" : ""}${remoteNews?.total ? " news" : ""}`} disabled={Boolean(pulling) || !account?.signedIn} title={syncTitle} aria-label={syncTitle} onClick={requestPull}>
+                  <Ico name="sync" /><span>{t("Stáhnout", "Download")}</span>{remoteNews?.total ? <span className="pubcount">{remoteNews.total}</span> : null}
+                </button>
+              )}
               {pulled
                 ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} title={account?.signedIn ? t("Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)", "Review and publish changes to uuCourseKit (⇧⌘P)") : t("Pro publikaci se přihlaste do Plus4U – klikněte (⇧⌘P)", "Sign in to Plus4U to publish – click (⇧⌘P)")} onClick={() => { planHandle?.close(); setTab("publish"); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>{t("Publikovat", "Publish")}</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
-                : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? t("Načíst aktuální stav větve z uuCourseKit", "Load the current state of the branch from uuCourseKit") : t("Nejdřív se přihlaste do Plus4U", "Sign in to Plus4U first")} onClick={doPull}><Ico name="sync" /><span>{t("Stáhnout kurz", "Download course")}</span></button>}
+                : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? t("Načíst aktuální stav větve z uuCourseKit", "Load the current state of the branch from uuCourseKit") : t("Nejdřív se přihlaste do Plus4U", "Sign in to Plus4U first")} onClick={() => requestPull()}><Ico name="sync" /><span>{t("Stáhnout kurz", "Download course")}</span></button>}
             </div>
             <div id="acctgrp">
             <AccountButton account={account} onChange={onAccountChange} />
@@ -429,7 +469,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">
-              {t("větev", "branch")} {course.project?.course?.bid}{kitUrl && <> · <a className="link" href={kitUrl} target="_blank" rel="noreferrer" title={t("Otevřít kurz s touto větví v uuCourseKit (v prohlížeči)", "Open the course with this branch in uuCourseKit (in the browser)")}>{t("otevřít v uuCourseKit ↗", "open in uuCourseKit ↗")}</a></>} · {pulled ? t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`) : t("zatím nestaženo", "not downloaded yet")}
+              {t("větev", "branch")} {course.project?.course?.bid}{kitUrl && <> · <a className="link" href={kitUrl} target="_blank" rel="noreferrer" title={t("Otevřít kurz s touto větví v uuCourseKit (v prohlížeči)", "Open the course with this branch in uuCourseKit (in the browser)")}>{t("otevřít v uuCourseKit ↗", "open in uuCourseKit ↗")}</a></>} · {pulled
+                ? <button type="button" className="link" disabled={Boolean(pulling) || !account?.signedIn} onClick={requestPull} title={syncTitle}>{t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`)}</button>
+                : t("zatím nestaženo", "not downloaded yet")}
+              {remoteNews?.total > 0 && <> · <button type="button" className="link sync-news" disabled={Boolean(pulling) || !account?.signedIn} onClick={requestPull} title={syncTitle}>{t(`v uuCourseKit ${plural(remoteNews.total, ["nová změna", "nové změny", "nových změn"], [])}`, `${plural(remoteNews.total, [], ["new change", "new changes"])} in uuCourseKit`)}</button></>}
+              {course.incoming && !remoteNews?.total && <> · <button type="button" className="link" onClick={() => reviewChanges("incoming")} title={t("Projít, co poslední stažení přineslo z uuCourseKit, s obsahem před a po", "Review what the last download brought from uuCourseKit, with the content before and after")}>{t(`ze serveru ${plural(course.incoming.count, ["změna", "změny", "změn"], [])}`, `from the server: ${plural(course.incoming.count, [], ["change", "changes"])}`)}</button></>}
               {course.localChanges.length > 0 && <> · <button type="button" className="link" onClick={() => reviewChanges("unpublished")} title={t("Projít nepublikované změny s obsahem před a po", "Review the unpublished changes with the content before and after")}>{t(`lokální změny: ${course.localChanges.length}`, `local changes: ${course.localChanges.length}`)}</button></>}
               </span>
               {languages.length > 1 && (
@@ -464,6 +508,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         </div>
       </section>
       {changeReview && course && pulled && <ChangeReview key={changeReview.n} dir={dir} course={course} lang={editLang} scope={changeReview.scope} onClose={() => { setChangeReview(null); setRevision((r) => r + 1); }} onEdit={(lessonOid, key) => { setChangeReview(null); if (key) openItem(lessonOid, key); else select(`lesson/${lessonOid}`); }} onChanged={() => { setRevision((r) => r + 1); load(); }} />}
+      {syncAsk && course && <SyncDialog localCount={course.localChanges?.length ?? 0} status={remoteNews} lang={editLang} busy={Boolean(pulling)} onRun={doPull} onReviewLocal={() => reviewChanges("unpublished")} onClose={() => setSyncAsk(false)} />}
       {previewOpen && course && pulled && <CoursePreview start={previewAt} startMode={previewMode} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>
     </CourseDirContext.Provider>

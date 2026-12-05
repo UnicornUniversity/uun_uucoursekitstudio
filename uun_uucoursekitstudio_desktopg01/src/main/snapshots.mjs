@@ -55,6 +55,12 @@ export function fieldChanges(a = {}, b = {}) {
 
 const nameOf = (e) => (e?.name && typeof e.name === "object" ? Object.values(e.name).find((v) => v && String(v).trim()) : e?.name) ?? null;
 
+/**
+ * Fields that are not content: a change in them alone is no change for the author. A block downloaded by an older version kept the
+ * whole response of its test (with the time of the response, new on every load); the next download drops it.
+ */
+const NOT_CONTENT = { block: new Set(["test"]) };
+
 /** Differences from model `a` (older) to model `b` (newer): [{ key, kind, oid, change: added|removed|changed, name, fields }]. */
 export function diffModels(a, b) {
   const ea = entityMap(a), eb = entityMap(b), out = [];
@@ -63,7 +69,7 @@ export function diffModels(a, b) {
     if (!(key in ea)) out.push({ key, kind, oid, change: "added", name: nameOf(eb[key]), fields: [] });
     else if (!(key in eb)) out.push({ key, kind, oid, change: "removed", name: nameOf(ea[key]), fields: [] });
     else {
-      const fields = fieldChanges(ea[key], eb[key]);
+      const fields = fieldChanges(ea[key], eb[key]).filter((f) => !NOT_CONTENT[kind]?.has(f.split(".")[0]));
       if (fields.length) out.push({ key, kind, oid, change: "changed", name: nameOf(eb[key]), fields });
     }
   }

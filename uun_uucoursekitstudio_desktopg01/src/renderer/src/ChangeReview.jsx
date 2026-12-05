@@ -94,7 +94,10 @@ export default function ChangeReview({ dir, course, lang, scope: scope0 = "unpub
           {data?.from?.at && <span className="mute">{scope === "taken" && data.from.by?.name ? t(`od ${data.from.by.name}, `, `from ${data.from.by.name}, `) : ""}{t("proti stavu z", "against the state of")} {new Date(data.from.at).toLocaleString()}</span>}
         </div>
         <span className="grow" />
-        {c && <span className="mute">{t(`${c.total} změn · nové ${c.added} · změněné ${c.changed} · odebrané ${c.removed}`, `${c.total} changes · new ${c.added} · changed ${c.changed} · removed ${c.removed}`)}</span>}
+        {c && <span className="mute">{t(`${plural(c.total, ["změna", "změny", "změn"], [])} · nové ${c.added} · změněné ${c.changed} · odebrané ${c.removed}`, `${c.total} changes · new ${c.added} · changed ${c.changed} · removed ${c.removed}`)}</span>}
+        {scope === "incoming" && c?.total > 0 && (data.seenAt
+          ? <span className="mute crv-seen"><Ico name="check" />{t("Vzato na vědomí", "Acknowledged")}</span>
+          : <button type="button" className="primary" title={t("Změny ze serveru už máte v kurzu: přestanou se nabízet v řádku s větví a v Reportu. Seznam zůstane tady.", "The changes from the server are already in the course: they are no longer offered in the branch line and the Report. The list stays here.")} onClick={() => call("changes:incomingSeen", dir).then(() => { load(); onChanged?.(); }, (e) => setErr(e.message))}><Ico name="check" />{t("Beru na vědomí", "Acknowledge")}</button>)}
         <button type="button" onClick={onClose} title={t("Zavřít (Esc)", "Close (Esc)")}><Ico name="cross" />{t("Zavřít", "Close")}</button>
       </div>
       {data?.from?.note && <div className="cv-card crv-note">💬 {data.from.note}</div>}

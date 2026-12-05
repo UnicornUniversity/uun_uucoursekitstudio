@@ -603,7 +603,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
             return (
               <div className="au-fhead">
                 <b className="au-ftitle">{t("Nálezy", "Findings")}</b>
-                <div className="fchips" role="group" aria-label={t("Stav", "State")}>
+                <div className="fchips fseg" role="group" aria-label={t("Stav", "State")}>
                   {chip(filter.status === "open", t("Otevřené", "Open"), n(isOpen), () => setFilter({ ...filter, status: "open" }))}
                   {chip(filter.status === "resolved", t("Vyřešené", "Resolved"), n((f) => ["accepted", "rejected", "replaced", "gone", "cleared", "retired"].includes(f.status)), () => setFilter({ ...filter, status: "resolved" }))}
                   {chip(filter.status === "", t("Vše", "All"), null, () => setFilter({ ...filter, status: "" }))}

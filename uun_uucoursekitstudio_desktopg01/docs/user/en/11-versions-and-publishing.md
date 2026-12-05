@@ -15,7 +15,7 @@ The **Versions** tab (or **Course → Versions**) lists saved versions of the wh
 | Kind | When |
 | --- | --- |
 | **Download from uuCourseKit** | after every download of the course |
-| **Before download** | before a download that overwrites local changes |
+| **Before download** | before a download from uuCourseKit while there are local changes |
 | **Before publishing** | before every publish |
 | **Before restore** | before restoring items from a version |
 | **Manual version** | when you save one yourself |
@@ -26,7 +26,7 @@ Each version shows its numbers of lessons, cards and questions and a **Compare w
 
 ## Downloading again
 
-**Course → Pull from uuCourseKit** (⇧⌘R) loads the current state of the branch and **overwrites** the working state. Local changes are then in the **Before download** version. So publish changes not sent yet first, or restore them from the version after the download.
+The **Download** button in the header (⇧⌘R) loads the current state of the branch. With local changes you choose whether to **keep** them (only the changes from uuCourseKit are taken, you decide the conflicts) or **overwrite** them. The state before the download is always in the **Before download** version. Details: [Downloading again](02-linking-courses.md#downloading-again).
 
 ## Publishing
 
@@ -72,10 +72,12 @@ If an operation fails, publishing stops (*Publishing stopped*) and shows how man
 **Changes in the course** show only what changed, item by item in the order of the course. For each change you see how the student sees it, **what changed** (the old value struck through, the new one in green) and the open findings of the check on the item. Open them:
 
 - with the **local changes: N** link in the course header or the **Changes to review** card in the Report (Check tab),
-- after a download from uuCourseKit with **Review them** in the message (what came from the server),
+- after a download from uuCourseKit with **Review them** in the message, with **from the server: N changes** in the branch line or with the **What came from the server** row in the Report,
 - on **Versions** with **Review changes since**.
 
 At the top you pick which changes: **Unpublished changes**, **What came from the server**, **Taken over from a colleague** or **Since a version**. The arrows (or **Next**) move between changes. You can comment on a change, open it in the editor or **put it back** (the previous state stays in Versions). The review of the content is done on the Check tab and in the preview.
+
+The changes from the server are already in the course: nothing is published or confirmed with them. Once you have gone through them, click **Acknowledge** (in the changes window or in the Report). The link in the branch line and the row in the Report disappear; the list stays in the changes window under **What came from the server**. The next download that brings changes offers them again.
 
 ## Handing changes over to a colleague
 

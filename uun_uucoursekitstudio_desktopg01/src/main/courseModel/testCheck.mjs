@@ -95,7 +95,7 @@ export function checkTest(model, oid, order = lessonOrder(model)) {
     }
     for (const lo of r.lessons) for (const it of model.lesson[lo]?.itemList ?? []) { const q = model.question?.[it.oid]; if (it.type === "question" && live(q) && q.timeLimit) { timeSum += q.timeLimit; timeCount++; } }
   }
-  if (kind === "exam" && !hiddenNeeded && ranges.length) out.push(issue("info", "examWithoutHidden", W("Skrytý test (zkouška) nepoužívá skryté otázky – obsahuje jen otázky, které student zná z lekcí.", "The hidden test (exam) uses no hidden questions – only questions the students know from the lessons.")));
+  if (kind === "exam" && !hiddenNeeded && ranges.length) out.push(issue("info", "examWithoutHidden", W("Zkouška nepoužívá skryté otázky – obsahuje jen otázky, které student zná z lekcí.", "The exam uses no hidden questions – only questions the students know from the lessons.")));
   if (timeCount && t.maxQuestionNumber && t.maxDuration) {
     const expect = Math.round((timeSum / timeCount) * t.maxQuestionNumber);
     if (t.limitType !== "testLimit" && expect > t.maxDuration) out.push(issue("warning", "tooShort", W(`Otázky mají dohromady limit asi ${Math.round(expect / 60)} min, test trvá ${Math.round(t.maxDuration / 60)} min.`, `The questions take about ${Math.round(expect / 60)} min by their limits, the test lasts ${Math.round(t.maxDuration / 60)} min.`)));

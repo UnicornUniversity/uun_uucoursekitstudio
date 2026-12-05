@@ -56,7 +56,8 @@ function ChangesCard({ dir, revision, onReviewChanges }) {
   useEffect(() => {
     for (const scope of ["unpublished", "incoming", "taken"]) call("changes:list", dir, scope).then((d) => setSt((x) => ({ ...x, [scope]: d })), () => setSt((x) => ({ ...x, [scope]: null })));
   }, [dir, revision]);
-  const rows = [["unpublished", t("Nepublikované změny", "Unpublished changes")], ["taken", t("Převzaté od kolegy", "Taken over from a colleague")], ["incoming", t("Co přišlo ze serveru", "What came from the server")]].filter(([s]) => st[s]?.counts?.total);
+  const rows = [["unpublished", t("Nepublikované změny", "Unpublished changes")], ["taken", t("Převzaté od kolegy", "Taken over from a colleague")], ["incoming", t("Co přišlo ze serveru", "What came from the server")]].filter(([s]) => st[s]?.counts?.total && !(s === "incoming" && st[s].seenAt));
+  const seen = () => call("changes:incomingSeen", dir).then(() => setSt((x) => ({ ...x, incoming: { ...x.incoming, seenAt: new Date().toISOString() } })), () => {});
   if (!rows.length) return null;
   return (
     <section className="cv-card rr-changes">
@@ -64,9 +65,12 @@ function ChangesCard({ dir, revision, onReviewChanges }) {
       {rows.map(([s, label]) => { const c = st[s].counts; return (
         <div key={s} className="rr-chrow">
           <b>{label}</b>
-          <span className="mute">{t(`${c.total} položek · nové ${c.added} · změněné ${c.changed} · odebrané ${c.removed}`, `${c.total} items · new ${c.added} · changed ${c.changed} · removed ${c.removed}`)}</span>
+          <span className="mute">{t(`${plural(c.total, ["položka", "položky", "položek"], [])} · nové ${c.added} · změněné ${c.changed} · odebrané ${c.removed}`, `${c.total} items · new ${c.added} · changed ${c.changed} · removed ${c.removed}`)}</span>
           <span className="grow" />
-          <button type="button" onClick={() => onReviewChanges?.(s)}>{t("Projít změny", "Browse changes")}</button>
+          <span className="rr-chact">
+            <button type="button" onClick={() => onReviewChanges?.(s)}>{t("Projít změny", "Browse changes")}</button>
+            {s === "incoming" && <button type="button" title={t("Změny ze serveru už máte v kurzu: skryje je odsud a z řádku s větví. Seznam zůstane v okně Změny v kurzu.", "The changes from the server are already in the course: hides them here and in the branch line. The list stays in the Changes in the course window.")} onClick={seen}><Ico name="check" />{t("Beru na vědomí", "Acknowledge")}</button>}
+          </span>
         </div>
       ); })}
     </section>

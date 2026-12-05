@@ -147,7 +147,7 @@ export default function CourseTree({ notes = {}, review = {}, onResumeReview = n
       {!shut.tests && <div id="ct-sec-tests">
       {tests.length === 0 && <p className="mute ct-empty">{tr("Kurz zatím nemá žádný test.", "The course has no test yet.")}</p>}
       {tests.map((te) => testRow(te, 0))}
-      {onAddTest && course && <div className="ct-addwrap"><AddTestMenu course={course} lang={lang} onAddTest={onAddTest} className="ct-atm" /></div>}
+      {onAddTest && course && <div className="ct-addwrap"><AddTestMenu course={course} lang={lang} onAddTest={onAddTest} className="ct-atm" row up /></div>}
       </div>}
       {menu && <StateMenu at={menu} onPick={(state, withContent) => onSetState([menu.key], state, { withContent })} onClose={() => setMenu(null)} />}
       {tree.missing?.length > 0 && <p className="mute" style={{ padding: "6px 10px", color: "#e0a030" }}>{tr(`Chybí ${tree.missing.length} položek struktury.`, `Missing structure items: ${tree.missing.length}.`)}</p>}

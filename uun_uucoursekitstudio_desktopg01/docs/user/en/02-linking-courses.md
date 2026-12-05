@@ -36,7 +36,18 @@ The course is now on your computer and you can work with it **offline** too. Not
 
 ## Downloading again
 
-**Course → Pull from uuCourseKit** (⇧⌘R) or **Download again from uuCourseKit** in the course menu loads the current state of the branch. Careful: the download **overwrites** the working state of the course. Local changes are not lost; they are kept in the **Before download** version, from which you can restore them. If you have changes not sent yet, [publish](11-versions-and-publishing.md#publishing) them first.
+Start a download with the **Download** button in the header (next to **Publish**), by clicking **downloaded …** in the branch line, with ⇧⌘R (**Course → Pull from uuCourseKit**) or with **Download again** in the course menu. It loads the current state of the branch.
+
+- **Without local changes** the course downloads at once.
+- **With local changes** the app asks first:
+  - **Download and keep my changes** takes the changes from uuCourseKit and leaves your changes ready to publish. Where an item changed both here and in uuCourseKit since the last download, you choose **Mine** or **From uuCourseKit** for each (or **All mine** / **All from uuCourseKit**). Nothing is written to uuCourseKit.
+  - **Download and overwrite my changes** makes the course an exact copy of the branch.
+
+Either way the state before the download is kept in the **Before download** version, from which you can restore it.
+
+### Changes in uuCourseKit
+
+When the course opens and then every 15 minutes, the app checks whether the course changed in uuCourseKit since the last download. If it did, the number of changes shows on the **Download** button and in the branch line (**N new changes in uuCourseKit**). Nothing is downloaded by the check: you take the changes by downloading.
 
 ## Where courses live
 

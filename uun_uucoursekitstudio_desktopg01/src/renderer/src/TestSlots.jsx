@@ -68,7 +68,7 @@ export function TestMap({ course, lang, onOpen, onAddTest, only }) {
 }
 
 /** "Add test ▾": what can be created now (checkpoints only for blocks without one, the final test only when there is none). */
-export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test", "Add test"), className = "" }) {
+export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test", "Add test"), className = "", row = false, up = false }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -82,15 +82,18 @@ export function AddTestMenu({ course, lang, onAddTest, label = t("Přidat test",
   const pick = (kind, blockOid) => { setOpen(false); onAddTest(kind, blockOid); };
   const [custom, setCustom] = useState(false);
   return (
-    <span className={`atm ${className}`}>
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{label}<Ico name="chevD" /></button>
+    <span className={`atm${up ? " up" : ""} ${className}`}>
+      {row
+        // in the course tree: a row like "Add block" (the menu opens upwards, the button is at the bottom of the scrolled tree)
+        ? <button type="button" className="ct-row ct-add" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><span className="ct-tw"><Ico name="plus" /></span><span className="ct-label">{label}</span><Ico name="chevD" /></button>
+        : <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Ico name="plus" />{label}<Ico name="chevD" /></button>}
       {open && (
-        <div className="atm-menu" role="menu">
+        <div className="atm-menu" role="menu" ref={(el) => el?.scrollIntoView({ block: "nearest" })}>
           {free.length > 0 && <div className="ct-menuh">{t("Checkpoint bloku", "Block checkpoint")}</div>}
           {free.map((b) => <button key={b.oid} type="button" role="menuitem" onClick={() => pick("checkpoint", b.oid)}>{lsiText(b.name, lang)}</button>)}
           <div className="ct-menuh">{t("Kurz", "Course")}</div>
           {!tests.some((x) => x.kind === "finalTest") && <button type="button" role="menuitem" onClick={() => pick("finalTest")}>{t("Závěrečný test", "Final test")}</button>}
-          <button type="button" role="menuitem" onClick={() => pick("exam")}>{t("Zkouška", "Exam")}<small>{t("skrytý test, časový limit, skryté otázky", "hidden test, time limit, hidden questions")}</small></button>
+          <button type="button" role="menuitem" onClick={() => pick("exam")}>{t("Zkouška", "Exam")}<small>{t("limit na celý test, skryté otázky", "limit for the whole test, hidden questions")}</small></button>
           <button type="button" role="menuitem" onClick={() => pick("trialTest")}>{t("Zkušební test", "Trial test")}<small>{t("procvičování mezi zkušebními testy", "practice among the trial tests")}</small></button>
           <div className="atm-sep" role="separator" />
           <button type="button" role="menuitem" onClick={() => { setOpen(false); setCustom(true); }}>{t("Vlastní test", "Custom test")}<small>{t("kde se zobrazí, kategorie a limit podle vás", "where it shows, category and limit as you choose")}</small></button>

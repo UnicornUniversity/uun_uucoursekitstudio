@@ -31,3 +31,12 @@ test("the look of a text and what uuCourseKit changes when it saves are no chang
   assert.notEqual(fingerprint({ ...card, task: { cs: "<uu5string/>Co je SF?" } }), fingerprint(card), "a change of the words is a change");
   assert.equal(fingerprint({ ...card, solution: { cs: "<uu5string/>Řízení rychlosti <Uu5ImagingBricks.Image src=\"assets/a.png\"/> a dál." } }), fingerprint(card), "spaces around a picture (the look trims them)");
 });
+
+test("a review holds when the look takes away the space before a diagram (a component with markup in its attributes)", async () => {
+  const { fingerprint, fpMatches } = await import("../src/main/review.mjs");
+  const diagram = '<UuBml.Draw.Diagram simpleMode=true value="<uu5json/>{\\"id\\":\\"d1\\"}"/>';
+  const before = { oid: "c", name: { cs: "Karta" }, solution: { cs: `<uu5string/>Pole object nemusí být k dispozici. ${diagram} Konec.` } };
+  const after = { ...before, solution: { cs: `<uu5string/>Pole object nemusí být k dispozici.${diagram}Konec.` } };
+  assert.ok(fpMatches(fingerprint(before), after));
+  assert.ok(!fpMatches(fingerprint(before), { ...before, solution: { cs: `<uu5string/>Jiný text. ${diagram}` } }));
+});

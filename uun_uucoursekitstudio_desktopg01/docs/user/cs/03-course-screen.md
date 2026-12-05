@@ -8,10 +8,11 @@ Obrazovka kurzu má tři části: vlevo **agenta** (chat, viz [Agent](06-agent.m
 - **Plán ke schválení**: objeví se, když agent navrhl plán a čeká na vás. Kliknutím ho otevřete ([Plány](06-agent.md#plány)).
 - **Agent**: ukáže skrytý chat (⇧⌘L).
 - **Náhled**: kurz očima studenta a revize (⌥⌘V, viz [Náhled a revize](08-check-and-review.md#náhled-a-revize)).
+- **Stáhnout**: načte aktuální stav z uuCourseKit (⇧⌘R); s lokálními změnami se zeptá, jestli je zachovat, nebo přepsat ([Znovu stáhnout](02-linking-courses.md#znovu-stáhnout)). Číslo na tlačítku je počet změn v uuCourseKit od posledního stažení.
 - **Publikovat**: otevře záložku Publikace; číslo na tlačítku je počet lokálních změn (⇧⌘P). Před prvním stažením je na jeho místě **Stáhnout kurz**.
 - **Tlačítko účtu** Plus4U.
 
-Pod hlavičkou je řádek s větví (`větev <bid> · otevřít v uuCourseKit ↗ · staženo <kdy> · lokální změny: N`); odkaz otevře kurz s touto větví v prohlížeči a u vícejazyčného kurzu přepínač **Jazyk úprav**.
+Pod hlavičkou je řádek s větví (`větev <bid> · otevřít v uuCourseKit ↗ · staženo <kdy> · v uuCourseKit N nových změn · lokální změny: N`); kliknutím na **staženo …** kurz stáhnete, odkaz otevře kurz s touto větví v prohlížeči a u vícejazyčného kurzu přepínač **Jazyk úprav**.
 
 ## Jazyk úprav
 

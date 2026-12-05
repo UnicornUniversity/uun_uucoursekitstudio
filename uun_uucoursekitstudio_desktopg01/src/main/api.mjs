@@ -2,7 +2,7 @@
 // Every project path the window sends is checked to lie inside the projects folder.
 import { L } from "./uiLang.mjs";
 import { reviewState, setReviewed, readMarks, fpMatches } from "./review.mjs";
-import { changesFor } from "./changes.mjs";
+import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
 import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
@@ -17,7 +17,7 @@ import { hashOf } from "./courseModel/normalize.mjs";
 import { courseTree, entityMap } from "./courseModel/normalize.mjs";
 import { repairOrphanIds } from "./idRemap.mjs";
 import { validateEntity } from "./courseModel/schemas.mjs";
-import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
+import { testKindOf, blockOfTest, compareTests } from "./courseModel/testKinds.mjs";
 import { courseStats, drawTest } from "./courseModel/stats.mjs";
 import { searchCourse } from "./courseModel/search.mjs";
 import { sectionCoverage, staleCoverage } from "./coverage.mjs";
@@ -30,6 +30,7 @@ import { readNotesFile, setNoteFile, clearNotesFile, importNotes } from "./notes
 import { checkTest, checkTests, testRanges, hiddenShortfall, lessonOrder } from "./courseModel/testCheck.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
+import { remoteStatus, pullKeepingLocal } from "./sync/sync.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
 import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
@@ -229,12 +230,15 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     const tests = Object.values(model.test).map((t) => ({ oid: t.oid, name: t.name, category: t.category ?? null, state: t.state ?? null, kind: testKindOf(model, t.oid), blockOid: blockOfTest(model, t.oid), hideTest: Boolean(t.hideTest),
       limitType: t.limitType ?? null, maxQuestionNumber: t.maxQuestionNumber ?? null, maxDuration: t.maxDuration ?? null, minScoreToPass: t.minScoreToPass ?? null, minScoreToFullStar: t.minScoreToFullStar ?? null,
       hiddenShare: (t.priorityRanges ?? []).reduce((a, r) => a + ((r.priority ?? 0) * (r.hiddenQuestionsShare ?? 0)) / 100, 0) }));
-    const trialOrder = model.course?.trialTestOidList ?? [];
-    tests.sort((a, b) => ["finalTest", "checkpoint", "trialTest", "exam", "other"].indexOf(a.kind) - ["finalTest", "checkpoint", "trialTest", "exam", "other"].indexOf(b.kind) || trialOrder.indexOf(a.oid) - trialOrder.indexOf(b.oid));
+    tests.sort((a, b) => compareTests(model, a, b));
     const testIssues = checkTests(model);
     const states = Edit.stateSummary(model);
     const lessons = tree.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons.map((l) => ({ oid: l.oid, name: l.name }))));
-    return { dir, project, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid, testIssues };
+    // what the last download brought from uuCourseKit (changes.mjs "incoming"): only that of the download the working state comes from
+    const inc = remote ? await readFile(path.join(dir, INCOMING_FILE), "utf8").then(JSON.parse, () => null) : null;
+    const incCount = inc?.keys?.length && inc.at === remote.pulledAt && !inc.seenAt ? (await changesFor(dir, "incoming").catch(() => null))?.changes.length ?? 0 : 0;
+    const incoming = incCount ? { count: incCount, at: inc.at } : null; // counted again: changes in fields that are not content are left out
+    return { dir, project, incoming, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid, testIssues };
   }
 
   const api = {
@@ -926,10 +930,23 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       return r;
     },
     "share:dismiss": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return dismissShared(dir, ebcFor(c.baseUri, c.bid), c.bid); },
-    "course:pull": async (dir) => {
+    /**
+     * Downloads the branch. { keepLocal: true, resolutions } keeps the local changes on top of it (sync.mjs): while a conflict is undecided
+     * it returns { ok: false, blocked, changes } and writes nothing. Without keepLocal the working state becomes the branch.
+     */
+    "course:pull": async (dir, { keepLocal = false, resolutions = {} } = {}) => {
       dir = await inRoot(dir);
+      if (publishing.has(dir)) throw new Error(L("Probíhá publikace: počkejte, až skončí.", "Publishing is running: wait until it ends."));
+      const project = await readProject(dir), client = clientFor(project.course.baseUri), onProgress = (p) => emit("pull:progress", { dir, ...p });
+      return keepLocal ? pullKeepingLocal({ dir, client, resolutions: resolutions ?? {}, onProgress }) : pull({ dir, client, onProgress });
+    },
+    /** What changed in uuCourseKit since the last download (sync.mjs remoteStatus): reads the branch, writes nothing. */
+    "course:remoteStatus": async (dir) => {
+      dir = await inRoot(dir);
+      if (publishing.has(dir)) return null; // the publish downloads the branch itself
       const project = await readProject(dir);
-      return pull({ dir, client: clientFor(project.course.baseUri), onProgress: (p) => emit("pull:progress", { dir, ...p }) });
+      if (!project?.course?.bid || !(await readRemote(dir))) return null;
+      return remoteStatus({ dir, client: clientFor(project.course.baseUri) });
     },
     "snapshots:list": async (dir) => listSnapshots(await inRoot(dir)),
     "snapshots:create": async (dir, label) => createSnapshot(await inRoot(dir), { label, kind: "manual" }),
@@ -955,6 +972,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const count = (ch) => changes.filter((c) => c.change === ch).length;
       return { ...r, changes, counts: { total: changes.length, added: count("added"), removed: count("removed"), changed: count("changed"), reviewed: changes.filter((c) => c.reviewed).length, reviewedByMe: changes.filter((c) => c.reviewed && c.reviewedByMe).length, reviewedByOthers: changes.filter((c) => c.reviewed && !c.reviewedByMe).length } };
     },
+    /** What the last download brought is gone through: no longer offered in the branch line and the Report. */
+    "changes:incomingSeen": async (dir) => { dir = await inRoot(dir); const r = await markIncomingSeen(dir); emit("course:changed", { dir, keys: [] }); return { seenAt: r?.seenAt ?? null }; },
     "snapshots:diff": async (dir, from, to = "working") => {
       dir = await inRoot(dir);
       const load = (id) => (id === "working" ? readModel(dir) : readSnapshotModel(dir, id));
