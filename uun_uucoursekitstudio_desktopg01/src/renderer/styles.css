@@ -2242,3 +2242,7 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 .ip-ans.ok input:checked,.ip-ans.bad input:checked{background:var(--panel)}
 .ip-ans.ok input[type=radio]:checked::before,.ip-ans.bad input[type=radio]:checked::before{background:var(--ipc)}
 .ip-ans.ok input[type=checkbox]:checked,.ip-ans.bad input[type=checkbox]:checked{background:var(--ipc)}
+/* opening a course: one quiet spinner in the middle (shown only if it takes a moment), nothing half-built around it */
+.cs-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:60vh;color:var(--mute);font-size:14px;opacity:0;animation:cs-appear .2s ease .25s forwards}
+.cs-spin{width:28px;height:28px;border-radius:50%;border:3px solid color-mix(in srgb,var(--acc) 20%,transparent);border-top-color:var(--acc);animation:au-spin .8s linear infinite}
+@keyframes cs-appear{to{opacity:1}}
