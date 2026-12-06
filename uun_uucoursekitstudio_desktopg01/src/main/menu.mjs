@@ -61,7 +61,7 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
       item(L("Pravidla…", "Rules…"), "course:rules", { accelerator: "Alt+CmdOrCtrl+R", enabled: has }),
       item(L("Studijní materiály", "Study Materials"), "course:sources", { enabled: has }),
       item(L("Náhled a revize", "Preview and Review"), "course:preview", { accelerator: "Alt+CmdOrCtrl+V", enabled: has }),
-      item(L("Historie změn", "Change history"), "course:changeHistory", { enabled: has }),
+      item(L("Historie změn", "Change history"), "course:changeHistory", { accelerator: "Shift+CmdOrCtrl+H", enabled: has }),
       item(L("Verze", "Versions"), "course:versions", { enabled: has }),
       sep,
       item(L("Stáhnout z uuCourseKit", "Pull from uuCourseKit"), "course:pull", { accelerator: "Shift+CmdOrCtrl+R", enabled: has }),

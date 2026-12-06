@@ -998,6 +998,12 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       for (const [k, e] of Object.entries(entityMap(model))) if (k !== "course") names[k] = names[k.split("/")[1]] = { name: e.name ?? null };
       return { entries, more: r.more, lessons, names, me, snapshots: snapshots.map(({ id, label, kind, createdAt }) => ({ id, label, kind, createdAt })) };
     },
+    /** The id of the entry of a group (the changes of one request to the agent), or null. */
+    "journal:groupEntry": async (dir, group) => {
+      dir = await inRoot(dir);
+      const r = await readJournal(dir, { limit: 5000 });
+      return r.entries.find((e) => e.group === group)?.id ?? null;
+    },
     /** The content of one item of an entry before and after it (for ChangeDiff), with the item now. */
     "journal:entry": async (dir, id, key) => {
       dir = await inRoot(dir);

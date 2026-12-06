@@ -10,7 +10,7 @@
 
 ## Historie změn
 
-**Kurz → Historie změn** ukazuje, **kdo, kdy a čím** kurz změnil. Historie se ukládá ke kurzu na disk, takže zůstane i po zavření aplikace. Zapisuje se do ní:
+Záložka **Historie** mezi pohledy kurzu (také **Kurz → Historie změn**, ⇧⌘H) ukazuje, **kdo, kdy a čím** kurz změnil. Číslo na záložce je počet nepublikovaných změn; odkaz **(historie)** u „lokální změny“ v hlavičce kurzu ji otevře rovnou s **Jen od poslední publikace**. V chatu je u kroků agenta, který kurz změnil, **Změny** (otevře záznam toho požadavku) a **Vrátit** (vrátí vše, co požadavek změnil). Historie se ukládá ke kurzu na disk, takže zůstane i po zavření aplikace. Zapisuje se do ní:
 
 | Druh | Co |
 | --- | --- |

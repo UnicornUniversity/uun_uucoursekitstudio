@@ -69,6 +69,8 @@ test("the journal: a download, edits (merged while typing), undo, and putting a 
   assert.deepEqual(j.entries.map((e) => e.source), ["edit", "pull"], "two saves of one item while typing: one entry");
   const edit = j.entries[0];
   assert.deepEqual(edit.items.map((i) => i.key), [key]);
+  assert.equal(await api["journal:groupEntry"](dir, edit.group), edit.id, "the entry of a group is found (the chat links to the entry of a request)");
+  assert.equal(await api["journal:groupEntry"](dir, "agent:none"), null);
   assert.ok(edit.items[0].fields.includes("name.cs"));
   assert.ok(edit.items[0].lessons.includes(OID.lesson1));
   const d = await api["journal:entry"](dir, edit.id, key);

@@ -61,7 +61,7 @@ const NEWCHAT = new Set(); // requests that asked for a new conversation and got
 const readDock = () => { try { const d = JSON.parse(localStorage.getItem(DOCK_KEY)); if (d && typeof d === "object") return d; } catch { /* per viewer */ } return { mode: "dock" }; };
 const KIND_LABEL_SRC = { file: t("Soubor", "File"), bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
 
-export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onPlansChanged, sendRequest, plansRequest }) {
+export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose, onPlan, openPlanRequest, onOpenSources, onOpenHistory, onPlansChanged, sendRequest, plansRequest }) {
   const notes = useNotes(dir);
   const noteList = notesList(notes);
   const [finds, setFinds] = useState([]); // findings of the check and parts of the course (dragged from the tree, item: true) attached to the next message: [{ label, text, item? }]
@@ -162,6 +162,9 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
           g.steps.push({ id: tool.id, label: labelOf(tool), status: "run" });
           setWork(labelOf(tool));
         }
+      } else if (ev.type === "journal") {
+        // the course changed in this request: its steps link to its entry of the change history (Changes / Undo)
+        for (let i = list.length - 1; i >= 0; i--) if (list[i].kind === "steps") { list[i] = { ...list[i], journal: ev.group }; break; }
       } else if (ev.type === "tool_result") {
         for (let i = 0; i < list.length; i++) if (list[i].kind === "steps" && list[i].steps.some((s) => s.id === ev.id)) list[i] = { ...list[i], steps: list[i].steps.map((s) => (s.id === ev.id ? { ...s, status: ev.isError ? "bad" : "ok" } : s)) };
         setWork(t("Přemýšlím…", "Thinking…"));
@@ -376,6 +379,20 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
   // only the agents found on this computer (before their list arrives, the usual Claude models)
   const claudeModels = claude?.models ?? (agents ? [] : [{ id: "", label: "Default" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }]);
   const modelTitle = [...claudeModels.map((m) => ({ ...m, p: "Claude" })), ...(codex?.models ?? []).map((m) => ({ ...m, p: "Codex" }))].filter((m) => m.id === model).map((m) => `${m.p} · ${m.label}`)[0] ?? model;
+  // the change history of one request to the agent: open it, or undo everything it changed (after asking; later changes are not overwritten)
+  const [undoAsk, setUndoAsk] = useState(null);
+  const historyOf = (group, undo) => (undo ? setUndoAsk(group) : onOpenHistory(group));
+  const undoRequest = async (group) => {
+    setUndoAsk(null);
+    try {
+      const id = await call("journal:groupEntry", dir, group);
+      if (!id) return toast(t("Tento požadavek už v historii není.", "This request is no longer in the history."), { err: true });
+      const r = await call("journal:revert", dir, id, null, { which: "before" });
+      if (r.conflicts?.length) { toast(t("Některé položky se od té doby změnily. Vraťte je v Historii změn.", "Some items have changed since. Undo them in the change history."), { err: true, ms: 7000 }); onOpenHistory(group); return; }
+      toast(r.restored ? t(`Vráceno: ${plural(r.restored, ["položka", "položky", "položek"], [])}. Předchozí stav je v historii i ve verzích.`, `Undone: ${plural(r.restored, [], ["item", "items"])}. The previous state is in the history and among the versions.`) : t("Nebylo co vracet.", "There was nothing to undo."));
+    } catch (e) { toast(e.message, { err: true }); }
+  };
+
   return (
     <aside id="chat" ref={panel} className={`${floating ? "floating" : ""}${floating && dock.collapsed ? " collapsed" : ""}${tab === "sources" ? " tab-sources" : ""}`} style={floatStyle}
       onDragEnter={(e) => { if (isItemDrag(e)) { e.preventDefault(); setDrag("item"); } else if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag("files"); } }}
@@ -436,7 +453,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
             {t("Popište, co má agent udělat. Například:", "Describe what the agent should do. For example:")}<br />{t("„Navrhni strukturu kurzu podle studijních materiálů.“", "“Propose a course structure based on the study materials.”")}<br />{t("„Vytvoř obsah lekce: 3 kartičky a 6 otázek různých typů.“", "“Create lesson content: 3 cards and 6 questions of different types.”")}<br />{t("„Přelož vybranou lekci do angličtiny.“", "“Translate the selected lesson into Czech.”")}
           </div>
         )}
-        {entries.map((e, i) => <Entry key={i} e={e} open={planIdx === i} onRunPlan={() => { const at = entries.map((x, n) => (x.kind === "plan" && x.state === "proposed" ? n : -1)).filter((n) => n >= 0).at(-1); if (at != null) return approvePlan(at); setMode("agent"); send(t("Proveď tento plán.", "Carry out this plan."), { plan: false }); }}
+        {entries.map((e, i) => <Entry key={i} e={e} onHistory={onOpenHistory ? historyOf : null} open={planIdx === i} onRunPlan={() => { const at = entries.map((x, n) => (x.kind === "plan" && x.state === "proposed" ? n : -1)).filter((n) => n >= 0).at(-1); if (at != null) return approvePlan(at); setMode("agent"); send(t("Proveď tento plán.", "Carry out this plan."), { plan: false }); }}
           onOpenPlan={() => setPlanIdx(i)} onApprove={() => approvePlan(i)} onAnswers={(answers) => updateEntry(i, (x) => ({ ...x, answers }))} onAnswer={() => answerPlan(i)} busy={busy}
           onRules={(rules) => updateEntry(i, (x) => ({ ...x, rules }))} onApplyRules={() => applyRules(i)} onDropRules={() => updateEntry(i, (x) => ({ ...x, state: "discarded" }))} />)}
       </div>
@@ -550,6 +567,7 @@ export default function ChatPanel({ onRulesWritten, dir, context, lang, onClose,
         </div>
       )}
       {linkAsk && <LinkPreview url={linkAsk.url} onCancel={() => setLinkAsk(null)} onAdd={linkPicked} />}
+      {undoAsk && <Confirm title={t("Vrátit změny tohoto požadavku?", "Undo the changes of this request?")} detail={t("Kurz se vrátí do stavu před tímto požadavkem na agenta. Aktuální stav se předtím uloží jako verze a zůstane v historii.", "The course goes back to how it was before this request to the agent. The current state is saved as a version first and stays in the history.")} okText={t("Vrátit", "Undo")} onOk={() => undoRequest(undoAsk)} onCancel={() => setUndoAsk(null)} />}
       {confirmDel && <Confirm danger title={t(`Smazat konverzaci „${confirmDel.title}“?`, `Delete conversation “${confirmDel.title}”?`)} detail={t("Konverzace se odstraní. Obsah kurzu zůstane beze změny.", "The conversation will be removed. The course content stays unchanged.")} okText={t("Smazat", "Delete")} onCancel={() => setConfirmDel(null)} onOk={async () => { const c = confirmDel; setConfirmDel(null); show(await call("agent:deleteChat", dir, c.id)); }} />}
     </aside>
   );
@@ -649,16 +667,26 @@ function SentPicture({ file }) {
   );
 }
 
-function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy, onRules, onApplyRules, onDropRules }) {
+function Entry({ e, onRunPlan, open, onOpenPlan, onApprove, onAnswers, onAnswer, busy, onRules, onApplyRules, onDropRules, onHistory }) {
   if (e.kind === "rules") return <RulesCard e={e} onRules={onRules} onApply={onApplyRules} onDrop={onDropRules} />;
   if (e.kind === "plan") return <PlanCard e={e} open={open} onOpenPlan={onOpenPlan} onApprove={onApprove} onAnswers={onAnswers} onAnswer={onAnswer} busy={busy} />;
   if (e.kind === "steps") {
     const running = e.steps.find((s) => s.status === "run");
-    return (
+    const details = (
       <details className="steps">
         <summary><span className={`st ${running ? "run" : "ok"}`} />{running ? running.label : plural(e.steps.length, ["krok", "kroky", "kroků"], ["step", "steps"])}</summary>
         <ul>{e.steps.map((s, i) => <li key={i}><span className={`st ${s.status}`} /> {s.label}</li>)}</ul>
       </details>
+    );
+    if (!e.journal || running || !onHistory) return details;
+    return (
+      <div className="steps-wrap">
+        {details}
+        <span className="steps-hist">
+          <button type="button" className="link" onClick={() => onHistory(e.journal, false)} title={t("Co tento požadavek v kurzu změnil (Historie změn)", "What this request changed in the course (Change history)")}>{t("Změny", "Changes")}</button>
+          <button type="button" className="link" disabled={busy} onClick={() => onHistory(e.journal, true)} title={t("Vrátit vše, co tento požadavek v kurzu změnil", "Undo everything this request changed in the course")}>{t("Vrátit", "Undo")}</button>
+        </span>
+      </div>
     );
   }
   if (e.kind === "usage") return <div className={isBigRequest(e) ? "usage big" : "usage"} title={usageTitle(e)}>{t(usageLabel(e).replace("tokens", "tokenů").replace("so far", "dosud").replace("context", "kontext"), usageLabel(e))}</div>;

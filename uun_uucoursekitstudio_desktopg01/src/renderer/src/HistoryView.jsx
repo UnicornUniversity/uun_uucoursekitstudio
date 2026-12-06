@@ -148,15 +148,17 @@ function EntryRow({ dir, e, lang, data, open, onToggle, onOpen, revert }) {
  * The history of the whole course. `onOpen(key)` / `onOpenItem(lessonOid, key)` open an editor, `onReviewChanges(scope)` the review of the
  * changes since a version.
  */
-export default function HistoryView({ dir, lang, onOpen, onOpenItem, onReviewChanges }) {
+export default function HistoryView({ dir, lang, onOpen, onOpenItem, onReviewChanges, focus = null }) {
   const [limit, setLimit] = useState(200);
   const { data, err, load } = useJournal(dir, { limit });
   const [source, setSource] = useState("");
   const [author, setAuthor] = useState("");
   const [kind, setKind] = useState("");
   const [q, setQ] = useState("");
-  const [unpublished, setUnpublished] = useState(false);
+  const [unpublished, setUnpublished] = useState(Boolean(focus?.unpublished));
+  const [group, setGroup] = useState(focus?.group ?? null); // only the entry of one request to the agent (opened from the chat)
   const [open, setOpen] = useState(null);
+  useEffect(() => { if (group && data) setOpen(data.entries.find((e) => e.group === group)?.id ?? null); }, [group, data]);
   const revert = useRevert(dir, load);
 
   const authors = useMemo(() => {
@@ -171,18 +173,19 @@ export default function HistoryView({ dir, lang, onOpen, onOpenItem, onReviewCha
     const list = cut >= 0 ? data.entries.slice(0, cut) : data.entries;
     const needle = q.trim().toLowerCase();
     return list.map((e) => {
+      if (group && e.group !== group) return null;
       if (source && e.source !== source) return null;
       if (author && (e.by?.agent ? `agent:${e.by.agent}` : e.by?.uuIdentity ?? "-") !== author) return null;
       const items = e.items.filter((it) => (!kind || it.key.split("/")[0] === kind) && (!needle || lsiText(it.name, lang).toLowerCase().includes(needle) || String(e.label ?? "").toLowerCase().includes(needle)));
       return items.length ? { ...e, items } : null;
     }).filter(Boolean);
-  }, [data, source, author, kind, q, unpublished, lang]);
+  }, [data, source, author, kind, q, unpublished, lang, group]);
 
   if (err) return <p className="cv-warn cv-card">{err}</p>;
   if (!data) return <p className="mute">{t("Načítám…", "Loading…")}</p>;
 
   // the timeline: the entries and the versions (milestones) by time, in days
-  const filtered = Boolean(source || author || kind || q.trim() || unpublished);
+  const filtered = Boolean(source || author || kind || q.trim() || unpublished || group);
   const oldest = shown.at(-1)?.at;
   const milestones = filtered ? [] : data.snapshots.filter((s) => !data.more || !oldest || s.createdAt >= oldest).map((s) => ({ mile: true, ...s, at: s.createdAt }));
   const rows = [...shown, ...milestones].sort((a, b) => String(b.updatedAt ?? b.at).localeCompare(String(a.updatedAt ?? a.at)));
@@ -206,6 +209,7 @@ export default function HistoryView({ dir, lang, onOpen, onOpenItem, onReviewCha
           {["course", "block", "topic", "lesson", "knowledgeCard", "question", "test"].map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
         <input className="field grow" type="search" placeholder={t("Hledat v názvech…", "Search the names…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Hledat", "Search")} />
+        {group && <button type="button" className="hj-chip" onClick={() => setGroup(null)} title={t("Zobrazit celou historii", "Show the whole history")}>{t("Jen tento požadavek na agenta", "Only this request to the agent")} ✕</button>}
         <label className="hj-check"><input type="checkbox" checked={unpublished} onChange={(e) => setUnpublished(e.target.checked)} />{t("Jen od poslední publikace", "Only since the last publish")}</label>
       </div>
       {!data.entries.length ? (

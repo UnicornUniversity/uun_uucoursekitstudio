@@ -10,7 +10,7 @@
 
 ## Change history
 
-**Course → Change history** shows **who changed the course, when and how**. The history is saved with the course on disk, so it stays after the app is closed. It records:
+The **History** tab among the views of the course (also **Course → Change history**, ⇧⌘H) shows **who changed the course, when and how**. The number on the tab is the count of unpublished changes; the **(history)** link next to "local changes" in the course header opens it with **Only since the last publish**. In the chat, the steps of an agent request that changed the course have **Changes** (opens the entry of that request) and **Undo** (undoes everything the request changed). The history is saved with the course on disk, so it stays after the app is closed. It records:
 
 | Kind | What |
 | --- | --- |

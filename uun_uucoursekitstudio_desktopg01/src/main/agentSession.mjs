@@ -88,7 +88,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     };
     // the changes of this request are one entry of the journal of the course, named by the request
     const ask = String(prompt ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
-    const journal = { group: `agent:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, label: ask.length > 90 ? `${ask.slice(0, 89)}…` : ask || null, by: { ...(by ?? { name: null, uuIdentity: null }), agent: provider === "codex" ? "Codex" : "Claude" }, onRecord: () => emit("journal:changed", { dir }) };
+    const journal = { group: `agent:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, label: ask.length > 90 ? `${ask.slice(0, 89)}…` : ask || null, by: { ...(by ?? { name: null, uuIdentity: null }), agent: provider === "codex" ? "Codex" : "Claude" }, onRecord: () => { emit("journal:changed", { dir }); emit("agent:event", { dir, chatId: chat.id, ev: { type: "journal", group: journal.group } }); } };
     const turn = await turnFor(dir, { context, lang, rulesOnly, journal }, provider);
     const opts = { cwd: dir, onEvent, sessionId: sessionId ?? undefined, turn };
     s.agent = provider === "codex" ? makeCodex(opts) : makeClaude(opts);
