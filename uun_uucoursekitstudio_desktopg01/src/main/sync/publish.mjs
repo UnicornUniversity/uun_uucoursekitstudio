@@ -261,16 +261,20 @@ function inlineFieldsOf(kind, data) {
 }
 
 /** Uploads the pictures of the texts of an entity and updates the texts with their addresses in uuCourseKit. */
-async function uploadInline(client, { kind, files, data }, { bid, oid }, readImage) {
+async function uploadInline(client, { kind, files, data }, { bid, oid }, readImage, keepImage) {
   const collectionOid = await client.attachmentsOf(kind, bid, oid), urls = {};
-  for (const rel of files) urls[rel] = entityFileUrl(client.baseUri, kind, { bid, oid, fileOid: await client.uploadEntityFile(kind, bid, oid, collectionOid, await readImage(rel)) });
+  for (const rel of files) {
+    const img = await readImage(rel), fileOid = await client.uploadEntityFile(kind, bid, oid, collectionOid, img);
+    await keepImage(fileOid, img); // the text now points to uuCourseKit: the picture stays at hand under its new id (the agent, the editors)
+    urls[rel] = entityFileUrl(client.baseUri, kind, { bid, oid, fileOid });
+  }
   const fields = withImageUrls(inlineFieldsOf(kind, data), urls);
   if (Array.isArray(fields.answerList)) fields.answerList = fields.answerList.map((a) => (a && typeof a === "object" && !Array.isArray(a) && "imageFile" in a ? (({ imageFile, ...rest }) => rest)(a) : a)); // eslint-disable-line no-unused-vars
   return client.post(`${kind}/updateByBidAndOid`, { bid, oid, ...clean(fields) });
 }
 
 /** Runs the plan: { done: [op ids], idMap, failed: { op, error } | null }. */
-export async function execute(ops, client, { onProgress = () => {}, readImage = async () => { throw new Error("No reader of pictures."); }, readKept = (dto, imageOid) => client.getEntityFile("topic", dto.bid, dto.oid, imageOid) } = {}) {
+export async function execute(ops, client, { onProgress = () => {}, readImage = async () => { throw new Error("No reader of pictures."); }, keepImage = async () => {}, readKept = (dto, imageOid) => client.getEntityFile("topic", dto.bid, dto.oid, imageOid) } = {}) {
   const idMap = {}, done = [];
   const fail = (op, e) => ({ done, idMap, failed: { op: { id: op.id, label: op.label, cmd: op.cmd, key: op.key }, error: String(e?.message ?? e), code: e?.code ?? null, status: e?.status ?? null, errorMap: e?.errorMap ?? null } });
   for (let i = 0; i < ops.length; i++) {
@@ -286,7 +290,7 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
     onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
     try {
       const dto = op.dto(idMap);
-      const r = op.inline ? await uploadInline(client, op.inline, dto, readImage)
+      const r = op.inline ? await uploadInline(client, op.inline, dto, readImage, keepImage)
         : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
@@ -455,6 +459,7 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
   await cacheTopicPictures(dir, client, pre.local, (await readProject(dir))?.course?.bid);
   const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file),
+    keepImage: (fileOid, img) => cachedImage(dir, fileOid, async () => img).catch(() => {}),
     readKept: (dto, imageOid) => cachedImage(dir, imageOid, () => client.getEntityFile("topic", dto.bid, dto.oid, imageOid)) });
   if (result.failed) {
     await writeFile(path.join(dir, STUDIO_DIR, "publish-error.json"), JSON.stringify({ at: now().toISOString(), done: result.done.length, total: pre.plan.length, ...result.failed }, null, 2)).catch(() => {});
@@ -474,5 +479,6 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false });
   const lostPictures = await restoreLostTopicPictures(dir, pre.local);
   await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
-  return { ok: true, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
+  const keys = [...new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)))].sort(); // what went to uuCourseKit (the journal records it)
+  return { ok: true, done: result.done.length, total: pre.plan.length, keys, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
 }

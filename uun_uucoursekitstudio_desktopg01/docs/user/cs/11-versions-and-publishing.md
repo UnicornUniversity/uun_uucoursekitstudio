@@ -6,7 +6,37 @@
 
 - V textovém poli ⌘Z vrací psaní, ne změny kurzu.
 - Historie platí pro otevřený kurz, dokud běží aplikace.
-- Když agent nebo nové stažení mezitím změnili tytéž položky, vracení se zastaví, aby jejich změny nepřepsalo. Pak použijte [verze](#verze).
+- Když agent nebo nové stažení mezitím změnili tytéž položky, vracení se zastaví, aby jejich změny nepřepsalo. Pak použijte [historii změn](#historie-změn) nebo [verze](#verze).
+
+## Historie změn
+
+**Kurz → Historie změn** ukazuje, **kdo, kdy a čím** kurz změnil. Historie se ukládá ke kurzu na disk, takže zůstane i po zavření aplikace. Zapisuje se do ní:
+
+| Druh | Co |
+| --- | --- |
+| **Úprava** | vaše změny v editorech a ve stromu; opakovaná uložení téže položky během dvou minut jsou jeden záznam |
+| **Agent** | všechny změny z jednoho požadavku na agenta jako jeden záznam, pojmenovaný podle požadavku |
+| **Zpět / Znovu** | vrácení a zopakování přes ⌘Z a ⇧⌘Z |
+| **Stažení** | co stažení z uuCourseKit v kurzu změnilo |
+| **Publikace** | které položky odešly do uuCourseKit |
+| **Převzetí** | změny převzaté od kolegy |
+| **Obnova** | obnovení z verze nebo z historie |
+
+Záznamy jsou po dnech, mezi nimi jsou jako milníky [verze](#verze) (u verze je odkaz **Změny od této verze**). Nahoře filtrujete podle druhu změny, autora, druhu položky a názvu. **Jen od poslední publikace** ukáže, co se stalo od poslední publikace nebo stažení.
+
+Kliknutím záznam rozbalíte: položky jsou seskupené podle lekce. Po kliknutí na položku uvidíte, co se změnilo (původní hodnota přeškrtnutě, nová zeleně), a můžete:
+
+- **Otevřít položku** v editoru,
+- **Vrátit tuto změnu**: položka dostane podobu, jakou měla před touto změnou,
+- **Obnovit tuto verzi**: položka dostane podobu, jakou měla po této změně.
+
+U záznamu s více položkami je **Vrátit celou změnu**. Když položku od té doby někdo změnil, aplikace se zeptá, jestli pozdější změny přepsat. Před každým vrácením se aktuální stav uloží jako verze **Před obnovením** a vrácení se zapíše do historie, takže jde vrátit i ono.
+
+### Historie jedné položky
+
+V editoru bloku, tématu, lekce, kartičky, otázky a testu je tlačítko **Historie** s počtem změn. Ukáže změny jen této položky od nejnovější, s rozdíly a s **Obnovit tuto verzi**. U lekce můžete zapnout **Včetně kartiček a otázek lekce**.
+
+Historie je jen na vašem počítači (kolegové ji nevidí; jejich změny se v ní objeví při stažení). Záznamy starší než 180 dní se mažou.
 
 ## Verze
 

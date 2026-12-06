@@ -33,3 +33,20 @@ test("the task of a question: 24 px when short down to 18 px when long, centred;
   const c = { type: "T01", task: { cs: "Text $1" }, answerList: [{ cs: "a" }] };
   assert.deepEqual(applyLayout("question", c), c);
 });
+
+test("a picture inside the author's own Section in the text: the whole Section goes out of the blocks, the uu5string stays valid", async () => {
+  const { unlayout } = await import("../src/main/courseModel/layout.mjs");
+  const inner = `<uu5string/>Text.<br/><Uu5Bricks.Section style='<uu5json/>{"textAlign":"center"}'><Uu5ImagingBricks.Image src="assets/a.png" fileName="a.png"/></Uu5Bricks.Section><em>Popis.</em>`;
+  const w = wrap(inner, CARD_SOLUTION);
+  assert.ok(w.includes(`<Uu5Bricks.Section style='<uu5json/>{"textAlign":"center"}'><Uu5ImagingBricks.Image src="assets/a.png" fileName="a.png"/></Uu5Bricks.Section>`), w);
+  assert.ok(!/uu5String="[^"]*<\/Uu5Bricks\.Section>/.test(w), "no closing tag left inside a Block");
+  assert.equal(unlayout(w), inner);
+  assert.equal(wrap(unlayout(w), CARD_SOLUTION), w);
+});
+
+test("the plain text of a uu5string with bricks: styles and attributes go, the texts of nested blocks stay", async () => {
+  const { plainText } = await import("../src/main/courseModel/layout.mjs");
+  const a = wrap("<uu5string/>broker, integrace a filtr", { section: { fontSize: "15px" }, block: {} });
+  assert.equal(plainText(a), "broker, integrace a filtr");
+  assert.equal(plainText("<uu5string/>A <strong>b</strong> &amp; c"), "A b & c");
+});

@@ -11,8 +11,9 @@ import ItemPreview from "./ItemPreview.jsx";
 import TestRangesEditor from "./TestRangesEditor.jsx";
 import { TestSlot, TestMap } from "./TestSlots.jsx";
 import { t, plural } from "./i18n.js";
-import { layoutOf } from "../../main/courseModel/layout.mjs";
+import { layoutOf, plainText } from "../../main/courseModel/layout.mjs";
 import { useItemComment } from "./ItemComment.jsx";
+import { useItemHistory } from "./HistoryView.jsx";
 
 const STATES = [["underConstruction", t("V přípravě", "In preparation")], ["onReview", t("Prochází revizí", "In review")], ["published", t("Publikováno", "Published")], ["passive", t("Pasivní", "Passive")]];
 export const QUESTION_LABEL = {
@@ -159,6 +160,7 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect, cou
   const [kind, oid] = entityKey.split("/");
   const [confirm, setConfirm] = useState(false);
   const toast = useToast();
+  const hist = useItemHistory(dir, entityKey, { label: lsiText(d.data?.name, lang), lang });
   const comment = useItemComment(dir, entityKey, { label: lsiText(d.data?.name, lang) }, { withTags: false, placeholder: kind === "block" ? t("Komentář k bloku: témata, pořadí, rozsah…", "Comment on the block: topics, order, scope…") : t("Komentář k tématu: název, pořadí lekcí, obrázek…", "Comment on the topic: name, lesson order, image…") });
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
@@ -168,9 +170,11 @@ export function StructureEditor({ dir, entityKey, lang, onChanged, onSelect, cou
       {child && <button type="button" onClick={async () => { const r = await mutate(child[0], oid, { lang }); if (r) onSelect(`${child[2]}/${r.result}`); }}><Ico name="plus" />{child[1]}</button>}
       <MoveButtons onMove={(dir1) => mutate("move", kind, oid, dir1)} />
       {comment.button}
+      {hist.button}
       <DeleteButton label={kind === "block" ? t("Smazat blok", "Delete block") : t("Smazat téma", "Delete topic")} onClick={() => setConfirm(true)} />
     </>}>
       {comment.box}
+      {hist.dialog}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
         <Uu5Field label={t("Popis", "Description")} value={d.data.desc} lang={lang} onChange={(v) => d.set({ desc: v })} rows={3} />
@@ -227,6 +231,7 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
   const toast = useToast();
   const loadContent = useCallback(() => call("course:lesson", dir, oid).then(setContent, (e) => toast(e.message, { err: true })), [dir, oid, toast]);
   useEffect(() => { loadContent(); }, [loadContent]);
+  const hist = useItemHistory(dir, `lesson/${oid}`, { label: lsiText(d.data?.name, lang), lang, related: (content?.items ?? []).map((it) => `${it.type}/${it.oid}`) });
   const comment = useItemComment(dir, `lesson/${oid}`, { label: lsiText(d.data?.name, lang) }, { withTags: false, placeholder: t("Komentář k celé lekci: pořadí, chybějící témata, počet otázek…", "Comment on the whole lesson: order, missing topics, number of questions…") });
   if (!d.data) return loading(d);
   const mutate = async (op, ...args) => { try { const r = await call("course:mutate", dir, op, ...args); await loadContent(); onChanged?.(r); return r; } catch (e) { toast(e.message, { err: true }); } };
@@ -234,9 +239,11 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
     <Frame kicker={t("Lekce", "Lesson")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} actions={<>
       <MoveButtons onMove={(dir1) => mutate("move", "lesson", oid, dir1)} />
       {comment.button}
+      {hist.button}
       <DeleteButton label={t("Smazat lekci", "Delete lesson")} onClick={() => setConfirm(true)} />
     </>}>
       {comment.box}
+      {hist.dialog}
       <div className="cv-card">
         <div className="ed-head" style={{ marginBottom: 8 }}>
           <b>{t("Obsah lekce", "Lesson content")}</b><span className="mute">{content ? plural(content.items.length, ["položka", "položky", "položek"], ["item", "items"]) : ""}</span><span className="grow" />
@@ -323,12 +330,14 @@ const PreviewButton = ({ onClick }) => <button type="button" onClick={onClick} t
 
 export function CardEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `knowledgeCard/${oid}`, onChanged);
+  const hist = useItemHistory(dir, `knowledgeCard/${oid}`, { label: lsiText(d.data?.name, lang), lang });
   const comment = useItemComment(dir, `knowledgeCard/${oid}`, { label: lsiText(d.data?.name, lang), ...(nav?.lessonName ? { where: t(`lekce ${nav.lessonName}`, `lesson ${nav.lessonName}`) } : {}) });
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   return (
-    <Frame kicker={t("Kartička", "Card")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}{comment.button}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame kicker={t("Kartička", "Card")} title={lsiText(d.data.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}{comment.button}{hist.button}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {comment.box}
+      {hist.dialog}
       {preview && <ItemPreview kind="knowledgeCard" data={d.data} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={d.data.name} lang={lang} onChange={(v) => d.set({ name: v })} wide />
@@ -377,7 +386,7 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
       </button>
       <div className="ans-tools">
         <button type="button" onClick={pick}>{local || remote ? t("Změnit", "Change") : t("Vybrat obrázek", "Choose picture")}</button>
-        <button type="button" onClick={() => setGen(gen == null ? String(getLsi(answer?.desc, lang)).replace(/<[^>]+>/g, "").trim() : null)} title={t("Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)", "Generate a picture from the description (OpenAI, turned on in Settings)")}>{t("Vygenerovat", "Generate")}</button>
+        <button type="button" onClick={() => setGen(gen == null ? plainText(getLsi(answer?.desc, lang)) : null)} title={t("Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)", "Generate a picture from the description (OpenAI, turned on in Settings)")}>{t("Vygenerovat", "Generate")}</button>
         {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>{t("Zrušit změnu", "Undo change")}</button>}
       </div>
       {gen != null && (
@@ -443,14 +452,16 @@ function Answers({ q, set, lang, dir }) {
 
 export function QuestionEditor({ dir, oid, lang, onChanged, onBack, nav }) {
   const d = useEditor(dir, `question/${oid}`, onChanged);
+  const hist = useItemHistory(dir, `question/${oid}`, { label: lsiText(d.data?.name, lang), lang });
   const comment = useItemComment(dir, `question/${oid}`, { label: lsiText(d.data?.name, lang), ...(nav?.lessonName ? { where: t(`lekce ${nav.lessonName}`, `lesson ${nav.lessonName}`) } : {}) });
   const [preview, setPreview] = useState(false);
   if (!d.data) return loading(d);
   const q = d.data;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
-    <Frame kicker={t(`Otázka ${q.type}`, `Question ${q.type}`)} title={lsiText(q.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}{comment.button}<PreviewButton onClick={() => setPreview(true)} /></>}>
+    <Frame kicker={t(`Otázka ${q.type}`, `Question ${q.type}`)} title={lsiText(q.name, lang) || t("(bez názvu)", "(untitled)")} draft={d} top={nav && <ItemNav nav={nav} draft={d} lang={lang} />} actions={<>{!nav && onBack && <button type="button" onClick={onBack}><Ico name="back" />{t("Lekce", "Lesson")}</button>}{comment.button}{hist.button}<PreviewButton onClick={() => setPreview(true)} /></>}>
       {comment.box}
+      {hist.dialog}
       {preview && <ItemPreview kind="question" data={q} dir={dir} lang={lang} onClose={() => setPreview(false)} />}
       <div className="cv-card ed-form">
         <LsiText label={t("Název", "Name")} value={q.name} lang={lang} onChange={(v) => d.set({ name: v })} wide help={QUESTION_LABEL[q.type]} />
@@ -494,6 +505,7 @@ export function TestEditor({ dir, oid, lang, onChanged, onSelect }) {
   const [confirmDel, setConfirmDel] = useState(false);
   const toast = useToast();
   const te = d.data;
+  const hist = useItemHistory(dir, `test/${oid}`, { label: lsiText(te?.name, lang), lang });
   const draftJson = te ? JSON.stringify(te) : null;
   useEffect(() => {
     if (!draftJson) return;
@@ -511,7 +523,8 @@ export function TestEditor({ dir, oid, lang, onChanged, onSelect }) {
   const cats = [[null, "—"], ["checkpoint", t("Checkpoint", "Checkpoint")], ["finalTest", t("Závěrečný test", "Final test")], ["finalExam", t("Závěrečná zkouška", "Final exam")], ["prerequisiteTest", t("Vstupní test", "Prerequisite test")], ["scanTest", t("Rozřazovací test", "Placement test")]];
   return (
     <Frame kicker={kind ? TEST_KIND_LABEL[kind] : "Test"} title={lsiText(te.name, lang) || t("(bez názvu)", "(untitled)")} draft={d}
-      actions={<DeleteButton label={t("Smazat test", "Delete test")} onClick={() => setConfirmDel(true)} />}>
+      actions={<>{hist.button}<DeleteButton label={t("Smazat test", "Delete test")} onClick={() => setConfirmDel(true)} /></>}>
+      {hist.dialog}
       {confirmDel && <Confirm title={t("Smazat test?", "Delete the test?")} detail={t("Test se odpojí od bloku / kurzu a smaže. Vrátit lze ⌘Z.", "The test is unlinked from its block / course and deleted. Undo with ⌘Z.")} okText={t("Smazat", "Delete")} danger onCancel={() => setConfirmDel(false)} onOk={async () => { setConfirmDel(false); await mutate("removeTest", oid); onSelect?.(null); }} />}
       {errors.length > 0 && (
         <div className={`cv-card ${errors.some((x) => x.severity === "error") ? "cv-warn" : ""} tc-issues`}>

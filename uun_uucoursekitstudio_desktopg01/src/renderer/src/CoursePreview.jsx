@@ -16,8 +16,9 @@ import { QUESTION_LABEL } from "./editors.jsx";
 import { notesList } from "./structureNotes.js";
 import { CommentBox } from "./ItemComment.jsx";
 import { t as tr, plural } from "./i18n.js";
+import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 
-const plain = (v, lang) => lsiText(v, lang).replace(/<uu5string\s*\/>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const plain = (v, lang) => uu5Plain(lsiText(v, lang));
 const itemKey = (it) => `${it.type}/${it.oid}`;
 const isHiddenQ = (it) => it.type === "question" && !!(it.hidden ?? it.data?.hiddenQuestion); // tests only: the student never meets it in a lesson
 const kindLabel = (it) => (it.type === "knowledgeCard" ? tr("Kartička", "Card") : `${it.qtype ?? it.data?.type ?? ""} · ${QUESTION_LABEL[it.qtype ?? it.data?.type] ?? tr("otázka", "question")}`);
@@ -124,7 +125,13 @@ export default function CoursePreview({ start, startMode = null, dir, course, la
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("[aria-modal=true]")) return;
-      if (e.key === "Escape") { e.stopPropagation(); onClose(); }
+      if (e.key === "Escape") {
+        // one level up: a lesson → its topic, a topic or a test → the course overview; only from the overview the preview closes
+        e.stopPropagation();
+        if (at.view === "lesson" && topic) setAt({ view: "topic", topicOid: topic.oid });
+        else if (at.view !== "home") setAt({ view: "home" });
+        else onClose();
+      }
       else if (at.view === "lesson" && e.key === "ArrowRight") go(1);
       else if (at.view === "lesson" && e.key === "ArrowLeft") go(-1);
       else if (at.view === "lesson" && mode === "review" && e.key.toLowerCase() === "r" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); okAndNext(); }
@@ -235,7 +242,7 @@ export default function CoursePreview({ start, startMode = null, dir, course, la
               </div>
               <div className="cp-stage">
                 {!lesson ? <p className="mute">{tr("Načítám lekci…", "Loading lesson…")}</p> : !cur ? <p className="mute">{items.length ? tr("Lekce má jen skryté otázky: student je potká jen v testech. Ukáže je režim revize.", "The lesson has hidden questions only: the student meets them in tests only. Review mode shows them.") : tr("Lekce zatím nemá kartičky ani otázky.", "This lesson has no cards or questions yet.")}</p> : !cur.data ? <p className="mute">{tr("Položka chybí.", "The item is missing.")}</p>
-                  : <>{isHiddenQ(cur) && <div className="cp-hidq" role="note"><Ico name="hidden" />{tr("Skrytá otázka – student ji v lekci neuvidí, objeví se jen v testech.", "Hidden question – the student does not see it in the lesson, it appears in tests only.")}</div>}<div className="cp-sheet ip-body uu5-content" key={`${curKey}#${lang}`}>{cur.type === "knowledgeCard" ? <StudentCard card={cur.data} lang={lang} onContinue={() => go(1)} /> : <QuestionPreview q={{ ...cur.data, oid: cur.oid }} dir={dir} lang={lang} reveal={mode === "review"} key={mode} />}</div></>}
+                  : <>{isHiddenQ(cur) && <div className="cp-hidq" role="note"><Ico name="hidden" />{tr("Skrytá otázka – student ji v lekci neuvidí, objeví se jen v testech.", "Hidden question – the student does not see it in the lesson, it appears in tests only.")}</div>}<div className="cp-sheet ip-body uu5-content" key={`${curKey}#${lang}`}>{cur.type === "knowledgeCard" ? <StudentCard card={cur.data} lang={lang} onContinue={() => go(1)} spaceFlips /> : <QuestionPreview q={{ ...cur.data, oid: cur.oid }} dir={dir} lang={lang} reveal={mode === "review"} key={mode} />}</div></>}
               </div>
               <div className="cp-dots" role="tablist" aria-label={tr("Položky lekce", "Lesson items")}>
                 {shown.map((i, p) => {

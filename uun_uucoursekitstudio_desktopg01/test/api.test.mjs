@@ -48,3 +48,51 @@ test("the name of a new project comes from the course", async () => {
   assert.equal(p.branchName, "Testovací větev");
   assert.equal(p.primaryLanguage, "cs");
 });
+
+test("the journal: a download, edits (merged while typing), undo, and putting a change back", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckjournal-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const api = createApi({ root, auth: { status: async () => ({ signedIn: true, name: "Autor", uuIdentity: "1-1" }) }, clientFor: () => fakeClient(remoteCourse()) });
+  const dir = p.dir;
+  await api["course:pull"](dir);
+  let j = await api["journal:list"](dir);
+  assert.deepEqual(j.entries.map((e) => e.source), ["pull"]);
+  assert.ok(j.entries[0].items.length > 3, "the first download brings the whole course");
+  assert.deepEqual(j.entries[0].by, { name: "Autor", uuIdentity: "1-1" });
+  assert.ok(j.snapshots.some((s) => s.kind === "pull"));
+
+  const key = `question/${OID.q1}`;
+  const q = (await api["course:entity"](dir, key)).data;
+  await api["course:mutate"](dir, "updateEntity", key, { ...q, name: { cs: "První" } });
+  await api["course:mutate"](dir, "updateEntity", key, { ...q, name: { cs: "Druhý" } });
+  j = await api["journal:list"](dir);
+  assert.deepEqual(j.entries.map((e) => e.source), ["edit", "pull"], "two saves of one item while typing: one entry");
+  const edit = j.entries[0];
+  assert.deepEqual(edit.items.map((i) => i.key), [key]);
+  assert.ok(edit.items[0].fields.includes("name.cs"));
+  assert.ok(edit.items[0].lessons.includes(OID.lesson1));
+  const d = await api["journal:entry"](dir, edit.id, key);
+  assert.deepEqual(d.before.name, q.name);
+  assert.equal(d.after.name.cs, "Druhý");
+
+  await api["course:undo"](dir);
+  j = await api["journal:list"](dir);
+  assert.equal(j.entries[0].source, "undo");
+  assert.equal((await api["course:entity"](dir, key)).data.name.cs, "První");
+
+  // the edit is not the last state of the item any more: putting it back needs force
+  const r = await api["journal:revert"](dir, edit.id, [key]);
+  assert.deepEqual(r.conflicts, [key]);
+  assert.equal((await api["journal:revert"](dir, edit.id, [key], { force: true })).restored, 1);
+  assert.deepEqual((await api["course:entity"](dir, key)).data.name, q.name);
+  j = await api["journal:list"](dir);
+  assert.equal(j.entries[0].source, "restore");
+  assert.ok((await api["snapshots:list"](dir)).some((s) => s.kind === "before-restore"));
+  // restoring a version (the state after an entry)
+  assert.equal((await api["journal:revert"](dir, edit.id, [key], { which: "after" })).restored, 1);
+  assert.equal((await api["course:entity"](dir, key)).data.name.cs, "Druhý");
+
+  const one = await api["journal:list"](dir, { keys: [key] });
+  assert.ok(one.entries.every((e) => e.items.every((i) => i.key === key)));
+  assert.deepEqual(one.snapshots, []);
+});

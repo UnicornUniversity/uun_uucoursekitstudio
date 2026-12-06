@@ -53,13 +53,13 @@ export function fieldChanges(a = {}, b = {}) {
   return out;
 }
 
-const nameOf = (e) => (e?.name && typeof e.name === "object" ? Object.values(e.name).find((v) => v && String(v).trim()) : e?.name) ?? null;
+export const nameOf = (e) => (e?.name && typeof e.name === "object" ? Object.values(e.name).find((v) => v && String(v).trim()) : e?.name) ?? null;
 
 /**
  * Fields that are not content: a change in them alone is no change for the author. A block downloaded by an older version kept the
  * whole response of its test (with the time of the response, new on every load); the next download drops it.
  */
-const NOT_CONTENT = { block: new Set(["test"]) };
+export const NOT_CONTENT = { block: new Set(["test"]) };
 
 /** Differences from model `a` (older) to model `b` (newer): [{ key, kind, oid, change: added|removed|changed, name, fields }]. */
 export function diffModels(a, b) {

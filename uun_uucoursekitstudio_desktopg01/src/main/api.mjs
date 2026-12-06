@@ -37,6 +37,7 @@ import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setC
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "./bookDownload.mjs";
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
+import { recordChange, recordPublish, readJournal, journalEntry, objectOf, pruneJournal, MERGE_WITHIN } from "./journal.mjs";
 import { topicPrompt, styleRules, backgroundRules, backgroundPrompt } from "./imagePrompt.mjs";
 import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor, sameDimmed, copyBackground } from "./courseBackground.mjs";
 import { saveChatImages, readChatImage } from "./attachments.mjs";
@@ -83,6 +84,7 @@ function changeLabel(op, args) {
 /** GET of a uuCmd of any Plus4U application with the user's token. */
 /** Set by createApi: the agent adds a link (uuBookKit, uuManagementKit, web) and the app downloads it with the author's sign-in. */
 let linkFetcher = null;
+let remoteImageReader = null; // (dir, kind, oid, fileOid) → a picture of a text in uuCourseKit
 let backgroundCopier = null; // the agent takes over the background of another course through the same channel as the window
 
 /** Plus4U People: the search of people for the authors of a course. */
@@ -104,7 +106,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -134,6 +136,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     return saved;
   }
   backgroundCopier = (dir, url) => api["course:backgroundCopy"](dir, url);
+  // the agent looks at a picture of a text already in uuCourseKit: downloaded with the author's sign-in
+  remoteImageReader = async (dir, kind, oid, fileOid) => { const project = await readProject(dir); return clientFor(project.course.baseUri).getEntityFile(kind, project.course.bid, oid, fileOid); };
   linkFetcher = async (dir, url, title) => {
     const known = (await listSources(dir)).find((x) => x.url === url);
     const src = known ?? await addLinkSource(dir, url, { title });
@@ -152,6 +156,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const [kind, oid] = k.split("/");
       if (e) await writeEntity(dir, kind, e); else if (kind !== "course") await deleteEntity(dir, kind, oid);
     }
+    await journal(dir, { source: which, label: which === "undo" ? L(`Zpět: ${entry.label}`, `Undo: ${entry.label}`) : L(`Znovu: ${entry.label}`, `Redo: ${entry.label}`), before: Object.fromEntries(Object.keys(write).map((k) => [k, map[k] ?? null])), after: write });
     emit("course:changed", { dir, keys: Object.keys(write) });
     return { label: entry.label, keys: Object.keys(write), ...history.state(dir) };
   }
@@ -189,6 +194,23 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     const s = await Promise.resolve(auth?.status?.()).catch(() => null);
     return s?.uuIdentity ? { name: s.name ?? null, uuIdentity: s.uuIdentity } : { name: null, uuIdentity: null };
   }
+  /** Records a change in the journal of the course (journal.mjs) as the signed-in author; a failure there never fails the change. */
+  async function journal(dir, change) {
+    try {
+      const e = await recordChange(dir, { ...change, by: change.by ?? await whoAmI() });
+      if (e) emit("journal:changed", { dir });
+      return e;
+    } catch (err) { console.warn("journal:", err?.message ?? err); return null; }
+  }
+  /** Runs `fn` (a pull, a take-over, a restore) and records what it changed in the course; `label` may be a function of its result. */
+  async function journaled(dir, source, label, fn) {
+    const before = entityMap(await readModel(dir));
+    const r = await fn();
+    const after = entityMap(await readModel(dir));
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => (before[k] ? hashOf(before[k]) : null) !== (after[k] ? hashOf(after[k]) : null));
+    if (keys.length) await journal(dir, { source, label: typeof label === "function" ? label(r) : label, before: Object.fromEntries(keys.map((k) => [k, before[k] ?? null])), after: Object.fromEntries(keys.map((k) => [k, after[k] ?? null])) });
+    return r;
+  }
   const itemNames = (entities) => Object.fromEntries(Object.entries(entities).filter(([k]) => /^(question|knowledgeCard)\//.test(k)).map(([k, e]) => [k, { name: e.name, type: e.type ?? null, hidden: Boolean(e.hiddenQuestion), lessons: k.startsWith("question/") ? (e.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e.lessonOidList ?? [] }]));
   /** After a publish: the pack this project took over (still the one in the branch) is marked as published. */
   async function closeTakenPack(dir) {
@@ -210,6 +232,10 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress, full });
     emit("course:changed", { dir, keys: [] });
     // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
+    if (r.ok && r.keys?.length) {
+      const now = entityMap(await readModel(dir));
+      try { const e = await recordPublish(dir, { label: L("Publikace do uuCourseKitu", "Publish to uuCourseKit"), by: await whoAmI(), entities: Object.fromEntries(r.keys.map((k) => [k, now[k] ?? null])) }); if (e) emit("journal:changed", { dir }); } catch (err) { console.warn("journal:", err?.message ?? err); }
+    }
     if (r.ok) {
       onProgress({ step: "share" });
       try { r.share = await api["share:upload"](dir); } catch (e) { r.share = { error: String(e?.message ?? e) }; }
@@ -223,6 +249,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     dir = await inRoot(dir);
     // side data left on local ids by a publish of an older version: moved to the oids the entities got
     await repairOrphanIds(dir).catch(() => null);
+    pruneJournal(dir).catch(() => null); // old entries of the journal, at most once a day; the course opens meanwhile
     const [project, model, remote] = await Promise.all([readProject(dir), readModel(dir), readRemote(dir)]);
     const tree = courseTree(model);
     const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
@@ -336,7 +363,10 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       for (const k of changed) { const [kind] = k.split("/"); await writeEntity(dir, kind, after[k]); }
       for (const k of removed) { const [kind, oid] = k.split("/"); await deleteEntity(dir, kind, oid); }
       const touched = [...changed, ...removed];
-      history.record(dir, changeLabel(op, args), Object.fromEntries(touched.map((k) => [k, prev[k] ?? null])), Object.fromEntries(touched.map((k) => [k, after[k] ?? null])));
+      const label = changeLabel(op, args), was = Object.fromEntries(touched.map((k) => [k, prev[k] ?? null])), now = Object.fromEntries(touched.map((k) => [k, after[k] ?? null]));
+      history.record(dir, label, was, now);
+      // typing in an editor saves often: the same author editing the same items within two minutes is one entry of the journal
+      if (touched.length) { const me = await whoAmI(); await journal(dir, { source: "edit", label, by: me, before: was, after: now, group: `edit:${me.uuIdentity ?? "-"}:${[...touched].sort().join(",")}`, mergeWithin: MERGE_WITHIN }); }
       const issues = Object.fromEntries(changed.map((k) => [k, validateEntity(k.split("/")[0], after[k])]).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.issues]));
       return { result, changed, removed, issues };
     },
@@ -572,7 +602,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "agent:deleteChat": async (dir, id) => agents.deleteChat(await inRoot(dir), id),
     "agent:saveEntries": async (dir, id, entries) => agents.saveEntries(await inRoot(dir), id, entries),
     /** Runs the request; the answer comes as agent:event events. Resolves when the agent has finished. */
-    "agent:send": async (dir, req) => { dir = await inRoot(dir); await requireAgent(); return agents.send(dir, req ?? {}); },
+    "agent:send": async (dir, req) => { dir = await inRoot(dir); await requireAgent(); return agents.send(dir, { ...(req ?? {}), by: await whoAmI() }); },
     "agent:stop": async (dir) => agents.stop(await inRoot(dir)),
     // ---- pictures of the content ----
     /** Asks for a picture and copies it into assets/ of the course: { path, dataUrl } or null. */
@@ -902,7 +932,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       dir = await inRoot(dir);
       const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
       if (!f) throw new Error(L("Ve větvi nejsou žádné předané změny.", "The branch has no handed-over changes."));
-      const r = await applyPack(dir, await readPack((await ebc.getData(f.oid)).data), resolutions);
+      const pack = await readPack((await ebc.getData(f.oid)).data), from = pack.manifest?.from?.name;
+      const r = await journaled(dir, "take", from ? L(`Převzetí změn od ${from}`, `Changes taken over from ${from}`) : L("Převzetí předaných změn", "Handed-over changes taken over"), () => applyPack(dir, pack, resolutions));
       await writePacks(dir, { ...(await readPacks(dir)), taken: f.binaryCode });
       history.clear?.(dir);
       emit("course:changed", { dir, keys: [] });
@@ -938,7 +969,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       dir = await inRoot(dir);
       if (publishing.has(dir)) throw new Error(L("Probíhá publikace: počkejte, až skončí.", "Publishing is running: wait until it ends."));
       const project = await readProject(dir), client = clientFor(project.course.baseUri), onProgress = (p) => emit("pull:progress", { dir, ...p });
-      return keepLocal ? pullKeepingLocal({ dir, client, resolutions: resolutions ?? {}, onProgress }) : pull({ dir, client, onProgress });
+      return journaled(dir, "pull", L("Stažení z uuCourseKitu", "Download from uuCourseKit"), () => (keepLocal ? pullKeepingLocal({ dir, client, resolutions: resolutions ?? {}, onProgress }) : pull({ dir, client, onProgress })));
     },
     /** What changed in uuCourseKit since the last download (sync.mjs remoteStatus): reads the branch, writes nothing. */
     "course:remoteStatus": async (dir) => {
@@ -947,6 +978,68 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const project = await readProject(dir);
       if (!project?.course?.bid || !(await readRemote(dir))) return null;
       return remoteStatus({ dir, client: clientFor(project.course.baseUri) });
+    },
+    // ---- the journal of the course (journal.mjs): who changed what and when ----
+    /**
+     * Entries newest first ({ keys, source, by, until, limit }), each item with the lessons it is in now; with the names of the lessons and
+     * the snapshots (milestones of the history) and who is asking (me).
+     */
+    "journal:list": async (dir, filter = {}) => {
+      dir = await inRoot(dir);
+      const [r, model, snapshots, me] = await Promise.all([readJournal(dir, filter ?? {}), readModel(dir), filter?.keys ? [] : listSnapshots(dir), whoAmI()]);
+      const lessonsOf = (key) => { const [kind, oid] = key.split("/"), e = model[kind]?.[oid]; if (kind === "lesson") return [oid]; if (kind === "question") return (e?.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid); if (kind === "knowledgeCard") return e?.lessonOidList ?? []; return []; };
+      const all = entityMap(model), hashes = new Map();
+      const hashNow = (k) => { if (!hashes.has(k)) hashes.set(k, all[k] ? hashOf(all[k]) : null); return hashes.get(k); };
+      // current: the item is now as this entry left it (nothing changed it since)
+      const entries = r.entries.map((e) => ({ ...e, items: e.items.map((it) => ({ ...it, lessons: lessonsOf(it.key), exists: Boolean(all[it.key]), current: hashNow(it.key) === it.after })) }));
+      const lessons = Object.fromEntries(Object.values(model.lesson).map((l) => [l.oid, l.name]));
+      // the names of the parts of the course for the links in a diff ("<kind>/<oid>" and oid → { name }), as ChangeDiff takes them
+      const names = {};
+      for (const [k, e] of Object.entries(entityMap(model))) if (k !== "course") names[k] = names[k.split("/")[1]] = { name: e.name ?? null };
+      return { entries, more: r.more, lessons, names, me, snapshots: snapshots.map(({ id, label, kind, createdAt }) => ({ id, label, kind, createdAt })) };
+    },
+    /** The content of one item of an entry before and after it (for ChangeDiff), with the item now. */
+    "journal:entry": async (dir, id, key) => {
+      dir = await inRoot(dir);
+      const e = await journalEntry(dir, id), it = e?.items.find((x) => x.key === key);
+      if (!it) throw new Error(L("Záznam historie neexistuje.", "The history entry does not exist."));
+      const [before, after] = await Promise.all([objectOf(dir, it.before), objectOf(dir, it.after)]);
+      return { entry: { ...e, items: undefined }, item: it, before, after, now: entityMap(await readModel(dir))[key] ?? null };
+    },
+    /**
+     * Puts items back as an entry had them: `which` "before" (undoes the change) or "after" (restores that version). Items changed since the
+     * entry are not overwritten unless `force`: → { conflicts: [key] } with nothing written. A snapshot of the current state is made first
+     * and the journal records the restore.
+     */
+    "journal:revert": async (dir, id, keys = null, { which = "before", force = false } = {}) => {
+      dir = await inRoot(dir);
+      const e = await journalEntry(dir, id);
+      if (!e) throw new Error(L("Záznam historie neexistuje.", "The history entry does not exist."));
+      const items = e.items.filter((it) => !keys || keys.includes(it.key));
+      const map = entityMap(await readModel(dir)), hashNow = (k) => (map[k] ? hashOf(map[k]) : null);
+      // the state the entry left: whatever differs now was changed later (by anybody)
+      const conflicts = items.filter((it) => hashNow(it.key) !== it.after).map((it) => it.key);
+      if (conflicts.length && !force && which === "before") return { conflicts, restored: 0 };
+      const write = {};
+      for (const it of items) {
+        const h = which === "after" ? it.after : it.before, body = await objectOf(dir, h);
+        if (h && !body) throw new Error(L("Obsah této verze už historie nemá (byl uklizen).", "The history no longer has the content of this version (it was pruned)."));
+        if (hashNow(it.key) !== h) write[it.key] = body;
+      }
+      if (!Object.keys(write).length) return { conflicts: [], restored: 0 };
+      await createSnapshot(dir, { kind: "before-restore", label: `before restore from history ${e.at.slice(0, 16)}` });
+      const when = new Date(e.at).toLocaleString(L("cs-CZ", "en-GB"), { dateStyle: "short", timeStyle: "short" });
+      const what = e.label ? (which === "after" ? L(`Obnova verze z ${when} (${e.label})`, `Restore of the version of ${when} (${e.label})`) : L(`Vrácení změny „${e.label}“ (${when})`, `Change “${e.label}” undone (${when})`)) : L(`Obnova z historie (${when})`, `Restore from history (${when})`);
+      const before = {};
+      for (const [k, body] of Object.entries(write)) {
+        const [kind, oid] = k.split("/");
+        before[k] = map[k] ?? null;
+        if (body) await writeEntity(dir, kind, body); else if (kind !== "course") await deleteEntity(dir, kind, oid);
+      }
+      await journal(dir, { source: "restore", label: what, before, after: write });
+      history.clear?.(dir); // undo would not know these writes
+      emit("course:changed", { dir, keys: Object.keys(write) });
+      return { conflicts: [], restored: Object.keys(write).length };
     },
     "snapshots:list": async (dir) => listSnapshots(await inRoot(dir)),
     "snapshots:create": async (dir, label) => createSnapshot(await inRoot(dir), { label, kind: "manual" }),
@@ -979,7 +1072,12 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const load = (id) => (id === "working" ? readModel(dir) : readSnapshotModel(dir, id));
       return diffModels(await load(from), await load(to));
     },
-    "snapshots:restore": async (dir, id, keys) => restoreEntities(await inRoot(dir), id, keys),
+    "snapshots:restore": async (dir, id, keys) => {
+      dir = await inRoot(dir);
+      const s = (await listSnapshots(dir)).find((x) => x.id === id);
+      const when = s ? new Date(s.createdAt).toLocaleString(L("cs-CZ", "en-GB"), { dateStyle: "short", timeStyle: "short" }) : id.slice(0, 16);
+      return journaled(dir, "restore", L(`Obnova z verze ${s?.label ? `„${s.label}“ ` : ""}(${when})`, `Restore from version ${s?.label ? `“${s.label}” ` : ""}(${when})`), () => restoreEntities(dir, id, keys));
+    },
   };
   return api;
 }

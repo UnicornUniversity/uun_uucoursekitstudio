@@ -5,6 +5,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createCourseTools, checkUu5String, writeToolNames, WRITE_TOOLS } from "../src/main/courseMcp.mjs";
+import { readJournal } from "../src/main/journal.mjs";
 import { addFileSource, addLinkSource, listSources, htmlToText, linkKind } from "../src/main/sources.mjs";
 import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
@@ -208,4 +209,31 @@ test("image_view shows the agent a topic's new picture and a picture sent in the
   const [sent] = await saveChatImages(p.dir, [{ mime: "image/png", data: png.toString("base64") }]);
   assert.equal((await run({ path: sent })).content[0].type, "image");
   assert.equal((await run({ path: "../../etc/passwd" })).isError, true);
+  // a picture of a text already published: by its src, downloaded once, then from the cache
+  const fileOid = "e".repeat(24), asked = [];
+  const remote = createCourseTools({ dir: p.dir, remoteImage: async (kind, oid, f) => { asked.push([kind, oid, f]); return { type: "image/png", data: png }; } }).tools.find((x) => x.name === "image_view");
+  const src = `https://h/uu-coursekit-maing02/${"a".repeat(32)}/knowledgeCard/ebc/file/getDataByBidAndOid?bid=b&amp;oid=${"1".repeat(24)}&amp;uuEbcData.fileOid=${fileOid}`;
+  assert.equal((await remote.handler({ path: src }, {})).content[0].type, "image");
+  assert.equal((await remote.handler({ path: src }, {})).content[0].type, "image");
+  assert.deepEqual(asked, [["knowledgeCard", "1".repeat(24), fileOid]]);
+});
+
+test("the changes of one request to the agent are one entry of the journal", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cktoolsj-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  let heard = 0;
+  const journal = { group: "agent:t1", label: "Přidej téma Geometrie", by: { name: "Autor", uuIdentity: "1-1", agent: "Claude" }, onRecord: () => heard++ };
+  const { tools } = createCourseTools({ dir: p.dir, journal });
+  const call = async (name, args) => JSON.parse((await tools.find((x) => x.name === name).handler(args, {})).content[0].text);
+  const t = await call("structure_add", { kind: "topic", parentOid: OID.block, name: "Geometrie" });
+  await call("structure_add", { kind: "lesson", parentOid: t.oid, name: "Úhly" });
+  const { entries } = await readJournal(p.dir);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].source, "agent");
+  assert.equal(entries[0].label, "Přidej téma Geometrie");
+  assert.equal(entries[0].by.agent, "Claude");
+  assert.ok(entries[0].items.some((i) => i.key === `topic/${t.oid}` && i.change === "added"));
+  assert.ok(entries[0].items.some((i) => i.key.startsWith("lesson/") && i.change === "added"));
+  assert.equal(heard, 2);
 });

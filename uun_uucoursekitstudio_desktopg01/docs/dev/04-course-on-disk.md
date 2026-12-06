@@ -27,6 +27,7 @@ A course project is a folder in the projects root (`STUDIO_PROJECTS_DIR` or `~/D
       images/<fileOid>.<ext>      cache of pictures already in uuCourseKit
       attachments/                screenshots pasted into the chat
       snapshots/<id>/             versions (same layout as the course + manifest.json)
+      journal/                    the change history (journal.mjs): log.jsonl, open.json, objects/<hash>.json, pruned.json
 ```
 
 The folders of the kinds come from `KINDS` in `courseModel/normalize.mjs`. One entity = one JSON file named by its oid (`fileNameOf`); an entity created in the app has a local id `local:<12 hex>` until it is published, stored as `local-<12 hex>.json` (":" is not allowed on Windows). Keeping one file per entity makes changes small, diffs readable and lets the agent's tools and the editors write the same files without rewriting the course.
@@ -45,7 +46,17 @@ Every change made by the window or the agent follows one pattern (`course:mutate
 
 ## Undo and redo
 
-`history.mjs` keeps, per course and in memory (100 steps), every `course:mutate` as `{ label, before, after }` where both map the touched keys to the entity or `null` (did not exist). Undo writes `before`, redo writes `after`. Before writing, `take()` checks that the entities are still exactly as the step left them; if the agent or a pull has changed them meanwhile, the whole history of that course is dropped and the user gets a message instead of an overwrite. The agent's own changes are not in the history: the author reverts them with a version (snapshot).
+`history.mjs` keeps, per course and in memory (100 steps), every `course:mutate` as `{ label, before, after }` where both map the touched keys to the entity or `null` (did not exist). Undo writes `before`, redo writes `after`. Before writing, `take()` checks that the entities are still exactly as the step left them; if the agent or a pull has changed them meanwhile, the whole history of that course is dropped and the user gets a message instead of an overwrite. The agent's own changes are not in the undo history: the author reverts them from the change history (journal) or with a version (snapshot).
+
+## Change history (journal)
+
+`journal.mjs` keeps, on disk, who changed what and when. An entry is `{ id, at, updatedAt, by: { name, uuIdentity, agent? }, source, label, group, items: [{ key, change, name, fields, before, after }] }`; `before` / `after` are content hashes (`hashOf`) and the contents are stored once in `.studio/journal/objects/<hash>.json`. `log.jsonl` holds the closed entries (append only); `open.json` holds the newest one, which takes in the next change of the same `group`:
+
+- `edit` (`course:mutate`): group `edit:<uuIdentity>:<sorted keys>`, merged within `MERGE_WITHIN` (2 minutes), so typing in an editor is one entry;
+- `agent` (`change()` in `courseMcp.mjs`): group per request, set in `agentSession.mjs` `send()` (label = the first line of the request);
+- `undo` / `redo` (`travel()`), `pull` / `take` / `restore` (`journaled()` in `api.mjs`: the diff of the model before and after), `publish` (`recordPublish` with the keys `publishCourse` returns).
+
+Each item keeps its first `before` and its last `after`; an item edited back to where it started drops out, an entry with no items is removed. `fields` come from `fieldChanges` without `NOT_CONTENT`. After a publish `carryStudioData` calls `remapJournal`, which moves keys and contents from local ids to oids. `pruneJournal` (on open, at most once a day) drops entries older than 180 days and contents no entry needs. IPC: `journal:list` (filters `keys`, `source`, `by`, `until`, `limit`; adds lessons, names, snapshots and `current`), `journal:entry`, `journal:revert` (`which` `before` | `after`; returns `{ conflicts }` without `force` when an item changed since; makes a `before-restore` snapshot and records a `restore`). The window hears `journal:changed`. A failure of the journal never fails the change itself.
 
 ## Versions (snapshots)
 

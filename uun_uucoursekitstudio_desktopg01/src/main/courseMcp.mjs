@@ -6,6 +6,7 @@ import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { readModel, writeEntity, deleteEntity, RULES_FILE } from "./courseStore.mjs";
+import { recordChange } from "./journal.mjs";
 import { courseTree, entityMap, hashOf } from "./courseModel/normalize.mjs";
 import { validateEntity, QUESTION_TYPES } from "./courseModel/schemas.mjs";
 import * as Edit from "./courseModel/edit.mjs";
@@ -75,9 +76,10 @@ function testCheckOf(model, oid) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
+    const prev = journal ? structuredClone(entityMap(model)) : {}; // the entities as they were (the model is changed in place)
     const before = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, hashOf(e)]));
     const result = Edit[op](model, ...args);
     Edit.orderRanges(model); // lessons moved: the ranges of tests keep their start before their end
@@ -87,7 +89,14 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
     const removed = Object.keys(before).filter((k) => !(k in after));
     for (const k of changed) await writeEntity(dir, k.split("/")[0], after[k]);
     for (const k of removed) { const [kind, oid] = k.split("/"); await deleteEntity(dir, kind, oid); }
-    if (changed.length || removed.length) onChange([...changed, ...removed]);
+    if (changed.length || removed.length) {
+      // the journal of the course: one entry per request to the agent (journal.group); a failure there never fails the change
+      if (journal) {
+        const touched = [...changed, ...removed];
+        await recordChange(dir, { source: "agent", label: journal.label, by: journal.by, group: journal.group, before: Object.fromEntries(touched.map((k) => [k, prev[k] ?? null])), after: Object.fromEntries(touched.map((k) => [k, after[k] ?? null])) }).then((e) => e && journal.onRecord?.(), (e) => console.warn("journal:", e?.message ?? e));
+      }
+      onChange([...changed, ...removed]);
+    }
     const problems = {};
     for (const k of changed) {
       const v = validateEntity(k.split("/")[0], after[k]);
@@ -181,7 +190,7 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
       await change("updateEntity", `topic/${topicOid}`, { ...cur, image: r.file });
       return text({ ok: true, topicOid, path: r.file, reused: Boolean(r.reused) });
     })),
-    tool("image_view", "Look at a picture: the picture of a topic (topicOid: its new one in assets/, else the one in uuCourseKit), or a file of the course by path — a picture in assets/ (\"assets/…\") or one the author sent in the chat (\".studio/attachments/…\"). Use it before regenerating pictures to keep their motifs, and to see a sample the author sent.", {
+    tool("image_view", "Look at a picture: the picture of a topic (topicOid: its new one in assets/, else the one in uuCourseKit), or a file of the course by path — a picture in assets/ (\"assets/…\"), a picture of a text already published to uuCourseKit (path = its src, \"…/ebc/file/getDataByBidAndOid?…\") or one the author sent in the chat (\".studio/attachments/…\"). Use it before regenerating pictures to keep their motifs, and to see a sample the author sent.", {
       topicOid: ref.optional(), path: z.string().optional(),
     }, guard(async ({ topicOid, path: rel }) => {
       let img;
@@ -195,6 +204,14 @@ export function createCourseTools({ dir, onChange = () => {}, onRules = () => {}
         const data = await readFile(path.join(dir, rel)), type = sniff(data);
         if (!type) return fail("Not a picture.");
         img = { type, data };
+      } else if (/\/ebc\/file\/getData\w*\?/.test(String(rel ?? ""))) {
+        // a picture of a text in uuCourseKit (its src after publish): from the cache, else downloaded once
+        const m = /\/(\w+)\/ebc\/file\/getData\w*\?(.*)$/.exec(String(rel).replace(/&amp;/g, "&")), q = new URLSearchParams(m[2]), fileOid = q.get("uuEbcData.fileOid");
+        if (!fileOid) return fail("This address names no file.");
+        img = await cachedImage(dir, fileOid, async () => {
+          if (!remoteImage) throw new Error("The picture is not downloaded yet and cannot be downloaded here.");
+          return remoteImage(m[1], q.get("oid"), fileOid);
+        });
       } else if (rel) img = await readAsset(dir, rel);
       else return fail("Give topicOid or path.");
       if (!/^image\/(png|jpeg|webp|gif)$/.test(img.type)) return text({ ok: false, message: `This picture (${img.type}) cannot be shown.` });

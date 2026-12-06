@@ -6,7 +6,37 @@
 
 - In a text field ⌘Z undoes the typing, not the changes of the course.
 - The history belongs to the open course while the app runs.
-- When the agent or a new download has changed the same items meanwhile, undo stops instead of overwriting their changes. Use [versions](#versions) then.
+- When the agent or a new download has changed the same items meanwhile, undo stops instead of overwriting their changes. Use the [change history](#change-history) or [versions](#versions) then.
+
+## Change history
+
+**Course → Change history** shows **who changed the course, when and how**. The history is saved with the course on disk, so it stays after the app is closed. It records:
+
+| Kind | What |
+| --- | --- |
+| **Edit** | your changes in the editors and the tree; saving the same item again within two minutes is one entry |
+| **Agent** | all changes of one request to the agent as one entry, named after the request |
+| **Undo / Redo** | undo and redo with ⌘Z and ⇧⌘Z |
+| **Download** | what a download from uuCourseKit changed in the course |
+| **Publish** | which items went to uuCourseKit |
+| **Taken over** | changes taken over from a colleague |
+| **Restore** | a restore from a version or from the history |
+
+The entries are grouped by day, with the [versions](#versions) between them as milestones (a version has a **Changes since this version** link). At the top you filter by the kind of change, the author, the kind of item and the name. **Only since the last publish** shows what happened since the last publish or download.
+
+Click an entry to open it: its items are grouped by lesson. Click an item to see what changed (the old value struck through, the new one in green). Then you can:
+
+- **Open the item** in its editor,
+- **Undo this change**: the item gets the content it had before this change,
+- **Restore this version**: the item gets the content it had after this change.
+
+An entry with more items has **Undo the whole change**. When somebody has changed the item since, the app asks whether to overwrite the later changes. Before every restore the current state is saved as the **Before restore** version and the restore is recorded in the history, so it can be undone too.
+
+### History of one item
+
+The editors of a block, topic, lesson, card, question and test have a **History** button with the number of changes. It shows the changes of that item only, newest first, with the differences and **Restore this version**. For a lesson you can turn on **Including the cards and questions of the lesson**.
+
+The history is kept on your computer only (colleagues do not see it; their changes appear in it when you download). Entries older than 180 days are removed.
 
 ## Versions
 

@@ -70,7 +70,7 @@ Před studiem persona u každé otázky přizná, zda to student zná; co nezná
 
 ## Náhled a revize
 
-**Náhled** v hlavičce (⌥⌘V, **Kurz → Náhled a revize**) ukáže kurz přes celé okno tak, jak ho student uvidí v uuCourseKit: menu kurzu s dlaždicemi témat, lekce tématu a lekci položku po položce (kartičku otočíte, otázku zodpovíte a zkontrolujete). Otevře se u toho, co máte vybrané. Vpravo nahoře je **Jazyk**, přepínač **Jen prohlížet** / **Revidovat** a **Ukončit náhled** (Esc). V lekci listujete **Předchozí** a **Další** (← a →). **Jen prohlížet** skryté otázky vynechá, protože je student v lekci nepotká; **Revidovat** je ukáže také, označené jako **Skrytá** (čárkovaná položka a poznámka nad otázkou).
+**Náhled** v hlavičce (⌥⌘V, **Kurz → Náhled a revize**) ukáže kurz přes celé okno tak, jak ho student uvidí v uuCourseKit: menu kurzu s dlaždicemi témat, lekce tématu a lekci položku po položce (kartičku otočíte, otázku zodpovíte a zkontrolujete). Otevře se u toho, co máte vybrané. Vpravo nahoře je **Jazyk**, přepínač **Jen prohlížet** / **Revidovat** a **Ukončit náhled**. Esc jde o úroveň výš (z lekce na téma, z tématu na menu kurzu) a z menu kurzu náhled ukončí. V lekci listujete **Předchozí** a **Další** (← a →), kartičku otočíte i mezerníkem. **Jen prohlížet** skryté otázky vynechá, protože je student v lekci nepotká; **Revidovat** je ukáže také, označené jako **Skrytá** (čárkovaná položka a poznámka nad otázkou).
 
 V režimu **Revidovat** je vedle panel revize položky:
 

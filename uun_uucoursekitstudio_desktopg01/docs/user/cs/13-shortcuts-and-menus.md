@@ -24,10 +24,11 @@
 | ⌘V | Vložit obrázek do zprávy; na záložce Materiály přidat vložený odkaz |
 | ←, → | V náhledu předchozí a další položka lekce |
 | R | V náhledu (režim Revidovat) označit položku jako v pořádku a jít dál |
+| Mezerník | V náhledu otočit kartičku (a zpět) |
 | ↑, ↓ | V prohlížeči otázek předchozí a další otázka |
 | ⇧⌘/ | Uživatelská příručka |
 | ⌘0, ⌘+, ⌘− | Skutečná velikost, zvětšit, zmenšit |
-| Esc | Zavřít dialog, plán, náhled nebo nabídku |
+| Esc | Zavřít dialog, plán nebo nabídku; v náhledu o úroveň výš (lekce → téma → menu kurzu → konec náhledu) |
 
 ## Nabídky
 

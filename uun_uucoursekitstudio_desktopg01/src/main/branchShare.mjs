@@ -145,6 +145,16 @@ export function branchEbc({ baseUri, bid, token, fetch = globalThis.fetch }) {
 
 const record = (f) => ({ fileOid: f.oid, binaryCode: f.binaryCode ?? null, mts: f.binaryMts ?? f.sys?.mts ?? null, syncedAt: new Date().toISOString() });
 const who = (f) => ({ name: f.name ?? null, mts: f.binaryMts ?? f.sys?.mts ?? null, uuIdentity: f.sys?.uuIdentity ?? f.uuIdentity ?? null, size: f.size ?? null });
+/**
+ * The zip in the branch is the one this project last synced: the same binaryCode, or (uuEbc may report another binaryCode for the same
+ * upload, e.g. when the listing right after the upload was not current yet) the same time of the upload.
+ */
+const sameAs = (f, k) => {
+  if (!f || !k) return false;
+  if (f.binaryCode === k.binaryCode) return true;
+  const a = Date.parse(f.binaryMts ?? f.sys?.mts ?? ""), b = Date.parse(k.mts ?? "");
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 2000; // the answer of the upload and the listing may differ in ms
+};
 const slug = (s) => String(s || "kurz").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 50) || "kurz";
 
 /**
@@ -156,8 +166,10 @@ export async function shareState(dir, ebc, bid) {
   const remote = files.get(dataKey(bid)) ?? null, k = kept[dataKey(bid)];
   const localFiles = await sharedFiles(dir);
   const changed = !k?.local || k.local !== hash(await zipShared(dir));
-  const newer = Boolean(remote && remote.binaryCode !== k?.binaryCode);
-  return { remote: remote ? who(remote) : null, local: { files: localFiles.length, changed }, synced: Boolean(remote && k && remote.binaryCode === k.binaryCode), newer, dismissed: Boolean(newer && kept.dismissed === remote.binaryCode) };
+  const synced = sameAs(remote, k), newer = Boolean(remote && !synced);
+  // the same upload under another binaryCode: remember the code the branch reports now
+  if (synced && remote.binaryCode && remote.binaryCode !== k.binaryCode) await writeShare(dir, { ...kept, [dataKey(bid)]: { ...k, binaryCode: remote.binaryCode } }).catch(() => {});
+  return { remote: remote ? who(remote) : null, local: { files: localFiles.length, changed }, synced, newer, dismissed: Boolean(newer && kept.dismissed === remote.binaryCode) };
 }
 
 /**
@@ -167,14 +179,14 @@ export async function shareState(dir, ebc, bid) {
 export async function uploadShared(dir, ebc, { bid, courseName = "", force = false } = {}) {
   const files = await ebc.files(), kept = await readShare(dir);
   const zKey = dataKey(bid), remote = files.get(zKey);
-  if (!force && remote && remote.binaryCode !== kept[zKey]?.binaryCode) return { conflict: who(remote) };
+  if (!force && remote && !sameAs(remote, kept[zKey])) return { conflict: who(remote) };
   const items = [{ key: zKey, name: `${slug(courseName)}.ckstudio.zip`, type: "application/zip", data: await zipShared(dir) }];
   const rules = await readFile(path.join(dir, RULES_FILE)).catch(() => null);
   if (rules?.length) items.push({ key: rulesKey(bid), name: "rules.md", type: "text/markdown", data: rules });
   const uploaded = [], next = { ...kept };
   for (const it of items) {
     const r = files.get(it.key), local = hash(it.data);
-    if (r && kept[it.key]?.binaryCode === r.binaryCode && kept[it.key]?.local === local) continue; // the same on both sides
+    if (r && sameAs(r, kept[it.key]) && kept[it.key]?.local === local) continue; // the same on both sides
     const binary = { data: it.data, name: it.name, type: it.type };
     const out = r ? await ebc.update({ fileOid: r.oid, name: it.name }, binary) : await ebc.create({ searchKey: it.key, name: it.name }, binary);
     const f = out?.createdFile ?? out?.updatedFile ?? out?.file ?? out;
@@ -184,7 +196,7 @@ export async function uploadShared(dir, ebc, { bid, courseName = "", force = fal
   // the answer of create/update may not carry the new binaryCode: take it from the branch, so this project does not see its own upload as newer
   if (uploaded.length) {
     const now = await ebc.files().catch(() => null);
-    for (const it of items) { const f = now?.get(it.key); if (f && next[it.key]) Object.assign(next[it.key], { fileOid: f.oid, binaryCode: f.binaryCode ?? next[it.key].binaryCode }); }
+    for (const it of items) { const f = now?.get(it.key); if (f && next[it.key]) Object.assign(next[it.key], { fileOid: f.oid, binaryCode: f.binaryCode ?? next[it.key].binaryCode, mts: f.binaryMts ?? f.sys?.mts ?? next[it.key].mts }); }
   }
   delete next.dismissed;
   await writeShare(dir, next);
@@ -198,7 +210,7 @@ export async function downloadShared(dir, ebc, { bid, force = false } = {}) {
   if (!remote) return { missing: true };
   const k = kept[zKey];
   // the local data changed since the last sync and the branch has the same zip as then: a download would only lose local work
-  if (!force && k && k.binaryCode === remote.binaryCode && k.local && k.local !== hash(await zipShared(dir))) return { conflict: { localChanged: true, ...who(remote) } };
+  if (!force && k && sameAs(remote, k) && k.local && k.local !== hash(await zipShared(dir))) return { conflict: { localChanged: true, ...who(remote) } };
   const { data } = await ebc.getData(remote.oid);
   if (!data?.length) throw new Error("The shared data in the branch is empty.");
   let backup = null;

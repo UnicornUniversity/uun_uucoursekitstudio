@@ -2142,3 +2142,103 @@ body[data-glass] .au-fhead .fseg .fchip:not(.on){background:transparent}
 .ct-atm>button.ct-row{width:100%;justify-content:flex-start;border:0;background:none;box-shadow:none}
 .ct-atm>button.ct-row>.ico{width:12px;height:12px;margin-left:2px;opacity:.7}
 .atm.up .atm-menu{top:auto;bottom:calc(100% + 4px)}
+
+/* ---- the history of the course (HistoryView.jsx): a timeline by days, the versions as milestones; the history of one item (#itemhistory) ---- */
+.hj{display:flex;flex-direction:column;gap:14px}
+.hj-filters{flex-wrap:wrap;gap:8px}
+.hj-filters select.field{width:auto;max-width:200px}
+.hj-filters input.field{min-width:160px}
+.hj-check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.hj-day h3{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.hj-list{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+body[data-glass] .hj-list{background:var(--glass-thin);border-color:var(--glass-edge)}
+.hj-entry+.hj-entry,.hj-entry+.hj-mile,.hj-mile+.hj-entry,.hj-mile+.hj-mile{border-top:1px solid var(--line)}
+.hj-head{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;border-radius:0;padding:9px 14px;text-align:left;color:var(--fg);min-width:0}
+.hj-head:hover{background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.hj-entry.open>.hj-head{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.hj-time{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;width:38px;flex:none}
+.hj-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.hj-who{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.hj-n{font-size:11.5px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hj-src{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--mute);white-space:nowrap;flex:none}
+.hj-src .ico{width:12px;height:12px}
+.hj-src.agent{background:color-mix(in srgb,#8a5cf6 16%,transparent);color:color-mix(in srgb,#8a5cf6 80%,var(--fg))}
+.hj-src.pull,.hj-src.take{background:color-mix(in srgb,#2f80ed 14%,transparent);color:color-mix(in srgb,#2f80ed 80%,var(--fg))}
+.hj-src.publish{background:color-mix(in srgb,#27ae60 15%,transparent);color:color-mix(in srgb,#27ae60 80%,var(--fg))}
+.hj-src.restore,.hj-src.undo,.hj-src.redo{background:color-mix(in srgb,#e0a030 18%,transparent);color:color-mix(in srgb,#b07810 85%,var(--fg))}
+.hj-agent{display:inline-grid;place-items:center;border-radius:50%;background:color-mix(in srgb,#8a5cf6 18%,transparent);color:#8a5cf6;flex:none}
+.hj-agent .ico{width:60%;height:60%}
+.hj-mile{display:flex;align-items:center;gap:10px;padding:7px 14px;font-size:12.5px;color:var(--mute);background:color-mix(in srgb,var(--fg) 3%,transparent)}
+.hj-mile .ico{width:14px;height:14px}
+.hj-link{border:0;background:none;padding:2px 6px;color:var(--acc);font-size:12px}
+.hj-items{padding:4px 14px 12px 62px;display:flex;flex-direction:column;gap:6px}
+.hj-span{margin:4px 0 0;font-size:12px}
+.hj-glabel{font-size:11.5px;color:var(--mute);margin:6px 0 2px}
+.hj-item{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.hj-ihead{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;border-radius:0;padding:6px 10px;text-align:left;color:var(--fg);min-width:0;font-size:13px}
+.hj-ihead:hover{background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.hj-ihead .ico{width:14px;height:14px;flex:none;color:var(--mute)}
+.hj-iname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hj-ch{font-size:11px;padding:1px 7px;border-radius:999px;white-space:nowrap;flex:none;background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--mute)}
+.hj-ch.added{background:color-mix(in srgb,#27ae60 15%,transparent);color:color-mix(in srgb,#27ae60 80%,var(--fg))}
+.hj-ch.removed{background:color-mix(in srgb,#eb5757 15%,transparent);color:color-mix(in srgb,#eb5757 85%,var(--fg))}
+.hj-f{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hj-body{padding:4px 12px 10px;border-top:1px solid var(--line)}
+.hj-acts{flex-wrap:wrap;gap:8px;margin-top:10px}
+.hj-now{font-size:12px}
+.hj-more{display:flex;justify-content:center}
+.hj-bn{margin-left:6px;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--mute);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+#itemhistory{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:45}
+#itemhistory .card{width:min(820px,94vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+#itemhistory .dlg-head{display:flex;align-items:flex-start;gap:12px}
+#itemhistory .dlg-head h2{margin:0;font-size:17px;flex:1;min-width:0;overflow-wrap:anywhere}
+.hj-ilist{display:flex;flex-direction:column;gap:12px}
+.hj-version{display:flex;flex-direction:column;gap:6px;padding-left:12px;border-left:2px solid var(--line)}
+.hj-vhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.hj-vwhen{font-weight:600;font-variant-numeric:tabular-nums}
+.hj-vlabel{font-size:12.5px;color:var(--mute)}
+@media (max-width:720px){.hj-who,.hj-n{display:none}.hj-items{padding-left:14px}}
+/* the question preview as uuCourseKit shows it: tiles to pick (T06, T07, T09), pairs made of them, numbered boxes to fill */
+.ip-chips{display:flex;flex-wrap:wrap;gap:10px}
+.ip-chip{display:inline-flex;align-items:center;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);font:inherit;font-size:16px;text-align:left;cursor:pointer;box-shadow:none;height:auto}
+.ip-chip:hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 50%,var(--line));box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.ip-chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel));box-shadow:0 0 0 1px var(--acc)}
+.ip-chip .uu5-content{display:inline}
+.ip-groups{display:flex;flex-direction:column;gap:8px}
+.ip-group{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--acc) 6%,var(--panel));height:auto;font:inherit;color:var(--fg);text-align:left;cursor:pointer;box-shadow:none}
+.ip-group:disabled{cursor:default}
+.ip-group .ip-chip.in{cursor:inherit;flex:1 1 0;min-width:0}
+.ip-group.ok,.ip-group.bad{border-color:var(--ipc);background:color-mix(in srgb,var(--ipc) 10%,var(--panel))}
+.ip-slots{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.ip-slots.h{flex-direction:row;flex-wrap:wrap}
+.ip-slots.h .ip-slotrow{flex:1 1 160px}
+.ip-slotrow{display:flex;align-items:center;gap:12px}
+.ip-slotno{flex:none;min-width:18px;font-size:16px}
+.ip-drop{flex:1;min-height:52px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);border-radius:6px;background:color-mix(in srgb,var(--acc) 14%,transparent);font:inherit;font-size:16px;color:var(--fg);text-align:left;box-shadow:none;height:auto}
+.ip-drop.full{background:var(--panel);border-color:var(--line);cursor:pointer}
+.ip-drop:disabled{opacity:1;cursor:default}
+.ip-drop.ok,.ip-drop.bad{border-color:var(--ipc);background:color-mix(in srgb,var(--ipc) 10%,var(--panel))}
+button.ip-slot{font:inherit;color:var(--fg);cursor:pointer;height:auto;box-shadow:none;min-height:34px}
+button.ip-slot.on{box-shadow:0 0 0 2px var(--acc)}
+button.ip-slot:disabled{opacity:1;cursor:default}
+.ip-next{border-radius:999px;border-color:var(--acc);color:var(--acc)}
+.cp-sheet .ip-instr{text-align:left;font-size:15px}
+.cp-sheet .ip-q>.ip-actions{border-top:1px solid var(--line);margin:8px -36px 0;padding:18px 36px 0}
+.cp-sheet .ip-q>.ip-actions button{border-radius:999px;padding:10px 22px;min-height:44px}
+/* answers to choose (T02 radio, T03 checkbox) as uuCourseKit shows them: the control centred to the text, a blue circle / square */
+.ip-ans{align-items:center;gap:12px;padding:14px 16px;border-radius:8px;transition:background .12s,border-color .12s}
+.ip-ans:hover{background:color-mix(in srgb,var(--acc) 6%,var(--panel))}
+.ip-ans.on{background:color-mix(in srgb,var(--acc) 12%,var(--panel))}
+.ip-ans .uu5-content{flex:1;min-width:0}
+.ip-ans .uu5-content *{margin-block:0}
+.ip-ans input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;margin:0;border:1.5px solid var(--acc);background:var(--panel);display:grid;place-content:center;cursor:pointer}
+.ip-ans input[type=radio]{border-radius:50%}
+.ip-ans input[type=checkbox]{border-radius:5px}
+.ip-ans input[type=radio]:checked::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--acc)}
+.ip-ans input[type=checkbox]:checked{background:var(--acc)}
+.ip-ans input[type=checkbox]:checked::before{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.ip-ans input:disabled{cursor:default;opacity:1}
+.ip-ans.ok input,.ip-ans.bad input{border-color:var(--ipc)}
+.ip-ans.ok input:checked,.ip-ans.bad input:checked{background:var(--panel)}
+.ip-ans.ok input[type=radio]:checked::before,.ip-ans.bad input[type=radio]:checked::before{background:var(--ipc)}
+.ip-ans.ok input[type=checkbox]:checked,.ip-ans.bad input[type=checkbox]:checked{background:var(--ipc)}

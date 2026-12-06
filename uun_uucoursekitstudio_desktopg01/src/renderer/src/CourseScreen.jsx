@@ -12,6 +12,7 @@ import AuditView from "./AuditView.jsx";
 import TestsView from "./TestsView.jsx";
 import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
+import HistoryView from "./HistoryView.jsx";
 import RulesDialog from "./RulesDialog.jsx";
 import PlanCanvas from "./PlanCanvas.jsx";
 import ChatPanel from "./ChatPanel.jsx";
@@ -213,6 +214,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "course:rules" || id === "rules:global") openRules();
     else if (id === "course:sources") { aside(); setTab("sources"); }
     else if (id === "course:versions") { aside(); setTab("versions"); }
+    else if (id === "course:changeHistory") { aside(); setTab("history"); }
     else if (id === "course:publish") { aside(); setTab("publish"); }
     else if (id === "course:pull") requestPull();
     else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
@@ -277,7 +279,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     if (kind === "test") { const te = course?.tests?.find((x) => x.oid === oid); return [{ key: "tests", kind: "view", name: viewLabel("tests") }, { key, kind, name: nm(te) }]; }
     return out;
   };
-  const page = tab === "versions" ? [{ key: "versions", name: t("Verze", "Versions") }] : tab === "publish" ? [{ key: "publish", name: t("Publikace", "Publishing") }]
+  const page = tab === "versions" ? [{ key: "versions", name: t("Verze", "Versions") }] : tab === "history" ? [{ key: "history", name: t("Historie změn", "Change history") }] : tab === "publish" ? [{ key: "publish", name: t("Publikace", "Publishing") }]
     : tab !== "entity" || !selected ? null : selected === "course" && !item ? [{ key: "course", name: t("Nastavení kurzu", "Course settings") }] : selected === "rules" ? [{ key: "rules", name: t("Pravidla kurzu", "Course rules") }] : crumbsOf(selected);
   const goBack = () => setTab(lastView.current);
   // a tab bar that scrolls keeps the open tab in view
@@ -390,6 +392,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                     <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><Ico name="settings" /><span>{t("Nastavení kurzu", "Course settings")}</span></button>
                     <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><Ico name="book" /><span>{t("Pravidla kurzu", "Course rules")}</span>{rulesCount ? <b className="pm-n">{rulesCount}</b> : <small>{t("žádná", "none")}</small>}</button>
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><Ico name="layers" /><span>{t("Studijní materiály", "Study materials")}</span>{srcCount ? <b className="pm-n">{srcCount}</b> : srcCount === 0 ? <small>{t("žádné", "none")}</small> : null}</button>
+                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("history"))}><Ico name="clock" /><span>{t("Historie změn", "Change history")}</span></button>
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><Ico name="history" /><span>{t("Verze", "Versions")}</span></button>
                   </div>
                   <div className="pm-grp">
@@ -503,7 +506,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </ol>
             </nav>
           )}
-          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : <SnapshotsPanel dir={dir} onRestored={load} onReviewChanges={reviewChanges} />}
+          {!course ? <p className="mute">{t("Načítám…", "Loading…")}</p> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : tab === "history" ? <HistoryView dir={dir} lang={editLang} onOpen={select} onOpenItem={openItem} onReviewChanges={reviewChanges} /> : <SnapshotsPanel dir={dir} onRestored={load} onReviewChanges={reviewChanges} />}
         </div></div>
         </div>
       </section>

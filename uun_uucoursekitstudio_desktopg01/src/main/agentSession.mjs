@@ -37,17 +37,17 @@ export const chatPictures = (dir, list) => (Array.isArray(list) ? list : [])
 /** "codex:<model>" runs Codex, anything else Claude (empty = the default model of Claude Code). */
 export const providerOfModel = (model) => (/^codex(:|$)/.test(String(model ?? "")) ? "codex" : "claude");
 
-export function createAgentSessions({ emit = () => {}, images = null, fetchLink = null, copyBackground = null, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
+export function createAgentSessions({ emit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, makeClaude = (o) => new ClaudeAgent(o), makeCodex = (o) => new CodexAgent(o), startHttp = studioMcpHttp.startBrowserMcpHttp }) {
   const sessions = new Map(); // dir -> { agent, provider, chatId, busy, http }
 
-  async function turnFor(dir, { context, lang, rulesOnly = false }, provider) {
+  async function turnFor(dir, { context, lang, rulesOnly = false, journal = null }, provider) {
     return async ({ plan, economy }) => {
       // the rules of the course, and those of all courses (GLOBAL_RULES.md in the folder that holds the courses)
       const [model, rules, globalRules, sources, project] = await Promise.all([readModel(dir), readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), readFile(path.join(path.dirname(dir), "GLOBAL_RULES.md"), "utf8").catch(() => ""), listSources(dir), readProject(dir)]);
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
       const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan: plan && !rulesOnly, economy, rulesOnly });
-      const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, copyBackground: copyBackground ? (url) => copyBackground(dir, url) : null, lang: () => editingLanguage, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }), onPersonas: () => emit("personas:changed", { dir }), onAudit: () => emit("audit:changed", { dir }) });
+      const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, copyBackground: copyBackground ? (url) => copyBackground(dir, url) : null, remoteImage: remoteImage ? (kind, oid, fileOid) => remoteImage(dir, kind, oid, fileOid) : null, lang: () => editingLanguage, journal, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }), onPersonas: () => emit("personas:changed", { dir }), onAudit: () => emit("audit:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
         await s?.http?.close().catch(() => {});
@@ -69,7 +69,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     };
   }
 
-  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false, pictures = [] }) {
+  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false, pictures = [], by = null }) {
     const provider = providerOfModel(model);
     let s = sessions.get(dir);
     if (s?.busy) throw new Error("The agent is still working on the previous request.");
@@ -86,7 +86,10 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       emit("agent:event", { dir, chatId: chat.id, ev });
       if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
     };
-    const turn = await turnFor(dir, { context, lang, rulesOnly }, provider);
+    // the changes of this request are one entry of the journal of the course, named by the request
+    const ask = String(prompt ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+    const journal = { group: `agent:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, label: ask.length > 90 ? `${ask.slice(0, 89)}…` : ask || null, by: { ...(by ?? { name: null, uuIdentity: null }), agent: provider === "codex" ? "Codex" : "Claude" }, onRecord: () => emit("journal:changed", { dir }) };
+    const turn = await turnFor(dir, { context, lang, rulesOnly, journal }, provider);
     const opts = { cwd: dir, onEvent, sessionId: sessionId ?? undefined, turn };
     s.agent = provider === "codex" ? makeCodex(opts) : makeClaude(opts);
     s.busy = true;

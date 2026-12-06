@@ -70,7 +70,7 @@ Before studying the persona states for each question whether the student knows i
 
 ## Preview and review
 
-**Preview** in the header (⌥⌘V, **Course → Preview and Review**) shows the course over the whole window as a student meets it in uuCourseKit: the course menu with topic tiles, the lessons of a topic, and a lesson item by item (flip a card, answer and check a question). It opens at what you have selected. In the top right are **Language**, the **View only** / **Review** switch and **Exit preview** (Esc). Move through a lesson with **Previous** and **Next** (← and →). **View only** leaves out hidden questions, as the student never meets them in a lesson; **Review** shows them too, marked **Hidden** (a dashed item and a note above the question).
+**Preview** in the header (⌥⌘V, **Course → Preview and Review**) shows the course over the whole window as a student meets it in uuCourseKit: the course menu with topic tiles, the lessons of a topic, and a lesson item by item (flip a card, answer and check a question). It opens at what you have selected. In the top right are **Language**, the **View only** / **Review** switch and **Exit preview**. Esc goes one level up (from a lesson to its topic, from a topic to the course menu) and exits from the course menu. Move through a lesson with **Previous** and **Next** (← and →); Space flips a card. **View only** leaves out hidden questions, as the student never meets them in a lesson; **Review** shows them too, marked **Hidden** (a dashed item and a note above the question).
 
 In **Review** mode a panel for the item is shown alongside:
 

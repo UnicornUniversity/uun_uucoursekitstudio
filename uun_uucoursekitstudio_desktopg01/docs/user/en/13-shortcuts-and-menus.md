@@ -24,10 +24,11 @@
 | ⌘V | Paste a picture into the message; on the Materials tab, add the pasted link |
 | ←, → | In the preview, previous and next item of the lesson |
 | R | In the preview (Review mode), mark the item OK and go on |
+| Space | In the preview, flip the card (and back) |
 | ↑, ↓ | In the question browser, previous and next question |
 | ⇧⌘/ | User guide |
 | ⌘0, ⌘+, ⌘− | Actual size, zoom in, zoom out |
-| Esc | Close a dialog, the plan, the preview or a menu |
+| Esc | Close a dialog, the plan or a menu; in the preview one level up (lesson → topic → course menu → exit) |
 
 ## Menus
 

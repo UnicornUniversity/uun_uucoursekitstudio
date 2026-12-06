@@ -105,6 +105,7 @@ test("publish end to end with a fake branch: snapshot, calls, download again", a
   const r = await publishCourse({ dir: p.dir, client });
   assert.equal(r.ok, true);
   assert.equal(posts[0][1].task.cs, "<uu5string/>Upraveno");
+  assert.deepEqual(r.keys, [`question/${OID.q1}`], "what went to uuCourseKit (for the journal)");
   assert.ok((await listSnapshots(p.dir)).some((s) => s.kind === "before-publish"));
   assert.ok(await readRemote(p.dir));
   const again = await publishCourse({ dir: p.dir, client: fakeClient(remote) });
@@ -193,8 +194,10 @@ test("pictures inside texts go into the attachments of the entity and the texts 
     attachmentsOf: async (kind, bid, oid) => `col-${oid}`,
     uploadEntityFile: async (kind, bid, oid, col, image) => { calls.push(["upload", { kind, oid, col, name: image.name }]); return "f".repeat(24); },
   };
-  const r = await execute(ops, client, { readImage: async (file) => ({ name: file.split("/").pop(), type: "image/png", data: Buffer.from("x") }) });
+  const kept = [];
+  const r = await execute(ops, client, { readImage: async (file) => ({ name: file.split("/").pop(), type: "image/png", data: Buffer.from("x") }), keepImage: async (fileOid, img) => kept.push([fileOid, img.name]) });
   assert.equal(r.failed, null);
+  assert.deepEqual(kept, [["f".repeat(24), "aa-schema.png"], ["f".repeat(24), "bb-flow.png"]], "every uploaded picture is kept under its id in uuCourseKit");
   assert.deepEqual(calls.filter(([c]) => c === "upload").map(([, d]) => d), [
     { kind: "knowledgeCard", oid: OID.card1, col: `col-${OID.card1}`, name: "aa-schema.png" },
     { kind: "question", oid: NEW, col: `col-${NEW}`, name: "bb-flow.png" },

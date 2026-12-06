@@ -7,6 +7,7 @@ import { call } from "./api.js";
 import { Dialog, Ico } from "./ui.jsx";
 import { Uu5Preview, getLsi } from "./fields.jsx";
 import { t } from "./i18n.js";
+import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 
 /** A stable shuffle of 0..n-1 (the same order while the dialog is open; a new one with "Again"). */
 function shuffled(n, seed) {
@@ -16,7 +17,7 @@ function shuffled(n, seed) {
   return idx;
 }
 const U = ({ v, lang }) => <Uu5Preview text={getLsi(v, lang)} bare />;
-const plainText = (v, lang) => getLsi(v, lang).replace(/<[^>]+>/g, "").trim();
+const plainText = (v, lang) => uu5Plain(getLsi(v, lang));
 
 function AnswerPicture({ dir, qOid, answer, lang }) {
   const [url, setUrl] = useState(null);
@@ -49,29 +50,43 @@ function gapParts(task, lang, re) {
 }
 const GapText = ({ part }) => (part.uu5 ? <Uu5Preview text={`<uu5string/>${part.text}`} bare inline /> : part.text);
 
-/** Task with $1…$n replaced by selects (T01, T09). */
-function Cloze({ task, options, picks, setPick, checked, lang, seed }) {
+/**
+ * Task with $1…$n as empty boxes (T09), as uuCourseKit shows it: one box is active, the options of that box are tiles below; a picked
+ * option fills the box and the next empty one becomes active ("Další políčko" moves on too). A filled box clicked is active again.
+ */
+function Cloze({ task, options, picks, setPick, checked, lang, seed, gap, setGap }) {
   const parts = gapParts(task, lang, /(\$\d+)/);
+  const opts = options[gap] ?? [], order = shuffled(opts.length, seed + gap);
+  const nextEmpty = (from, p) => { for (let k = 1; k <= options.length; k++) { const g = (from + k) % options.length; if (p[g] == null) return g; } return from; };
   return (
-    <div className="ip-cloze">
-      {parts.map((part, i) => {
-        const p = part.text, m = /^\$(\d+)$/.exec(p);
-        if (!m) return p ? <span key={i}><GapText part={part} /></span> : null;
-        const g = Number(m[1]) - 1, opts = options[g] ?? [];
-        const order = shuffled(opts.length, seed + g);
-        const state = checked ? (picks[g] === 0 ? "ok" : "bad") : "";
-        return (
-          <select key={i} className={`ip-gap ${state}`} value={picks[g] ?? ""} disabled={checked} onChange={(e) => setPick(g, Number(e.target.value))} aria-label={t(`Mezera ${g + 1}`, `Gap ${g + 1}`)}>
-            <option value="" disabled>…</option>
-            {order.map((o) => <option key={o} value={o}>{plainText(opts[o], lang)}</option>)}
-          </select>
-        );
-      })}
-    </div>
+    <>
+      <div className="ip-cloze ip-task">
+        {parts.map((part, i) => {
+          const m = /^\$(\d+)$/.exec(part.text);
+          if (!m) return part.text ? <span key={i}><GapText part={part} /></span> : null;
+          const g = Number(m[1]) - 1, v = picks[g];
+          return (
+            <button key={i} type="button" className={`ip-slot ${v != null ? "full" : ""} ${!checked && g === gap ? "on" : ""} ${checked ? (v === 0 ? "ok" : "bad") : ""}`} disabled={checked} onClick={() => setGap(g)} aria-label={t(`Políčko ${g + 1}`, `Box ${g + 1}`)}>
+              {v != null ? plainText(options[g]?.[v], lang) : "\u00a0"}
+            </button>
+          );
+        })}
+      </div>
+      {!checked && (
+        <div className="ip-chips">
+          {order.map((o) => (
+            <button key={`${gap}-${o}`} type="button" className={`ip-chip ${picks[gap] === o ? "on" : ""}`} aria-pressed={picks[gap] === o} onClick={() => { const p = [...picks]; p[gap] = o; setPick(gap, o); setGap(nextEmpty(gap, p)); }}>
+              <U v={opts[o]} lang={lang} />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
+function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked, gap = 0, setGap = () => {} }) {
+  const [sel, setSel] = useState([]); // T06: the tiles picked for the next pair / triple
   const al = q.answerList ?? [];
   const order = useMemo(() => shuffled(al.length, seed), [al.length, seed]);
   const correctSet = new Set(q.type === "T03" || q.type === "T05" ? q.correctAnswerIndexList ?? [] : [0]);
@@ -97,7 +112,7 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
         </>
       );
     }
-    case "T09": return <Cloze task={q.task} options={al} picks={answer ?? []} setPick={(g, v) => { const a = [...(answer ?? [])]; a[g] = v; setAnswer(a); }} checked={checked} lang={lang} seed={seed} />;
+    case "T09": return <Cloze task={q.task} options={al} picks={answer ?? []} setPick={(g, v) => { const a = [...(answer ?? [])]; a[g] = v; setAnswer(a); }} checked={checked} lang={lang} seed={seed} gap={gap} setGap={setGap} />;
     case "T02": case "T03": {
       const multi = q.type === "T03", sel = new Set(multi ? answer ?? [] : answer != null ? [answer] : []);
       return (
@@ -126,42 +141,67 @@ function QuestionBody({ q, dir, lang, seed, answer, setAnswer, checked }) {
       );
     }
     case "T06": {
-      const cols = al[0]?.length ?? 2;
-      const others = Array.from({ length: cols - 1 }, (_, c) => shuffled(al.length, seed + 7 * (c + 1)));
-      const picks = answer ?? {};
+      // as uuCourseKit shows it: all the tiles mixed; picking one tile of each column makes a pair (triple), a made one goes back by a click
+      const cols = al[0]?.length ?? 2, picks = answer ?? {};
+      const tiles = shuffled(al.length * cols, seed).map((n) => ({ r: Math.floor(n / cols), c: n % cols }));
+      const groups = al.map((_, r0) => (Array.from({ length: cols - 1 }, (_, c) => picks[`${r0}:${c + 1}`]).every((x) => x != null) ? [r0, ...Array.from({ length: cols - 1 }, (_, c) => picks[`${r0}:${c + 1}`])] : null))
+        .map((g, r0) => g && { r0, rows: g }).filter(Boolean);
+      const used = new Set(groups.flatMap((g) => g.rows.map((r, c) => `${r}:${c}`)));
+      const pick = ({ r, c }) => {
+        const next = [...sel.filter((x) => x.c !== c && !(x.r === r && x.c === c)), ...(sel.some((x) => x.r === r && x.c === c) ? [] : [{ r, c }])];
+        if (next.length < cols) return setSel(next);
+        const by = Object.fromEntries(next.map((x) => [x.c, x.r]));
+        setAnswer({ ...picks, ...Object.fromEntries(Array.from({ length: cols - 1 }, (_, c) => [`${by[0]}:${c + 1}`, by[c + 1]])) });
+        setSel([]);
+      };
+      const unpair = (r0) => setAnswer(Object.fromEntries(Object.entries(picks).filter(([k]) => !k.startsWith(`${r0}:`))));
+      const ok = (g) => g.rows.every((r) => r === g.r0);
       return (
-        <div className="ip-pairs">
-          {al.map((row, r) => (
-            <div key={r} className="ip-pair">
-              <div className="ip-cell"><U v={row[0]} lang={lang} /></div>
-              {others.map((ord, c) => {
-                const k = `${r}:${c + 1}`, v = picks[k];
-                return (
-                  <select key={c} className={`ip-gap ${checked ? (v === r ? "ok" : "bad") : ""}`} value={v ?? ""} disabled={checked} onChange={(e) => setAnswer({ ...picks, [k]: Number(e.target.value) })}>
-                    <option value="" disabled>{t("Vyberte…", "Choose…")}</option>
-                    {ord.map((o) => <option key={o} value={o}>{plainText(al[o][c + 1], lang)}</option>)}
-                  </select>
-                );
+        <>
+          {tiles.some((x) => !used.has(`${x.r}:${x.c}`)) && (
+            <div className="ip-chips">
+              {tiles.filter((x) => !used.has(`${x.r}:${x.c}`)).map((x) => {
+                const on = sel.some((y) => y.r === x.r && y.c === x.c);
+                return <button key={`${x.r}:${x.c}`} type="button" className={`ip-chip ${on ? "on" : ""}`} disabled={checked} aria-pressed={on} onClick={() => pick(x)}><U v={al[x.r][x.c]} lang={lang} /></button>;
               })}
             </div>
-          ))}
-        </div>
+          )}
+          {groups.length > 0 && (
+            <div className="ip-groups">
+              {groups.map((g) => (
+                <button key={g.r0} type="button" className={`ip-group ${checked ? (ok(g) ? "ok" : "bad") : ""}`} disabled={checked} title={checked ? undefined : t("Rozpojit", "Separate")} onClick={() => unpair(g.r0)}>
+                  {g.rows.map((r, c) => <span key={c} className="ip-chip in"><U v={al[r][c]} lang={lang} /></span>)}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       );
     }
     case "T07": {
-      const list = answer ?? order;
-      const move = (i, d) => { const l = [...list]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setAnswer(l); };
-      const label = (i) => (q.labelAnswers === "numbers" ? `${i + 1}.` : q.labelAnswers === "letters" ? `${String.fromCharCode(65 + i)})` : null);
+      // as uuCourseKit shows it: the tiles above, numbered boxes below; a tile goes into the first empty box, a filled box gives it back
+      const slots = Array.from({ length: al.length }, (_, i) => answer?.[i] ?? null), placed = new Set(slots.filter((x) => x != null));
+      const label = (i) => (q.labelAnswers === "letters" ? `${String.fromCharCode(65 + i)})` : `${i + 1}.`);
+      const put = (a) => { const l = [...slots]; l[l.indexOf(null)] = a; setAnswer(l); };
+      const take = (i) => { const l = [...slots]; l[i] = null; setAnswer(l); };
       return (
-        <div className={`ip-order ${q.horizontal ? "h" : ""}`}>
-          {list.map((a, i) => (
-            <div key={a} className={`ip-ord ${checked ? (a === i ? "ok" : "bad") : ""}`}>
-              {label(i) && <span className="mute">{label(i)}</span>}
-              <U v={al[a]} lang={lang} />
-              {!checked && <span className="ip-ord-t"><button type="button" className="icon" aria-label={t("Posunout dříve", "Move earlier")} disabled={i === 0} onClick={() => move(i, -1)}>{q.horizontal ? "←" : "↑"}</button><button type="button" className="icon" aria-label={t("Posunout později", "Move later")} disabled={i === list.length - 1} onClick={() => move(i, 1)}>{q.horizontal ? "→" : "↓"}</button></span>}
+        <>
+          {order.some((a) => !placed.has(a)) && (
+            <div className="ip-chips">
+              {order.filter((a) => !placed.has(a)).map((a) => <button key={a} type="button" className="ip-chip" disabled={checked} onClick={() => put(a)}><U v={al[a]} lang={lang} /></button>)}
             </div>
-          ))}
-        </div>
+          )}
+          <div className={`ip-slots ${q.horizontal ? "h" : ""}`}>
+            {slots.map((a, i) => (
+              <div key={i} className="ip-slotrow">
+                <span className="ip-slotno">{label(i)}</span>
+                <button type="button" className={`ip-drop ${a != null ? "full" : ""} ${checked ? (a === i ? "ok" : "bad") : ""}`} disabled={checked || a == null} onClick={() => take(i)}>
+                  {a != null && <U v={al[a]} lang={lang} />}
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
       );
     }
     case "T08": {
@@ -192,7 +232,7 @@ function isCorrect(q, a) {
     default: return false;
   }
 }
-const answered = (q, a) => (q.type === "T07" ? true : Array.isArray(a) ? a.some((x) => x != null) : a != null && (typeof a !== "object" || Object.keys(a).length > 0));
+const answered = (q, a) => (q.type === "T07" ? Array.isArray(a) && a.length === (q.answerList ?? []).length && a.every((x) => x != null) : Array.isArray(a) ? a.some((x) => x != null) : a != null && (typeof a !== "object" || Object.keys(a).length > 0));
 
 /** The right answer of a question in the shape of a student's answer (shown marked as checked). */
 function solutionOf(q) {
@@ -215,16 +255,18 @@ export function QuestionPreview({ q, dir, lang, reveal = false, exam = false, on
   const [answer, setAnswer] = useState(null);
   const [checked, setChecked] = useState(false);
   const [showKey, setShowKey] = useState(reveal);
-  const ok = checked && isCorrect(q, q.type === "T07" ? answer ?? shuffled((q.answerList ?? []).length, seed) : answer);
-  const again = () => { setAnswer(null); setChecked(false); setShowKey(false); setSeed((s) => s + 1); };
+  const [gap, setGap] = useState(0); // T09: the active box
+  const ok = checked && isCorrect(q, answer);
+  const again = () => { setAnswer(null); setChecked(false); setShowKey(false); setGap(0); setSeed((s) => s + 1); };
+  const boxes = q.type === "T09" ? (q.answerList ?? []).length : 0;
   const gaps = q.type === "T01" || q.type === "T09";
   return (
     <div className="ip-q">
       {plainText(q.instruction, lang) && <div className="ip-instr"><U v={q.instruction} lang={lang} /></div>}
       {!gaps && <div className="ip-task"><U v={q.task} lang={lang} /></div>}
       {showKey
-        ? <QuestionBody q={q} dir={dir} lang={lang} seed={seed} answer={solutionOf(q)} setAnswer={() => {}} checked />
-        : <QuestionBody q={q} dir={dir} lang={lang} seed={seed} answer={answer} setAnswer={setAnswer} checked={checked} />}
+        ? <QuestionBody key="key" q={q} dir={dir} lang={lang} seed={seed} answer={solutionOf(q)} setAnswer={() => {}} checked />
+        : <QuestionBody key={seed} q={q} dir={dir} lang={lang} seed={seed} answer={answer} setAnswer={setAnswer} checked={checked} gap={gap} setGap={setGap} />}
       {showKey && (plainText(q.successFeedback, lang) || plainText(q.errorFeedback, lang)) && (
         <div className="ip-fbs">
           {plainText(q.successFeedback, lang) && <div className="ip-fb ok"><b>{t("Zpětná vazba – správně", "Feedback – correct")}</b><U v={q.successFeedback} lang={lang} /></div>}
@@ -240,12 +282,13 @@ export function QuestionPreview({ q, dir, lang, reveal = false, exam = false, on
       <div className="ip-actions">
         {showKey ? <span className="ip-keynote">{t("Vyznačena správná odpověď", "The right answer is marked")}</span> : q.timeLimit ? <span className="mute">{t(`Časový limit ${q.timeLimit} s`, `Time limit ${q.timeLimit} s`)}</span> : null}
         <span className="grow" />
-        {exam ? (!checked && <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => { setChecked(true); onChecked?.(isCorrect(q, q.type === "T07" ? answer ?? shuffled((q.answerList ?? []).length, seed) : answer)); }}>{t("Odpovědět", "Answer")}</button>)
+        {!showKey && !checked && boxes > 1 && <button type="button" className="ip-next" onClick={() => setGap((g) => (g + 1) % boxes)}>{t("Další políčko", "Next box")}</button>}
+        {exam ? (!checked && <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => { setChecked(true); onChecked?.(isCorrect(q, answer)); }}>{t("Odpovědět", "Answer")}</button>)
           : <>
             {showKey ? <button type="button" onClick={again}>{t("Vyzkoušet jako student", "Try as a student")}</button>
               : <button type="button" className="ip-show" onClick={() => setShowKey(true)}>{t("Ukázat řešení", "Show answer")}</button>}
             {!showKey && (checked ? <button type="button" onClick={again}><Ico name="undo" />{t("Znovu", "Again")}</button>
-              : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Zkontrolovat", "Check")}</button>)}
+              : <button type="button" className="primary" disabled={!answered(q, answer)} onClick={() => setChecked(true)}>{t("Ověřit odpověď", "Check answer")}</button>)}
           </>}
       </div>
     </div>
@@ -268,19 +311,35 @@ function CardPreview({ card, lang }) {
   );
 }
 
-/** A knowledge card as uuCourseKit shows it to a student: the task, "click to flip", then the solution and Continue. */
-export function StudentCard({ card, lang, onContinue }) {
+/**
+ * A knowledge card as uuCourseKit shows it to a student: the task (its name only when it has none), "click to flip", then the solution
+ * and Continue.
+ * `spaceFlips`: Space turns the card over and back (the course preview and the review, where one card is shown at a time).
+ */
+export function StudentCard({ card, lang, onContinue, spaceFlips = false }) {
   const [flipped, setFlipped] = useState(false);
+  useEffect(() => {
+    if (!spaceFlips) return;
+    const k = (e) => {
+      if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("[aria-modal=true]")) return;
+      e.preventDefault(); // not a click of the focused button, nor a scroll
+      e.stopPropagation();
+      setFlipped((f) => !f);
+    };
+    document.addEventListener("keydown", k, true);
+    return () => document.removeEventListener("keydown", k, true);
+  }, [spaceFlips]);
   return (
     <div className={`sc-card${flipped ? " flipped" : ""}`}>
       <div className="sc-face uu5-content">{flipped
         ? <U v={plainText(card.solution, lang) ? card.solution : card.task} lang={lang} />
-        : <><h2 className="sc-name">{getLsi(card.name, lang)}</h2>{plainText(card.solution, lang) && plainText(card.task, lang) && <U v={card.task} lang={lang} />}</>}</div>
+        : plainText(card.task, lang) ? <U v={card.task} lang={lang} /> : <h2 className="sc-name">{getLsi(card.name, lang)}</h2>}</div>
       <div className="ip-actions">
-        {flipped ? <button type="button" onClick={() => setFlipped(false)}>{t("Zpět na zadání", "Back to task")}</button> : <span className="mute">{t("Přeskočit", "Skip")}</span>}
+        {flipped ? <button type="button" onClick={() => setFlipped(false)} title={spaceFlips ? t("Mezerník", "Space") : undefined}>{t("Zpět na zadání", "Back to task")}</button> : <span className="mute">{t("Přeskočit", "Skip")}</span>}
         <span className="grow" />
         {flipped ? <button type="button" className="primary" onClick={onContinue}>{t("Pokračovat", "Continue")}</button>
-          : <button type="button" className="sc-flip" onClick={() => setFlipped(true)}><Ico name="sync" />{t("Klikněte pro otočení kartičky", "Click to flip the card")}</button>}
+          : <button type="button" className="sc-flip" onClick={() => setFlipped(true)} title={spaceFlips ? t("Mezerník", "Space") : undefined}><Ico name="sync" />{t("Klikněte pro otočení kartičky", "Click to flip the card")}</button>}
       </div>
     </div>
   );

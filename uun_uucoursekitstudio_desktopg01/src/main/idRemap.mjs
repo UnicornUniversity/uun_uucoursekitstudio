@@ -9,6 +9,7 @@ import { entityMap } from "./courseModel/normalize.mjs";
 import { fingerprint, fpMatches } from "./review.mjs";
 import { updateAudit } from "./audit.mjs";
 import { listSnapshots, readSnapshotModel } from "./snapshots.mjs";
+import { remapJournal } from "./journal.mjs";
 
 const LOCAL = /local:[0-9a-z]+/g;
 /** Every local id in a text replaced by its oid (keys like "question/local:…" and ids inside other ids, e.g. "auto:…:question/local:…"). */
@@ -53,6 +54,7 @@ export async function carryStudioData(dir, idMap, before, after) {
     const text = JSON.stringify(notes, null, 2), moved = swapIds(text, idMap);
     if (moved !== text) { out.notes = (text.match(LOCAL) ?? []).filter((m) => idMap[m]).length; await writeFile(fileOf(dir, "notes.json"), moved); }
   }
+  out.journal = await remapJournal(dir, idMap).catch(() => 0); // the history of a new item goes on under its oid
   return out;
 }
 

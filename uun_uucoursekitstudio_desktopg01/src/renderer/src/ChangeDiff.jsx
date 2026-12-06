@@ -3,6 +3,7 @@
 import React from "react";
 import { t } from "./i18n.js";
 import { lsiText } from "./api.js";
+import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 
 /** The fields of an item in words: the front and back of a card, the task and answers of a question… */
 export const FIELD = {
@@ -55,7 +56,7 @@ export const plain = (v, lang) => {
   if (v == null) return "—";
   if (Array.isArray(v)) return v.map((x, i) => `${i + 1}. ${plain(x, lang)}`).join("\n");
   if (typeof v === "object") { const keys = Object.keys(v); if (keys.length && keys.every((k) => /^[a-z]{2}(-[a-z]{2})?$/.test(k))) return plain(v[lang] ?? Object.values(v).find(Boolean), lang); return keys.map((k) => `${k}: ${plain(v[k], lang)}`).join("; "); }
-  return String(v).replace(/<uu5string\s*\/>/g, "").replace(/uu5String="((?:\\.|[^"\\])*)"/g, (_, x) => ` ${x} `).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return uu5Plain(String(v));
 };
 
 

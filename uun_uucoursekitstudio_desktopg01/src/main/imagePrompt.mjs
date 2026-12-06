@@ -3,9 +3,10 @@
 import path from "node:path";
 import { readRules, readGlobalRules } from "./rules.mjs";
 import { parseRules } from "../renderer/src/rulesDoc.js";
+import { plainText as uu5Plain } from "./courseModel/layout.mjs";
 
 const GRAPHIC = /grafik|obráz|ilustr|vizuál|graphic|image|picture|illustr|visual/i;
-const plain = (v, lang) => String((v && typeof v === "object" ? v[lang] ?? Object.values(v).find(Boolean) : v) ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const plain = (v, lang) => uu5Plain((v && typeof v === "object" ? v[lang] ?? Object.values(v).find(Boolean) : v) ?? "");
 // the look of the topic pictures of uuCourseKit: a small wide tile (176 × 96) with a simple flat icon on a transparent background
 export const DEFAULT_STYLE = "simple flat icon composition like the topic tiles of an e-learning app: a few clean shapes with even outlines, one or two harmonious colours, lots of empty space, no shading, no photo realism";
 

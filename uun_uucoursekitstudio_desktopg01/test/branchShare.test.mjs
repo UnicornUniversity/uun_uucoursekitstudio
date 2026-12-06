@@ -15,12 +15,14 @@ const BASE = { "rules.md": "# Pravidla\n- R-1 Tykat", "sources/sources.json": "[
 /** A branch with attachments in memory: create / update / list / getData as the uuEbc commands answer. */
 function fakeBranch() {
   const files = new Map(); let n = 0;
+  const at = () => new Date(Date.UTC(2026, 11, 6, 9, n, 0)).toISOString(); // every upload its own time
   return {
     files: async () => new Map([...files.values()].map((f) => [f.searchKey, { ...f }])),
-    create: async ({ searchKey, name }, b) => { const f = { oid: `f${++n}`, searchKey, name, data: Buffer.from(b.data), binaryCode: `c${n}`, sys: { uuIdentity: "1-1" } }; files.set(f.oid, f); return { createdFile: { oid: f.oid } }; },
-    update: async ({ fileOid, name }, b) => { const f = files.get(fileOid); Object.assign(f, { name, data: Buffer.from(b.data), binaryCode: `c${++n}` }); return { oid: f.oid }; },
+    create: async ({ searchKey, name }, b) => { const f = { oid: `f${++n}`, searchKey, name, data: Buffer.from(b.data), binaryCode: `c${n}`, binaryMts: at(), sys: { uuIdentity: "1-1" } }; files.set(f.oid, f); return { createdFile: { oid: f.oid } }; },
+    update: async ({ fileOid, name }, b) => { const f = files.get(fileOid); Object.assign(f, { name, data: Buffer.from(b.data), binaryCode: `c${++n}`, binaryMts: at() }); return { oid: f.oid }; },
     getData: async (oid) => ({ data: files.get(oid).data }),
-    other(searchKey, data) { const f = [...files.values()].find((x) => x.searchKey === searchKey); Object.assign(f, { data, binaryCode: `x${++n}`, sys: { uuIdentity: "2-2" } }); },
+    other(searchKey, data) { const f = [...files.values()].find((x) => x.searchKey === searchKey); Object.assign(f, { data, binaryCode: `x${++n}`, binaryMts: at(), sys: { uuIdentity: "2-2" } }); },
+    recode(searchKey) { const f = [...files.values()].find((x) => x.searchKey === searchKey); f.binaryCode = `r${++n}`; }, // the same upload, another code
   };
 }
 
@@ -124,4 +126,17 @@ test("the zip of the same data is the same at another time (no folder entries da
   const OrigDate = globalThis.Date;
   globalThis.Date = class extends OrigDate { constructor(...a) { super(...(a.length ? a : [realNow() + 3 * 3600_000])); } static now() { return realNow() + 3 * 3600_000; } };
   try { assert.equal(hash(await zipShared(dir)), hash(first)); } finally { globalThis.Date = OrigDate; Date.now = realNow; }
+});
+
+test("the author's own upload reported under another binaryCode is not data of another author", async () => {
+  const branch = fakeBranch(), bid = "b9";
+  const a = await project(BASE);
+  await uploadShared(a, branch, { bid, courseName: "Kurz" });
+  branch.recode(dataKey(bid));
+  const s = await shareState(a, branch, bid);
+  assert.equal(s.newer, false);
+  assert.equal(s.synced, true);
+  assert.equal((await uploadShared(a, branch, { bid })).unchanged, true, "no conflict with its own upload");
+  branch.other(dataKey(bid), Buffer.from("x"));
+  assert.equal((await shareState(a, branch, bid)).newer, true, "an upload of someone else (another time) still is");
 });

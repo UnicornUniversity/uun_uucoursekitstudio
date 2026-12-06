@@ -24,7 +24,7 @@ export function questionTaskLayout(inner) {
 const esc = (s) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 const unesc = (s) => s.replace(/\\(.)/g, "$1");
 const style = (o) => `"<uu5json/>${esc(JSON.stringify(o))}"`;
-const plainLength = (s) => String(s ?? "").replace(PREFIX, "").replace(/<[^>]*>/g, "").replace(/&nbsp;|\s+/g, " ").trim().length;
+const plainLength = (s) => plainText(s).length;
 const isEmpty = (s) => !String(s ?? "").replace(PREFIX, "").trim();
 
 const WRAPPED = /^\s*<uu5string\s*\/>\s*<Uu5Bricks\.Section\s+style="(?:[^"\\]|\\.)*"\s*>\s*<Uu5RichTextBricks\.Block\s+style="(?:[^"\\]|\\.)*"\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>\s*<\/Uu5Bricks\.Section>\s*$/;
@@ -40,6 +40,35 @@ export function unwrap(text) {
 // pictures and diagrams stay children of the Section, outside the Blocks: the tools that find them (diagram_set, the picture upload)
 // read them unescaped
 const MEDIA = /<(?:Uu5ImagingBricks\.Image|UuBml\.Draw\.Diagram)\b(?:[^>"]|"(?:[^"\\]|\\.)*")*\/>/g;
+const HAS_MEDIA = new RegExp(MEDIA.source);
+// a tag with its attributes; a quoted value may hold ">" or escaped quotes (a style, a nested uu5String)
+const TAG = /<(\/?)([A-Za-z][\w.]*)((?:\s+[\w-]+(?:\s*=\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s>"']+))?)*)\s*(\/?)>/g;
+const VOID = new Set(["br", "hr", "img", "wbr"]);
+
+/**
+ * The body cut into text and pictures: a picture at the top level is cut out alone; a picture inside an element of the author's (a
+ * centring Section around it) takes that whole element with it, so no Block is left with half of a tag pair. [{ s, media }]
+ */
+function cutMedia(body) {
+  const out = [];
+  let text = "", depth = 0, start = 0, at = 0;
+  const push = (s, media) => { if (media) { if (text) out.push({ s: text, media: false }); text = ""; out.push({ s, media: true }); } else text += s; };
+  for (const m of body.matchAll(TAG)) {
+    const [tag, close, name, , self] = m;
+    const selfClosing = self === "/" || VOID.has(name.toLowerCase());
+    if (depth === 0) {
+      push(body.slice(at, m.index), false);
+      if (close) { push(tag, false); at = m.index + tag.length; continue; } // a stray closing tag: text as it was
+      if (selfClosing) { push(tag, HAS_MEDIA.test(tag) && new RegExp(`^${MEDIA.source}$`).test(tag)); at = m.index + tag.length; continue; }
+      depth = 1; start = m.index;
+    } else if (close) {
+      if (--depth === 0) { const el = body.slice(start, m.index + tag.length); push(el, HAS_MEDIA.test(el)); at = m.index + tag.length; }
+    } else if (!selfClosing) depth++;
+  }
+  push(body.slice(depth ? start : at), false); // an element never closed stays text
+  if (text) out.push({ s: text, media: false });
+  return out;
+}
 
 /**
  * The text in the wrapper of `layout` (an object or a function of the inner text). An empty text stays empty; a text already wrapped in
@@ -51,12 +80,7 @@ export function wrap(text, layout) {
   const inner = unwrap(s) ?? (/^\s*(<uu5string\s*\/>)?\s*<Uu5Bricks\.Section\b/.test(s) ? null : PREFIX.test(s) ? s : UU5 + s);
   if (inner == null) return s;
   const l = typeof layout === "function" ? layout(inner) : layout;
-  const body = inner.replace(PREFIX, "");
-  const parts = [];
-  let at = 0;
-  const block = (t) => { if (t.trim()) parts.push(`<Uu5RichTextBricks.Block style=${style(l.block)} uu5String="${esc(UU5 + t.trim())}"/>`); };
-  for (const m of body.matchAll(MEDIA)) { block(body.slice(at, m.index)); parts.push(m[0]); at = m.index + m[0].length; }
-  block(body.slice(at));
+  const parts = cutMedia(inner.replace(PREFIX, "")).map(({ s: t, media }) => (media ? t : t.trim() ? `<Uu5RichTextBricks.Block style=${style(l.block)} uu5String="${esc(UU5 + t.trim())}"/>` : ""));
   return `${UU5}<Uu5Bricks.Section style=${style(l.section)}>${parts.join("")}</Uu5Bricks.Section>`;
 }
 
@@ -69,13 +93,23 @@ const BLOCK = /<Uu5RichTextBricks\.Block\s+style="(?:[^"\\]|\\.)*"\s+uu5String="
 export function unlayout(text) {
   const m = typeof text === "string" ? SECTION.exec(text) : null;
   if (!m) return text;
-  const rest = m[1].replace(BLOCK, "").replace(MEDIA, "");
-  if (rest.trim()) return text; // a Section of the author's own (other bricks in it)
   const parts = [];
-  for (const b of m[1].matchAll(new RegExp(`${BLOCK.source}|${MEDIA.source}`, "g"))) {
-    parts.push(b[1] != null ? unesc(b[1]).replace(PREFIX, "") : b[0]);
+  for (const c of cutMedia(m[1])) {
+    if (c.media) { parts.push(c.s); continue; }
+    const rest = c.s.replace(BLOCK, "");
+    if (rest.trim()) return text; // a Section of the author's own (other bricks in it)
+    for (const b of c.s.matchAll(BLOCK)) parts.push(unesc(b[1]).replace(PREFIX, ""));
   }
   return UU5 + parts.join("");
+}
+
+/** The text of a uu5string as a reader sees it: tags go with all their attributes (a style too), the texts of nested blocks stay. */
+export function plainText(v) {
+  const once = (s) => String(s ?? "").replace(PREFIX, "").replace(TAG, (tag) => {
+    const inner = [...tag.matchAll(/uu5String="((?:[^"\\]|\\.)*)"/g)].map((x) => once(unesc(x[1]))).join(" ");
+    return inner ? ` ${inner} ` : /^<\/?(br|p|div|li|h\d)\b/i.test(tag) ? " " : "";
+  }).replace(/<uu5string\s*\/>/g, "");
+  return once(v).replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 }
 
 const mapLsi = (v, f) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, s]) => [k, typeof s === "string" ? f(s) : s])) : v);
