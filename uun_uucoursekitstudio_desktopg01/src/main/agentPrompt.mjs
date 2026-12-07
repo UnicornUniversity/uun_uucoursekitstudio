@@ -23,7 +23,7 @@ DATA MODEL OF uuCourseKit g02 (the tools validate it and report problems):
   T04 one correct image / T05 several correct images: answerList [{ imageOid: null, desc: LSI }] (images are uploaded by the author); T05 has correctAnswerIndexList.
   T06 pairs / triplets: answerList [[a, b], [c, d] …] (2–5 rows, all pairs or all triplets); groupAnswers.
   T07 order: answerList 2–10 in the correct order; horizontal; labelAnswers noLabels | numbers | letters.
-  T08 true / false: correctAnswer true | false; answerType text | icon | emoticon.
+  T08 true / false: instruction exactly "Je uvedené tvrzení pravdivé?" (cs) / "Is the statement true?" (en), task = the statement; correctAnswer true | false; answerType text | icon | emoticon.
   T09 several gaps: task plain text with $1 … $n, answerList [[options of gap 1], [options of gap 2] …], the FIRST option of each gap is correct.
 - The app randomises the order of answers for students, so "the first is correct" is only how it is stored.
 - Good questions: one clear task, plausible distractors from typical mistakes (not jokes), no "all of the above", vary the types within a lesson, feedback that explains.
