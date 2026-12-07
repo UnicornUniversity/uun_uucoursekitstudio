@@ -9,7 +9,7 @@ import { esc } from "./markdown.js";
 import { Ico } from "./ui.jsx";
 
 const KIND = { course: t("Kurz", "Course"), block: t("Blok", "Block"), topic: t("Téma", "Topic"), lesson: t("Lekce", "Lesson"), test: t("Test", "Test") };
-const FIELD = { desc: t("popis", "description"), startDesc: t("úvod", "intro"), endDesc: t("závěr", "ending"), task: t("zadání", "task"), solution: t("řešení", "solution"), instruction: t("pokyn", "instruction"), answerList: t("odpovědi", "answers"), successFeedback: t("zpětná vazba", "feedback"), errorFeedback: t("zpětná vazba", "feedback"), resultFeedback: t("zpětná vazba", "feedback"), title: t("titulek", "title"), intro: t("úvod", "intro") };
+const FIELD = { sources: t("zdroje", "sources"), desc: t("popis", "description"), startDesc: t("úvod", "intro"), endDesc: t("závěr", "ending"), task: t("zadání", "task"), solution: t("řešení", "solution"), instruction: t("pokyn", "instruction"), answerList: t("odpovědi", "answers"), successFeedback: t("zpětná vazba", "feedback"), errorFeedback: t("zpětná vazba", "feedback"), resultFeedback: t("zpětná vazba", "feedback"), title: t("titulek", "title"), intro: t("úvod", "intro") };
 
 const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** HTML of `text` with the query words marked (matched without case and diacritics). */

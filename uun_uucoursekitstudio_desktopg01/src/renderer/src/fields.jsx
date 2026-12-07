@@ -123,7 +123,7 @@ export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {
   // a picture or a diagram is shown rendered, its uu5string behind </>; other components open in the source
   const [src, setSrc] = useState(() => hasComponents(text) && !media);
   const [bml, setBml] = useState(false);
-  const set = (s) => onChange(setLsi(value, lang, layout ? wrap(s, layout) : s));
+  const set = (s) => onChange(single ? s : setLsi(value, lang, layout ? wrap(s, layout) : s));
   const add = (tag) => { set(appendTo(text, tag)); setSrc(false); };
   const img = usePickImage(add);
   const hasBml = hasBmlIn(text);
@@ -147,13 +147,14 @@ export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {
  * uu5string content of one language: the source and its live preview side by side. The toolbar inserts a uuBml diagram and opens the
  * diagram editor (UuBml.Draw.Diagram in edit mode) for a diagram in the text.
  */
-export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false, layout }) {
-  const text = shown(getLsi(value, lang), layout);
+/** A uu5string field. `single`: one text for all languages (the sources of the course), not an LSI map; no pictures or diagrams. */
+export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false, layout, single = false }) {
+  const text = shown(single ? (typeof value === "string" ? value : "") : getLsi(value, lang), layout);
   // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens rendered, its uu5string
   // behind the </> button in the corner of the preview
   const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "preview" : "visual"));
   const [bml, setBml] = useState(false);
-  const set = (s) => onChange(setLsi(value, lang, layout ? wrap(s, layout) : s));
+  const set = (s) => onChange(single ? s : setLsi(value, lang, layout ? wrap(s, layout) : s));
   const hasBml = hasBmlIn(text);
   // a new picture or diagram is shown rendered (the visual editor keeps only formatting)
   const add = (tag) => { set(appendTo(text, tag)); setMode("preview"); };
@@ -162,9 +163,9 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
   return (
     <div className="ef wide">
       <div className="ef-head">
-        <span className="ef-label">{label} <span className="ef-lang">{lang}</span></span>
+        <span className="ef-label">{label} <span className="ef-lang">{single ? t("všechny jazyky", "all languages") : lang}</span></span>
         <span className="grow" />
-        {!plain && (
+        {!plain && !single && (
           <>
             {img.available && <button type="button" className="quiet sm" disabled={img.busy} onClick={img.pick} title={t("Vloží obrázek ze souboru; do uuCourseKit se nahraje při publikaci", "Inserts a picture from a file; it is uploaded to uuCourseKit when you publish")}><ImageIco />{t("Obrázek", "Picture")}</button>}
             <button type="button" className="quiet sm" onClick={insertBml} title={t("Vloží prázdný uuBml diagram", "Inserts an empty uuBml diagram")}><Ico name="plus" />uuBml diagram</button>

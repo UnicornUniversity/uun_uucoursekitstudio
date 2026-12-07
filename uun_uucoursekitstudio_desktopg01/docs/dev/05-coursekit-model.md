@@ -6,7 +6,7 @@ The full description of uuCourseKit g02 entities and uuCmd (in Czech) is `docs/c
 
 | Kind | Folder | Key attributes kept locally |
 | --- | --- | --- |
-| `course` | `course.json` | the branchConfig: `name`, `desc`, `languages`, `primaryLanguage`, `publishedLanguages`, `structureType`, `blockOidList`, `finalTestOid`, `trialTestOidList`, authors, certificate, colours, activity settings |
+| `course` | `course.json` | the branchConfig: `name`, `desc`, `languages`, `primaryLanguage`, `publishedLanguages`, `structureType`, `blockOidList`, `finalTestOid`, `trialTestOidList`, authors, certificate, colours, activity settings; `sources` (Zdroje, one uu5string for all languages, from their own uuEcc document: `courseSources.mjs`) |
 | `block` | `blocks/` | `name`, `desc`, `topicOidList`, `testOid` (its checkpoint), `state` |
 | `topic` | `topics/` | `name`, `desc`, `blockOid`, `lessonOidList`, `imageOid` (picture in uuCourseKit) or `image` (a new one in `assets/`) |
 | `lesson` | `lessons/` | `name`, `topicOid`, `itemList` (`[{ oid, type: knowledgeCard | question }]` in order), thresholds |

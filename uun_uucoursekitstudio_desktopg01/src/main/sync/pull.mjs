@@ -10,6 +10,7 @@ import { baseSnapshotId, recordIncoming } from "../changes.mjs";
 import { saveLogo } from "../courseLogo.mjs";
 import { cachedImage } from "../assets.mjs";
 import { VARIANTS, SIZES } from "../courseBackground.mjs";
+import { loadSources } from "../courseSources.mjs";
 
 /** Entities whose working copy differs from the last pull: [key]. All of them when there was no pull. */
 export function localChanges(model, remote) {
@@ -32,6 +33,8 @@ async function mapLimit(items, limit, fn) {
 export async function fetchRemote(client, bid, onProgress = () => {}) {
   onProgress({ step: "branch" });
   const branch = await client.loadBranch(bid);
+  // the sources (Zdroje) are a document of their own; a failure stops the download: without them the course would look changed
+  const sources = client.loadSourcesDocument ? await loadSources(client, branch, bid) : undefined;
   onProgress({ step: "structure" });
   const structure = await client.loadStructure(bid);
   const lessonOids = [...new Set((structure.blockList ?? []).flatMap((b) => (b.topicList ?? []).flatMap((t) => (t.lessonList ?? []).map((l) => l.oid))))];
@@ -43,7 +46,7 @@ export async function fetchRemote(client, bid, onProgress = () => {}) {
   });
   onProgress({ step: "tests" });
   const tests = await client.listTests(bid);
-  return normalizeCourse({ branch, structure, lessonContents, tests });
+  return normalizeCourse({ branch, structure, lessonContents, tests, sources });
 }
 
 /**

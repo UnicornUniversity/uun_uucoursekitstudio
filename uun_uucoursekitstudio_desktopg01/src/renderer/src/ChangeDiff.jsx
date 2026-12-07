@@ -8,7 +8,7 @@ import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 /** The fields of an item in words: the front and back of a card, the task and answers of a question… */
 export const FIELD = {
   // texts
-  name: t("název", "name"), title: t("titulek", "title"), desc: t("popis", "description"), intro: t("úvod", "introduction"), instruction: t("instrukce", "instruction"),
+  name: t("název", "name"), title: t("titulek", "title"), desc: t("popis", "description"), sources: t("zdroje", "sources"), intro: t("úvod", "introduction"), instruction: t("instrukce", "instruction"),
   solution: t("rub kartičky", "back of the card"), studyMaterial: t("studijní materiál", "study material"),
   successFeedback: t("zpětná vazba – správně", "feedback – correct"), errorFeedback: t("zpětná vazba – špatně", "feedback – wrong"), resultFeedback: t("zpětná vazba ve výsledku", "feedback in the result"),
   lessonStartDescription: t("text před lekcí", "text before a lesson"), testLimitStartDescription: t("text před testem s časem", "text before a timed test"), testQuestionLimitStartDescription: t("text před testem s počtem otázek", "text before a test with a question limit"),

@@ -106,6 +106,8 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     /** A file of the branch (the background pictures of fullBackgroundImageMap / dimmedBackgroundImageMap), as uuStudyEngine reads it. */
     getBranchFile: (bid, fileOid) => getBinary(`${baseUri}/branch/ebc/file/getDataByOid?${new URLSearchParams({ oid: bid, "uuEbcData.fileOid": fileOid })}`),
     loadBranch: (bid) => get("branch/load", { id: bid }),
+    /** The sources of the course (Zdroje): the uuEcc document of the branch (courseSources.mjs). */
+    loadSourcesDocument: (oid, documentOid) => get("branch/ecc/document/loadByOid", { oid, "uuEccData.documentOid": documentOid }),
     loadStructure: (bid) => get("branch/loadStructure", { id: bid }),
     loadLessonContent: (bid, oid) => get("lesson/loadContentByBidAndOid", { bid, oid, full: true }),
     listTests: (bid) => listAll("test/listByBid", { bid }),

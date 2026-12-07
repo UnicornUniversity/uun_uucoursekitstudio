@@ -41,6 +41,20 @@ Načtení: `branch/load {id: bid}` (branch uuObject, config přes `branchConfigO
 | `trialTestsOrder` (čtení `trialTestOidList`) | id[..100] |
 | (jen čtení) `state`, `trialTestOidList` | |
 
+## Zdroje (Nastavení obsahu → Zdroje)
+
+Nejsou v branchConfig: jsou to **uuEcc dokument větve** (`branch/load` → `data.uuEccData.sourcesDocumentOid`; soubory v `data.uuEbcData.sourcesCollectionOid`). Plochý dokument s jednou stránkou; její `mainPanel.sectionList` drží sekce, sekce `content: [{ uu5Tag, props }]` (editor uuCourseKit píše `Uu5RichTextBricks.Block` s textem v `props.uu5String`; prostý text může být bez prefixu, ale text se značkami **musí začínat `<uu5string/>`**, jinak Block ukáže značky jako text). Texty nejsou podle jazyka. Ověřeno na kurzu 2026-12-07 (příkazy z provozu stránky a z uu_editablecomponentcontentg04, varianta „historizable“):
+
+| Krok | Příkaz | dtoIn |
+|---|---|---|
+| načtení | `GET branch/ecc/document/loadByOid` | `oid` (větve), `uuEccData.documentOid` → `requestedPage.mainPanel { oid, sectionList }` |
+| nová sekce | `POST branch/ecc/panel/createSection` | `{ oid, uuEccData: { panelOid } }` → panel se `sectionList` |
+| zámek / odemčení | `POST branch/ecc/section/lockByOid` · `unlockByOid` | `{ oid, uuEccData: { sectionOid } }` (zámek vyprší za minutu) |
+| obsah | `POST branch/ecc/section/updateByOid` | `{ oid, uuEccData: { sectionOid, content } }` |
+| do koše | `POST branch/ecc/panel/trashSectionByOid` | `{ oid, uuEccData: { panelOid, sectionOid } }` |
+
+Studio je drží jako `course.sources` (jeden uu5string): stažení sekce spojí, publikace zapíše text do první sekce a ostatní dá do koše (`courseSources.mjs`).
+
 ## Struktura
 
 `branch/loadStructure {id: bid}` → `blockList[] { …block, topicList[] { …topic, lessonList[] { …lesson } } }` (+ testy). Bez `id` vrací master branch.

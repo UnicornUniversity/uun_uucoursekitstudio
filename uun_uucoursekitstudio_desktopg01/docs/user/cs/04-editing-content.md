@@ -26,6 +26,8 @@ Text s obrázkem nebo komponentou, kterou vizuální editor neumí (např. diagr
 
 **Nastavení kurzu** (nahoře ve stromu) obsahuje: **Název kurzu**, **Titulek**, **Popis**, **Úvod**, **Jazyky kurzu** (1–10 jazyků, do kterých lze obsah překládat), **Publikované jazyky** (které uvidí studenti), **Primární jazyk**, **Typ struktury** (Uzavřená, Otevřená, Se zkratkami), nastavení procvičování (**Otázek v procvičování**, **Délka procvičování (s)**), hranice **Minimum ke splnění (%)**, **Minimum na plný počet hvězd (%)**, **Počet hvězd**, texty před lekcí a před testy a autory (**Hlavní autoři**, **Další autoři**, **Technologičtí autoři**). Autora přidáte tlačítkem **Přidat autora** a vyhledáte v Plus4U People (jméno a uuIdentity se vyplní samy). V nastavení je také přehled **Testy kurzu** (viz [Testy](05-tests.md)).
 
+**Zdroje** jsou literatura a odkazy, ze kterých kurz vychází; v uuCourseKit je najdete v *Nastavení obsahu → Zdroje*. Jsou jeden text pro všechny jazyky kurzu. Stáhnou se s kurzem a publikují se s ostatními změnami (do jedné sekce Zdrojů; další sekce, které tam byly, jdou do koše). Vyplnit je můžete ručně, nebo požádejte agenta, ať je sestaví ze studijních materiálů kurzu.
+
 ## Bloky a témata
 
 Editor bloku i tématu má **Název**, **Popis** a **Stav** a tlačítka **Přidat téma** (u bloku), **Přidat lekci** (u tématu), **Posunout nahoru**, **Posunout dolů** a **Smazat**. U bloku je místo pro **Checkpoint bloku** (test na konci bloku): buď otevře existující, nebo nabídne **Vytvořit checkpoint**. U tématu je **Obrázek tématu** (viz [Grafika](10-graphics.md)).

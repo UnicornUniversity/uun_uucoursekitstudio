@@ -24,7 +24,7 @@ const FIELDS = {
   knowledgeCard: ["name", "task", "solution"],
   question: ["name", "instruction", "task", "answerList", "successFeedback", "errorFeedback", "resultFeedback"],
   test: ["name", "desc"],
-  course: ["name", "title", "desc", "intro"],
+  course: ["name", "title", "desc", "intro", "sources"],
 };
 
 /** All the texts of a value: an LSI object gives one text per language, arrays are walked (answers, rows of answers). */

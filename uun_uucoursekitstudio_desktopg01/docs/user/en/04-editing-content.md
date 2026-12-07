@@ -26,6 +26,8 @@ A text with a picture or a component the visual editor does not handle (e.g. a u
 
 **Course settings** (at the top of the tree) hold: **Course name**, **Title**, **Description**, **Introduction**, **Course languages** (1–10 languages the content can be translated into), **Published languages** (the ones students see), **Primary language**, **Structure type** (Closed, Open, With shortcuts), practice settings (**Questions in practice**, **Practice duration (s)**), the thresholds **Minimum to pass (%)**, **Minimum for full stars (%)**, **Number of stars**, the texts before a lesson and before tests, and the authors (**Lead authors**, **Other authors**, **Technology authors**). Add an author with **Add author** and search Plus4U People (the name and uuIdentity are filled in). The settings also show **Tests of the course** (see [Tests](05-tests.md)).
 
+**Sources** are the literature and links the course draws on; in uuCourseKit they are in *Content settings → Sources*. They are one text for all languages of the course. They are downloaded with the course and published with the other changes (into one section of the Sources; other sections that were there go to the trash). Fill them in by hand, or ask the agent to compile them from the study materials of the course.
+
 ## Blocks and topics
 
 The editor of a block or topic has **Name**, **Description** and **State** and the buttons **Add topic** (block), **Add lesson** (topic), **Move up**, **Move down** and **Delete**. A block has a slot for the **Checkpoint of the block** (the test at the end of the block): it opens the existing one or offers **Create checkpoint**. A topic has a **Topic picture** (see [Graphics](10-graphics.md)).

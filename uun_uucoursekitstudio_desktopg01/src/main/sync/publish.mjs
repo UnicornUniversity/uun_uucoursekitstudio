@@ -10,6 +10,7 @@ import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
 import { fieldChanges } from "../snapshots.mjs";
 import { backgroundOps } from "../courseBackground.mjs";
 import { IMAGE_KINDS, localImagesOf, fieldsWithImages, withImageUrls, entityFileUrl } from "../inlineImages.mjs";
+import { writeSources } from "../courseSources.mjs";
 
 const isLocal = (oid) => /^local:/.test(String(oid ?? ""));
 const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
@@ -222,7 +223,13 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   }
   // the course settings last of the content: the order of the blocks, the final test and the trial tests
   let courseOp = null;
-  if (updatedKeys.has("course") || creates.some((c) => c.kind === "block") || [local.course?.finalTestOid, ...(local.course?.trialTestOidList ?? [])].some((o) => newTests.has(o))) {
+  // the sources (Zdroje) are a document of their own (courseSources.mjs): a change of them alone needs no branch/updateConfig
+  const courseChange = push.find((c) => c.key === "course" && c.action === "update");
+  const onlySources = (f) => f === "sources" || f.startsWith("sources.");
+  // a course downloaded before the app knew the sources has no `sources` at all: that is not "no sources", uuCourseKit keeps its own
+  const sourcesChanged = Boolean(courseChange) && L.course != null && "sources" in L.course && (!courseChange.fields?.length || courseChange.fields.some(onlySources));
+  const settingsChanged = Boolean(courseChange) && !(courseChange.fields?.length && courseChange.fields.every(onlySources));
+  if (settingsChanged || creates.some((c) => c.kind === "block") || [local.course?.finalTestOid, ...(local.course?.trialTestOidList ?? [])].some((o) => newTests.has(o))) {
     // a test of the category finalTest is the final test already: uuCourseKit refuses to add it again (branch/updateConfig/testIsUsed)
     const course = L[`test/${L.course?.finalTestOid}`]?.category === "finalTest" ? { ...L.course, finalTestOid: undefined } : L.course;
     courseOp = { label: tr("Upravit nastavení kurzu", "Update course settings"), kind: "course", key: "course", cmd: "branch/updateConfig", dto: (idMap) => toDtoIn("course", course, { bid, idMap, configOid }) };
@@ -249,6 +256,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   }
   // 5. the settings of the course last: the order of the blocks then names only the blocks that stay
   if (courseOp) add(courseOp);
+  if (sourcesChanged) add({ label: tr("Upravit zdroje kurzu", "Update the sources of the course"), kind: "course", key: "course", cmd: "branch/ecc/section/updateByOid", sources: { text: L.course?.sources ?? null }, dto: () => ({ bid }) });
   for (const op of bgOps) add(op);
   return { ops, blocked };
 }
@@ -290,7 +298,8 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
     onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
     try {
       const dto = op.dto(idMap);
-      const r = op.inline ? await uploadInline(client, op.inline, dto, readImage, keepImage)
+      const r = op.sources ? await writeSources(client, dto.bid, op.sources.text)
+        : op.inline ? await uploadInline(client, op.inline, dto, readImage, keepImage)
         : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })

@@ -46,6 +46,7 @@ export const courseSchema = z.looseObject({
   title: nullish(lsiShort),
   desc: nullish(lsiLong),
   intro: nullish(lsiLong),
+  sources: nullish(z.string()), // Zdroje: one uu5string for all languages (courseSources.mjs)
   state: nullish(z.string()),
   structureType: nullish(z.enum(["shortcut", "open", "closed"])),
   blockOidList: z.array(ref).max(10).default([]),

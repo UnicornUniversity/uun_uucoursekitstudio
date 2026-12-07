@@ -102,6 +102,11 @@ export function CourseEditor({ dir, lang, onChanged, course, onAddTest, onOpenTe
         <Uu5Field label={t("Úvod", "Introduction")} value={c.intro} lang={lang} onChange={(v) => d.set({ intro: v })} rows={3} />
       </div>
       <div className="cv-card ed-form">
+        <h3 className="od-h wide">{t("Zdroje", "Sources")}</h3>
+        <Uu5Field label={t("Zdroje kurzu", "Sources of the course")} value={c.sources ?? ""} lang={lang} single onChange={(v) => d.set({ sources: v })} rows={6}
+          help={t("Literatura a odkazy, ze kterých kurz vychází (v uuCourseKit Nastavení obsahu → Zdroje). Jeden text pro všechny jazyky. Agent je umí sestavit ze studijních materiálů.", "The literature and links the course draws on (in uuCourseKit Content settings → Sources). One text for all languages. The agent can compile them from the study materials.")} />
+      </div>
+      <div className="cv-card ed-form">
         <h3 className="od-h wide">{t("Jazyky a struktura", "Languages and structure")}</h3>
         <div className="ef wide"><span className="ef-label">{t("Jazyky kurzu", "Course languages")}</span><div className="ef-chips">{KNOWN_LANGS.map((l) => <button key={l} type="button" className={langs.includes(l) ? "on" : ""} onClick={() => toggleIn("languages", l)}>{l}</button>)}</div><span className="ef-help">{t("Do kterých jazyků lze obsah překládat (1–10).", "Languages the content can be translated into (1–10).")}</span></div>
         <div className="ef wide"><span className="ef-label">{t("Publikované jazyky", "Published languages")}</span><div className="ef-chips">{langs.map((l) => <button key={l} type="button" className={(c.publishedLanguages ?? []).includes(l) ? "on" : ""} onClick={() => toggleIn("publishedLanguages", l)}>{l}</button>)}{stalePublished.map((l) => <button key={l} type="button" className="bad" title={t(`${l} není mezi jazyky kurzu: kliknutím odeberete`, `${l} is not a course language: click to remove`)} onClick={() => toggleIn("publishedLanguages", l)}>{l} ✕</button>)}</div><span className="ef-help">{t("Ve kterých jazycích kurz uvidí studenti.", "Languages students will see the course in.")}</span></div>

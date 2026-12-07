@@ -45,7 +45,7 @@ export const hashOf = (v) => createHash("sha1").update(stableStringify(v)).diges
  *   model = { course, block: {oid: e}, topic, lesson, knowledgeCard, question, test }
  *   meta  = { "<kind>/<oid>": { id, rev, commitTs, artifactId, uuEbcData, uuEccData } , "course": {...} }
  */
-export function normalizeCourse({ branch, structure, lessonContents = [], tests = [] }) {
+export function normalizeCourse({ branch, structure, lessonContents = [], tests = [], sources = null }) {
   const model = { course: null, block: {}, topic: {}, lesson: {}, knowledgeCard: {}, question: {}, test: {} };
   const meta = {};
   const put = (kind, obj, data) => { model[kind][obj.oid] = data; meta[`${kind}/${obj.oid}`] = split(obj).meta; };
@@ -55,6 +55,7 @@ export function normalizeCourse({ branch, structure, lessonContents = [], tests 
   const { data: cfg, meta: cfgMeta } = split(cfgObj);
   const { blockList, trialTestsOrder, ...rest } = cfg;
   model.course = { ...rest, blockOidList: blockList ?? cfg.blockOidList ?? [], trialTestOidList: trialTestsOrder ?? cfg.trialTestOidList ?? [] };
+  if (sources) model.course.sources = sources; // the sources (Zdroje) as one uu5string, from their own document (courseSources.mjs)
   meta.course = { ...cfgMeta, branch: { id: branch?.data?.id, oid: branch?.data?.oid, code: branch?.data?.code, name: branch?.data?.name, state: branch?.data?.state, branchConfigOid: branch?.data?.branchConfigOid } };
 
   for (const b of structure?.blockList ?? []) {
