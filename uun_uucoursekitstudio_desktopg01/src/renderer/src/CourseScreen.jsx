@@ -440,7 +440,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           </div>
         </header>
         {/* as uu5Mock Studio: the update offers in the main window under its top bar, never in the chat */}
-        <div className="dash-updates"><UpdateStrips /></div>
+        <div id="updates"><UpdateStrips /></div>
         <div className="cs-body">
         {planHandle && <PlanCanvas handle={planHandle} />}
         {!docked && course && (

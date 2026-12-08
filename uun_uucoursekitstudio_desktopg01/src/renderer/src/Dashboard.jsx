@@ -74,7 +74,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
             <AccountButton account={account} onChange={onAccountChange} />
           </div>
         </header>
-        <div className="dash-updates"><UpdateStrips /></div>
+        <div id="updates"><UpdateStrips /></div>
         <div id="dash-scroll"><main id="dash-main">
           <section id="dash-recent" style={{ marginTop: 8 }}>
             <div className="dash-head">

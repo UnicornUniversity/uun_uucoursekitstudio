@@ -993,7 +993,7 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 #chat.floating,#chat.floating *{-webkit-app-region:no-drag}
 #chat.floating header{cursor:grab}
 #chat.floating header:active{cursor:grabbing}
-.dash-updates{display:flex;flex-direction:column}.dash-updates:empty{display:none}.dash-updates #appupdate,.dash-updates #updatestrip{border-radius:10px;margin:0 24px 8px;width:auto;box-sizing:border-box;border:1px solid var(--line)}
+/* the update offers (#updates, #appupdate, #updatestrip) look as in uu5Mock Studio: vendor/mockstudio-app.css and mockstudio-glass.css */
 
 /* ---- states (tree dots, state menu, tab States) ---- */
 .st-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--panel) 70%,transparent)}
