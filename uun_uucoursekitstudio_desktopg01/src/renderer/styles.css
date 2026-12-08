@@ -2251,3 +2251,17 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 .steps-hist{display:flex;gap:12px;padding:0 12px;font-size:12px}
 .steps-hist .link{font-size:12px}
 .hj-chip{border-radius:999px;padding:4px 10px;font-size:12px;border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
+
+/* the offline backup of a course (BackupDialogs.jsx) */
+#dialog .card:has(.bk-sum),#dialog .card:has(.bk-list){width:min(540px,92vw)}
+.bk-sum{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:0 0 12px;font-size:13px}
+.bk-list{margin:6px 0 10px;padding-left:20px;font-size:13px;line-height:1.6}
+.bk-opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer}
+.bk-opt span{display:flex;flex-direction:column;gap:2px}
+.bk-opt small{font-size:12px;line-height:1.4}
+.bk-opt.off{opacity:.55;cursor:default}
+#dialog .bk-opt input[type=radio]{flex:none;width:auto;padding:0;margin:3px 0 0}
+#dialog p.err{color:#d23c3c;font-size:13px}
+#dialog .warn{display:flex;gap:6px;align-items:flex-start;color:#c27712;font-size:13px}
+#dialog .warn .ico{flex:none;width:16px;height:16px;margin-top:1px}
+#dialog .row button.danger{background:#d64545;border-color:#d64545;color:#fff}

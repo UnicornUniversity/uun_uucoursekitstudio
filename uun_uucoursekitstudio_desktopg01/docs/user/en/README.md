@@ -12,7 +12,7 @@ This guide is for authors who create and edit uuCourseKit courses with the app. 
 8. [Check and review](08-check-and-review.md): fact review, automatic checks, persona test, preview and review of the course.
 9. [States](09-states.md): states of items, the workflow from preparation to published, changes in bulk.
 10. [Graphics](10-graphics.md): topic pictures, the picture style, pictures in questions.
-11. [Versions and publishing](11-versions-and-publishing.md): undo, versions, downloading again, publishing to uuCourseKit.
+11. [Versions and publishing](11-versions-and-publishing.md): undo, versions, course backup, downloading again, publishing to uuCourseKit.
 12. [Settings and updates](12-settings-and-updates.md): app language, appearance, agents, image generation, updates.
 13. [Keyboard shortcuts and menus](13-shortcuts-and-menus.md).
 14. [Troubleshooting](14-troubleshooting.md).

@@ -49,10 +49,29 @@ The **Versions** tab (or **Course → Versions**) lists saved versions of the wh
 | **Before publishing** | before every publish |
 | **Before restore** | before restoring items from a version |
 | **Manual version** | when you save one yourself |
+| **From a backup** | when you load a backup of the course (see below) |
 
 Save a manual version at the top: write a **Version description** (e.g. *Before editing lesson 3*) and click **Save version**. It is useful before a bigger task for the agent.
 
 Each version shows its numbers of lessons, cards and questions and a **Compare with current** button. The comparison lists items **changed**, **only in the version** and **only in the current state**, with the changed fields. Tick the items to bring back and click **Restore selected from this version**. The items are replaced with their state from the version; items not in the version are removed. The current state is saved first as the **Before restore** version, so a restore can be undone too.
+
+## Course backup
+
+**Course → Export a Backup…** (also in the course menu in the header and in the **Versions** tab) saves the whole course into one file `<course>-<date>.ckbackup`, usable without a connection:
+
+- the content (blocks, topics, lessons, cards, questions, tests, settings), the rules and the study materials,
+- the graphics: new pictures waiting for publishing and the pictures already in uuCourseKit (topic tiles, answer pictures, pictures in texts, background, logo). Pictures you have not opened in the app yet are downloaded before the export. Signed out or offline, the backup is made anyway and the dialog says how many pictures it lacks,
+- versions, the change history, the review, the check of the course and the chats with the agent including its conversations, so a chat goes on after a restore.
+
+The file holds the whole course: keep it in a safe place. It never contains sign-in data or keys.
+
+**File → Restore from a Backup…** (or **Restore from backup** on the dashboard) reads the backup, shows what it holds and offers:
+
+- **As a new course**: a new folder linked to the same branch, with everything the backup holds. Unpublished changes of the backup stay unpublished, so you can review and publish them. Useful after losing a disk or on another computer.
+- **Replace the existing course** (only for a course of the same branch): the whole course is replaced by the backup: content, rules, materials, graphics, versions, history and chats. The folder and the name of the course stay. The current state is saved first as a backup in the hidden `.backups` folder of the courses folder, and the dialog shows its name afterwards. To undo the replacement, restore that backup the same way. While the agent works in the course, a check runs or the course is being published, the replacement is refused.
+- **As a version of the linked course** (only for a course of the same branch): the current state does not change; the backup appears in the **Versions** tab as **From a backup**, where you compare it and restore all of it or chosen items. **Load a backup…** in the **Versions** tab does the same.
+
+The app checks that the file is a course backup and is not damaged (a checksum of every file). A damaged backup is not restored.
 
 ## Downloading again
 

@@ -12,6 +12,7 @@ import AuditView from "./AuditView.jsx";
 import TestsView from "./TestsView.jsx";
 import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
+import { ExportBackupDialog, RestoreBackupDialog } from "./BackupDialogs.jsx";
 import HistoryView from "./HistoryView.jsx";
 import RulesDialog from "./RulesDialog.jsx";
 import PlanCanvas from "./PlanCanvas.jsx";
@@ -41,12 +42,14 @@ const guideMessage = (id, title, scope) => t(
 
 const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), logo: t("Načítám logo", "Loading the logo"), background: t("Načítám pozadí", "Loading the background"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
 
-export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack, onOpenProject, onNewProject }) {
+export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack, onOpenProject, onNewProject, onReplaced }) {
   const { dir } = project;
   const [course, setCourse] = useState(null);
   const [selected, setSelected] = useState(null); // course | rules | block/… | topic/… | lesson/… | test/…
   const [item, setItem] = useState(null); // a card or question opened from a lesson: { key, lessonOid }
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(project.openTab ?? "overview");
+  useEffect(() => { if (project.openTab) setTab(project.openTab); }, [project]); // a backup restored as a version opens Versions
+  const [backup, setBackup] = useState(null); // "export" | "import" (a backup of this branch as a version)
   const [histFocus, setHistFocus] = useState(null); // the history opened at something: { unpublished } | { group } (an agent's request)
   const openHistory = (focus = null) => { setHistFocus({ ...(focus ?? {}), n: Date.now() }); setTab("history"); };
   const [lang, setLang] = useState(null);
@@ -216,6 +219,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "course:rules" || id === "rules:global") openRules();
     else if (id === "course:sources") { aside(); setTab("sources"); }
     else if (id === "course:versions") { aside(); setTab("versions"); }
+    else if (id === "course:backup") setBackup("export");
     else if (id === "course:changeHistory") { aside(); openHistory(); }
     else if (id === "course:publish") { aside(); setTab("publish"); }
     else if (id === "course:pull") requestPull();
@@ -397,6 +401,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><Ico name="layers" /><span>{t("Studijní materiály", "Study materials")}</span>{srcCount ? <b className="pm-n">{srcCount}</b> : srcCount === 0 ? <small>{t("žádné", "none")}</small> : null}</button>
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("history"))}><Ico name="clock" /><span>{t("Historie změn", "Change history")}</span></button>
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><Ico name="history" /><span>{t("Verze", "Versions")}</span></button>
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setBackup("export"); }}><Ico name="download" /><span>{t("Exportovat zálohu…", "Export a backup…")}</span></button>
                   </div>
                   <div className="pm-grp">
                     <div className="pm-h">uuCourseKit</div>
@@ -509,11 +514,13 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </ol>
             </nav>
           )}
-          {!course ? <div className="cs-loading" role="status"><span className="cs-spin" aria-hidden="true" /><span>{t("Otevírám kurz…", "Opening the course…")}</span></div> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : tab === "history" ? <HistoryView key={histFocus?.n ?? 0} focus={histFocus} dir={dir} lang={editLang} onOpen={select} onOpenItem={openItem} onReviewChanges={reviewChanges} /> : <SnapshotsPanel dir={dir} onRestored={load} onReviewChanges={reviewChanges} />}
+          {!course ? <div className="cs-loading" role="status"><span className="cs-spin" aria-hidden="true" /><span>{t("Otevírám kurz…", "Opening the course…")}</span></div> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : tab === "history" ? <HistoryView key={histFocus?.n ?? 0} focus={histFocus} dir={dir} lang={editLang} onOpen={select} onOpenItem={openItem} onReviewChanges={reviewChanges} /> : <SnapshotsPanel key={revision} dir={dir} onRestored={load} onReviewChanges={reviewChanges} onExport={() => setBackup("export")} onImport={() => setBackup("import")} />}
         </div></div>
         </div>
       </section>
       {changeReview && course && pulled && <ChangeReview key={changeReview.n} dir={dir} course={course} lang={editLang} scope={changeReview.scope} onClose={() => { setChangeReview(null); setRevision((r) => r + 1); }} onEdit={(lessonOid, key) => { setChangeReview(null); if (key) openItem(lessonOid, key); else select(`lesson/${lessonOid}`); }} onChanged={() => { setRevision((r) => r + 1); load(); }} />}
+      {backup === "export" && <ExportBackupDialog dir={dir} onClose={() => setBackup(null)} />}
+      {backup === "import" && <RestoreBackupDialog intoDir={dir} onClose={() => setBackup(null)} onDone={(r) => { setBackup(null); if (r.mode === "replace") onReplaced?.(r); else if (r.mode === "version" && r.dir === dir) { setTab("versions"); setRevision((n) => n + 1); toast(t("Záloha je uložená jako verze: porovnejte ji a obnovte, co potřebujete.", "The backup is saved as a version: compare it and restore what you need.")); } else onOpenProject?.({ dir: r.dir, name: r.name, ...(r.mode === "version" ? { openTab: "versions" } : {}) }); }} />}
       {syncAsk && course && <SyncDialog localCount={course.localChanges?.length ?? 0} status={remoteNews} lang={editLang} busy={Boolean(pulling)} onRun={doPull} onReviewLocal={() => reviewChanges("unpublished")} onClose={() => setSyncAsk(false)} />}
       {previewOpen && course && pulled && <CoursePreview start={previewAt} startMode={previewMode} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>

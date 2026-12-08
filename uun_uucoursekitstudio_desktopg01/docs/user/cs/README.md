@@ -12,7 +12,7 @@ Příručka je pro autory, kteří v aplikaci tvoří a upravují kurzy uuCourse
 8. [Kontrola a revize](08-check-and-review.md): věcná revize, automatické kontroly, test personou, náhled a revize kurzu.
 9. [Stavy](09-states.md): stavy položek, postup od přípravy po publikování, hromadné změny.
 10. [Grafika](10-graphics.md): obrázky témat, styl obrázků, obrázky v otázkách.
-11. [Verze a publikace](11-versions-and-publishing.md): vracení změn, verze, nové stažení, publikace do uuCourseKit.
+11. [Verze a publikace](11-versions-and-publishing.md): vracení změn, verze, záloha kurzu, nové stažení, publikace do uuCourseKit.
 12. [Nastavení a aktualizace](12-settings-and-updates.md): jazyk aplikace, vzhled, agenti, generování obrázků, aktualizace.
 13. [Klávesové zkratky a nabídky](13-shortcuts-and-menus.md).
 14. [Řešení potíží](14-troubleshooting.md).

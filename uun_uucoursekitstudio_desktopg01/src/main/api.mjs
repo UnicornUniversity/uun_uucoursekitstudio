@@ -28,6 +28,7 @@ import { createAuditRunner } from "./auditRunner.mjs";
 import { buildReport } from "./reviewReport.mjs";
 import { readNotesFile, setNoteFile, clearNotesFile, importNotes } from "./notes.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall, lessonOrder } from "./courseModel/testCheck.mjs";
+import { exportBackup, readBackup, backupSummary, restoreAsProject, replaceProject, importAsSnapshot, remoteImages, isCached, backupFileName, BACKUP_EXT } from "./backup.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
 import { remoteStatus, pullKeepingLocal } from "./sync/sync.mjs";
@@ -106,7 +107,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -1083,6 +1084,78 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const s = (await listSnapshots(dir)).find((x) => x.id === id);
       const when = s ? new Date(s.createdAt).toLocaleString(L("cs-CZ", "en-GB"), { dateStyle: "short", timeStyle: "short" }) : id.slice(0, 16);
       return journaled(dir, "restore", L(`Obnova z verze ${s?.label ? `„${s.label}“ ` : ""}(${when})`, `Restore from version ${s?.label ? `“${s.label}” ` : ""}(${when})`), () => restoreEntities(dir, id, keys));
+    },
+    // ---- an offline backup of the whole course (backup.mjs): content, pictures, sources, versions, history, chats ----
+    /**
+     * Exports the course into a file the author picks. First the pictures of uuCourseKit that were never looked at are downloaded
+     * (download: false skips it; offline or signed out, the export goes on and says what is missing). → null when cancelled.
+     */
+    "backup:export": async (dir, { download = true } = {}) => {
+      dir = await inRoot(dir);
+      const project = await readProject(dir), model = await readModel(dir);
+      const dest = await saveFile({ title: L("Exportovat zálohu kurzu", "Export a backup of the course"), defaultPath: backupFileName(project.name || path.basename(dir)), filters: [{ name: L("Záloha kurzu", "Course backup"), extensions: [BACKUP_EXT] }] });
+      if (!dest) return null;
+      const progress = (p) => emit("backup:progress", { dir, ...p });
+      const refs = remoteImages(model), missing = [];
+      for (const r of refs) if (!(await isCached(dir, r.fileOid))) missing.push(r);
+      const failed = [];
+      if (missing.length && download) {
+        const client = clientFor(project.course.baseUri), bid = project.course.bid;
+        const get = (r) => cachedImage(dir, r.fileOid, () => (r.scope === "branch" ? client.getBranchFile(bid, r.fileOid) : client.getEntityFile(r.kind, bid, r.oid, r.fileOid)));
+        let done = 0;
+        progress({ step: "images", done, total: missing.length });
+        // the first one alone: offline or without a sign-in all would fail the same way
+        try { await get(missing[0]); } catch (e) { failed.push(...missing.map((r) => ({ ...r, error: String(e?.message ?? e) }))); }
+        if (!failed.length) {
+          progress({ step: "images", done: ++done, total: missing.length });
+          const queue = missing.slice(1);
+          await Promise.all(Array.from({ length: 4 }, async () => {
+            for (let r = queue.shift(); r; r = queue.shift()) {
+              try { await get(r); } catch (e) { failed.push({ ...r, error: String(e?.message ?? e) }); }
+              progress({ step: "images", done: ++done, total: missing.length });
+            }
+          }));
+        }
+      } else failed.push(...missing.map((r) => ({ ...r, error: "not downloaded" })));
+      const r = await exportBackup(dir, dest, { appVersion: appInfo().version ?? "", missingImages: failed, onProgress: progress });
+      progress({ step: "done" });
+      return { path: dest, ...r, images: refs.length, downloaded: missing.length - failed.length };
+    },
+    /** Shows an exported backup in Finder / Explorer. */
+    "backup:reveal": async (file) => { if (typeof file !== "string" || !file.endsWith(`.${BACKUP_EXT}`)) throw new Error("Not a backup file."); reveal(file); return true; },
+    /** A backup to restore: picked by the author (or `file`), with what it holds and the courses linked to the same branch. */
+    "backup:inspect": async (file) => {
+      const f = typeof file === "string" && file ? file : await pickBackup();
+      if (!f) return null;
+      const b = await readBackup(f);
+      const same = (await listProjects(root)).filter((p) => p.course?.bid === b.manifest.course.bid && p.course?.awid === b.manifest.course.awid);
+      return { file: f, ...backupSummary(b), matches: same.map((p) => ({ dir: p.dir, name: p.name })) };
+    },
+    /**
+     * Restores a backup. mode "new": a new course project (name); "replace": the whole course `dir` of the same branch (its current
+     * state is backed up into <root>/.backups first); "version": into the course `dir` of the same branch as a version the Versions
+     * tab compares and restores item by item. → { mode, dir, name, … }.
+     */
+    "backup:restore": async (file, { mode = "new", dir = null, name = "" } = {}) => {
+      if (typeof file !== "string" || !file) throw new Error(L("Není vybraný soubor zálohy.", "No backup file is chosen."));
+      if (mode === "replace") {
+        dir = await inRoot(dir);
+        if (agents.busy?.(dir)) throw new Error(L("Agent v tomto kurzu právě pracuje: počkejte, až skončí, nebo ho zastavte.", "The agent is working in this course: wait until it ends or stop it."));
+        if (audits.running?.(dir)) throw new Error(L("V kurzu běží kontrola: počkejte, až skončí, nebo ji zastavte.", "A check of the course is running: wait until it ends or stop it."));
+        if (publishing.has(dir)) throw new Error(L("Kurz se právě publikuje: počkejte, až publikace skončí.", "The course is being published: wait until publishing ends."));
+        const r = await replaceProject({ root, dir, file, appVersion: appInfo().version ?? "" });
+        history.clear?.(dir); // undo would write the replaced content back
+        emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); emit("journal:changed", { dir });
+        return { mode, ...r };
+      }
+      if (mode === "version") {
+        dir = await inRoot(dir);
+        const snap = await importAsSnapshot(dir, file);
+        emit("course:changed", { dir, keys: [] });
+        return { mode, dir, name: (await readProject(dir))?.name ?? path.basename(dir), snapshot: snap };
+      }
+      const r = await restoreAsProject({ root, file, name });
+      return { mode: "new", ...r };
     },
   };
   return api;

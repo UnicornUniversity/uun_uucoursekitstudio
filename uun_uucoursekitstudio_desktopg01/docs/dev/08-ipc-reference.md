@@ -70,6 +70,10 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `snapshots:create` | `dir, label` → a manual snapshot |
 | `snapshots:diff` | `dir, from, to = "working"` → `[{ key, kind, oid, change, name, fields }]` |
 | `snapshots:restore` | `dir, id, keys` → `{ restored, before }` |
+| `backup:export` | `dir, { download = true }` → `null` (cancelled) or `{ path, size, files, counts, snapshots, chats, agentSessions, images, downloaded, missingImages }`; progress `backup:progress` |
+| `backup:inspect` | `file?` (else a file dialog) → `null` or the manifest without the file list, `{ file, size, files, matches: [{ dir, name }] }` |
+| `backup:restore` | `file, { mode: "new", name }` → `{ mode, dir, name, course, chatsRestored, warnings }`; `file, { mode: "replace", dir }` → `{ mode, dir, name, safety, chatsRestored, warnings }` (refused while the agent, a check or a publish runs; clears the undo history); `file, { mode: "version", dir }` → `{ mode, dir, name, snapshot }` |
+| `backup:reveal` | `file` (a `.ckbackup`) → shows it in Finder / Explorer |
 | `publish:preview` | `dir, resolutions` → `{ changes, ops, blocked, warnings, target }`; writes nothing |
 | `publish:run` | `dir, resolutions` → `{ ok, done, total, snapshot, idMap, … }` or `{ ok: false, blocked | failed }`; progress `publish:progress` |
 
@@ -143,6 +147,7 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `agent:event` | `{ dir, chatId, ev }` (event shape of the core) | `agentSession.mjs` |
 | `audit:progress` | `{ dir, runId, … }` | `auditRunner.mjs` |
 | `pull:progress`, `publish:progress` | `{ dir, step, done?, total?, label? }` | pull, publish |
+| `backup:progress` | `{ dir, step: images \| read \| write \| done, done?, total? }` | `backup:export` |
 | `sources:progress` | `{ dir, id, done, total }` | downloading a book or document |
 | `auth:signing` | `{ base, on }` | a uuApp call that may need the Plus4U sign-in window |
 | `account:changed` | — | the Plus4U tokens changed |

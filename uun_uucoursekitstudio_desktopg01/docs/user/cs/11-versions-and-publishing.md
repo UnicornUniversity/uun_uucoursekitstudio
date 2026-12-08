@@ -49,10 +49,29 @@ Záložka **Verze** (nebo **Kurz → Verze**) ukazuje uložené verze celého ku
 | **Před publikací** | před každou publikací |
 | **Před obnovením** | před obnovením položek z verze |
 | **Ruční verze** | když ji uložíte sami |
+| **Ze zálohy** | když načtete zálohu kurzu (viz níže) |
 
 Ruční verzi uložíte nahoře: napište **Popis verze** (např. *Před úpravou lekce 3*) a klikněte na **Uložit verzi**. Hodí se před větší prací agenta.
 
 U verze je počet lekcí, kartiček a otázek a tlačítko **Porovnat s aktuálním**. Porovnání vypíše položky **změněno**, **jen ve verzi** a **jen v aktuálním stavu**, u změněných i pole. Zaškrtněte položky, které chcete vrátit, a klikněte na **Obnovit vybrané z této verze**. Položky se nahradí stavem z verze; ty, které ve verzi nejsou, se odeberou. Aktuální stav se předtím uloží jako verze **Před obnovením**, takže i obnovení jde vrátit.
+
+## Záloha kurzu
+
+**Kurz → Exportovat zálohu…** (také v menu kurzu v hlavičce a v záložce **Verze**) uloží celý kurz do jednoho souboru `<kurz>-<datum>.ckbackup`, který otevřete i bez připojení:
+
+- obsah kurzu (bloky, témata, lekce, kartičky, otázky, testy, nastavení), pravidla a studijní materiály,
+- grafiku: nové obrázky, které čekají na publikaci, i obrázky, které už jsou v uuCourseKit (dlaždice témat, obrázky odpovědí, obrázky v textech, pozadí, logo). Obrázky, které jste v aplikaci ještě neotevřeli, se před exportem stáhnou. Když nejste přihlášení nebo jste offline, záloha vznikne i tak a dialog řekne, kolik obrázků v ní chybí,
+- verze, historii změn, revizi, kontrolu kurzu a chaty s agentem včetně jeho konverzací, aby po obnovení šlo v chatu pokračovat.
+
+Soubor obsahuje celý kurz: ukládejte ho na bezpečné místo. Přihlašovací údaje ani klíče do něj nepatří.
+
+**Soubor → Obnovit ze zálohy…** (nebo **Obnovit ze zálohy** na dashboardu) zálohu načte, ukáže, co obsahuje, a nabídne:
+
+- **Jako nový kurz**: vznikne nová složka propojená se stejnou větví, se vším, co záloha obsahuje. Nepublikované změny ze zálohy zůstanou nepublikované, takže je můžete zkontrolovat a publikovat. Hodí se po ztrátě disku nebo na jiném počítači.
+- **Nahradit stávající kurz** (jen pro kurz se stejnou větví): celý kurz se nahradí zálohou, tedy obsah, pravidla, materiály, grafika, verze, historie i chaty. Složka a název kurzu zůstanou. Aktuální stav se předtím uloží jako záloha do skryté složky `.backups` ve složce kurzů a dialog po nahrazení ukáže, jak se jmenuje. Nahrazení vrátíte tak, že tuto zálohu obnovíte stejnou volbou. Když v kurzu pracuje agent, běží kontrola nebo publikace, nahrazení počká, až skončí.
+- **Jako verzi do propojeného kurzu** (jen pro kurz se stejnou větví): aktuální stav se nezmění, záloha se objeví v záložce **Verze** jako **Ze zálohy**. Tam ji porovnáte a obnovíte celou nebo jen vybrané položky. Stejně funguje tlačítko **Načíst zálohu…** v záložce **Verze**.
+
+Aplikace kontroluje, že soubor je záloha kurzu a není poškozený (kontrolní součet každého souboru). Poškozenou zálohu neobnoví.
 
 ## Nové stažení
 

@@ -1,0 +1,225 @@
+// The offline backup of a whole course: export (with the pictures of uuCourseKit downloaded first), restore as a new course with its
+// chats, import into the same course as a version; damaged and unsafe backups are refused.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, writeFile, mkdir, readdir, stat, realpath } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import JSZip from "jszip";
+import { createApi } from "../src/main/api.mjs";
+import { createProject } from "../src/main/projects.mjs";
+import { readModel, readProject } from "../src/main/courseStore.mjs";
+import { listSnapshots, readSnapshotModel } from "../src/main/snapshots.mjs";
+import { remoteImages, restoreAsProject, readBackup, safeRel, claudeProjectKey, BACKUP_KIND } from "../src/main/backup.mjs";
+import { remoteCourse, fakeClient, OID, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
+
+const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ffbf1e000502027f3d3b3b0f0000000049454e44ae426082", "hex");
+
+async function setup() {
+  const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), "ckbak-"))); // the app works with real paths (inRoot)
+  const root = path.join(tmp, "projects"), claude = path.join(tmp, "claude");
+  process.env.CLAUDE_CONFIG_DIR = claude;
+  const p = await createProject({ root, name: "Kurz zálohy", courseUrl: URL_WITH_BID });
+  const fetched = [];
+  const client = () => ({ ...fakeClient(remoteCourse()), getEntityFile: async (kind, bid, oid, fileOid) => { fetched.push(fileOid); return { type: "image/png", data: PNG }; }, getBranchFile: async (bid, fileOid) => { fetched.push(fileOid); return { type: "image/png", data: PNG }; } });
+  let dest = null;
+  const api = createApi({ root, auth: { status: async () => ({ signedIn: true, name: "Autor", uuIdentity: "1-1" }) }, clientFor: client, saveFile: async () => dest, appInfo: () => ({ version: "9.9.9" }) });
+  await api["course:pull"](p.dir);
+  return { tmp, root, claude, dir: p.dir, api, fetched, setDest: (d) => { dest = d; } };
+}
+
+test("the pictures of uuCourseKit the course uses: topic tiles, answers per language, pictures in texts, the background", () => {
+  const hex = (n) => n.toString(16).padStart(24, "0");
+  const model = {
+    course: { fullBackgroundImageMap: { l: hex(90) } },
+    block: {}, lesson: {}, test: {},
+    topic: { [hex(1)]: { oid: hex(1), imageOid: hex(91) }, "local:abc": { oid: "local:abc", imageOid: hex(99) } },
+    question: { [hex(2)]: { oid: hex(2), answerList: [{ imageOid: { cs: hex(92), en: hex(93) } }] } },
+    knowledgeCard: { [hex(3)]: { oid: hex(3), content: { cs: `<uu5string/><img src="https://x/y/knowledgeCard/ebc/file/getDataByBidAndOid?bid=b&amp;oid=${hex(3)}&amp;uuEbcData.fileOid=${hex(94)}"/>` } } },
+  };
+  const refs = remoteImages(model);
+  assert.deepEqual(refs.map((r) => r.fileOid).sort(), [hex(90), hex(91), hex(92), hex(93), hex(94)]);
+  assert.deepEqual(refs.find((r) => r.fileOid === hex(90)), { fileOid: hex(90), scope: "branch" });
+  assert.deepEqual(refs.find((r) => r.fileOid === hex(94)), { fileOid: hex(94), scope: "entity", kind: "knowledgeCard", oid: hex(3) });
+});
+
+test("export downloads the missing pictures, packs the whole course with its chats; restore makes a new course where the chat goes on", async () => {
+  const s = await setup();
+  // a local change, a new picture, a version, a chat with its conversation kept by Claude Code
+  const q = (await s.api["course:entity"](s.dir, `question/${OID.q1}`)).data;
+  await s.api["course:mutate"](s.dir, "updateEntity", `question/${OID.q1}`, { ...q, name: { cs: "Upraveno offline" } });
+  await mkdir(path.join(s.dir, "assets"), { recursive: true });
+  await writeFile(path.join(s.dir, "assets", "abc123-nova.png"), PNG);
+  await s.api["snapshots:create"](s.dir, "Ruční");
+  await writeFile(path.join(s.dir, ".studio", "state.json"), JSON.stringify({ chats: [{ id: "c1", sessionId: "sess-1", entries: [{ role: "user", text: "Ahoj" }] }], currentChatId: "c1" }));
+  const cdir = path.join(s.claude, "projects", claudeProjectKey(s.dir));
+  await mkdir(path.join(cdir, "sess-1", "subagents"), { recursive: true });
+  await writeFile(path.join(cdir, "sess-1.jsonl"), '{"type":"user"}\n');
+  await writeFile(path.join(cdir, "sess-1", "subagents", "a.jsonl"), "{}\n");
+
+  const dest = path.join(s.tmp, "zaloha.ckbackup");
+  s.setDest(dest);
+  const r = await s.api["backup:export"](s.dir);
+  assert.equal(r.path, dest);
+  assert.ok(r.downloaded >= 1 && s.fetched.length === r.downloaded, "the topic tiles were downloaded before packing");
+  assert.deepEqual(r.missingImages, []);
+  assert.equal(r.chats, 1);
+  assert.equal(r.agentSessions, 2);
+  assert.ok(r.snapshots >= 2, "the pull version and the manual one");
+
+  const info = await s.api["backup:inspect"](dest);
+  assert.equal(info.name, "Kurz zálohy");
+  assert.deepEqual(info.matches.map((m) => m.dir), [s.dir]);
+
+  const restored = await s.api["backup:restore"](dest, { mode: "new", name: "Obnovený kurz" });
+  assert.notEqual(restored.dir, s.dir);
+  assert.equal(restored.name, "Obnovený kurz");
+  assert.deepEqual(await readModel(restored.dir), await readModel(s.dir), "the same content");
+  assert.deepEqual(await readFile(path.join(restored.dir, "assets", "abc123-nova.png")), PNG);
+  assert.equal((await readdir(path.join(restored.dir, ".studio", "images"))).length, (await readdir(path.join(s.dir, ".studio", "images"))).length);
+  assert.equal((await listSnapshots(restored.dir)).length, (await listSnapshots(s.dir)).length);
+  // still an unpublished change: the state of the last download came along
+  const ch = await s.api["changes:list"](restored.dir, "unpublished");
+  assert.ok(ch.changes.some((c) => c.key === `question/${OID.q1}`));
+  // the chat and the agent's conversation, under the new folder
+  assert.equal(JSON.parse(await readFile(path.join(restored.dir, ".studio", "state.json"), "utf8")).chats[0].sessionId, "sess-1");
+  const ndir = path.join(s.claude, "projects", claudeProjectKey(restored.dir));
+  assert.ok(await stat(path.join(ndir, "sess-1.jsonl")));
+  assert.ok(await stat(path.join(ndir, "sess-1", "subagents", "a.jsonl")));
+  assert.equal(restored.chatsRestored, 2);
+  const proj = await readProject(restored.dir);
+  assert.equal(proj.restoredFrom.file, "zaloha.ckbackup");
+});
+
+test("export offline: the pictures that cannot be downloaded are recorded, the backup is made anyway", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "offline.ckbackup");
+  s.setDest(dest);
+  const api = createApi({ root: s.root, auth: {}, clientFor: () => ({ getEntityFile: async () => { throw new Error("offline"); }, getBranchFile: async () => { throw new Error("offline"); } }), saveFile: async () => dest });
+  const r = await api["backup:export"](s.dir);
+  assert.ok(r.missingImages.length >= 1);
+  assert.equal(r.missingImages[0].error, "offline");
+  assert.equal(r.downloaded, 0);
+  assert.ok((await stat(dest)).size > 0);
+});
+
+test("a backup imported into the same course is a version; the working state does not change", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "v.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const q = (await s.api["course:entity"](s.dir, `question/${OID.q1}`)).data;
+  await s.api["course:mutate"](s.dir, "updateEntity", `question/${OID.q1}`, { ...q, name: { cs: "Po záloze" } });
+  const before = await readModel(s.dir);
+  const r = await s.api["backup:restore"](dest, { mode: "version", dir: s.dir });
+  assert.equal(r.snapshot.kind, "backup");
+  assert.deepEqual(await readModel(s.dir), before);
+  const snap = await readSnapshotModel(s.dir, r.snapshot.id);
+  assert.equal(snap.question[OID.q1].name.cs, "Otázka");
+  const diff = await s.api["snapshots:diff"](s.dir, r.snapshot.id);
+  assert.ok(JSON.stringify(diff).includes(OID.q1));
+  // restoring the question from the version brings back the content of the backup
+  await s.api["snapshots:restore"](s.dir, r.snapshot.id, [`question/${OID.q1}`]);
+  assert.equal((await readModel(s.dir)).question[OID.q1].name.cs, "Otázka");
+});
+
+test("a backup of another branch is not imported as a version", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "o.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const zip = await JSZip.loadAsync(await readFile(dest));
+  const m = JSON.parse(await zip.file("manifest.json").async("string"));
+  m.course.bid = "0".repeat(24);
+  zip.file("manifest.json", JSON.stringify(m));
+  await writeFile(dest, await zip.generateAsync({ type: "nodebuffer" }));
+  await assert.rejects(s.api["backup:restore"](dest, { mode: "version", dir: s.dir }), /another course/);
+});
+
+test("damaged, foreign and unsafe backups are refused and leave nothing behind", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "d.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  // a changed file: its checksum does not match
+  const zip = await JSZip.loadAsync(await readFile(dest));
+  zip.file("course/course.json", "{}");
+  const bad = path.join(s.tmp, "bad.ckbackup");
+  await writeFile(bad, await zip.generateAsync({ type: "nodebuffer" }));
+  const before = (await readdir(s.root)).sort();
+  await assert.rejects(restoreAsProject({ root: s.root, file: bad, env: { CLAUDE_CONFIG_DIR: s.claude } }), /damaged/);
+  assert.deepEqual((await readdir(s.root)).sort(), before, "no half-restored folder");
+  // a path out of the folder
+  const evil = new JSZip();
+  evil.file("manifest.json", JSON.stringify({ kind: BACKUP_KIND, version: 1, course: { bid: "x" }, files: { "course/../../evil.txt": { size: 1, sha256: "x" } } }));
+  const ef = path.join(s.tmp, "evil.ckbackup");
+  await writeFile(ef, await evil.generateAsync({ type: "nodebuffer" }));
+  await assert.rejects(readBackup(ef), /Unsafe path/);
+  // not a backup at all
+  const nf = path.join(s.tmp, "x.ckbackup");
+  await writeFile(nf, "hello");
+  await assert.rejects(readBackup(nf), /not a backup/);
+  // a newer format
+  const nz = new JSZip();
+  nz.file("manifest.json", JSON.stringify({ kind: BACKUP_KIND, version: 99, course: { bid: "x" }, files: {} }));
+  const nn = path.join(s.tmp, "n.ckbackup");
+  await writeFile(nn, await nz.generateAsync({ type: "nodebuffer" }));
+  await assert.rejects(readBackup(nn), /newer version/);
+  for (const p of ["a/../b", "/abs", "a\\b", "C:/x", "a//b", "./a"]) assert.throws(() => safeRel(p), /Unsafe/);
+  assert.equal(safeRel("course/sources/files/1-Učebnice č. 1.pdf"), "course/sources/files/1-Učebnice č. 1.pdf");
+});
+
+test("replace: the whole course becomes the backup (rules, chats, versions too), the previous state is a backup itself and brings it back", async () => {
+  const s = await setup();
+  await writeFile(path.join(s.dir, "rules.md"), "# Pravidla\n- R-001 Ze zálohy\n");
+  await writeFile(path.join(s.dir, ".studio", "state.json"), JSON.stringify({ chats: [{ id: "c1", sessionId: "sess-1", entries: [{ role: "user", text: "Ze zálohy" }] }], currentChatId: "c1" }));
+  const cdir = path.join(s.claude, "projects", claudeProjectKey(s.dir));
+  await mkdir(cdir, { recursive: true });
+  await writeFile(path.join(cdir, "sess-1.jsonl"), "old\n");
+  const dest = path.join(s.tmp, "r.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const fromBackup = await readModel(s.dir);
+  // later work: content, rules, chat, the agent's conversation, a new file
+  const q = (await s.api["course:entity"](s.dir, `question/${OID.q1}`)).data;
+  await s.api["course:mutate"](s.dir, "updateEntity", `question/${OID.q1}`, { ...q, name: { cs: "Pozdější práce" } });
+  await writeFile(path.join(s.dir, "rules.md"), "# Pravidla\n- R-001 Pozdější\n");
+  await writeFile(path.join(s.dir, ".studio", "state.json"), JSON.stringify({ chats: [{ id: "c1", sessionId: "sess-1", entries: [{ role: "user", text: "Pozdější" }] }], currentChatId: "c1" }));
+  await writeFile(path.join(cdir, "sess-1.jsonl"), "newer\n");
+  await writeFile(path.join(s.dir, "assets-later.txt"), "x");
+  const later = await readModel(s.dir);
+  const name = (await readProject(s.dir)).name;
+
+  const r = await s.api["backup:restore"](dest, { mode: "replace", dir: s.dir });
+  assert.equal(r.dir, s.dir);
+  assert.equal(r.name, name, "the course keeps its folder and name");
+  assert.deepEqual(await readModel(s.dir), fromBackup);
+  assert.match(await readFile(path.join(s.dir, "rules.md"), "utf8"), /Ze zálohy/);
+  assert.match(await readFile(path.join(s.dir, ".studio", "state.json"), "utf8"), /Ze zálohy/);
+  assert.equal(await readFile(path.join(cdir, "sess-1.jsonl"), "utf8"), "old\n", "the conversation matches the chat again");
+  await assert.rejects(stat(path.join(s.dir, "assets-later.txt")), "files not in the backup are gone");
+  assert.deepEqual((await readdir(s.root)).filter((n) => n.startsWith(".restore-") || n.startsWith(".replaced-")), [], "no leftovers");
+  assert.ok(r.safety.startsWith(path.join(s.root, ".backups")));
+  assert.deepEqual((await s.api["projects:list"]()).map((p) => p.dir), [s.dir], "the safety backup is not a course");
+
+  // undo: the safety backup replaces it back
+  await s.api["backup:restore"](r.safety, { mode: "replace", dir: s.dir });
+  assert.deepEqual(await readModel(s.dir), later);
+  assert.match(await readFile(path.join(s.dir, "rules.md"), "utf8"), /Pozdější/);
+  assert.equal(await readFile(path.join(cdir, "sess-1.jsonl"), "utf8"), "newer\n");
+});
+
+test("replace refuses a backup of another branch and keeps the course", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "o2.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const zip = await JSZip.loadAsync(await readFile(dest));
+  const m = JSON.parse(await zip.file("manifest.json").async("string"));
+  m.course.bid = "0".repeat(24);
+  zip.file("manifest.json", JSON.stringify(m));
+  await writeFile(dest, await zip.generateAsync({ type: "nodebuffer" }));
+  const before = await readModel(s.dir);
+  await assert.rejects(s.api["backup:restore"](dest, { mode: "replace", dir: s.dir }), /another course/);
+  assert.deepEqual(await readModel(s.dir), before);
+});

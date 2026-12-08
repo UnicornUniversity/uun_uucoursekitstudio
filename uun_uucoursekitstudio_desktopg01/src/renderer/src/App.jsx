@@ -13,6 +13,7 @@ import RulesDialog from "./RulesDialog.jsx";
 import HelpDialog from "./HelpDialog.jsx";
 import Tour, { tourSeen } from "./Tour.jsx";
 import About from "./About.jsx";
+import { RestoreBackupDialog, ReplacedNote } from "./BackupDialogs.jsx";
 
 /** "Check for Updates…" of the menu: asks GitHub and tells the result (inside the toast provider). */
 function MenuUpdateCheck() {
@@ -32,6 +33,8 @@ export default function App() {
   const [createRequest, setCreateRequest] = useState(0); // "Link a course…" from the menu
   const [globalRules, setGlobalRules] = useState(false); // rules of all courses opened from the menu with no course open
   const [help, setHelp] = useState(null); // { at? } — Help → User Guide…
+  const [restore, setRestore] = useState(false); // File → Restore from a Backup…
+  const [replaced, setReplaced] = useState(null); // a course replaced by a backup: where its previous state was saved
   const [about, setAbout] = useState(false); // uuCourseKit Studio › About… (the dialog of uu5Mock Studio)
   const [tour, setTour] = useState(false); // the welcome tour: by itself on the first run, then from Help → Welcome Tour…
   useEffect(() => { if (!tourSeen()) { const id = setTimeout(() => setTour(true), 600); return () => clearTimeout(id); } }, []);
@@ -49,6 +52,7 @@ export default function App() {
     else if (id.startsWith("help:open:")) { const [file, anchor = ""] = id.slice("help:open:".length).split("#"); setTour(false); setHelp({ at: { file, anchor }, n: Date.now() }); }
     else if (id.startsWith("help:search:")) { setTour(false); setHelp({ search: id.slice("help:search:".length), n: Date.now() }); }
     else if (id === "rules:global" && !project) setGlobalRules(true);
+    else if (id === "backup:restore") setRestore(true);
     else if (id === "project:close") setProject(null);
     else if (id === "project:new") { setProject(null); setCreateRequest((n) => n + 1); }
     else if (id.startsWith("project:open:")) {
@@ -73,7 +77,9 @@ export default function App() {
     <BackgroundProvider background={theme.theme === "dark" ? "dark" : "light"}>
       <ToastProvider>
         <MenuUpdateCheck />
-        {project ? <CourseScreen key={project.dir} {...shared} project={project} onBack={() => setProject(null)} onOpenProject={setProject} onNewProject={() => { setProject(null); setCreateRequest((n) => n + 1); }} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} />}
+        {project ? <CourseScreen key={`${project.dir}#${project.n ?? 0}`} {...shared} project={project} onBack={() => setProject(null)} onOpenProject={setProject} onReplaced={(r) => { setProject({ dir: r.dir, name: r.name, n: Date.now() }); setReplaced(r); }} onNewProject={() => { setProject(null); setCreateRequest((n) => n + 1); }} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} onRestore={() => setRestore(true)} />}
+        {restore && <RestoreBackupDialog onClose={() => setRestore(false)} onDone={(r) => { setRestore(false); setProject({ dir: r.dir, name: r.name, n: Date.now(), ...(r.mode === "version" ? { openTab: "versions" } : {}) }); if (r.mode === "replace") setReplaced(r); }} />}
+        {replaced && <ReplacedNote r={replaced} onClose={() => setReplaced(null)} />}
         {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
         {settings && <SettingsDialog theme={theme} onClose={() => { setSettings(false); refreshAgents(); }} />}
         {help && <HelpDialog key={help.n ?? 0} at={help.at} search={help.search} onClose={() => setHelp(null)} />}

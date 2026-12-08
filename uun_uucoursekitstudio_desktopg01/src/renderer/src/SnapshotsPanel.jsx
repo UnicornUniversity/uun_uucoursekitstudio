@@ -11,10 +11,12 @@ const KIND_TEXT = {
   "before-pull": t("Před stažením", "Before download"),
   "before-restore": t("Před obnovením", "Before restore"),
   "before-publish": t("Před publikací", "Before publishing"),
+  "before-take": t("Před převzetím změn", "Before taking over changes"),
+  backup: t("Ze zálohy", "From a backup"),
 };
 const CHANGE_TEXT = { added: t("jen v aktuálním stavu", "only in the current state"), removed: t("jen ve verzi", "only in the version"), changed: t("změněno", "changed") }; // seen from the version
 
-export default function SnapshotsPanel({ dir, onRestored, onReviewChanges }) {
+export default function SnapshotsPanel({ dir, onRestored, onReviewChanges, onExport, onImport }) {
   const [list, setList] = useState(null);
   const [label, setLabel] = useState("");
   const [open, setOpen] = useState(null);
@@ -32,6 +34,9 @@ export default function SnapshotsPanel({ dir, onRestored, onReviewChanges }) {
       <form className="cv-row" onSubmit={create}>
         <input className="field grow" style={{ maxWidth: 460 }} placeholder={t("Popis verze, např. Před úpravou lekce 3", "Version description, e.g. Before editing lesson 3")} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t("Popis verze", "Version description")} />
         <button type="submit" className="primary"><Ico name="plus" />{t("Uložit verzi", "Save version")}</button>
+        <span className="grow" />
+        {onExport && <button type="button" onClick={onExport} title={t("Celý kurz do jednoho souboru: obsah, obrázky, materiály, verze, historie a chaty", "The whole course in one file: content, pictures, materials, versions, history and chats")}><Ico name="download" />{t("Exportovat zálohu…", "Export a backup…")}</button>}
+        {onImport && <button type="button" onClick={onImport} title={t("Načíst soubor zálohy tohoto kurzu jako verzi", "Load a backup file of this course as a version")}><Ico name="upload" />{t("Načíst zálohu…", "Load a backup…")}</button>}
       </form>
       {!list ? <p className="mute">{t("Načítám…", "Loading…")}</p> : list.length === 0 ? <p className="mute">{t("Zatím žádné verze. Verze vzniká automaticky při každém stažení.", "No versions yet. A version is created automatically on every download.")}</p> : (
         <div className="cv-list">
@@ -39,7 +44,7 @@ export default function SnapshotsPanel({ dir, onRestored, onReviewChanges }) {
             <div key={s.id} className="cv-card">
               <div className="cv-row">
                 <div className="grow">
-                  <b>{s.label && s.kind === "manual" ? s.label : KIND_TEXT[s.kind] ?? s.kind}</b>
+                  <b>{s.label && s.kind === "manual" ? s.label : KIND_TEXT[s.kind] ?? s.kind}{s.kind === "backup" && s.label ? <span className="mute"> · {s.label}</span> : null}</b>
                   <div className="mute" style={{ fontSize: 12 }}>{formatTs(s.createdAt)} · {t(`${s.counts.lesson} lekcí, ${s.counts.knowledgeCard} kartiček, ${s.counts.question} otázek`, `${plural(s.counts.lesson, [], ["lesson", "lessons"])}, ${plural(s.counts.knowledgeCard, [], ["card", "cards"])}, ${plural(s.counts.question, [], ["question", "questions"])}`)}</div>
                 </div>
                 {onReviewChanges && <button type="button" onClick={() => onReviewChanges(`snapshot/${s.id}`)} title={t("Projít změny od této verze položku po položce, s obsahem před a po", "Review the changes since this version item by item, with the content before and after")}>{t("Projít změny od této verze", "Review changes since")}</button>}

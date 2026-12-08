@@ -40,3 +40,9 @@ test("without an agent the Agent items that need one are greyed", () => {
   assert.deepEqual(items(true).map((i) => i.enabled), [true, true, true]);
   assert.deepEqual(items(false).map((i) => i.enabled), [false, false, true], "the plans stay readable");
 });
+
+test("the backup: export needs an open course, restore is always there", () => {
+  const t0 = buildMenuTemplate({ platform: "darwin", appName: "uuCourseKit Studio", projects: [], current: null, send: () => {} });
+  assert.equal(find(t0, "Exportovat zálohu…").enabled, false);
+  assert.notEqual(find(t0, "Obnovit ze zálohy…").enabled, false);
+});

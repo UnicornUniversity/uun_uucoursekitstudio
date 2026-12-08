@@ -11,7 +11,7 @@ import { t } from "./i18n.js";
 
 const FILTERS = [["all", t("Všechny", "All")], ["pulled", t("Stažené", "Downloaded")], ["new", t("Nestažené", "Not downloaded")]];
 
-export default function Dashboard({ account, onAccountChange, onOpen, createRequest = 0 }) {
+export default function Dashboard({ account, onAccountChange, onOpen, onRestore, createRequest = 0 }) {
   const [projects, setProjects] = useState(null);
   const [root, setRoot] = useState("");
   const [creating, setCreating] = useState(false);
@@ -70,6 +70,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, createRequ
         <header id="dash-top" className="drag">
           <h1>{t("Kurzy", "Courses")}</h1>
           <div className="dash-tools">
+            {onRestore && <button type="button" onClick={onRestore} title={t("Obnovit kurz ze souboru zálohy (.ckbackup)", "Restore a course from a backup file (.ckbackup)")}><Ico name="upload" />{t("Obnovit ze zálohy", "Restore from backup")}</button>}
             <span id="dash-new" className="dash-split"><button id="dash-newbtn" type="button" className="primary" onClick={() => setCreating(true)}><Ico name="plus" />{t("Propojit kurz", "Link course")}</button></span>
             <AccountButton account={account} onChange={onAccountChange} />
           </div>

@@ -50,13 +50,18 @@ export async function setProjectOrder(root, dirs) {
   return names.length;
 }
 
+/** A folder of `root` that does not exist yet: `base`, else `base-2`, `base-3` … */
+export async function freeDir(root, base) {
+  let dir = path.join(root, base);
+  for (let i = 2; await stat(dir).catch(() => null); i++) dir = path.join(root, `${base}-${i}`);
+  return dir;
+}
+
 /** A new project linked to a course branch. `courseUrl` is the address of the course in uuCourseKit (with ?bid=). */
 export async function createProject({ root = projectsRoot(), name, courseUrl, now = new Date() }) {
   const course = parseCourseUri(courseUrl);
   if (!course.bid) throw new Error("The address has no branch: open the course in uuCourseKit and copy the address with ?bid=…");
-  const base = slugOf(name || course.awid);
-  let dir = path.join(root, base);
-  for (let i = 2; await stat(dir).catch(() => null); i++) dir = path.join(root, `${base}-${i}`);
+  const dir = await freeDir(root, slugOf(name || course.awid));
   await mkdir(dir, { recursive: true });
   const project = { name: name || base, createdAt: now.toISOString(), course: { ...course, url: formatCourseUri(course) } };
   await writeProject(dir, project);
