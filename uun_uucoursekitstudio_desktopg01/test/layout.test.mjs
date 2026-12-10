@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { wrap, unwrap, applyLayout, CARD_TASK, CARD_SOLUTION, questionTaskLayout } from "../src/main/courseModel/layout.mjs";
+import { wrap, unwrap, unlayout, applyLayout, CARD_TASK, CARD_SOLUTION, questionTaskLayout } from "../src/main/courseModel/layout.mjs";
 
 test("a card task goes into a Section (28 px, bold, centred) with a RichText Block, and back", () => {
   const w = wrap("<uu5string/>What is <strong>IoT</strong>?", CARD_TASK);
@@ -67,4 +67,34 @@ test("a gap written by the visual editor as &#36;1 is saved as $1 (T01, T09); ot
   assert.equal(q.task.cs, "<uu5string />Období příprav na Vánoce se nazývá $1.");
   const q9 = applyLayout("question", { type: "T09", task: { en: "<uu5string/>&#36;1 and &#x24;2, price &#36;x" } });
   assert.equal(q9.task.en, "<uu5string/>$1 and $2, price &#36;x");
+});
+
+test("uuCourseKit's own wrapper (zero-width space, style in single quotes) is seen; a text wrapped twice comes back to one wrapper", () => {
+  const own = `<uu5string/>\u200b<Uu5Bricks.Section style='<uu5json/>{\n  "textAlign": "center",\n  "fontSize": "24px"\n}'>\n  <Uu5RichTextBricks.Block style="<uu5json/>{}" uu5String="<uu5string/>What is UEP?"/>\n</Uu5Bricks.Section>`;
+  assert.equal(unlayout(own), "<uu5string/>What is UEP?");
+  const once = wrap(own, CARD_TASK);
+  assert.equal(once.match(/Uu5Bricks\.Section /g).length, 1);
+  assert.equal(unlayout(once), "<uu5string/>What is UEP?");
+  // what an earlier version made of it: the whole wrapper of uuCourseKit inside a Block of a new one
+  const twice = `<uu5string/><Uu5Bricks.Section style="<uu5json/>{}"><Uu5RichTextBricks.Block style="<uu5json/>{}" uu5String="${own.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"/></Uu5Bricks.Section>`;
+  assert.equal(unlayout(twice), "<uu5string/>What is UEP?");
+  assert.equal(wrap(twice, CARD_TASK), once);
+});
+
+test("singleWrap shows a text wrapped twice as its inner wrapper and leaves the rest alone", async () => {
+  const { singleWrap } = await import("../src/main/courseModel/layout.mjs");
+  const own = `<uu5string/>\u200b<Uu5Bricks.Section style='<uu5json/>{"textAlign":"center"}'>\n  <Uu5RichTextBricks.Block style="<uu5json/>{}" uu5String="<uu5string/>Back"/>\n</Uu5Bricks.Section>`;
+  const twice = `<uu5string/><Uu5Bricks.Section style="<uu5json/>{}"><Uu5RichTextBricks.Block style="<uu5json/>{}" uu5String="${own.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"/></Uu5Bricks.Section>`;
+  const shown = singleWrap(twice);
+  assert.equal(shown.match(/Uu5Bricks\.Section /g).length, 1);
+  assert.equal(unlayout(shown), "<uu5string/>Back");
+  assert.equal(singleWrap(own), own);
+  // the visual editor lost the end of the inner wrapper: still the text
+  const cut = `<uu5string/><Uu5Bricks.Section style="<uu5json/>{}"><Uu5RichTextBricks.Block style="<uu5json/>{}" uu5String="<uu5string/>\u200b<Uu5Bricks.Section style='<uu5json/>{}'>\n <Uu5RichTextBricks.Block style=\\"<uu5json/>{}\\" uu5String=\\"<uu5string/><p>Back</p>"/></Uu5Bricks.Section>`;
+  assert.equal(unlayout(cut), "<uu5string/><p>Back</p>");
+  assert.equal(unlayout(singleWrap(cut)), "<uu5string/><p>Back</p>");
+  assert.equal(wrap(cut, CARD_TASK), wrap("<uu5string/><p>Back</p>", CARD_TASK));
+  const once = wrap("<uu5string/>Back", CARD_TASK);
+  assert.equal(singleWrap(once), once);
+  assert.equal(singleWrap("plain"), "plain");
 });

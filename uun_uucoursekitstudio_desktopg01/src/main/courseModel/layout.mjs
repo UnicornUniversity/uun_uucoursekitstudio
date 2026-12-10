@@ -6,7 +6,8 @@
 // Pure (no Node or DOM): the main process normalises what it saves, the editors show the text inside the wrapper.
 
 const UU5 = "<uu5string/>";
-const PREFIX = /^\s*<uu5string\s*\/>\s*/;
+// uuCourseKit's own editor may put a zero-width space (or a BOM) right after <uu5string/>: it counts as white space here
+const PREFIX = /^[\s\u200b\ufeff]*<uu5string\s*\/>[\s\u200b\ufeff]*/;
 const CLOZE = new Set(["T01", "T09"]);
 /** The gaps of a T01 / T09 task as plain $n: the visual editor (uu5richtext) writes "$" as &#36;, which uuCourseKit does not count as a gap. */
 export const gapSigns = (s) => (typeof s === "string" ? s.replace(/&(?:#36|#x24|dollar);(?=\d)/gi, "$") : s);
@@ -29,7 +30,7 @@ const style = (o) => `"<uu5json/>${esc(JSON.stringify(o))}"`;
 const plainLength = (s) => plainText(s).length;
 const isEmpty = (s) => !String(s ?? "").replace(PREFIX, "").trim();
 
-const WRAPPED = /^\s*<uu5string\s*\/>\s*<Uu5Bricks\.Section\s+style="(?:[^"\\]|\\.)*"\s*>\s*<Uu5RichTextBricks\.Block\s+style="(?:[^"\\]|\\.)*"\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>\s*<\/Uu5Bricks\.Section>\s*$/;
+const WRAPPED = /^[\s\u200b\ufeff]*<uu5string\s*\/>[\s\u200b\ufeff]*<Uu5Bricks\.Section\s+style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*>\s*<Uu5RichTextBricks\.Block\s+style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>\s*<\/Uu5Bricks\.Section>\s*$/;
 
 /** The uu5string inside the wrapper (Section with one Block), or null when the text is not wrapped that way. */
 export function unwrap(text) {
@@ -80,15 +81,16 @@ export function wrap(text, layout) {
   const s = String(text ?? "");
   if (isEmpty(s)) return s;
   const plain = unlayout(s); // a text already in the wrapper (its Blocks and the pictures between them) gets the current layout
-  const inner = plain !== s ? plain : unwrap(s) ?? (/^\s*(<uu5string\s*\/>)?\s*<Uu5Bricks\.Section\b/.test(s) ? null : PREFIX.test(s) ? s : UU5 + s);
+  const inner = plain !== s ? plain : unwrap(s) ?? (/^[\s\u200b\ufeff]*(<uu5string\s*\/>)?[\s\u200b\ufeff]*<Uu5Bricks\.Section\b/.test(s) ? null : PREFIX.test(s) ? s : UU5 + s);
   if (inner == null) return s;
   const l = typeof layout === "function" ? layout(inner) : layout;
   const parts = cutMedia(inner.replace(PREFIX, "")).map(({ s: t, media }) => (media ? t : t.trim() ? `<Uu5RichTextBricks.Block style=${style(l.block)} uu5String="${esc(UU5 + t.trim())}"/>` : ""));
   return `${UU5}<Uu5Bricks.Section style=${style(l.section)}>${parts.join("")}</Uu5Bricks.Section>`;
 }
 
-const SECTION = /^\s*<uu5string\s*\/>\s*<Uu5Bricks\.Section\s+style="(?:[^"\\]|\\.)*"\s*>([\s\S]*)<\/Uu5Bricks\.Section>\s*$/;
-const BLOCK = /<Uu5RichTextBricks\.Block\s+style="(?:[^"\\]|\\.)*"\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>/g;
+// the style in double quotes (as Studio writes it) or in single quotes (as uuCourseKit's editor may)
+const SECTION = /^[\s\u200b\ufeff]*<uu5string\s*\/>[\s\u200b\ufeff]*<Uu5Bricks\.Section\s+style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*>([\s\S]*)<\/Uu5Bricks\.Section>\s*$/;
+const BLOCK = /<Uu5RichTextBricks\.Block\s+style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>/g;
 /**
  * The text without the look: the Blocks of a wrapped text (and the pictures between them) joined back into one uu5string, so that
  * wrapping a text (or changing its font size) is not a change of what it says. A text that is not wrapped comes back as it is.
@@ -103,7 +105,34 @@ export function unlayout(text) {
     if (rest.trim()) return text; // a Section of the author's own (other bricks in it)
     for (const b of c.s.matchAll(BLOCK)) parts.push(unesc(b[1]).replace(PREFIX, ""));
   }
-  return UU5 + parts.join("");
+  // a text wrapped twice (an earlier version did not see uuCourseKit's own wrapper and put it into another one): down to the text
+  return (parts.length === 1 && nestedText(UU5 + parts[0])) || UU5 + parts.join("");
+}
+
+// the start of a wrapper with one Block, its end optional: a wrapper put into another one, whose end the visual editor may have lost
+const Q = `(?:"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`;
+const NESTED = new RegExp(`^[\\s\\u200b\\ufeff]*<uu5string\\s*\\/>[\\s\\u200b\\ufeff]*<Uu5Bricks\\.Section\\s+style=${Q}\\s*>\\s*<Uu5RichTextBricks\\.Block\\s+style=${Q}\\s+uu5String="((?:[^"\\\\]|\\\\.)*)(?:"\\s*\\/>\\s*(?:<\\/Uu5Bricks\\.Section>)?\\s*)?$`);
+/** The text inside a wrapper of one Block (also one cut short), down through wrappers in wrappers; null when `s` is not one. */
+function nestedText(s) {
+  const m = NESTED.exec(s);
+  if (!m) return null;
+  const c = unesc(m[1]);
+  return nestedText(c) ?? (PREFIX.test(c) ? c : UU5 + c);
+}
+
+/**
+ * A text wrapped twice (a wrapper with one Block that holds a wrapper again, maybe cut short) as one wrapper with the innermost text:
+ * what the previews show, since the nested one does not render (the student would see "Section"). Any other text comes back as it is.
+ */
+export function singleWrap(text) {
+  const m = typeof text === "string" ? SECTION.exec(text) : null;
+  if (!m) return text;
+  const blocks = [...m[1].matchAll(BLOCK)];
+  if (blocks.length !== 1 || m[1].replace(BLOCK, "").trim()) return text;
+  const inner = nestedText(unesc(blocks[0][1]));
+  if (!inner) return text;
+  const b = blocks[0], at = m[0].indexOf(m[1]) + b.index + b[0].indexOf(`uu5String="`) + 11;
+  return text.slice(0, at) + esc(inner) + text.slice(at + b[1].length);
 }
 
 /** The text of a uu5string as a reader sees it: tags go with all their attributes (a style too), the texts of nested blocks stay. */

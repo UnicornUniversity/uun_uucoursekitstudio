@@ -6,7 +6,7 @@ import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
 import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "./BmlEditor.jsx";
 import { t } from "./i18n.js";
-import { wrap, unlayout } from "../../main/courseModel/layout.mjs";
+import { wrap, unlayout, singleWrap } from "../../main/courseModel/layout.mjs";
 import { call } from "./api.js";
 import { useCourseDir, useShownImages, imageTag } from "./inlineImage.js";
 
@@ -67,7 +67,7 @@ export const hasComponents = (s) => /<(?:UuBml|Uu5Bricks|Uu5ImagingBricks|UU5|Uu
 
 /** Rendered uu5string (as uuCourseKit shows it). */
 export function Uu5Preview({ text: raw, bare = false, inline = false }) {
-  const text = useShownImages(raw);
+  const text = useShownImages(useMemo(() => singleWrap(raw), [raw])); // a text wrapped twice shows as its inner wrapper
   const children = useMemo(() => {
     if (!text) return null;
     if (!isUu5(text)) return text;
