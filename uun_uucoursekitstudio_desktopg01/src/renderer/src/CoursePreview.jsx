@@ -247,7 +247,7 @@ export default function CoursePreview({ start, startMode = null, dir, course, la
               <div className="cp-dots" role="tablist" aria-label={tr("Položky lekce", "Lesson items")}>
                 {shown.map((i, p) => {
                   const it = items[i], k = itemKey(it), hid = isHiddenQ(it);
-                  return <button key={k} type="button" role="tab" aria-selected={i === index} className={`${i === index ? "on" : ""} ${review[k] ?? ""}${notes[k] ? " noted" : ""}${hid ? " hid" : ""} ${it.type === "knowledgeCard" ? "card" : "q"}`} title={`${p + 1}. ${lsiText(it.data?.name, lang)}${hid ? tr(" · skrytá otázka", " · hidden question") : ""}${review[k] === "ok" ? tr(" · zrevidováno", " · reviewed") : review[k] === "changed" ? tr(" · změněno po revizi", " · changed after review") : ""}${notes[k] ? ` · 💬 ${notes[k].note}` : ""}`} onClick={() => setAt({ ...at, index: i })}>{it.type === "knowledgeCard" ? tr("ZK", "KC") : p + 1}</button>;
+                  return <button key={k} type="button" role="tab" aria-selected={i === index} className={`${i === index ? "on" : ""} ${review[k] ?? ""}${notes[k] ? " noted" : ""}${hid ? " hid" : ""} ${it.type === "knowledgeCard" ? "card" : "q"}`} title={`${p + 1}. ${lsiText(it.data?.name, lang)}${hid ? tr(" · skrytá otázka", " · hidden question") : ""}${review[k] === "ok" ? tr(" · zrevidováno", " · reviewed") : review[k] === "changed" ? tr(" · změněno po revizi", " · changed after review") : ""}${notes[k] ? ` · 💬 ${notes[k].note}` : ""}`} onClick={() => setAt({ ...at, index: i })}>{it.type === "knowledgeCard" ? "KC" : p + 1}</button>;
                 })}
               </div>
             </div>

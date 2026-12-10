@@ -7,7 +7,7 @@ import { setNote, notesList } from "./structureNotes.js";
 import { t as tr, plural } from "./i18n.js";
 import CourseFlow from "./CourseFlow.jsx";
 
-const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? tr("ZK", "KC") : it.qtype ?? "?");
+const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? "KC" : it.qtype ?? "?");
 
 function Comment({ dir, k, meta, note, open, setOpen }) {
   if (!open && !note) return null;

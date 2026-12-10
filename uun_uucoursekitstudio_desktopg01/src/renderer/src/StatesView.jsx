@@ -8,7 +8,7 @@ import { Ico } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { STATE_LIST, StateDot, StateBar, stateLabel } from "./states.jsx";
 
-const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? t("ZK", "KC") : it.qtype ?? "?");
+const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? "KC" : it.qtype ?? "?");
 const st = (x) => x?.state ?? "initial";
 const countBy = (list) => list.reduce((a, x) => ((a[st(x)] = (a[st(x)] ?? 0) + 1), a), {});
 

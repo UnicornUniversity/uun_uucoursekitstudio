@@ -33,7 +33,7 @@ function Row({ depth, label, meta, badge, open, onToggle, active, onClick, icon,
   );
 }
 
-const ITEM_KIND = (it) => (it.type === "knowledgeCard" ? tr("ZK", "KC") : it.qtype ?? "?");
+const ITEM_KIND = (it) => (it.type === "knowledgeCard" ? "KC" : it.qtype ?? "?");
 
 const KIND = { checkpoint: tr("Checkpoint", "Checkpoint"), finalTest: tr("Závěrečný test", "Final test"), trialTest: tr("Zkušební test", "Trial test"), exam: tr("Zkouška", "Exam"), other: tr("Test", "Test") };
 

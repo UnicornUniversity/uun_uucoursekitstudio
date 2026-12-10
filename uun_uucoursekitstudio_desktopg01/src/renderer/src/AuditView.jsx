@@ -162,7 +162,7 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
         <Ico name={open ? "chevD" : "chevR"} />
         <span className={`au-sev ${f.severity}`}>{SEV[f.severity]}</span>
         <span className="au-cat">{CAT[f.category] ?? f.category}</span>
-        <span className="au-name">{name?.type ? <span className="ct-kind question" title={t("Otázka", "Question")}>{name.type}</span> : name ? <span className="ct-kind knowledgeCard" title={t("Znalostní kartička", "Knowledge card")}>{t("ZK", "KC")}</span> : null}{name?.hidden && <Ico name="hidden" />}{lsiText(name?.name, lang) || f.key}</span>
+        <span className="au-name">{name?.type ? <span className="ct-kind question" title={t("Otázka", "Question")}>{name.type}</span> : name ? <span className="ct-kind knowledgeCard" title={t("Znalostní kartička", "Knowledge card")}>{"KC"}</span> : null}{name?.hidden && <Ico name="hidden" />}{lsiText(name?.name, lang) || f.key}</span>
         <span className="grow" />
         <span className="au-origin mute">{ORIGIN[f.origin]}</span>
         {f.comments?.length > 0 && <span className="au-ncom" title={t("Komentáře", "Comments")}>💬 {f.comments.length}</span>}
@@ -181,7 +181,7 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
             // the item itself, as one quiet row with the beginning of its text: a click unfolds it as the student sees it
             <div className={`au-item${peek ? " open" : ""}`}>
               <button type="button" className="au-itemh" onClick={() => { if (!entity) loadEntity?.(f.key); setPeek(!peek); }} aria-expanded={peek} title={peek ? t("Sbalit", "Collapse") : name?.type ? t("Zobrazit otázku tak, jak ji vidí student", "Show the question as the student sees it") : t("Zobrazit kartičku tak, jak ji vidí student", "Show the card as the student sees it")}>
-                {name?.type ? <span className="ct-kind question">{name.type}</span> : <span className="ct-kind knowledgeCard">{t("ZK", "KC")}</span>}
+                {name?.type ? <span className="ct-kind question">{name.type}</span> : <span className="ct-kind knowledgeCard">{"KC"}</span>}
                 {peek
                   ? <span className="au-itemx kind">{name?.type ? QTYPE[name.type] ?? t("Otázka", "Question") : t("Znalostní kartička", "Knowledge card")}{t(" · jak ji vidí student", " · as the student sees it")}</span>
                   : <span className="au-itemx">{entity ? plain(entity.task ?? entity.name, lang) : lsiText(name?.name, lang) || f.key}</span>}

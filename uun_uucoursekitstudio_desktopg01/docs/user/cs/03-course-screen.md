@@ -25,7 +25,7 @@ Jazyk úprav není jazyk aplikace. Jazyk nabídek a dialogů (čeština nebo ang
 Strom ukazuje kurz v pořadí uuCourseKit:
 
 - **Nastavení kurzu** a **Pravidla kurzu** nahoře,
-- oddíl **Struktura**: bloky → témata → lekce. U bloku je štítek **CP ✓** (blok má checkpoint) nebo **CP –** (nemá). U lekce je počet položek; rozbalená lekce ukazuje kartičky (**ZK**) a otázky (**T01**–**T09**), skryté otázky mají ikonu přeškrtnutého oka,
+- oddíl **Struktura**: bloky → témata → lekce. U bloku je štítek **CP ✓** (blok má checkpoint) nebo **CP –** (nemá). U lekce je počet položek; rozbalená lekce ukazuje kartičky (**KC**) a otázky (**T01**–**T09**), skryté otázky mají ikonu přeškrtnutého oka,
 - **Přidat blok** pod strukturou,
 - oddíl **Testy** se seznamem testů (druh, název, u checkpointu blok, **!** u testu s chybou v nastavení) a tlačítkem **Přidat test**.
 

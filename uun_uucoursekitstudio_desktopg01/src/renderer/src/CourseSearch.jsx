@@ -59,7 +59,7 @@ export default function CourseSearch({ dir, lang, revision, lessonName, onPick, 
         <div className="cs-hits" role="listbox" aria-label={t("Výsledky hledání", "Search results")}>
           {!hits.length && <p className="mute ct-empty">{t("Nic nenalezeno.", "Nothing found.")}</p>}
           {hits.map((h, i) => {
-            const kind = h.kind === "knowledgeCard" ? <span className="ct-kind knowledgeCard">{t("ZK", "KC")}</span> : h.kind === "question" ? <span className="ct-kind question">{h.type}</span> : <span className="cs-hk">{KIND[h.kind] ?? h.kind}</span>;
+            const kind = h.kind === "knowledgeCard" ? <span className="ct-kind knowledgeCard">{"KC"}</span> : h.kind === "question" ? <span className="ct-kind question">{h.type}</span> : <span className="cs-hk">{KIND[h.kind] ?? h.kind}</span>;
             const where = [h.lessonOid ? lessonName(h.lessonOid) : "", h.snippet ? FIELD[h.field] ?? h.field : ""].filter(Boolean).join(" · ");
             return (
               <button key={h.key + i} type="button" role="option" aria-selected={i === cur} className={`cs-hit${i === cur ? " on" : ""}`} onMouseEnter={() => setCur(i)} onClick={() => pick(h)}>
