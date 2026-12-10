@@ -14,13 +14,13 @@ Strips offering an update of the app or of the plugins may appear under the head
 
 ## Linking a course
 
-1. Open the course in uuCourseKit and copy its address from the browser. It must contain the **`?bid=`** parameter: it selects the **course branch** you will work with. For example `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`.
+1. Open the course in uuCourseKit and copy its address from the browser. It must contain the **`?bid=`** parameter: it selects the **course branch** you will work with. For example `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`. The address of the branch page `https://uuapp.plus4u.net/uu-coursekit-maing02/…/branch?id=…` is accepted too.
 2. Click **Link course** in the course list (or **File → Link a Course…**, ⌘N).
 3. Paste the address into **Course address**. As soon as it is valid, the app loads the course and branch names from uuCourseKit (for example *Course “IoT Essentials”, branch …*). Without a Plus4U sign-in the name is not loaded; enter it manually.
 4. **Project name** is filled with the course name (for a branch other than `master` with the branch name too). You can change it.
 5. Click **Link**. The course appears in the list and opens.
 
-An address that is not a uuCourseKit g02 course with `?bid=` is refused (*The address must be a uuCourseKit g02 course with the ?bid= parameter (branch).*).
+An address that is not a uuCourseKit g02 course with `?bid=` is refused (*The address must be a uuCourseKit g02 course with the ?bid= parameter or a branch page (branch?id=).*).
 
 ## Downloading the course
 

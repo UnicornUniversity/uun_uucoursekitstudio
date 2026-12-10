@@ -1,5 +1,6 @@
 // Parses a uuCourseKit g02 address such as
 //   https://uuapp.plus4u.net/uu-coursekit-maing02/<awid>/home?bid=<branchId>
+//   https://uuapp.plus4u.net/uu-coursekit-maing02/<awid>/branch?id=<branchId>
 // into { baseUri, gateway, awid, route, bid }.
 const PRODUCT = "uu-coursekit-maing02";
 // the awid may carry the territory before it: `78462435-a9265f297b4c4b17a18db8a4bdb26034`
@@ -18,13 +19,15 @@ export function parseCourseUri(input) {
   if (i < 0) throw new Error(`The address is not a ${PRODUCT} course.`);
   const awid = parts[i + 1];
   if (!awid || !AWID_RE.test(awid)) throw new Error("The address has no valid course awid.");
-  const bid = url.searchParams.get("bid");
+  const route = parts[i + 2] || null;
+  // the branch page of uuCourseKit carries the branch id as ?id=
+  const bid = url.searchParams.get("bid") ?? (route === "branch" ? url.searchParams.get("id") : null);
   if (bid != null && !BID_RE.test(bid)) throw new Error("The bid parameter is not a valid branch id.");
   return {
     gateway: url.origin,
     awid,
     baseUri: `${url.origin}/${PRODUCT}/${awid}`,
-    route: parts[i + 2] || null,
+    route,
     bid: bid || null,
   };
 }

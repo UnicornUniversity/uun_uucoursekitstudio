@@ -14,13 +14,13 @@ Pod hlavičkou se mohou objevit pruhy s nabídkou aktualizace aplikace nebo plug
 
 ## Propojení kurzu
 
-1. V uuCourseKit otevřete kurz a v prohlížeči zkopírujte jeho adresu. Musí obsahovat parametr **`?bid=`**: ten určuje **větev kurzu**, se kterou budete pracovat. Například `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`.
+1. V uuCourseKit otevřete kurz a v prohlížeči zkopírujte jeho adresu. Musí obsahovat parametr **`?bid=`**: ten určuje **větev kurzu**, se kterou budete pracovat. Například `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`. Přijme se i adresa stránky větve `https://uuapp.plus4u.net/uu-coursekit-maing02/…/branch?id=…`.
 2. V přehledu klikněte na **Propojit kurz** (nebo **Soubor → Propojit kurz…**, ⌘N).
 3. Do pole **Adresa kurzu** vložte adresu. Jakmile je platná, aplikace načte z uuCourseKit název kurzu a větve (například *Kurz „IoT Essentials“, větev …*). Bez přihlášení do Plus4U se název nenačte; zadejte ho ručně.
 4. **Název projektu** se vyplní názvem kurzu (u jiné větve než `master` i s názvem větve). Můžete ho přepsat.
 5. Klikněte na **Propojit**. Kurz se objeví v přehledu a otevře se.
 
-Adresa, která není kurz uuCourseKit g02 s `?bid=`, se nepřijme (*Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= (větev).*).
+Adresa, která není kurz uuCourseKit g02 s `?bid=`, se nepřijme (*Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= nebo stránka větve (branch?id=).*).
 
 ## Stažení kurzu
 

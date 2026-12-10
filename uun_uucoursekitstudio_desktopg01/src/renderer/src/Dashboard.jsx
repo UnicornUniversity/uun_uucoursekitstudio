@@ -116,7 +116,8 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
   );
 }
 
-const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}\/[^?]*\?(.*&)?bid=[0-9a-f]{24}/i;
+// a course branch: …/<route>?bid=<branchId> or the branch page …/branch?id=<branchId>
+const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}\/(?:[^?]*\?(.*&)?bid=[0-9a-f]{24}|branch\/?\?(.*&)?id=[0-9a-f]{24})/i;
 
 function CreateProjectDialog({ onClose, onCreated }) {
   const [url, setUrl] = useState("");
@@ -139,7 +140,7 @@ function CreateProjectDialog({ onClose, onCreated }) {
     return () => { live = false; clearTimeout(timer); };
   }, [url]);
   async function submit() {
-    if (!URL_RE.test(url.trim())) return setErr(t("Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= (větev).", "The address must be a uuCourseKit g02 course with the ?bid= parameter (branch)."));
+    if (!URL_RE.test(url.trim())) return setErr(t("Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= nebo stránka větve (branch?id=).", "The address must be a uuCourseKit g02 course with the ?bid= parameter or a branch page (branch?id=)."));
     setBusy(true); setErr("");
     try { onCreated(await call("projects:create", { courseUrl: url.trim(), name: name.trim() || (peek && peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
   }

@@ -149,11 +149,12 @@ export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {
  * diagram editor (UuBml.Draw.Diagram in edit mode) for a diagram in the text.
  */
 /** A uu5string field. `single`: one text for all languages (the sources of the course), not an LSI map; no pictures or diagrams. */
+/** `plain`: a text without pictures and diagrams (the task of a gap question, T01 / T09): no Picture / uuBml buttons, a bare preview. */
 export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false, layout, single = false }) {
   const text = shown(single ? (typeof value === "string" ? value : "") : getLsi(value, lang), layout);
   // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens rendered, its uu5string
   // behind the </> button in the corner of the preview
-  const [mode, setMode] = useState(() => (plain ? "split" : hasComponents(text) ? "preview" : "visual"));
+  const [mode, setMode] = useState(() => (hasComponents(text) ? "preview" : "visual"));
   const [bml, setBml] = useState(false);
   const set = (s) => onChange(single ? s : setLsi(value, lang, layout ? wrap(s, layout) : s));
   const hasBml = hasBmlIn(text);
@@ -174,7 +175,7 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
           </>
         )}
         <span className="ef-seg" role="radiogroup" aria-label={t("Zobrazení", "View")}>
-          {(plain ? [["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]] : [["visual", t("Vizuálně", "Visual")], ["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]]).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
+          {[["visual", t("Vizuálně", "Visual")], ["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
         </span>
       </div>
       {mode === "visual" ? <RichEditor value={text} onChange={set} placeholder={t("Pište text…", "Write text…")} /> : <div className={`ef-uu5 ${mode}`}>

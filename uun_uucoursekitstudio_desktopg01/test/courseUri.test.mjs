@@ -26,6 +26,15 @@ test("an awid with the territory before it", () => {
   assert.throws(() => parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/x-${AWID}/home`));
 });
 
+test("the branch page with ?id=", () => {
+  const r = parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/09b38230c8dd380271bf8d958e1d8daa/branch?id=69df9feb12bffa3fed7b6d78`);
+  assert.equal(r.awid, "09b38230c8dd380271bf8d958e1d8daa");
+  assert.equal(r.route, "branch");
+  assert.equal(r.bid, "69df9feb12bffa3fed7b6d78");
+  assert.equal(parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/${AWID}/home?id=${BID}`).bid, null);
+  assert.throws(() => parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/${AWID}/branch?id=xyz`));
+});
+
 test("bid is optional (master branch)", () => {
   assert.equal(parseCourseUri(`https://uuapp.plus4u.net/uu-coursekit-maing02/${AWID}`).bid, null);
 });
