@@ -2266,3 +2266,14 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 #dialog .warn{display:flex;gap:6px;align-items:flex-start;color:#c27712;font-size:13px}
 #dialog .warn .ico{flex:none;width:16px;height:16px;margin-top:1px}
 #dialog .row button.danger{background:#d64545;border-color:#d64545;color:#fff}
+
+/* publishing a part: the tree of the changes with check boxes */
+.pk-tree,.pk-tree ul{list-style:none;margin:0;padding:0}
+.pk-tree{margin-top:6px;max-height:420px;overflow:auto}
+.pk-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+.pk-row .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-tw{width:18px;flex:none;border:0;background:none;padding:0;color:var(--mute);cursor:pointer;font-size:12px}
+.pk-st{font-size:11.5px;color:var(--mute)}
+.pk-st.create{color:var(--acc)}.pk-st.delete,.pk-st.conflict,.pk-st.remoteDeleted{color:var(--viz-bad)}
+.pk-n{font-size:11.5px;font-variant-numeric:tabular-nums}
+.pk-added{margin:8px 0 0;font-size:12.5px}

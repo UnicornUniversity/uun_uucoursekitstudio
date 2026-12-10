@@ -292,3 +292,60 @@ test("the task of a T01 question is sent with $1, not &#36;1", () => {
   const dto = toDtoIn("question", { type: "T01", name: { cs: "x" }, task: { cs: "<uu5string />Období se nazývá &#36;1." }, answerList: [{ cs: "a" }, { cs: "b" }] }, { bid: "b", create: true });
   assert.equal(dto.task.cs, "<uu5string />Období se nazývá $1.");
 });
+
+test("publishing a part: the picked changes and what they need go; the rest stays a local change after the download", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const remote = remoteCourse();
+  const posts = [];
+  const client = { ...fakeClient(remote), post: async (cmd, dto) => { posts.push([cmd, dto]); return cmd.endsWith("createToBid") ? { data: { oid: "c".repeat(24) } } : { data: {} }; } };
+  await pull({ dir: p.dir, client });
+  const m = await readModel(p.dir);
+  m.question[OID.q1].task = { cs: "<uu5string/>Upraveno" };   // update
+  m.knowledgeCard[OID.card1].name = { cs: "Nový název" };      // update
+  const nq = E.addQuestion(m, OID.lesson3, "T08");             // create + lesson3 update
+  await writeModel(p.dir, m);
+
+  // the tree: block › topic › lesson › items with changes
+  const all = await previewPublish({ dir: p.dir, client });
+  const [block] = all.tree;
+  assert.equal(block.key, `block/${OID.block}`);
+  const lessons = block.children.flatMap((t) => t.children);
+  assert.ok(lessons.find((l) => l.key === `lesson/${OID.lesson3}`).children.some((i) => i.key === `question/${nq}`));
+
+  // a new question pulls its lesson (the list that links it); nothing else goes
+  const pre = await previewPublish({ dir: p.dir, client, only: [`question/${nq}`] });
+  assert.deepEqual(pre.added, [`lesson/${OID.lesson3}`]);
+  assert.deepEqual(pre.ops.map((o) => o.cmd), ["question/createToBid", "question/setStateByBidAndOid", "lesson/updateByBidAndOid"].filter((c) => pre.ops.some((o) => o.cmd === c)));
+  assert.ok(!pre.ops.some((o) => o.key === `question/${OID.q1}` || o.key === `knowledgeCard/${OID.card1}`));
+
+  // an existing card alone: the new question waits, its lesson is not touched
+  const onlyCard = await previewPublish({ dir: p.dir, client, only: [`knowledgeCard/${OID.card1}`] });
+  assert.deepEqual(onlyCard.ops.map((o) => o.key), [`knowledgeCard/${OID.card1}`]);
+
+  const r = await publishCourse({ dir: p.dir, client, only: [`knowledgeCard/${OID.card1}`] });
+  assert.equal(r.ok, true);
+  assert.deepEqual(posts.map((x) => x[0]), ["knowledgeCard/updateByBidAndOid"]);
+  // the rest is still here, on top of the branch downloaded again
+  const after = await readModel(p.dir);
+  assert.deepEqual(after.question[OID.q1].task, { cs: "<uu5string/>Upraveno" });
+  assert.ok(after.question[nq], "the new question waits for a later publish");
+  assert.ok(after.lesson[OID.lesson3].itemList.some((i) => i.oid === nq));
+  const next = await previewPublish({ dir: p.dir, client });
+  assert.deepEqual(next.changes.filter((c) => c.status !== "incoming").map((c) => c.key).sort(), [`lesson/${OID.lesson3}`, `question/${OID.q1}`, `question/${nq}`].sort());
+});
+
+test("a partial publish keeps a deleted item whose deletion waits in the list of a parent it sends", async () => {
+  const { selectChanges, withoutPending, pendingOf, keptOf } = await import("../src/main/sync/selection.mjs");
+  const base = model(), local = structuredClone(base);
+  delete local.knowledgeCard[OID.card1];
+  local.lesson[OID.lesson1].itemList = local.lesson[OID.lesson1].itemList.filter((i) => i.oid !== OID.card1);
+  const nq = E.addQuestion(local, OID.lesson1, "T08");
+  const changes = compare({ base: baseOf(base), local, remote: base });
+  const sel = selectChanges(changes, [`question/${nq}`], local, base);
+  assert.ok(sel.keys.has(`lesson/${OID.lesson1}`) && !sel.keys.has(`knowledgeCard/${OID.card1}`));
+  const view = withoutPending(local, pendingOf(changes, sel.keys), { kept: keptOf(changes, sel.keys), remote: base });
+  const ids = view.lesson[OID.lesson1].itemList.map((i) => i.oid);
+  assert.equal(ids[0], OID.card1, "the card stays first, where it was");
+  assert.ok(ids.includes(nq));
+});

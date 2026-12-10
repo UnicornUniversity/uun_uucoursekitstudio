@@ -74,8 +74,8 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `backup:inspect` | `file?` (else a file dialog) → `null` or the manifest without the file list, `{ file, size, files, matches: [{ dir, name }], projects: [{ dir, name }] }` (matches: courses of the same branch; projects: every linked course, for mode "content") |
 | `backup:restore` | `file, { mode: "new", name }` → `{ mode, dir, name, course, chatsRestored, warnings }`; `file, { mode: "replace", dir }` → `{ mode, dir, name, safety, chatsRestored, warnings }` (refused while the agent, a check or a publish runs; clears the undo history); `file, { mode: "version", dir }` → `{ mode, dir, name, snapshot }`; `file, { mode: "content", dir }` → `{ mode, dir, name, from, safety, counts, pictures, warnings }`: the content of a backup of any course into the linked course `dir` (`importContent` + `courseModel/transplant.mjs`: new local ids, link/name/logo/backgrounds kept, pictures of the source branch → `assets/`; safety backup and a `before-restore` version first) |
 | `backup:reveal` | `file` (a `.ckbackup`) → shows it in Finder / Explorer |
-| `publish:preview` | `dir, resolutions` → `{ changes, ops, blocked, warnings, target }`; writes nothing |
-| `publish:run` | `dir, resolutions` → `{ ok, done, total, snapshot, idMap, … }` or `{ ok: false, blocked | failed }`; progress `publish:progress` |
+| `publish:preview` | `dir, resolutions, { full, only }` → `{ changes, ops, blocked, warnings, target, tree, selected, added }`; `only`: the picked keys (a partial publish, `sync/selection.mjs`: what they need is added, references to unpicked new entities left out); `tree`: the changes as the course tree for picking; writes nothing |
+| `publish:run` | `dir, resolutions, { full, only }` → (with `only`, the download after the publish keeps the unpicked local changes on top of the branch) `{ ok, done, total, snapshot, idMap, … }` or `{ ok: false, blocked | failed }`; progress `publish:progress` |
 
 ### Pictures
 

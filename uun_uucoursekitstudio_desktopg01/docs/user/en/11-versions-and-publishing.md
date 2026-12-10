@@ -95,6 +95,10 @@ The app compares three states: the last download, your working state and the bra
 
 **Check again** repeats the comparison. When the course is the same as in uuCourseKit, you see *The course is the same as in uuCourseKit. Nothing to publish.*
 
+### Publish only what you pick
+
+With **Publish only what you pick** on, the tree of the changes appears: blocks › topics › lessons › cards and questions, then tests and the course settings. Ticking a block, topic or lesson picks everything under it. What the picked changes need is added by itself and listed under the tree (*Published too, because the picked changes need it: …*), e.g. the new lesson of a new question or the lesson a new question is added to. References to new items you did not pick are not sent to uuCourseKit yet. After the publish the course is downloaded again and the changes you did not pick stay unpublished. Every conflict must be decided, also those outside the pick.
+
 ### Publish everything and the unified look
 
 With **Publish everything, not only the changes** ticked, every block, lesson, card, question and test goes to uuCourseKit again, unchanged ones too. Changes made only in uuCourseKit are not overwritten. Topics go only when they changed: uuCourseKit unlinks the picture of a topic from every update that comes without it, so Studio sends the picture with each update of a topic, and each such upload adds a file to the attachments of the topic.

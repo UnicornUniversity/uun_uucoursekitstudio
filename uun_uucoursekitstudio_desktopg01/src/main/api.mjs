@@ -228,9 +228,9 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
 
   const publishing = new Map(), lastPublish = new Map(); // dir → { progress } of a running publish; dir → the result of the last one
   /** A publish and what goes with it (the shared data, the taken pack); `onProgress` gets its steps. */
-  async function publishRun(dir, resolutions, onProgress, { full = false } = {}) {
+  async function publishRun(dir, resolutions, onProgress, { full = false, only = null } = {}) {
     const project = await readProject(dir);
-    const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress, full });
+    const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress, full, only });
     emit("course:changed", { dir, keys: [] });
     // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
     if (r.ok && r.keys?.length) {
@@ -867,23 +867,23 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "rules:add": async (dir, scope, text, section) => (scope === "global" ? appendGlobalRule(root, text, section) : appendRule(await inRoot(dir), text, section)),
     /** What publishing would send now: { changes, ops, blocked }. Reads the branch, writes nothing. */
-    "publish:preview": async (dir, resolutions, { full = false } = {}) => {
+    "publish:preview": async (dir, resolutions, { full = false, only = null } = {}) => {
       dir = await inRoot(dir);
       if (publishing.has(dir)) throw new Error("Publishing is running: wait until it ends.");
       const project = await readProject(dir);
-      const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, full, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
-      return { changes: r.changes, ops: r.ops, blocked: r.blocked, warnings: r.warnings, target: project.course };
+      const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, full, only: Array.isArray(only) ? only.map(String) : null, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
+      return { changes: r.changes, ops: r.ops, blocked: r.blocked, warnings: r.warnings, target: project.course, tree: r.tree, selected: r.selected ?? null, added: r.added ?? [] };
     },
     /** Whether a publish of the course runs (the panel may have been left and opened again): { running, progress, last }. */
     "publish:status": async (dir) => { dir = await inRoot(dir); const p = publishing.get(dir); return { running: Boolean(p), progress: p?.progress ?? null, last: lastPublish.get(dir) ?? null }; },
-    "publish:run": async (dir, resolutions, { full = false } = {}) => {
+    "publish:run": async (dir, resolutions, { full = false, only = null } = {}) => {
       dir = await inRoot(dir);
       // one publish of a course at a time: a second one would send the same operations again
       if (publishing.has(dir)) throw new Error("Publishing of this course is already running.");
       const state = { progress: null };
       publishing.set(dir, state);
       try {
-        const r = await publishRun(dir, resolutions, (p) => { state.progress = p; emit("publish:progress", { dir, ...p }); }, { full: Boolean(full) });
+        const r = await publishRun(dir, resolutions, (p) => { state.progress = p; emit("publish:progress", { dir, ...p }); }, { full: Boolean(full), only: Array.isArray(only) ? only.map(String) : null });
         lastPublish.set(dir, r);
         emit("publish:done", { dir, result: r });
         return r;

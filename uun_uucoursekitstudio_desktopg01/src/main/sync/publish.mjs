@@ -381,6 +381,8 @@ import { listSnapshots, readSnapshotModel } from "../snapshots.mjs";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { STUDIO_DIR } from "../courseStore.mjs";
+import { selectChanges, withoutPending, pendingOf, keptOf, changeTree } from "./selection.mjs";
+import { mergeModels } from "./sync.mjs";
 
 // The oids a publish that stopped has already created in uuCourseKit (.studio/published.json): until a publish goes through, they are
 // sent as updates, not taken for entities deleted in uuCourseKit (and created a second time).
@@ -412,7 +414,7 @@ export function everythingElse(changes, local, remote) {
 /**
  * What a publish would do now: { changes, ops: [{ id, label, cmd }], blocked }. Reads the branch, writes nothing.
  */
-export async function previewPublish({ dir, client, resolutions = {}, onProgress = () => {}, full = false }) {
+export async function previewPublish({ dir, client, resolutions = {}, onProgress = () => {}, full = false, only = null }) {
   const project = await readProject(dir), bid = project?.course?.bid;
   if (!bid) throw new Error("The project is not linked to a course branch.");
   const [local, remoteState] = await Promise.all([readModel(dir), readRemote(dir)]);
@@ -421,14 +423,22 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const created = await readCreated(dir, local, remoteState), sent = await readSent(dir);
   const changes = compare({ base: remoteState.entities, local, remote: remote.model, created, sent });
   if (full) changes.push(...everythingElse(changes, local, remote.model));
-  const { ops, blocked } = planOps({ changes, local, bid, configOid: local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid, resolutions });
+  // a part of the changes (only: the picked keys): what they need is added, references to new entities left for later wait too;
+  // every conflict must be decided all the same (the download after the publish keeps the rest on top of the branch)
+  const selection = Array.isArray(only) ? selectChanges(changes, only, local, remote.model) : null;
+  const sending = selection ? changes.filter((c) => selection.keys.has(c.key)) : changes;
+  const view = selection ? withoutPending(local, pendingOf(changes, selection.keys), { kept: keptOf(changes, selection.keys), remote: remote.model }) : local;
+  const configOid = local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid;
+  const { ops, blocked: blockedSent } = planOps({ changes: sending, local: view, bid, configOid, resolutions });
+  const blocked = selection ? changes.filter((c) => c.status === "conflict" && !resolutions[c.key]).map((c) => c.key) : blockedSent;
   const warnings = [];
   for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
     const q = local.question[c.oid];
     if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: tr(`Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.`, `Answer ${i + 1} of the question “${Object.values(q.name ?? {}).find(Boolean) ?? ""}” has no picture: it will not be created in uuCourseKit.`) }); });
   }
   if (localImagesOf(local.course).length && changes.some((c) => c.key === "course")) warnings.push({ key: "course", message: tr("Obrázky v textech nastavení kurzu se nenahrají: kurz nemá vlastní úložiště příloh. Vložte je do kartiček, otázek nebo popisů lekcí.", "Pictures in the texts of the course settings are not uploaded: the course has no attachments of its own. Put them into cards, questions or lesson descriptions.") });
-  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local, created, sent };
+  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local, created, sent,
+    tree: changeTree(changes, local, remote.model), ...(selection ? { selected: [...selection.keys], added: selection.added, view } : {}) };
 }
 
 // A topic updated without its picture loses it in uuCourseKit (imageOid empty, the file still in its collection): planOps sends the
@@ -464,8 +474,8 @@ async function restoreLostTopicPictures(dir, before) {
  * Publishes the working state. Conflicts must be resolved (resolutions). A snapshot is made first. After a full success the course is
  * downloaded again (the working state = the branch); after a failure the new entities keep the oids they got, so a retry continues.
  */
-export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date(), full = false }) {
-  const pre = await previewPublish({ dir, client, resolutions, onProgress, full });
+export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date(), full = false, only = null }) {
+  const pre = await previewPublish({ dir, client, resolutions, onProgress, full, only });
   if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
   if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
@@ -488,7 +498,21 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   }
   await rm(createdFile(dir), { force: true });
   onProgress({ step: "refresh" });
-  const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false });
+  // published as it is here; a parent sent without the new items that wait (its list shortened) stays a local change for them
+  const V = entityMap(pre.view ?? pre.local), L0 = entityMap(pre.local);
+  const published = new Set(pre.plan.map((o) => o.key).filter((k) => V[k] === L0[k] || JSON.stringify(V[k]) === JSON.stringify(L0[k])).map((k) => swapIdsIn(k, result.idMap)));
+  let merge = null;
+  if (pre.selected) {
+    // a part was published: the rest of the local changes stays on top of the branch (with the new oids of what was created now);
+    // what was published is taken as uuCourseKit has it now
+    await writeModel(dir, applyIdMap(pre.local, result.idMap));
+    merge = async (remoteModel, working, remoteBefore) => {
+      const [created, sent] = [await readCreated(dir, working, remoteBefore), await readSent(dir)];
+      const changes = compare({ base: remoteBefore.entities, local: working, remote: remoteModel, created, sent }).filter((c) => !published.has(c.key));
+      return mergeModels({ changes, local: working, remote: remoteModel, resolutions });
+    };
+  }
+  const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false, merge });
   const lostPictures = await restoreLostTopicPictures(dir, pre.local);
   await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
   const keys = [...new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)))].sort(); // what went to uuCourseKit (the journal records it)

@@ -95,6 +95,10 @@ Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev
 
 **Zkontrolovat znovu** porovnání zopakuje. Když se kurz od uuCourseKit neliší, uvidíte *Kurz je stejný jako v uuCourseKit. Není co publikovat.*
 
+### Publikovat jen vybrané
+
+Zapnutím **Publikovat jen vybrané** se ukáže strom změn: bloky › témata › lekce › kartičky a otázky, pak testy a nastavení kurzu. Zaškrtnutí bloku, tématu nebo lekce vybere i vše pod ním. Co vybrané změny potřebují, se přidá samo a vypíše se pod stromem (*Kvůli návaznosti se publikuje i: …*): například nová lekce nové otázky nebo lekce, do které se nová otázka přidává. Odkazy na nové položky, které nevyberete, se zatím do uuCourseKit nepošlou. Po publikaci se kurz znovu stáhne a nevybrané změny zůstanou jako nepublikované. Konflikty je potřeba rozhodnout všechny, i ty mimo výběr.
+
 ### Publikovat vše a sjednocený vzhled
 
 Zaškrtnutím **Publikovat vše, nejen změny** se do uuCourseKit znovu pošlou všechny bloky, lekce, kartičky, otázky a testy, i ty beze změny. Změny provedené jen v uuCourseKit se nepřepíšou. Témata se posílají jen se změnou: uuCourseKit by u každé úpravy tématu bez obrázku obrázek odpojil, proto Studio posílá obrázek s každou úpravou tématu. Každé takové nahrání ale v přílohách tématu přidá další soubor.

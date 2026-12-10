@@ -29,16 +29,19 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState(null);
   const [full, setFull] = useState(false); // publish everything, not only the changes (on request)
+  const [partial, setPartial] = useState(false); // publish only the picked part
+  const [pick, setPick] = useState([]); // the picked keys (a node picks everything under it)
   const [relayout, setRelayout] = useState(false);
   const toast = useToast();
 
   // the publish runs in the app, not in this panel: leaving the tab and coming back shows it still running, and its end arrives as an event
   useEffect(() => on("publish:progress", (p) => { if (!p?.dir || p.dir === dir) setProgress(p); }), [dir]);
-  const check = useCallback(async (res = resolutions, f = full) => {
+  const only = (p = partial, k = pick) => (p ? k : null);
+  const check = useCallback(async (res = resolutions, f = full, o = only()) => {
     setLoading(true); setResult(null);
-    try { setPreview(await call("publish:preview", dir, res, { full: f })); } catch (e) { toast(t(`Kontrola se nepodařila: ${e.message}`, `Check failed: ${e.message}`), { err: true }); }
+    try { setPreview(await call("publish:preview", dir, res, { full: f, only: o })); } catch (e) { toast(t(`Kontrola se nepodařila: ${e.message}`, `Check failed: ${e.message}`), { err: true }); }
     finally { setLoading(false); setProgress(null); }
-  }, [dir, resolutions, full, toast]);
+  }, [dir, resolutions, full, partial, pick, toast]);
   useEffect(() => {
     if (!account?.signedIn) return;
     let live = true;
@@ -49,7 +52,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   async function finish(r) {
     setRunning(false); setProgress(null); setResult(r);
     if (r.ok && r.nothing) toast(t("Není co publikovat.", "Nothing to publish."));
-    else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); onDone?.(); await check({}, false); }
+    else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); setPick([]); onDone?.(); await check({}, false, partial ? [] : null); }
     else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
     else { toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 }); await check(resolutions); setResult(r); }
     // uuCourseKit dropped the picture of a topic: it is back as a new local picture, the next publish uploads it
@@ -76,11 +79,13 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   async function run() {
     setConfirm(false); setRunning(true); doneSeen.current = false;
     // the result comes as publish:done (also to a panel opened again while it ran); a refusal before the start comes only here
-    try { await call("publish:run", dir, resolutions, { full }); } catch (e) { if (!doneSeen.current) { setRunning(false); setProgress(null); toast(t(`Publikace se nepodařila: ${e.message}`, `Publishing failed: ${e.message}`), { err: true }); } }
+    try { await call("publish:run", dir, resolutions, { full, only: only() }); } catch (e) { if (!doneSeen.current) { setRunning(false); setProgress(null); toast(t(`Publikace se nepodařila: ${e.message}`, `Publishing failed: ${e.message}`), { err: true }); } }
   }
 
 
   const toggleFull = (f) => { setFull(f); check(resolutions, f); };
+  const togglePartial = (p) => { setPartial(p); check(resolutions, full, only(p)); };
+  const setPicked = (keys) => { setPick(keys); check(resolutions, full, keys); };
   /** Every card and question in the look of uuCourseKit courses (Section + RichText Block, font sizes by the rules); undo takes it back. */
   async function applyLayout() {
     setRelayout(false);
@@ -108,6 +113,11 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
           <span><span className="ef-label">{t("Publikovat vše, nejen změny", "Publish everything, not only the changes")}</span>
             <span className="ef-help">{t("Pošle do uuCourseKit znovu všechny bloky, témata, lekce, kartičky, otázky a testy. Změny jen v uuCourseKit se nepřepíšou.", "Sends every block, topic, lesson, card, question and test to uuCourseKit again. Changes made only in uuCourseKit are not overwritten.")}</span></span>
         </label>
+        <label className="ef-toggle">
+          <input type="checkbox" className="st-tog" checked={partial} disabled={loading || running} onChange={(e) => togglePartial(e.target.checked)} />
+          <span><span className="ef-label">{t("Publikovat jen vybrané", "Publish only what you pick")}</span>
+            <span className="ef-help">{t("Vyberte bloky, témata, lekce, kartičky, otázky nebo testy. Co vybrané potřebuje (např. novou lekci nové otázky), se přidá samo. Ostatní změny zůstanou nepublikované.", "Pick blocks, topics, lessons, cards, questions or tests. What they need (e.g. the new lesson of a new question) is added by itself. The other changes stay unpublished.")}</span></span>
+        </label>
         <button type="button" disabled={loading || running} onClick={() => setRelayout(true)} title={t("Kartička: zadání 28 px tučně na střed, řešení 15 px. Otázka: zadání 18–24 px podle délky na střed, odpovědi 15 px.", "Card: task 28 px bold centred, solution 15 px. Question: task 18–24 px by its length centred, answers 15 px.")}>{t("Sjednotit vzhled kartiček a otázek", "Unify the look of cards and questions")}</button>
       </div>
       {relayout && <Confirm title={t("Sjednotit vzhled kartiček a otázek?", "Unify the look of cards and questions?")} okText={t("Sjednotit", "Unify")} onCancel={() => setRelayout(false)} onOk={applyLayout}
@@ -118,6 +128,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
       {result && !result.ok && result.failed && (
         <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div>{(result.failed.code || result.failed.errorMap) && <details className="pub-err"><summary className="mute">{t("Podrobnosti chyby z uuCourseKit", "Error details from uuCourseKit")}{result.failed.code ? `: ${result.failed.code}` : ""}</summary><pre>{JSON.stringify(result.failed.errorMap ?? { code: result.failed.code }, null, 2)}</pre></details>}<div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
       )}
+      {partial && preview?.tree?.length > 0 && <PickTree tree={preview.tree} pick={pick} onPick={setPicked} added={preview.added ?? []} lang={lang} disabled={loading || running} />}
       {preview && !loading && changes.length === 0 && <div className="cv-card">{t("Kurz je stejný jako v uuCourseKit. Není co publikovat.", "The course is the same as in uuCourseKit. Nothing to publish.")}</div>}
       {preview && changes.length > 0 && (
         // a short summary first: a new course has hundreds of new items, the lists below show only their start
@@ -166,6 +177,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
       {confirm && (
         <Confirm title={t("Publikovat do uuCourseKit?", "Publish to uuCourseKit?")} okText={`${t("Publikovat", "Publish")} (${toSend})`} onCancel={() => setConfirm(false)} onOk={run}
           detail={(() => {
+            const sel = preview.selected ? new Set(preview.selected) : null, changes = sel ? preview.changes.filter((c) => sel.has(c.key)) : preview.changes;
             const nNew = changes.filter((c) => c.status === "create").length;
             const nChanged = changes.filter((c) => c.status === "update" || (c.status === "conflict" && resolutions[c.key] === "mine")).length;
             const nDeleted = changes.filter((c) => c.status === "delete").length;
@@ -174,6 +186,48 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
           })()} />
       )}
     </>
+  );
+}
+
+const STATUS_LABEL = { create: t("nové", "new"), update: t("změněné", "changed"), delete: t("smazané", "deleted"), conflict: t("konflikt", "conflict"), remoteDeleted: t("smazané v uuCourseKit", "deleted in uuCourseKit") };
+/** Every key with a change in a node and under it. */
+const keysOf = (n) => [...(n.status ? [n.key] : []), ...n.children.flatMap(keysOf)];
+const nameOf = (tree, key) => { for (const n of tree) { if (n.key === key) return n; const f = nameOf(n.children, key); if (f) return f; } return null; };
+
+/** One node of the tree of changes: its check box picks everything under it. */
+function PickNode({ n, depth, set, toggle, open, setOpen, lang, disabled }) {
+  const keys = keysOf(n), on = keys.filter((k) => set.has(k)).length;
+  const isOpen = open[n.key] ?? depth < 2;
+  return (
+    <li>
+      <div className="pk-row" style={{ paddingLeft: depth * 18 }}>
+        {n.children.length ? <button type="button" className="pk-tw" aria-expanded={isOpen} aria-label={isOpen ? t("Sbalit", "Collapse") : t("Rozbalit", "Expand")} onClick={() => setOpen((o) => ({ ...o, [n.key]: !isOpen }))}>{isOpen ? "▾" : "▸"}</button> : <span className="pk-tw" />}
+        <input type="checkbox" checked={keys.length > 0 && on === keys.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < keys.length; }} disabled={disabled} onChange={(e) => toggle(keys, e.target.checked)} aria-label={lsiText(n.name, lang) || n.key} />
+        <span className="li-kind">{n.kind === "question" && n.type ? n.type : n.kind === "knowledgeCard" ? "KC" : KIND_LABEL[n.kind] ?? n.kind}</span>
+        <span className="grow">{n.kind === "course" ? t("Nastavení kurzu", "Course settings") : lsiText(n.name, lang) || t("(bez názvu)", "(untitled)")}</span>
+        {n.status ? <span className={`pk-st ${n.status}`}>{STATUS_LABEL[n.status] ?? n.status}</span> : <span className="mute pk-n">{keys.length}</span>}
+      </div>
+      {isOpen && n.children.length > 0 && <ul>{n.children.map((c) => <PickNode key={c.key} n={c} depth={depth + 1} set={set} toggle={toggle} open={open} setOpen={setOpen} lang={lang} disabled={disabled} />)}</ul>}
+    </li>
+  );
+}
+
+/** The changes as the tree of the course with check boxes: a node picks everything under it. */
+function PickTree({ tree, pick, onPick, added, lang, disabled }) {
+  const [open, setOpen] = useState({}); // expanded / collapsed nodes, kept while the preview is checked again
+  const set = new Set(pick);
+  const all = tree.flatMap(keysOf);
+  const toggle = (keys, on) => { const s = new Set(pick); for (const k of keys) { if (on) s.add(k); else s.delete(k); } onPick([...s]); };
+  const addedNames = added.map((k) => { const n = nameOf(tree, k); return n ? `${KIND_LABEL[n.kind] ?? n.kind} ${lsiText(n.name, lang) || ""}`.trim() : k; });
+  const picked = pick.filter((k) => all.includes(k)).length;
+  return (
+    <div className="cv-card pk-card">
+      <div className="pub-ghead"><b>{t(`Co publikovat (vybráno ${picked} z ${all.length})`, `What to publish (${picked} of ${all.length} picked)`)}</b>
+        <span className="pub-all"><button type="button" disabled={disabled} onClick={() => onPick(all)}>{t("Vybrat vše", "Pick all")}</button><button type="button" disabled={disabled || !pick.length} onClick={() => onPick([])}>{t("Zrušit výběr", "Clear")}</button></span>
+      </div>
+      <ul className="pk-tree">{tree.map((n) => <PickNode key={n.key} n={n} depth={0} set={set} toggle={toggle} open={open} setOpen={setOpen} lang={lang} disabled={disabled} />)}</ul>
+      {addedNames.length > 0 && <p className="mute pk-added">{t(`Kvůli návaznosti se publikuje i: ${addedNames.join(", ")}.`, `Published too, because the picked changes need it: ${addedNames.join(", ")}.`)}</p>}
+    </div>
   );
 }
 
