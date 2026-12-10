@@ -28,7 +28,7 @@ import { createAuditRunner } from "./auditRunner.mjs";
 import { buildReport } from "./reviewReport.mjs";
 import { readNotesFile, setNoteFile, clearNotesFile, importNotes } from "./notes.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall, lessonOrder } from "./courseModel/testCheck.mjs";
-import { exportBackup, readBackup, backupSummary, restoreAsProject, replaceProject, importAsSnapshot, remoteImages, isCached, backupFileName, BACKUP_EXT } from "./backup.mjs";
+import { exportBackup, readBackup, backupSummary, restoreAsProject, replaceProject, importAsSnapshot, importContent, remoteImages, isCached, backupFileName, BACKUP_EXT } from "./backup.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
 import { remoteStatus, pullKeepingLocal } from "./sync/sync.mjs";
@@ -1129,7 +1129,9 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (!f) return null;
       const b = await readBackup(f);
       const same = (await listProjects(root)).filter((p) => p.course?.bid === b.manifest.course.bid && p.course?.awid === b.manifest.course.awid);
-      return { file: f, ...backupSummary(b), matches: same.map((p) => ({ dir: p.dir, name: p.name })) };
+      // every linked course: the content of the backup can go into any of them (mode "content")
+      const all = (await listProjects(root)).filter((p) => p.course?.bid);
+      return { file: f, ...backupSummary(b), matches: same.map((p) => ({ dir: p.dir, name: p.name })), projects: all.map((p) => ({ dir: p.dir, name: p.name })) };
     },
     /**
      * Restores a backup. mode "new": a new course project (name); "replace": the whole course `dir` of the same branch (its current
@@ -1146,6 +1148,17 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
         const r = await replaceProject({ root, dir, file, appVersion: appInfo().version ?? "" });
         history.clear?.(dir); // undo would write the replaced content back
         emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); emit("journal:changed", { dir });
+        return { mode, ...r };
+      }
+      if (mode === "content") {
+        // the content of a backup of any course into this course (its link and name stay): the next publish creates it in the branch
+        dir = await inRoot(dir);
+        if (agents.busy?.(dir)) throw new Error(L("Agent v tomto kurzu právě pracuje: počkejte, až skončí, nebo ho zastavte.", "The agent is working in this course: wait until it ends or stop it."));
+        if (audits.running?.(dir)) throw new Error(L("V kurzu běží kontrola: počkejte, až skončí, nebo ji zastavte.", "A check of the course is running: wait until it ends or stop it."));
+        if (publishing.has(dir)) throw new Error(L("Kurz se právě publikuje: počkejte, až publikace skončí.", "The course is being published: wait until publishing ends."));
+        const r = await importContent({ root, dir, file, appVersion: appInfo().version ?? "" });
+        history.clear?.(dir); // undo would mix the two courses: the previous state is the version "before restore" and the safety backup
+        emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("journal:changed", { dir });
         return { mode, ...r };
       }
       if (mode === "version") {

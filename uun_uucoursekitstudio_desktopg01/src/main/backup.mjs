@@ -20,8 +20,11 @@ import os from "node:os";
 import path from "node:path";
 import { KINDS, ENTITY_KINDS } from "./courseModel/normalize.mjs";
 import { VARIANTS, SIZES } from "./courseBackground.mjs";
-import { readModel, readProject, readRemote, writeJson, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
-import { snapshotsDir } from "./snapshots.mjs";
+import { readModel, readProject, readRemote, writeJson, writeModel, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
+import { transplant } from "./courseModel/transplant.mjs";
+import { cachedImage, saveAsset } from "./assets.mjs";
+import { applyLayout } from "./courseModel/layout.mjs";
+import { snapshotsDir, createSnapshot } from "./snapshots.mjs";
 import { IMAGE_TYPES } from "./assets.mjs";
 import { freeDir, slugOf } from "./projects.mjs";
 
@@ -317,6 +320,50 @@ export async function importAsSnapshot(dir, file, { now = new Date() } = {}) {
     await writeJson(path.join(target, "manifest.json"), snap);
     return snap;
   } catch (e) { await rm(target, { recursive: true, force: true }).catch(() => {}); throw e; }
+}
+
+/**
+ * Puts the content of a backup of ANY course into the course `dir` (its link, name and branch settings stay): the blocks, topics,
+ * lessons, cards, questions and tests of the backup become new entities of this course (local ids), the ones it has now go, so the
+ * next publish creates the content in the linked branch and deletes what was there. The rules and the study materials come with it;
+ * the versions, history and chats of the backup do not (they belong to the other course). The current state is first exported into
+ * <root>/.backups (…-before-import.ckbackup) and kept as a version "before restore". → { dir, name, safety, counts, pictures, warnings }.
+ */
+export async function importContent({ root, dir, file, appVersion = "", now = new Date(), env = process.env }) {
+  const backup = await readBackup(file), { manifest } = backup;
+  const project = await readProject(dir);
+  if (!project?.course?.bid) throw new Error("This folder is not a course project.");
+  if (!(await readRemote(dir))) throw new Error("Download the course from uuCourseKit first: the publish compares with the last download.");
+  const current = await readModel(dir);
+  await mkdir(autoBackupsDir(root), { recursive: true });
+  const safety = path.join(autoBackupsDir(root), `${slugOf(project.name || path.basename(dir))}-${now.toISOString().replace(/[:.]/g, "-")}-before-import.${BACKUP_EXT}`);
+  await exportBackup(dir, safety, { appVersion, now, env });
+  const tmp = path.join(root, `.import-${randomBytes(4).toString("hex")}`);
+  try {
+    await mkdir(tmp);
+    await extract(backup, COURSE, tmp, { filter: (rel) => CONTENT(rel) || rel.startsWith("sources/") });
+    const src = await readModel(tmp);
+    // the pictures of the backup: its own (assets/, kept by name) and those of its branch (.studio/images, by file id)
+    await extract(backup, COURSE, dir, { filter: PICTURES, overwrite: false });
+    const imageFor = async (fileOid, label) => {
+      try { return await saveAsset(dir, await cachedImage(dir, fileOid, async () => { throw new Error("not in the backup"); }), label); } catch { return null; }
+    };
+    const { model, pictures } = await transplant(src, current, { imageFor });
+    await createSnapshot(dir, { label: "before restore", kind: "before-restore", now });
+    for (const kind of ENTITY_KINDS) for (const [oid, e] of Object.entries(model[kind])) model[kind][oid] = applyLayout(kind, e);
+    await writeModel(dir, model);
+    const rules = await readFile(path.join(tmp, RULES_FILE)).catch(() => null);
+    if (rules) await writeFile(path.join(dir, RULES_FILE), rules);
+    // the study materials of the course: replaced by those of the backup
+    if (await stat(path.join(tmp, "sources")).catch(() => null)) {
+      await rm(path.join(dir, "sources"), { recursive: true, force: true });
+      await rename(path.join(tmp, "sources"), path.join(dir, "sources"));
+    }
+    const warnings = [];
+    if (pictures.missing) warnings.push(`${pictures.missing} pictures of the other course are not in the backup: they keep their address in its branch and are not copied into this course.`);
+    const counts = Object.fromEntries(ENTITY_KINDS.map((k) => [k, Object.keys(model[k]).length]));
+    return { dir, name: project.name, from: manifest.name ?? null, safety, counts, pictures, warnings };
+  } finally { await rm(tmp, { recursive: true, force: true }).catch(() => {}); }
 }
 
 /** The name of the backup file: <course>-<YYYY-MM-DD>.ckbackup. */

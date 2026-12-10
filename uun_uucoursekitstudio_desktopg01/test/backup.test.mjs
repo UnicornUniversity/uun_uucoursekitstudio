@@ -223,3 +223,49 @@ test("replace refuses a backup of another branch and keeps the course", async ()
   await assert.rejects(s.api["backup:restore"](dest, { mode: "replace", dir: s.dir }), /another course/);
   assert.deepEqual(await readModel(s.dir), before);
 });
+
+test("the content of a backup of another course goes into a linked course: new local ids, the link and name stay, pictures become the course's own, publish creates it", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "jiny-kurz.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+
+  // the course the content goes into: another course in uuCourseKit, empty, with a name of its own
+  const AWID2 = "0123456789abcdef0123456789abcdef", BID2 = "69df9feb12bffa3fed7b6d78", BASE2 = `https://uuapp.plus4u.net/uu-coursekit-maing02/${AWID2}`;
+  const empty = remoteCourse();
+  empty.structure.blockList = []; empty.lessonContents = {}; empty.tests = [];
+  empty.branch.data.branchConfig.data = { ...empty.branch.data.branchConfig.data, oid: "69df9feb12bffa3fed7b6d79", name: { cs: "Nový kurz" }, finalTestOid: null, blockOidList: [], trialTestOidList: [] };
+  const full = remoteCourse();
+  const api = createApi({ root: s.root, auth: { status: async () => ({ signedIn: true }) }, clientFor: (base) => (base === BASE2 ? fakeClient(empty) : fakeClient(full)), saveFile: async () => null, appInfo: () => ({ version: "9.9.9" }) });
+  const target = await createProject({ root: s.root, name: "Nový kurz", courseUrl: `${BASE2}/branch?id=${BID2}` });
+  await api["course:pull"](target.dir);
+
+  const info = await api["backup:inspect"](dest);
+  assert.deepEqual(info.matches.map((m) => m.dir), [s.dir], "only the source course is of the same branch");
+  assert.ok(info.projects.some((p) => p.dir === target.dir), "every linked course is offered for the content");
+
+  const r = await api["backup:restore"](dest, { mode: "content", dir: target.dir });
+  assert.equal(r.mode, "content");
+  assert.ok(r.safety.endsWith("-before-import.ckbackup"));
+  const model = await readModel(target.dir);
+  assert.equal(Object.keys(model.lesson).length, 3);
+  assert.ok(Object.keys(model.question).every((oid) => oid.startsWith("local:")), "new entities of this course");
+  assert.equal(model.course.oid, "69df9feb12bffa3fed7b6d79", "the settings of the target course");
+  assert.deepEqual(model.course.name, { cs: "Nový kurz" }, "the name of the target course stays");
+  assert.equal((await readProject(target.dir)).course.bid, BID2, "the link stays");
+  // references follow the new ids
+  const [block] = Object.values(model.block), topics = Object.values(model.topic);
+  assert.deepEqual(model.course.blockOidList, [block.oid]);
+  assert.ok(topics.every((t) => t.blockOid === block.oid && block.topicOidList.includes(t.oid)));
+  assert.ok(Object.values(model.lesson).every((l) => l.itemList.every((it) => it.oid.startsWith("local:") && (model.question[it.oid] || model.knowledgeCard[it.oid]))));
+  assert.ok(model.test[model.course.finalTestOid], "the final test is the new one");
+  // the topic tiles of the other branch are pictures of this course now
+  assert.ok(topics.every((t) => /^assets\//.test(t.image) && !t.imageOid));
+  // publish: everything is created, nothing deleted
+  const pre = await api["publish:preview"](target.dir, {});
+  const st = (x) => pre.changes.filter((c) => c.status === x).length;
+  assert.equal(st("delete"), 0);
+  assert.equal(st("create"), Object.values(model).filter((v) => v && typeof v === "object" && !v.oid).reduce((n, m) => n + Object.keys(m).length, 0));
+  // the version before the restore
+  assert.ok((await listSnapshots(target.dir)).some((x) => x.kind === "before-restore"));
+});
