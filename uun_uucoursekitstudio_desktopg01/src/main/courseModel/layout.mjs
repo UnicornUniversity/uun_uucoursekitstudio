@@ -71,13 +71,14 @@ function cutMedia(body) {
 }
 
 /**
- * The text in the wrapper of `layout` (an object or a function of the inner text). An empty text stays empty; a text already wrapped in
- * one Block gets the current layout; a text with its own Section (several blocks, an InfoBlock …) is kept as the author made it.
+ * The text in the wrapper of `layout` (an object or a function of the inner text). An empty text stays empty; a text already wrapped
+ * (its Blocks and the pictures between them) gets the current layout; a text with its own Section (several blocks, an InfoBlock …) is kept as the author made it.
  */
 export function wrap(text, layout) {
   const s = String(text ?? "");
   if (isEmpty(s)) return s;
-  const inner = unwrap(s) ?? (/^\s*(<uu5string\s*\/>)?\s*<Uu5Bricks\.Section\b/.test(s) ? null : PREFIX.test(s) ? s : UU5 + s);
+  const plain = unlayout(s); // a text already in the wrapper (its Blocks and the pictures between them) gets the current layout
+  const inner = plain !== s ? plain : unwrap(s) ?? (/^\s*(<uu5string\s*\/>)?\s*<Uu5Bricks\.Section\b/.test(s) ? null : PREFIX.test(s) ? s : UU5 + s);
   if (inner == null) return s;
   const l = typeof layout === "function" ? layout(inner) : layout;
   const parts = cutMedia(inner.replace(PREFIX, "")).map(({ s: t, media }) => (media ? t : t.trim() ? `<Uu5RichTextBricks.Block style=${style(l.block)} uu5String="${esc(UU5 + t.trim())}"/>` : ""));

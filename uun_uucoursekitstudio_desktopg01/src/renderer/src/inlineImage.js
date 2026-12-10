@@ -43,6 +43,28 @@ function load(dir, src) {
   return cache.get(key);
 }
 
+/**
+ * For an editor: the text with the src of its loaded pictures replaced by what the window can show, and `restore(text)` that puts
+ * the original src back into what the editor gives out (a picture not loaded yet keeps its src, so nothing is lost).
+ */
+export function useEditableImages(text) {
+  const dir = useCourseDir();
+  const srcs = useMemo(() => (dir && text && /Image/.test(text) ? [...new Set([...String(text).matchAll(SRC)].map((m) => m[2]))] : []), [dir, text]);
+  const [urls, setUrls] = useState({});
+  useEffect(() => {
+    let live = true;
+    for (const s of srcs) load(dir, s).then((u) => { if (live && u) setUrls((x) => (x[s] === u ? x : { ...x, [s]: u })); });
+    return () => { live = false; };
+  }, [dir, srcs.join("\n")]);
+  const shown = useMemo(() => (!srcs.length ? text : String(text).replace(SRC, (m, pre, s) => (urls[s] ? `${pre}${urls[s]}` : m))), [text, urls, srcs.length]);
+  const restore = (s) => {
+    let out = s;
+    for (const [src, url] of Object.entries(urls)) if (url) out = out.split(url).join(src);
+    return out;
+  };
+  return { shown, restore };
+}
+
 /** The text with the src of its pictures replaced by what the window can show (loaded in the background; the text re-renders then). */
 export function useShownImages(text) {
   const dir = useCourseDir();

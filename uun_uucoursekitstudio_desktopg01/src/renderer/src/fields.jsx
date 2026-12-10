@@ -6,7 +6,7 @@ import { useState, useMemo, Utils } from "uu5g05";
 import { Ico } from "./ui.jsx";
 import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "./BmlEditor.jsx";
 import { t } from "./i18n.js";
-import { wrap, unwrap } from "../../main/courseModel/layout.mjs";
+import { wrap, unlayout } from "../../main/courseModel/layout.mjs";
 import { call } from "./api.js";
 import { useCourseDir, useShownImages, imageTag } from "./inlineImage.js";
 
@@ -112,9 +112,10 @@ function PreviewBox({ text, bare = false, source = false, onSource }) {
 
 /**
  * The text the editor works on: with a `layout` (courseModel/layout.mjs: the Section + RichText Block of card and question texts) the
- * uu5string inside the wrapper; the editor's changes are wrapped again. A text with its own Section is edited as it is.
+ * uu5string inside the wrapper (the Blocks joined into one text, a picture or a diagram between them kept where it is); the editor's
+ * changes are wrapped again. A text with its own Section is edited as it is.
  */
-const shown = (text, layout) => (layout ? unwrap(text) ?? text : text);
+const shown = (text, layout) => (layout ? unlayout(text) : text);
 
 /** A short uu5string (an answer): the inline RichText editor, or the source when it holds components; a picture or a uuBml diagram can be added. */
 export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {

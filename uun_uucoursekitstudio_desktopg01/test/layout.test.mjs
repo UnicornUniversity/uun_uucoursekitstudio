@@ -50,3 +50,14 @@ test("the plain text of a uu5string with bricks: styles and attributes go, the t
   assert.equal(plainText(a), "broker, integrace a filtr");
   assert.equal(plainText("<uu5string/>A <strong>b</strong> &amp; c"), "A b & c");
 });
+
+test("a wrapped text with a picture between its blocks: the editor gets the plain text with the picture, the layout is re-applied", async () => {
+  const { unlayout } = await import("../src/main/courseModel/layout.mjs");
+  const plain = `<uu5string/>Zobrazení <strong>volíme</strong> podle účelu.<br/><Uu5Bricks.Section style='<uu5json/>{"textAlign": "center"}'><Uu5ImagingBricks.Image src="https://x/y?bid=1&oid=2" fileName="a.png" height="350px"/></Uu5Bricks.Section><em>Ilustrační náhled.</em>`;
+  const w = wrap(plain, CARD_SOLUTION);
+  assert.equal(unwrap(w), null, "several blocks are not one wrapped block");
+  assert.equal(unlayout(w), plain);
+  assert.equal(wrap(unlayout(w), CARD_SOLUTION), w, "edit round trip");
+  const bigger = { section: { ...CARD_SOLUTION.section, fontSize: "16px" }, block: CARD_SOLUTION.block };
+  assert.equal(wrap(w, bigger), wrap(plain, bigger), "an already wrapped text gets the current layout");
+});

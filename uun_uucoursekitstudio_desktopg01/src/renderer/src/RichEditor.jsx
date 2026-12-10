@@ -2,6 +2,7 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { t } from "./i18n.js";
+import { useEditableImages } from "./inlineImage.js";
 
 // uu5richtextg01 from the CDN (the uu5 example config does not map it; its dependencies uu5stringg01 and uu_i18ng01 it does)
 const CDN = "https://cdng02.plus4u.net/b686718ad49d3ec4d88936576cd830c2/uu-uu5richtextg01/3.5.1/";
@@ -35,10 +36,13 @@ const toText = (v) => {
 };
 
 /**
- * `value` is the uu5string, `onChange(uu5string)`. The editor keeps its own EditorState while the author types; a value from outside
+ * `value` is the uu5string, `onChange(uu5string)`; its pictures are shown loaded (see useEditableImages). The editor keeps its own EditorState while the author types; a value from outside
  * (the source view, the agent) replaces it.
  */
-export function RichEditor({ value, onChange, inline = false, placeholder, autoFocus }) {
+export function RichEditor({ value: raw, onChange: emit, inline = false, placeholder, autoFocus }) {
+  // pictures of the course or of uuCourseKit (which need the author's token) are shown as blob URLs; the text given out keeps their src
+  const { shown: value, restore } = useEditableImages(raw || "");
+  const onChange = (s) => emit(restore(s));
   const [L, setL] = useState(lib);
   const [error, setError] = useState(null);
   const [state, setState] = useState(value || "");
