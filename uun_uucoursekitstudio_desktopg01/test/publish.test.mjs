@@ -287,3 +287,8 @@ test("every topic update carries its picture (uuCourseKit unlinks it otherwise);
   // full publish: no topic is sent only because everything is
   assert.ok(everythingElse([], base, structuredClone(base)).every((c) => c.kind !== "topic"));
 });
+
+test("the task of a T01 question is sent with $1, not &#36;1", () => {
+  const dto = toDtoIn("question", { type: "T01", name: { cs: "x" }, task: { cs: "<uu5string />Období se nazývá &#36;1." }, answerList: [{ cs: "a" }, { cs: "b" }] }, { bid: "b", create: true });
+  assert.equal(dto.task.cs, "<uu5string />Období se nazývá $1.");
+});

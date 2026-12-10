@@ -61,3 +61,10 @@ test("a wrapped text with a picture between its blocks: the editor gets the plai
   const bigger = { section: { ...CARD_SOLUTION.section, fontSize: "16px" }, block: CARD_SOLUTION.block };
   assert.equal(wrap(w, bigger), wrap(plain, bigger), "an already wrapped text gets the current layout");
 });
+
+test("a gap written by the visual editor as &#36;1 is saved as $1 (T01, T09); other texts keep their entities", () => {
+  const q = applyLayout("question", { type: "T01", task: { cs: "<uu5string />Období příprav na Vánoce se nazývá &#36;1." } });
+  assert.equal(q.task.cs, "<uu5string />Období příprav na Vánoce se nazývá $1.");
+  const q9 = applyLayout("question", { type: "T09", task: { en: "<uu5string/>&#36;1 and &#x24;2, price &#36;x" } });
+  assert.equal(q9.task.en, "<uu5string/>$1 and $2, price &#36;x");
+});

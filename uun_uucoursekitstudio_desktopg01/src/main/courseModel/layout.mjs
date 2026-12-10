@@ -8,6 +8,8 @@
 const UU5 = "<uu5string/>";
 const PREFIX = /^\s*<uu5string\s*\/>\s*/;
 const CLOZE = new Set(["T01", "T09"]);
+/** The gaps of a T01 / T09 task as plain $n: the visual editor (uu5richtext) writes "$" as &#36;, which uuCourseKit does not count as a gap. */
+export const gapSigns = (s) => (typeof s === "string" ? s.replace(/&(?:#36|#x24|dollar);(?=\d)/gi, "$") : s);
 const UU5_ANSWERS = new Set(["T02", "T03", "T06", "T07"]);
 
 export const CARD_TASK = { section: { textAlign: "center", fontSize: "28px", lineHeight: "38px", fontWeight: "bold" }, block: {} };
@@ -127,6 +129,7 @@ export function layoutOf(kind, field, type) {
 export function applyLayout(kind, data) {
   if (!data || typeof data !== "object") return data;
   if (kind === "knowledgeCard") return { ...data, ...(data.task ? { task: mapLsi(data.task, (s) => wrap(s, CARD_TASK)) } : {}), ...(data.solution ? { solution: mapLsi(data.solution, (s) => wrap(s, CARD_SOLUTION)) } : {}) };
+  if (kind === "question" && CLOZE.has(data.type)) return data.task ? { ...data, task: mapLsi(data.task, gapSigns) } : data;
   if (kind === "question" && !CLOZE.has(data.type)) {
     const out = { ...data };
     if (data.task) out.task = mapLsi(data.task, (s) => wrap(s, questionTaskLayout));

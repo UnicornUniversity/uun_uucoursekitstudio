@@ -189,7 +189,7 @@ export const questionSchema = z.discriminatedUnion("type", [
 
 /** Distinct gap numbers ($1, $2 …) used in a task text, sorted. */
 export function gapNumbers(text) {
-  return [...new Set([...String(text || "").matchAll(/\$(\d+)/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+  return [...new Set([...String(text || "").replace(/&(?:#36|#x24|dollar);(?=\d)/gi, "$").matchAll(/\$(\d+)/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
 }
 
 // ---- test ------------------------------------------------------------------------

@@ -483,7 +483,8 @@ select.field{-webkit-appearance:none;appearance:none;padding:7px 36px 7px 12px;b
 .pv-bh{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:18px}
 .pv-bk{flex:none;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
 .pv-topic{margin:0 0 18px;scroll-margin-top:8px}
-.pv-th{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;font-size:14px;color:var(--fg)}.pv-th .mute{font-size:12px;font-weight:400}
+.pv-th{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:14px;color:var(--fg)}.pv-th .mute{font-size:12px;font-weight:400}
+.pv-tk{padding:1px 8px;font-size:10px;background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--mute)}
 .pv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .pv-lesson{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);transition:border-color .15s,box-shadow .15s}
 .pv-lesson:hover{border-color:color-mix(in srgb,var(--acc) 45%,transparent);box-shadow:0 6px 22px rgba(0,0,0,.18)}

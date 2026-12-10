@@ -79,3 +79,7 @@ test("course language rules and limits", () => {
   bad("block", { oid: OID, name: { cs: "B" }, topicOidList: Array(11).fill(OID) }, "topicOidList");
   bad("test", { oid: OID, name: { cs: "T" }, priorityRanges: [] }, "priorityRanges");
 });
+
+test("gapNumbers counts a gap written as &#36;n", () => {
+  assert.deepEqual(gapNumbers("<uu5string />Období se nazývá &#36;1."), [1]);
+});

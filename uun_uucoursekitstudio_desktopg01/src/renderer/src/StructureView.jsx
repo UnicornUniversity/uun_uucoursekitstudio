@@ -92,12 +92,12 @@ export default function StructureView({ dir, tree, tests = [], testIssues = {}, 
               <Head dir={dir} k={bk} meta={{ label: bname }} note={notes[bk]?.note} className="pv-bh">
                 <span className="pv-bk">{tr(`Blok ${bi + 1}`, `Block ${bi + 1}`)}</span><button type="button" className="link" onClick={() => onOpen(bk)}>{bname}</button>
               </Head>
-              {b.topics.map((t) => {
+              {b.topics.map((t, ti) => {
                 const tk = `topic/${t.oid}`, tname = lsiText(t.name, lang) || tr("(bez názvu)", "(untitled)");
                 return (
                   <div key={tk} className="pv-topic">
                     <Head dir={dir} k={tk} meta={{ label: tname, where: tr(`blok ${bname}`, `block ${bname}`) }} note={notes[tk]?.note} className="pv-th">
-                      <button type="button" className="link" onClick={() => onOpen(tk)}>{tname}</button><span className="mute">{plural(t.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>
+                      <span className="pv-bk pv-tk">{tr(`Téma ${bi + 1}.${ti + 1}`, `Topic ${bi + 1}.${ti + 1}`)}</span><button type="button" className="link" onClick={() => onOpen(tk)}>{tname}</button><span className="mute">{plural(t.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>
                     </Head>
                     <div className="pv-grid">
                       {t.lessons.map((l) => <LessonCard key={l.oid} dir={dir} l={l} n={++n} where={`${bname} › ${tname}`} notes={notes} lang={lang} onOpen={onOpen} onOpenItem={onOpenItem} />)}

@@ -200,7 +200,7 @@ function Structure({ plan, edit, onChange, can }) {
           {b.topics.map((tp, ti) => (
             <div key={ti} className={`pv-topic${dnd.cls([bi, ti])}`} id={anchor([bi, ti])}>
               <HeadComment node={tp} path={[bi, ti]} plan={plan} onChange={onChange} can={can}>
-                <h4 className="pv-th" {...dnd.props([bi, ti], "y")}>{tp.name || UNTITLED}<span className="mute">{plural(tp.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>{tp.change && tp.change !== "keep" && <span className={`pl-chip c-${tp.change}`}>{CHANGE_LABEL[tp.change]}</span>}</h4>
+                <h4 className="pv-th" {...dnd.props([bi, ti], "y")}><span className="pv-bk pv-tk">{t("Téma", "Topic")} {bi + 1}.{ti + 1}</span>{tp.name || UNTITLED}<span className="mute">{plural(tp.lessons.length, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}</span>{tp.change && tp.change !== "keep" && <span className={`pl-chip c-${tp.change}`}>{CHANGE_LABEL[tp.change]}</span>}</h4>
               </HeadComment>
               <div className={`pv-grid${dnd.cls([bi, ti]).includes("drop-into") ? " drop-into" : ""}`} {...dnd.into([bi, ti])}>
                 {tp.lessons.map((l, li) => <LessonCard key={li} l={l} path={[bi, ti, li]} plan={plan} onChange={onChange} dnd={dnd} can={can} />)}

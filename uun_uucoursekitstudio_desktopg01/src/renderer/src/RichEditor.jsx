@@ -31,7 +31,8 @@ const ACTIONS = ["undo", "redo", "-", "bold", "italic", "underline", "strike", "
 const ACTIONS_INLINE = ["bold", "italic", "underline", "sup", "sub", "removeFormat", "-", "textColor", "-", "link", "code", "icon", "uu5String"];
 /** The uu5string of an editor value ("" when the editor is empty). */
 const toText = (v) => {
-  const s = v?.toString?.() ?? "";
+  // a gap $1 of a T01 / T09 task stays $1 (the editor writes "$" as &#36;)
+  const s = (v?.toString?.() ?? "").replace(/&(?:#36|#x24|dollar);(?=\d)/gi, "$");
   return s.replace(/^<uu5string\s*\/>\s*$/, "") ? (s.startsWith("<uu5string") ? s : UU5 + s) : "";
 };
 

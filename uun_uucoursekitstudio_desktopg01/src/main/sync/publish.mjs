@@ -6,6 +6,7 @@
 //  3. execute  — one call after another; a failure stops the rest and keeps what was done.
 // See docs/coursekit-model.md for the commands and their dtoIn.
 import { L as tr } from "../uiLang.mjs";
+import { gapSigns } from "../courseModel/layout.mjs";
 import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
 import { fieldChanges } from "../snapshots.mjs";
 import { backgroundOps } from "../courseBackground.mjs";
@@ -124,6 +125,8 @@ export function toDtoIn(kind, data, { bid, create = false, idMap = {}, configOid
   for (const k of PICK[kind]) if (data[k] !== undefined && !(create && LISTS[kind]?.includes(k))) dto[k] = data[k];
   if (kind === "question") {
     if (create) dto.type = data.type;
+    // a gap written by the visual editor as &#36;1 is sent as $1 (uuCourseKit: "A task must contain exactly one $1 sign.")
+    if ((data.type === "T01" || data.type === "T09") && dto.task && typeof dto.task === "object") dto.task = Object.fromEntries(Object.entries(dto.task).map(([l, s]) => [l, gapSigns(s)]));
     // the local pictures of answers (imageFile) are uploaded by addImage, never sent in the dtoIn
     if (Array.isArray(dto.answerList)) dto.answerList = dto.answerList.map((a) => (a && typeof a === "object" && !Array.isArray(a) && "imageFile" in a ? (({ imageFile, ...rest }) => rest)(a) : a)); // eslint-disable-line no-unused-vars
     if (create && (data.type === "T04" || data.type === "T05")) delete dto.answerList; // the answers of image questions come with their images (addImage)
