@@ -55,10 +55,25 @@ export async function cachedImage(dir, fileOid, download) {
   for (const [ext, type] of Object.entries(IMAGE_TYPES)) {
     try { return { type, data: await readFile(path.join(folder, `${fileOid}${ext}`)) }; } catch { /* not cached in this type */ }
   }
-  const img = await download();
+  let img = await download();
+  // older files of uuCourseKit are served as application/octet-stream: the type is then told by the content
+  if (!EXT_OF[img.type]) { const sniffed = sniffImageType(img.data); if (sniffed) img = { ...img, type: sniffed }; }
   const ext = EXT_OF[img.type];
   if (!ext) throw new Error(`Unexpected type of the picture: ${img.type || "(none)"}`);
   await mkdir(folder, { recursive: true });
   await writeFile(path.join(folder, `${fileOid}${ext}`), img.data);
   return img;
+}
+
+/** The type of a picture by its first bytes (PNG, JPEG, GIF, WebP, SVG), or null when it is none of them. */
+export function sniffImageType(data) {
+  const b = Buffer.from(data ?? []);
+  const at = (i, ...xs) => xs.every((x, k) => b[i + k] === x);
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (b.subarray(0, 6).toString("latin1").match(/^GIF8[79]a$/)) return "image/gif";
+  if (b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  const head = b.subarray(0, 1024).toString("utf8").replace(/^\uFEFF/, "").trimStart();
+  if (/^(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(head)) return "image/svg+xml";
+  return null;
 }

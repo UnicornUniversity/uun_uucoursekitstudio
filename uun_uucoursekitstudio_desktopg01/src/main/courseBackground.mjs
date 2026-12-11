@@ -10,6 +10,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { backgroundPrompt } from "./imagePrompt.mjs";
+import { sniffImageType } from "./assets.mjs";
 
 export const VARIANTS = ["full", "dimmed"];
 export const SIZES = ["m", "l", "xl"];
@@ -379,7 +380,7 @@ export async function copyBackground(dir, { client, bid }) {
       const oid = map[size] || map.default;
       if (!oid) continue;
       const img = await client.getBranchFile(bid, oid);
-      const ext = EXT_OF[img.type];
+      const ext = EXT_OF[img.type] ?? EXT_OF[sniffImageType(img.data)]; // older files are served as application/octet-stream
       if (!ext) throw new Error(`Unexpected type of the background picture: ${img.type || "(none)"}`);
       got[size] = await saveAsset(dir, tag, variant, size, img.data, ext);
     }

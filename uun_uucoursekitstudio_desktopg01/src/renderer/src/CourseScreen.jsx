@@ -40,7 +40,7 @@ const guideMessage = (id, title, scope) => t(
   `Read the whole guide “${title}” (study material ${id}; with source_read, part by part, until you have read all of it) and propose rules for creating courses from it with scope '${scope}' (a course-rules block). Do not record or change anything; the app records the rules I pick.`,
 );
 
-const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), logo: t("Načítám logo", "Loading the logo"), background: t("Načítám pozadí", "Loading the background"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
+const STEP_LABEL = { branch: t("Načítám větev", "Loading branch"), structure: t("Načítám strukturu", "Loading structure"), lessons: t("Načítám lekce", "Loading lessons"), tests: t("Načítám testy", "Loading tests"), logo: t("Načítám logo", "Loading the logo"), images: t("Stahuji obrázky", "Downloading pictures"), write: t("Ukládám", "Saving"), done: t("Hotovo", "Done") };
 
 export default function CourseScreen({ project, account, onAccountChange, onSettings, onBack, onOpenProject, onNewProject, onReplaced }) {
   const { dir } = project;
@@ -145,6 +145,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       if (r.merged) toast(t(`Staženo z uuCourseKit. Vaše změny (${r.keptLocal}) zůstaly zachované a čekají na publikaci.`, `Downloaded from uuCourseKit. Your changes (${r.keptLocal}) were kept and wait to be published.`), { ms: 6000 });
       else toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
         `Course downloaded: ${r.counts.lesson} lessons, ${r.counts.knowledgeCard} cards, ${r.counts.question} questions, ${r.counts.test} tests.${r.localChangesKept ? ` Local changes (${r.localChangesKept}) are kept in the version “Before download”.` : ""}`), { ms: 6000 });
+      if (r.images?.failed) setTimeout(() => toast(t(`${r.images.failed === r.images.total ? "Obrázky kurzu" : `Některé obrázky kurzu (${r.images.failed})`} se nepodařilo stáhnout. Stáhnou se, až je otevřete.`, `${r.images.failed === r.images.total ? "The pictures of the course" : `Some pictures of the course (${r.images.failed})`} could not be downloaded. They are downloaded when you open them.`), { ms: 8000 }), 6200);
       // the shared data of the branch (rules, materials, check) come with the download when nothing local is lost; otherwise the strip asks
       try {
         const sh = await call("share:auto", dir);

@@ -9,7 +9,7 @@ import { createSnapshot } from "../snapshots.mjs";
 import { baseSnapshotId, recordIncoming } from "../changes.mjs";
 import { saveLogo } from "../courseLogo.mjs";
 import { cachedImage } from "../assets.mjs";
-import { VARIANTS, SIZES } from "../courseBackground.mjs";
+import { remoteImages, isCached } from "../backup.mjs";
 import { loadSources } from "../courseSources.mjs";
 
 /** Entities whose working copy differs from the last pull: [key]. All of them when there was no pull. */
@@ -50,6 +50,27 @@ export async function fetchRemote(client, bid, onProgress = () => {}) {
 }
 
 /**
+ * Downloads the pictures of uuCourseKit the model uses that are not in .studio/images yet (4 at a time; the first alone, so that offline
+ * or without access all of them are not tried). → { total, downloaded, failed }; never throws.
+ */
+export async function downloadImages(dir, client, bid, model, onProgress = () => {}) {
+  const refs = remoteImages(model).filter((r) => (r.scope === "branch" ? client.getBranchFile : client.getEntityFile));
+  const missing = [];
+  for (const r of refs) if (!(await isCached(dir, r.fileOid))) missing.push(r);
+  const out = { total: refs.length, downloaded: 0, failed: 0 };
+  if (!missing.length) return out;
+  const get = async (r) => {
+    try { await cachedImage(dir, r.fileOid, () => (r.scope === "branch" ? client.getBranchFile(bid, r.fileOid) : client.getEntityFile(r.kind, bid, r.oid, r.fileOid))); out.downloaded++; return true; }
+    catch { out.failed++; return false; }
+    finally { onProgress({ step: "images", done: out.downloaded + out.failed, total: missing.length }); }
+  };
+  onProgress({ step: "images", done: 0, total: missing.length });
+  if (!(await get(missing[0]))) { out.failed = missing.length; return out; }
+  await mapLimit(missing.slice(1), 4, get);
+  return out;
+}
+
+/**
  * Downloads the branch into the working state. Without `merge` the working state becomes the branch (local changes go to the snapshot
  * "before-pull"). With `merge(remoteModel, working, remoteBefore)` → { model } | { blocked } the working state becomes `model` (the branch
  * with the local changes kept, sync.mjs); `blocked` stops the pull before anything is written.
@@ -79,14 +100,9 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   onProgress({ step: "logo" });
   const logo = client.getLogo ? await saveLogo(dir, client).catch(() => null) : null; // the look of the course tile; a failure does not stop the pull
 
-  // the background pictures of the course (uuStudyEngine shows them around the content), kept for the preview offline; a failure does not stop the pull
-  if (client.getBranchFile) {
-    onProgress({ step: "background" });
-    for (const v of VARIANTS) for (const s of SIZES) {
-      const oid = model.course?.[`${v}BackgroundImageMap`]?.[s];
-      if (oid) await cachedImage(dir, oid, () => client.getBranchFile(bid, oid)).catch(() => null);
-    }
-  }
+  // the pictures in uuCourseKit the course uses (background, topic tiles, answers, pictures in texts), kept for the preview offline and for
+  // the agent; only the missing ones are downloaded, a failure does not stop the pull (the window downloads a picture again when it shows it)
+  const images = await downloadImages(dir, client, bid, model, onProgress);
 
   onProgress({ step: "write" });
   await writeModel(dir, model);
@@ -102,5 +118,5 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   if (merged) await writeModel(dir, merged.model);
   const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
   onProgress({ step: "done" });
-  return { ok: true, pulledAt, counts, logo: Boolean(logo), issues, localChangesKept: changed.length, merged: Boolean(merged), keptLocal: merged ? localChanges(merged.model, { entities }).length : 0, beforeSnapshot, snapshot: snapshot.id, incoming: incoming?.keys.length ?? 0 };
+  return { ok: true, pulledAt, counts, logo: Boolean(logo), images, issues, localChangesKept: changed.length, merged: Boolean(merged), keptLocal: merged ? localChanges(merged.model, { entities }).length : 0, beforeSnapshot, snapshot: snapshot.id, incoming: incoming?.keys.length ?? 0 };
 }

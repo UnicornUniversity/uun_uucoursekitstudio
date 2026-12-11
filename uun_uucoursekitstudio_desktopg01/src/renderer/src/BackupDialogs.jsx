@@ -46,10 +46,7 @@ export function ExportBackupDialog({ dir, onClose }) {
           <p className="field-help">{t("Soubor obsahuje celý obsah kurzu: uložte ho na bezpečné místo a nesdílejte ho s nikým, kdo kurz nemá vidět.", "The file holds the whole course: keep it in a safe place and do not share it with anyone who should not see the course.")}</p>
         </>
       )}
-      <div className="row">
-        {r && <button type="button" onClick={() => call("backup:reveal", r.path).catch(() => {})}><Ico name="folder" />{t("Zobrazit soubor", "Show the file")}</button>}
-        <button type="button" disabled={busy} onClick={onClose} autoFocus>{t("Zavřít", "Close")}</button>
-      </div>
+      {r && <div className="row"><button type="button" onClick={() => call("backup:reveal", r.path).catch(() => {})} autoFocus><Ico name="folder" />{t("Zobrazit soubor", "Show the file")}</button></div>}
     </Dialog>
   );
 }
@@ -138,8 +135,7 @@ export function ReplacedNote({ r, onClose }) {
       <p className="field-help">{(r.mode === "content" ? t("Najdete ho ve složce kurzů ve skryté složce .backups a v záložce Verze jako verzi „Před obnovením“, ze které můžete obnovit vše nebo vybrané položky.", "It is in the hidden .backups folder of the courses folder and in the Versions tab as the version “Before restore”, from which you can restore everything or chosen items.") : t("Najdete ho ve složce kurzů ve skryté složce .backups. Nahrazení vrátíte tak, že tuto zálohu obnovíte volbou Nahradit stávající kurz.", "It is in the hidden .backups folder of the courses folder. To undo the replacement, restore this backup with Replace the existing course."))}</p>
       {r.warnings?.length > 0 && <p className="warn"><Ico name="alert" />{r.warnings.join(" ")}</p>}
       <div className="row">
-        <button type="button" onClick={() => call("backup:reveal", r.safety).catch(() => {})}><Ico name="folder" />{t("Zobrazit zálohu", "Show the backup")}</button>
-        <button type="button" onClick={onClose} autoFocus>{t("Zavřít", "Close")}</button>
+        <button type="button" onClick={() => call("backup:reveal", r.safety).catch(() => {})} autoFocus><Ico name="folder" />{t("Zobrazit zálohu", "Show the backup")}</button>
       </div>
     </Dialog>
   );

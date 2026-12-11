@@ -2,7 +2,7 @@
 // chats, import into the same course as a version; damaged and unsafe backups are refused.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, mkdir, readdir, stat, realpath } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, mkdir, readdir, stat, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
@@ -25,7 +25,11 @@ async function setup() {
   let dest = null;
   const api = createApi({ root, auth: { status: async () => ({ signedIn: true, name: "Autor", uuIdentity: "1-1" }) }, clientFor: client, saveFile: async () => dest, appInfo: () => ({ version: "9.9.9" }) });
   await api["course:pull"](p.dir);
-  return { tmp, root, claude, dir: p.dir, api, fetched, setDest: (d) => { dest = d; } };
+  // the pull downloads the pictures; a course pulled before that (or offline) has none of them: the export has to download them
+  const pulled = fetched.length;
+  await rm(path.join(p.dir, ".studio", "images"), { recursive: true, force: true });
+  fetched.length = 0;
+  return { tmp, pulled, root, claude, dir: p.dir, api, fetched, setDest: (d) => { dest = d; } };
 }
 
 test("the pictures of uuCourseKit the course uses: topic tiles, answers per language, pictures in texts, the background", () => {
@@ -45,6 +49,7 @@ test("the pictures of uuCourseKit the course uses: topic tiles, answers per lang
 
 test("export downloads the missing pictures, packs the whole course with its chats; restore makes a new course where the chat goes on", async () => {
   const s = await setup();
+  assert.ok(s.pulled >= 1, "the pull downloaded the pictures of the course");
   // a local change, a new picture, a version, a chat with its conversation kept by Claude Code
   const q = (await s.api["course:entity"](s.dir, `question/${OID.q1}`)).data;
   await s.api["course:mutate"](s.dir, "updateEntity", `question/${OID.q1}`, { ...q, name: { cs: "Upraveno offline" } });
