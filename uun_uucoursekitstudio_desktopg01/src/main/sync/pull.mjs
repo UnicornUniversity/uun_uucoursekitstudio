@@ -75,6 +75,8 @@ export async function downloadImages(dir, client, bid, model, onProgress = () =>
  * "before-pull"). With `merge(remoteModel, working, remoteBefore)` → { model } | { blocked } the working state becomes `model` (the branch
  * with the local changes kept, sync.mjs); `blocked` stops the pull before anything is written.
  */
+const namedOr = (v) => (v && (typeof v !== "object" || Object.values(v).some(Boolean)) ? v : null);
+
 export async function pull({ dir, client, onProgress = () => {}, now = () => new Date(), trackIncoming = true, merge = null }) {
   const project = await readProject(dir);
   if (!project?.course?.bid) throw new Error("The project is not linked to a course branch.");
@@ -108,7 +110,8 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   await writeModel(dir, model);
   const pulledAt = now().toISOString();
   const entities = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, { ...(meta[k] ?? {}), hash: hashOf(e) }]));
-  const courseName = model.course?.name ?? meta.course?.branch?.name ?? null;
+  // a branch whose config has no name: the name of the course is the title of its logo, never the name of the branch ("Master")
+  const courseName = namedOr(model.course?.name) ?? namedOr(logo?.title) ?? meta.course?.branch?.name ?? null;
   // the snapshot of what was pulled is the base of the local changes (their content before), remote.json points to it
   const snapshot = await createSnapshot(dir, { kind: "pull", label: "pull", now: now() });
   await writeRemote(dir, { baseUri: project.course.baseUri, awid: project.course.awid, bid, pulledAt, courseName, branch: meta.course?.branch ?? null, entities, baseSnapshot: snapshot.id });

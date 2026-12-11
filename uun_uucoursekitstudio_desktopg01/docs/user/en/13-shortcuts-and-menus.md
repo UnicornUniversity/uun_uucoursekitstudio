@@ -36,7 +36,7 @@
 - **uuCourseKit Studio** (macOS): About, **Check for Updates…**, **Settings…** (⌘,), Hide, Quit.
 - **File**: **Link a Course…** (⌘N), **Open Course** (the list of courses), **Dashboard** (⇧⌘D), **Close Course** (⇧⌘W), **Restore from a Backup…**, **Rules for All Courses…**, **Show the Course in Finder**, **Show the Courses Folder in Finder**, Close Window. On Windows and Linux also Settings… and Quit.
 - **Edit**: **Undo**, **Redo** (the typing, or the last change of the course), Cut, Copy, Paste, Paste and Match Style, Select All.
-- **Course**: **Course Settings**, **Rules…** (⌥⌘R), **Study Materials**, **Preview and Review** (⌥⌘V), **Change history** (⇧⌘H), **Versions**, **Export a Backup…**, **Pull from uuCourseKit** (⇧⌘R), **Publish to uuCourseKit…** (⇧⌘P), **Open in uuCourseKit**.
+- **Course**: **Course Settings**, **Rules…** (⌥⌘R), **Study Materials**, **Preview and Review** (⌥⌘V), **Change history** (⇧⌘H), **Versions**, **Export a Backup…**, **Import a Backup…**, **Link with uuCourseKit…** (a course without a link), **Pull from uuCourseKit** (⇧⌘R), **Publish to uuCourseKit…** (⇧⌘P), **Open in uuCourseKit**.
 - **Agent**: **New Chat** (⇧⌘N), **Show / Hide Agent** (⇧⌘L), **Agent Plans…** (⌥⌘P).
 - **View**: Actual Size, Zoom In, Zoom Out, Full Screen.
 - **Window**: Minimize, Zoom, Bring All to Front.

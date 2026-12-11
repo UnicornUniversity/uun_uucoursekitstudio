@@ -217,3 +217,12 @@ test("the courses keep the order set on the dashboard; a course linked since com
   assert.deepEqual((await listProjects(root)).map((p) => p.name), ["d", "a", "c", "b"]);
   assert.equal(await setProjectOrder(root, ["/elsewhere/x", path.join(root, "b")]), 1); // only folders of the projects folder
 });
+
+test("pull: a branch whose config has no name keeps the title of the logo as the name of the course, not the branch name", async () => {
+  const remote = remoteCourse();
+  remote.branch.data.branchConfig.data.name = null;
+  const { dir } = await pulledProject(remote);
+  const r = await readRemote(dir);
+  assert.equal(r.courseName.cs, "Matematika 6");
+  assert.notEqual(r.courseName, r.branch?.name);
+});

@@ -36,7 +36,7 @@
 - **uuCourseKit Studio** (macOS): O aplikaci, **Zkontrolovat aktualizace…**, **Nastavení…** (⌘,), Skrýt, Ukončit.
 - **Soubor**: **Propojit kurz** (⌘N), **Otevřít kurz** (seznam kurzů), **Dashboard (všechny kurzy)** (⇧⌘D), **Zavřít kurz** (⇧⌘W), **Obnovit ze zálohy…**, **Pravidla pro všechny kurzy…**, **Zobrazit kurz ve Finderu**, **Zobrazit složku kurzů ve Finderu**, Zavřít okno. Na Windows a Linuxu také Nastavení… a Konec.
 - **Úpravy**: **Zpět**, **Znovu** (psaní, nebo poslední změna kurzu), Vyjmout, Kopírovat, Vložit, Vložit bez formátování, Vybrat vše.
-- **Kurz**: **Nastavení kurzu**, **Pravidla…** (⌥⌘R), **Studijní materiály**, **Náhled a revize** (⌥⌘V), **Historie změn** (⇧⌘H), **Verze**, **Exportovat zálohu…**, **Stáhnout z uuCourseKit** (⇧⌘R), **Publikovat do uuCourseKit…** (⇧⌘P), **Otevřít v uuCourseKit**.
+- **Kurz**: **Nastavení kurzu**, **Pravidla…** (⌥⌘R), **Studijní materiály**, **Náhled a revize** (⌥⌘V), **Historie změn** (⇧⌘H), **Verze**, **Exportovat zálohu…**, **Importovat zálohu…**, **Propojit s uuCourseKit…** (kurz bez propojení), **Stáhnout z uuCourseKit** (⇧⌘R), **Publikovat do uuCourseKit…** (⇧⌘P), **Otevřít v uuCourseKit**.
 - **Agent**: **Nová konverzace** (⇧⌘N), **Zobrazit / skrýt agenta** (⇧⌘L), **Plány agenta…** (⌥⌘P).
 - **Zobrazení**: Skutečná velikost, Zvětšit, Zmenšit, Celá obrazovka.
 - **Okno**: Minimalizovat, Zvětšit okno, Vše do popředí.

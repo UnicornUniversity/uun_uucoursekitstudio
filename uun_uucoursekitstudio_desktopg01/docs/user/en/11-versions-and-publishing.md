@@ -67,12 +67,28 @@ The file holds the whole course: keep it in a safe place. It never contains sign
 
 **File → Restore from a Backup…** (or **Restore from backup** on the dashboard) reads the backup, shows what it holds and offers:
 
-- **As a new course**: a new folder linked to the same branch, with everything the backup holds. Unpublished changes of the backup stay unpublished, so you can review and publish them. Useful after losing a disk or on another computer.
+- **As a new course**: a new folder with everything the backup holds. Unpublished changes of the backup stay unpublished, so you can review and publish them. The dialog asks what to link the course with:
+  - **With the course the backup belongs to**: the branch of the backup. Useful after losing a disk or on another computer. When you already have a course of the same branch in the app, the dialog warns that two copies would publish into the same course and offers to replace it instead.
+  - **With another course in uuCourseKit**: you paste the address of a course (the project name is read from uuCourseKit). The app downloads the course (settings, logo, name) and puts the content of the backup into it, as **Content into a linked course** does. Then publish the course. The versions, history and check results of the backup are not taken over.
+  - **Do not link yet**: the course is in the app without a link (see **A course without a link** below). Useful when you do not have the address of the course in uuCourseKit yet.
 - **Replace the existing course** (only for a course of the same branch): the whole course is replaced by the backup: content, rules, materials, graphics, versions, history and chats. The folder and the name of the course stay. The current state is saved first as a backup in the hidden `.backups` folder of the courses folder, and the dialog shows its name afterwards. To undo the replacement, restore that backup the same way. While the agent works in the course, a check runs or the course is being published, the replacement is refused.
 - **As a version of the linked course** (only for a course of the same branch): the current state does not change; the backup appears in the **Versions** tab as **From a backup**, where you compare it and restore all of it or chosen items. **Restore from a backup…** in the **Versions** tab does the same.
 - **Content into a linked course** (into any linked course, even when the backup belongs to another course): the blocks, topics, lessons, cards, questions, tests, rules and study materials of the backup replace the content of the course. The link, name, logo and background of the course stay. The content gets new items, so **Publish** creates it in uuCourseKit and deletes what the branch had. The pictures from uuCourseKit the backup holds become pictures of the course and are uploaded again on publish. The current state is first saved into `.backups` (`…-before-import.ckbackup`) and as the version **Before restore**. The versions, history and chats of the backup are not taken over. This is how a new course in uuCourseKit becomes a copy of another: create an empty course, link it, restore the content into it and publish.
 
+You can also load a backup into the open course with **Course → Import a Backup…** (or **Import a backup…** in the course menu in the header).
+
 The app checks that the file is a course backup and is not damaged (a checksum of every file). A damaged backup is not restored.
+
+### A course without a link
+
+A course restored with **Do not link yet** shows **not linked** on the dashboard. You can edit it, check it, see it in the preview, work in it with the agent and export a backup of it. It cannot be downloaded or published: the header shows **Link with uuCourseKit** in place of **Publish**.
+
+**Link with uuCourseKit** (in the header, in the course menu or **Course → Link with uuCourseKit…**) asks for the address of a course and offers the project name from it:
+
+- **The course the content comes from** (the branch of the backup): the link comes back and everything stays as it is. Then download the current state; your unpublished changes are kept.
+- **Another course**: the course is downloaded from uuCourseKit, so the course gets its settings, logo and name. The content, rules and study materials go into it as new items and **Publish** creates them in uuCourseKit. When the course in uuCourseKit already has content, the dialog warns that publishing replaces it. The versions, change history and check results belong to the original course, so they are not taken over.
+
+Before linking, the app saves the whole course as a backup into `.backups` (`…-before-link.ckbackup`). When linking fails (for example you are signed out or the address does not lead to a course), the course stays as it was.
 
 ## Downloading again
 

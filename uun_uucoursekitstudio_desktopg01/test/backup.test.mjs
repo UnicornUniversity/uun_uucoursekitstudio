@@ -274,3 +274,84 @@ test("the content of a backup of another course goes into a linked course: new l
   // the version before the restore
   assert.ok((await listSnapshots(target.dir)).some((x) => x.kind === "before-restore"));
 });
+
+test("a backup restored without its link: a course not linked, working offline; pull and publish say it is not linked; linked later with the branch it came from, everything stays", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "bez-propojeni.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const r = await s.api["backup:restore"](dest, { mode: "new", name: "Kopie", link: "none" });
+  const p = await readProject(r.dir);
+  assert.equal(p.course, null);
+  assert.equal(p.origin.bid, (await readProject(s.dir)).course.bid, "it knows which branch its content came from");
+  assert.deepEqual(await readModel(r.dir), await readModel(s.dir), "the content is all there");
+  await assert.rejects(s.api["course:pull"](r.dir), /není propojený|not linked/);
+  await assert.rejects(s.api["publish:preview"](r.dir, {}), /není propojený|not linked/);
+  assert.equal(await s.api["course:remoteStatus"](r.dir), null);
+  assert.equal(await s.api["share:auto"](r.dir), null);
+  const listed = (await s.api["projects:list"]()).find((x) => x.dir === r.dir);
+  assert.equal(listed.course, null);
+  // a backup of the course not linked restores (and stays not linked)
+  const again = path.join(s.tmp, "bez-propojeni-2.ckbackup");
+  s.setDest(again);
+  await s.api["backup:export"](r.dir);
+  const info = await s.api["backup:inspect"](again);
+  assert.deepEqual(info.matches, []);
+  assert.equal((await readProject((await s.api["backup:restore"](again, { mode: "new", name: "Kopie 2" })).dir)).course, null);
+  // linked with the branch it came from: the link comes back, nothing else changes
+  const snaps = (await listSnapshots(r.dir)).length;
+  const l = await s.api["projects:link"](r.dir, { courseUrl: URL_WITH_BID, name: "Kopie" });
+  assert.equal(l.mode, "same");
+  assert.ok(l.safety.endsWith("-before-link.ckbackup"));
+  const linked = await readProject(r.dir);
+  assert.equal(linked.course.bid, p.origin.bid);
+  assert.equal(linked.origin, undefined);
+  assert.equal((await listSnapshots(r.dir)).length, snaps, "the versions stay");
+  await assert.rejects(s.api["projects:link"](r.dir, { courseUrl: URL_WITH_BID }), /already linked/);
+});
+
+test("a course not linked linked with another branch: its logo and name come from that branch, the content goes into it as new items, the versions of the old branch stay only in the backup", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "do-jineho.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const AWID2 = "0123456789abcdef0123456789abcdef", BID2 = "69df9feb12bffa3fed7b6d78", BASE2 = `https://uuapp.plus4u.net/uu-coursekit-maing02/${AWID2}`;
+  const empty = remoteCourse();
+  empty.structure.blockList = []; empty.lessonContents = {}; empty.tests = [];
+  empty.branch.data.branchConfig.data = { ...empty.branch.data.branchConfig.data, oid: "69df9feb12bffa3fed7b6d79", name: null, finalTestOid: null, blockOidList: [], trialTestOidList: [] };
+  const logo2 = { title: { cs: "Úplně nový kurz" }, subtitle: { cs: "" }, spec: "course", background: { from: "#000000", to: "#ffffff", direction: "bottomRight" } };
+  let fail = false;
+  const client2 = () => ({ ...fakeClient(empty), getLogo: async () => logo2, loadBranch: async () => { if (fail) throw new Error("Přihlaste se"); return structuredClone(empty.branch); } });
+  const api = createApi({ root: s.root, auth: { status: async () => ({ signedIn: true }) }, clientFor: (base) => (base === BASE2 ? client2() : fakeClient(remoteCourse())), saveFile: async () => null, appInfo: () => ({ version: "9.9.9" }) });
+
+  // the branch cannot be read: nothing changes, the course stays not linked
+  const r0 = await api["backup:restore"](dest, { mode: "new", name: "Pokus", link: "none" });
+  fail = true;
+  const before = await readModel(r0.dir);
+  await assert.rejects(api["projects:link"](r0.dir, { courseUrl: `${BASE2}/branch?id=${BID2}` }), /Přihlaste/);
+  assert.equal((await readProject(r0.dir)).course, null);
+  assert.deepEqual(await readModel(r0.dir), before);
+  fail = false;
+
+  // restored and linked with the new address in one step
+  const r = await api["backup:restore"](dest, { mode: "new", name: "Úplně nový kurz", link: "other", courseUrl: `${BASE2}/branch?id=${BID2}` });
+  assert.equal(r.mode, "new");
+  assert.equal(r.linkError, undefined);
+  const p = await readProject(r.dir);
+  assert.equal(p.course.bid, BID2);
+  assert.equal(p.name, "Úplně nový kurz");
+  const model = await readModel(r.dir);
+  assert.equal(Object.keys(model.lesson).length, 3);
+  assert.ok(Object.keys(model.lesson).every((oid) => oid.startsWith("local:")), "new items of the new branch");
+  assert.equal(model.course.oid, "69df9feb12bffa3fed7b6d79");
+  const listed = (await api["projects:list"]()).find((x) => x.dir === r.dir);
+  assert.deepEqual(listed.logo.title, { cs: "Úplně nový kurz" }, "the logo of the new course");
+  assert.deepEqual(listed.courseName, { cs: "Úplně nový kurz" }, "the name of the course: its logo, the branch has none");
+  assert.equal(r.linkMode, "content");
+  assert.ok((await listSnapshots(r.dir)).every((x) => x.kind !== "backup"), "no version of the old branch");
+  const pre = await api["publish:preview"](r.dir, {});
+  assert.equal(pre.changes.filter((c) => c.status === "delete").length, 0);
+  assert.ok(pre.changes.filter((c) => c.status === "create").length > 0, "the publish creates the content");
+  // nothing left beside the courses
+  assert.deepEqual((await readdir(s.root)).filter((n) => n.startsWith(".link")), []);
+});

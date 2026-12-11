@@ -2274,6 +2274,11 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 .bk-opt small{font-size:12px;line-height:1.4}
 .bk-opt.off{opacity:.55;cursor:default}
 #dialog .bk-opt input[type=radio]{flex:none;width:auto;padding:0;margin:3px 0 0}
+/* a new course from a backup: how it is linked (the branch of the backup, another address, not yet) */
+.bk-sub{margin:2px 0 8px 24px;padding:4px 0 4px 12px;border-left:2px solid var(--line)}
+.bk-sub .bk-opt{margin:6px 0 4px}
+.bk-sub .warn .link{margin-left:4px}
+.warn-t{color:var(--warn,#d97706);font-weight:600}
 #dialog p.err{color:#d23c3c;font-size:13px}
 #dialog .warn{display:flex;gap:6px;align-items:flex-start;color:#c27712;font-size:13px}
 #dialog .warn .ico{flex:none;width:16px;height:16px;margin-top:1px}

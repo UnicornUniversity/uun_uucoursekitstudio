@@ -28,6 +28,7 @@ import { createAuditRunner } from "./auditRunner.mjs";
 import { buildReport } from "./reviewReport.mjs";
 import { readNotesFile, setNoteFile, clearNotesFile, importNotes } from "./notes.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall, lessonOrder } from "./courseModel/testCheck.mjs";
+import { linkProject } from "./courseLink.mjs";
 import { exportBackup, readBackup, backupSummary, restoreAsProject, replaceProject, importAsSnapshot, importContent, remoteImages, isCached, backupFileName, BACKUP_EXT } from "./backup.mjs";
 import { listSnapshots, createSnapshot, readSnapshotModel, diffModels, restoreEntities } from "./snapshots.mjs";
 import { pull, localChanges } from "./sync/pull.mjs";
@@ -109,6 +110,11 @@ function uuAppGetter(auth, emit = () => {}) {
 
 export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
+  /** The branch the course is linked to; a course not linked yet (restored from a backup without its link) has none. */
+  const linkOf = (project) => {
+    if (!project?.course?.bid) throw new Error(L("Kurz zatím není propojený s uuCourseKit. Propojte ho s adresou kurzu (Propojit s uuCourseKit).", "The course is not linked to uuCourseKit yet. Link it with the address of a course (Link with uuCourseKit)."));
+    return project.course;
+  };
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
     const src = (await listSources(dir)).find((s) => s.id === id);
@@ -138,7 +144,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
   }
   backgroundCopier = (dir, url) => api["course:backgroundCopy"](dir, url);
   // the agent looks at a picture of a text already in uuCourseKit: downloaded with the author's sign-in
-  remoteImageReader = async (dir, kind, oid, fileOid) => { const project = await readProject(dir); return clientFor(project.course.baseUri).getEntityFile(kind, project.course.bid, oid, fileOid); };
+  remoteImageReader = async (dir, kind, oid, fileOid) => { const project = await readProject(dir); return clientFor(linkOf(project).baseUri).getEntityFile(kind, linkOf(project).bid, oid, fileOid); };
   linkFetcher = async (dir, url, title) => {
     const known = (await listSources(dir)).find((x) => x.url === url);
     const src = known ?? await addLinkSource(dir, url, { title });
@@ -215,7 +221,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
   const itemNames = (entities) => Object.fromEntries(Object.entries(entities).filter(([k]) => /^(question|knowledgeCard)\//.test(k)).map(([k, e]) => [k, { name: e.name, type: e.type ?? null, hidden: Boolean(e.hiddenQuestion), lessons: k.startsWith("question/") ? (e.usageList ?? []).filter((u) => u.type === "lesson").map((u) => u.oid) : e.lessonOidList ?? [] }]));
   /** After a publish: the pack this project took over (still the one in the branch) is marked as published. */
   async function closeTakenPack(dir) {
-    const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), kept = await readPacks(dir);
+    const c = linkOf(await readProject(dir)), ebc = ebcFor(c.baseUri, c.bid), kept = await readPacks(dir);
     const f = (await ebc.files()).get(packKey(c.bid));
     if (!f || !kept.taken || kept.taken !== f.binaryCode) return null;
     const m = await markPublished((await ebc.getData(f.oid)).data, { by: await whoAmI() });
@@ -230,7 +236,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
   /** A publish and what goes with it (the shared data, the taken pack); `onProgress` gets its steps. */
   async function publishRun(dir, resolutions, onProgress, { full = false, only = null } = {}) {
     const project = await readProject(dir);
-    const r = await publishCourse({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, onProgress, full, only });
+    const r = await publishCourse({ dir, client: clientFor(linkOf(project).baseUri), resolutions: resolutions ?? {}, onProgress, full, only });
     emit("course:changed", { dir, keys: [] });
     // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
     if (r.ok && r.keys?.length) {
@@ -333,9 +339,26 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       // a course whose branch config has no name (branchConfig.name null): the name is the title of the course as its logo shows it
       let courseName = pick(cfg.name);
       if (!courseName && client.getLogo) courseName = pick((await client.getLogo().catch(() => null))?.title);
-      return { courseName, branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang };
+      // linking a course with content to a branch that has some: the publish replaces it (the window says so first)
+      const hasContent = (cfg.blockOidList ?? []).length > 0;
+      return { courseName, branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang, hasContent };
     },
     "projects:create": ({ name, courseUrl }) => createProject({ root, name, courseUrl }),
+    /**
+     * Links a course not linked yet (restored from a backup without its link) with the branch of `courseUrl` (courseLink.mjs): the same
+     * branch it came from gets its link back; another one is downloaded and gets the content of the course. → { dir, name, mode, … }.
+     */
+    "projects:link": async (dir, { courseUrl, name = "" } = {}) => {
+      dir = await inRoot(dir);
+      if (agents.busy?.(dir)) throw new Error(L("Agent v tomto kurzu právě pracuje: počkejte, až skončí, nebo ho zastavte.", "The agent is working in this course: wait until it ends or stop it."));
+      if (audits.running?.(dir)) throw new Error(L("V kurzu běží kontrola: počkejte, až skončí, nebo ji zastavte.", "A check of the course is running: wait until it ends or stop it."));
+      let c;
+      try { c = parseCourseUri(courseUrl); } catch { throw new Error(L("Vložte adresu kurzu v uuCourseKit (…/uu-coursekit-maing02/…?bid=…).", "Paste the address of a course in uuCourseKit (…/uu-coursekit-maing02/…?bid=…).")); }
+      const r = await linkProject({ root, dir, courseUrl, name, client: clientFor(c.baseUri), appVersion: appInfo().version ?? "", onProgress: (p) => emit("pull:progress", { dir, ...p }) });
+      history.clear?.(dir); // undo would bring back the content of the course before it was linked
+      emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); emit("journal:changed", { dir });
+      return r;
+    },
     "course:open": (dir) => openCourse(dir),
     /** The review: { [key]: "ok" | "changed" } of what the author marked as reviewed. */
     "review:get": async (dir) => { dir = await inRoot(dir); return reviewState(dir, entityMap(await readModel(dir))); },
@@ -701,8 +724,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "assets:remote": async (dir, kind, oid, fileOid) => {
       dir = await inRoot(dir);
       const project = await readProject(dir);
-      const client = clientFor(project.course.baseUri);
-      return toDataUrl(await cachedImage(dir, fileOid, () => client.getEntityFile(kind, project.course.bid, oid, fileOid)));
+      const client = clientFor(linkOf(project).baseUri);
+      return toDataUrl(await cachedImage(dir, fileOid, () => client.getEntityFile(kind, linkOf(project).bid, oid, fileOid)));
     },
     // ---- the background of the course (uuStudyEngine: full around the course, dimmed while studying) ----
     /** Both variants as uuStudyEngine resolves them, with the picture of size l as a data URL (a new one first, else the one in uuCourseKit). */
@@ -728,7 +751,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const img = imageOf((await readModel(dir)).course, variant, "any");
       if (img.kind !== "remote") return null;
       const project = await readProject(dir);
-      return toDataUrl(await cachedImage(dir, img.fileOid, () => clientFor(project.course.baseUri).getBranchFile(project.course.bid, img.fileOid)));
+      return toDataUrl(await cachedImage(dir, img.fileOid, () => clientFor(linkOf(project).baseUri).getBranchFile(linkOf(project).bid, img.fileOid)));
     },
     /** Sets the colour config of `variant` (full | dimmed): { mainColor, textTone, gradient? }. */
     "course:backgroundColors": async (dir, variant, config) => {
@@ -896,7 +919,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       dir = await inRoot(dir);
       if (publishing.has(dir)) throw new Error("Publishing is running: wait until it ends.");
       const project = await readProject(dir);
-      const r = await previewPublish({ dir, client: clientFor(project.course.baseUri), resolutions: resolutions ?? {}, full, only: Array.isArray(only) ? only.map(String) : null, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
+      const r = await previewPublish({ dir, client: clientFor(linkOf(project).baseUri), resolutions: resolutions ?? {}, full, only: Array.isArray(only) ? only.map(String) : null, onProgress: (p) => emit("publish:progress", { dir, ...p }) });
       return { changes: r.changes, ops: r.ops, blocked: r.blocked, warnings: r.warnings, target: project.course, tree: r.tree, selected: r.selected ?? null, added: r.added ?? [] };
     },
     /** Whether a publish of the course runs (the panel may have been left and opened again): { running, progress, last }. */
@@ -921,7 +944,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** The pack of changes in the branch: { remote, manifest, mine, taken, dismissed, local } (manifest without the content). */
     "changes:packState": async (dir) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid);
+      const c = linkOf(await readProject(dir)), ebc = ebcFor(c.baseUri, c.bid);
       const f = (await ebc.files()).get(packKey(c.bid)) ?? null, kept = await readPacks(dir);
       const local = await changesFor(dir, "unpublished").then((x) => x.changes.length, () => null);
       if (!f) return { remote: null, local };
@@ -933,7 +956,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** Uploads the unpublished changes as a pack for another author (with a note), and the shared data (comments, review marks). */
     "changes:packUpload": async (dir, { note = "" } = {}) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid);
+      const c = linkOf(await readProject(dir)), ebc = ebcFor(c.baseUri, c.bid);
       const p = await packChanges(dir, { from: await whoAmI(), note });
       if (!p) throw new Error(L("Kurz nemá žádné nepublikované změny.", "The course has no unpublished changes."));
       const f = (await ebc.files()).get(packKey(c.bid)), binary = { data: p.buf, name: "changes.zip", type: "application/zip" };
@@ -947,7 +970,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** What taking the pack over would do: the items with the action (apply | same | conflict) and both versions for the conflicts. */
     "changes:packPlan": async (dir) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
+      const c = linkOf(await readProject(dir)), ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
       if (!f) throw new Error(L("Ve větvi nejsou žádné předané změny.", "The branch has no handed-over changes."));
       const pack = await readPack((await ebc.getData(f.oid)).data);
       const remote = await readRemote(dir);
@@ -956,7 +979,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** Takes the pack over (resolutions { key: "mine" | "theirs" } for the conflicts). */
     "changes:packTake": async (dir, resolutions = {}) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course, ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
+      const c = linkOf(await readProject(dir)), ebc = ebcFor(c.baseUri, c.bid), f = (await ebc.files()).get(packKey(c.bid));
       if (!f) throw new Error(L("Ve větvi nejsou žádné předané změny.", "The branch has no handed-over changes."));
       const pack = await readPack((await ebc.getData(f.oid)).data), from = pack.manifest?.from?.name;
       const r = await journaled(dir, "take", from ? L(`Převzetí změn od ${from}`, `Changes taken over from ${from}`) : L("Převzetí předaných změn", "Handed-over changes taken over"), () => applyPack(dir, pack, resolutions));
@@ -967,21 +990,21 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "changes:packDismiss": async (dir) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course, f = (await ebcFor(c.baseUri, c.bid).files()).get(packKey(c.bid));
+      const c = linkOf(await readProject(dir)), f = (await ebcFor(c.baseUri, c.bid).files()).get(packKey(c.bid));
       if (f) await writePacks(dir, { ...(await readPacks(dir)), dismissed: f.binaryCode });
       return true;
     },
     // ---- the studio data shared through the attachments of the course branch (branchShare.mjs) ----
-    "share:state": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return shareState(dir, ebcFor(c.baseUri, c.bid), c.bid); },
+    "share:state": async (dir) => { dir = await inRoot(dir); const p = await readProject(dir); if (!p?.course?.bid) return null; const c = p.course; return shareState(dir, ebcFor(c.baseUri, c.bid), c.bid); },
     "share:upload": async (dir, { force = false } = {}) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course, model = await readModel(dir);
+      const c = linkOf(await readProject(dir)), model = await readModel(dir);
       const lang = model.course?.primaryLanguage ?? "cs";
       return uploadShared(dir, ebcFor(c.baseUri, c.bid), { bid: c.bid, force, courseName: lsiOf(model.course?.name, lang) || path.basename(dir) });
     },
     "share:download": async (dir, { force = false } = {}) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course;
+      const c = linkOf(await readProject(dir));
       const r = await downloadShared(dir, ebcFor(c.baseUri, c.bid), { bid: c.bid, force });
       if (r.ok) { emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); }
       return r;
@@ -989,12 +1012,14 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** After a download of the course: takes the shared data of the branch when nothing local is lost (branchShare.mjs autoTakeShared). */
     "share:auto": async (dir) => {
       dir = await inRoot(dir);
-      const c = (await readProject(dir)).course;
+      const p = await readProject(dir);
+      if (!p?.course?.bid) return null;
+      const c = p.course;
       const r = await autoTakeShared(dir, ebcFor(c.baseUri, c.bid), c.bid);
       if (r.taken) { emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); }
       return r;
     },
-    "share:dismiss": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return dismissShared(dir, ebcFor(c.baseUri, c.bid), c.bid); },
+    "share:dismiss": async (dir) => { dir = await inRoot(dir); const p = await readProject(dir); if (!p?.course?.bid) return null; const c = p.course; return dismissShared(dir, ebcFor(c.baseUri, c.bid), c.bid); },
     /**
      * Downloads the branch. { keepLocal: true, resolutions } keeps the local changes on top of it (sync.mjs): while a conflict is undecided
      * it returns { ok: false, blocked, changes } and writes nothing. Without keepLocal the working state becomes the branch.
@@ -1002,7 +1027,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "course:pull": async (dir, { keepLocal = false, resolutions = {} } = {}) => {
       dir = await inRoot(dir);
       if (publishing.has(dir)) throw new Error(L("Probíhá publikace: počkejte, až skončí.", "Publishing is running: wait until it ends."));
-      const project = await readProject(dir), client = clientFor(project.course.baseUri), onProgress = (p) => emit("pull:progress", { dir, ...p });
+      const project = await readProject(dir), client = clientFor(linkOf(project).baseUri), onProgress = (p) => emit("pull:progress", { dir, ...p });
       return journaled(dir, "pull", L("Stažení z uuCourseKitu", "Download from uuCourseKit"), () => (keepLocal ? pullKeepingLocal({ dir, client, resolutions: resolutions ?? {}, onProgress }) : pull({ dir, client, onProgress })));
     },
     /** What changed in uuCourseKit since the last download (sync.mjs remoteStatus): reads the branch, writes nothing. */
@@ -1011,7 +1036,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (publishing.has(dir)) return null; // the publish downloads the branch itself
       const project = await readProject(dir);
       if (!project?.course?.bid || !(await readRemote(dir))) return null;
-      return remoteStatus({ dir, client: clientFor(project.course.baseUri) });
+      return remoteStatus({ dir, client: clientFor(linkOf(project).baseUri) });
     },
     // ---- the journal of the course (journal.mjs): who changed what and when ----
     /**
@@ -1132,8 +1157,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const refs = remoteImages(model), missing = [];
       for (const r of refs) if (!(await isCached(dir, r.fileOid))) missing.push(r);
       const failed = [];
-      if (missing.length && download) {
-        const client = clientFor(project.course.baseUri), bid = project.course.bid;
+      if (missing.length && download && project.course?.bid) {
+        const client = clientFor(linkOf(project).baseUri), bid = linkOf(project).bid;
         const get = (r) => cachedImage(dir, r.fileOid, () => (r.scope === "branch" ? client.getBranchFile(bid, r.fileOid) : client.getEntityFile(r.kind, bid, r.oid, r.fileOid)));
         let done = 0;
         progress({ step: "images", done, total: missing.length });
@@ -1149,7 +1174,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
             }
           }));
         }
-      } else failed.push(...missing.map((r) => ({ ...r, error: "not downloaded" })));
+      } else failed.push(...missing.map((r) => ({ ...r, error: project.course?.bid ? "not downloaded" : L("kurz není propojený s uuCourseKit", "the course is not linked to uuCourseKit") })));
       const r = await exportBackup(dir, dest, { appVersion: appInfo().version ?? "", missingImages: failed, onProgress: progress });
       progress({ step: "done" });
       return { path: dest, ...r, images: refs.length, downloaded: missing.length - failed.length };
@@ -1161,17 +1186,18 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const f = typeof file === "string" && file ? file : await pickBackup();
       if (!f) return null;
       const b = await readBackup(f);
-      const same = (await listProjects(root)).filter((p) => p.course?.bid === b.manifest.course.bid && p.course?.awid === b.manifest.course.awid);
-      // every linked course: the content of the backup can go into any of them (mode "content")
-      const all = (await listProjects(root)).filter((p) => p.course?.bid);
-      return { file: f, ...backupSummary(b), matches: same.map((p) => ({ dir: p.dir, name: p.name })), projects: all.map((p) => ({ dir: p.dir, name: p.name })) };
+      const list = await listProjects(root), link = b.manifest.course;
+      const same = link?.bid ? list.filter((p) => p.course?.bid === link.bid && p.course?.awid === link.awid) : [];
+      // every course with a download (linked, or restored without its link): the content of the backup can go into any of them (mode "content")
+      const all = list.filter((p) => p.course?.bid || p.pulledAt);
+      return { file: f, ...backupSummary(b), matches: same.map((p) => ({ dir: p.dir, name: p.name })), projects: all.map((p) => ({ dir: p.dir, name: p.name, linked: Boolean(p.course?.bid) })) };
     },
     /**
      * Restores a backup. mode "new": a new course project (name); "replace": the whole course `dir` of the same branch (its current
      * state is backed up into <root>/.backups first); "version": into the course `dir` of the same branch as a version the Versions
      * tab compares and restores item by item. → { mode, dir, name, … }.
      */
-    "backup:restore": async (file, { mode = "new", dir = null, name = "" } = {}) => {
+    "backup:restore": async (file, { mode = "new", dir = null, name = "", link = "same", courseUrl = "" } = {}) => {
       if (typeof file !== "string" || !file) throw new Error(L("Není vybraný soubor zálohy.", "No backup file is chosen."));
       if (mode === "replace") {
         dir = await inRoot(dir);
@@ -1200,8 +1226,15 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
         emit("course:changed", { dir, keys: [] });
         return { mode, dir, name: (await readProject(dir))?.name ?? path.basename(dir), snapshot: snap };
       }
-      const r = await restoreAsProject({ root, file, name });
-      return { mode: "new", ...r };
+      // link "same": the branch of the backup; "none": not linked (the author links it later); "other": linked with `courseUrl` right away
+      const r = await restoreAsProject({ root, file, name, linked: link === "same" });
+      if (link !== "other") return { mode: "new", ...r };
+      try {
+        const l = await api["projects:link"](r.dir, { courseUrl, name });
+        return { ...r, ...l, mode: "new", linkMode: l.mode, warnings: [...r.warnings, ...(l.warnings ?? [])] };
+      } catch (e) {
+        return { mode: "new", ...r, linkError: e.message, warnings: [...r.warnings, L(`Kurz je obnovený, ale propojení se nepodařilo (${e.message}). Propojte ho později (Propojit s uuCourseKit).`, `The course is restored, but linking failed (${e.message}). Link it later (Link with uuCourseKit).`)] };
+      }
     },
   };
   return api;

@@ -67,12 +67,28 @@ Soubor obsahuje celý kurz: ukládejte ho na bezpečné místo. Přihlašovací 
 
 **Soubor → Obnovit ze zálohy…** (nebo **Obnovit ze zálohy** na dashboardu) zálohu načte, ukáže, co obsahuje, a nabídne:
 
-- **Jako nový kurz**: vznikne nová složka propojená se stejnou větví, se vším, co záloha obsahuje. Nepublikované změny ze zálohy zůstanou nepublikované, takže je můžete zkontrolovat a publikovat. Hodí se po ztrátě disku nebo na jiném počítači.
+- **Jako nový kurz**: vznikne nová složka se vším, co záloha obsahuje. Nepublikované změny ze zálohy zůstanou nepublikované, takže je můžete zkontrolovat a publikovat. Dialog se zeptá, s čím kurz propojit:
+  - **S kurzem, ke kterému záloha patří**: stejná větev jako záloha. Hodí se po ztrátě disku nebo na jiném počítači. Když už kurz se stejnou větví v aplikaci máte, dialog upozorní, že by dvě kopie publikovaly do stejného kurzu, a nabídne ho raději nahradit.
+  - **S jiným kurzem v uuCourseKit**: vložíte adresu kurzu (název projektu se načte z uuCourseKit). Aplikace kurz stáhne (nastavení, logo, název) a obsah zálohy do něj přenese stejně jako volba **Obsah do propojeného kurzu**. Pak kurz publikujte. Verze, historie a výsledky kontroly ze zálohy se nepřenášejí.
+  - **Zatím nepropojovat**: kurz bude v aplikaci bez propojení (viz **Kurz bez propojení** níže). Hodí se, když adresu kurzu v uuCourseKit ještě nemáte.
 - **Nahradit stávající kurz** (jen pro kurz se stejnou větví): celý kurz se nahradí zálohou, tedy obsah, pravidla, materiály, grafika, verze, historie i chaty. Složka a název kurzu zůstanou. Aktuální stav se předtím uloží jako záloha do skryté složky `.backups` ve složce kurzů a dialog po nahrazení ukáže, jak se jmenuje. Nahrazení vrátíte tak, že tuto zálohu obnovíte stejnou volbou. Když v kurzu pracuje agent, běží kontrola nebo publikace, nahrazení počká, až skončí.
 - **Jako verzi do propojeného kurzu** (jen pro kurz se stejnou větví): aktuální stav se nezmění, záloha se objeví v záložce **Verze** jako **Ze zálohy**. Tam ji porovnáte a obnovíte celou nebo jen vybrané položky. Stejně funguje tlačítko **Obnovit ze zálohy…** v záložce **Verze**.
 - **Obsah do propojeného kurzu** (do kteréhokoli propojeného kurzu, i když záloha patří k jinému kurzu): bloky, témata, lekce, kartičky, otázky, testy, pravidla a studijní materiály ze zálohy nahradí obsah kurzu. Propojení, název, logo a pozadí kurzu zůstanou. Obsah dostane nové položky, takže ho **Publikovat** v uuCourseKit vytvoří a dosavadní obsah větve smaže. Obrázky z uuCourseKit, které záloha má, se převedou na obrázky kurzu a při publikaci se nahrají znovu. Aktuální stav se předtím uloží do `.backups` (`…-before-import.ckbackup`) a jako verze **Před obnovením**. Verze, historie a chaty ze zálohy se nepřenášejí. Tak založíte nový kurz v uuCourseKit jako kopii jiného: vytvořte prázdný kurz, propojte ho, obnovte do něj obsah a publikujte.
 
+Zálohu do otevřeného kurzu načtete také přes **Kurz → Importovat zálohu…** (nebo **Importovat zálohu…** v menu kurzu v hlavičce).
+
 Aplikace kontroluje, že soubor je záloha kurzu a není poškozený (kontrolní součet každého souboru). Poškozenou zálohu neobnoví.
+
+### Kurz bez propojení
+
+Kurz obnovený volbou **Zatím nepropojovat** má na dashboardu štítek **nepropojeno**. Můžete ho upravovat, kontrolovat, prohlížet v náhledu, pracovat v něm s agentem i z něj exportovat zálohu. Stahovat a publikovat ho ale nejde: místo **Publikovat** je v hlavičce **Propojit s uuCourseKit**.
+
+**Propojit s uuCourseKit** (v hlavičce, v menu kurzu nebo **Kurz → Propojit s uuCourseKit…**) se zeptá na adresu kurzu a podle ní nabídne název projektu:
+
+- **Kurz, ze kterého obsah pochází** (stejná větev, ze které je záloha): propojení se obnoví a vše zůstane, jak je. Pak stáhněte aktuální stav, vaše nepublikované změny zůstanou zachované.
+- **Jiný kurz**: kurz se stáhne z uuCourseKit, takže kurz dostane jeho nastavení, logo a název. Obsah, pravidla a studijní materiály se do něj přenesou jako nové položky a **Publikovat** je v uuCourseKit vytvoří. Když kurz v uuCourseKit už nějaký obsah má, dialog upozorní, že ho publikace nahradí. Verze, historie změn a výsledky kontroly patří k původnímu kurzu, a proto se nepřenášejí.
+
+Před propojením aplikace uloží celý kurz jako zálohu do `.backups` (`…-before-link.ckbackup`). Když propojení selže (například nejste přihlášení nebo adresa nevede na kurz), kurz zůstane, jak byl.
 
 ## Nové stažení
 

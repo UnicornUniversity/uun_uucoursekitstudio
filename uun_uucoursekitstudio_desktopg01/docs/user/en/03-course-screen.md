@@ -4,7 +4,7 @@ The course screen has three parts: the **agent** on the left (the chat, see [The
 
 ## The header
 
-- **Course menu** (name ▾): at the top the full name of the course and when it was downloaded; then **Course settings**, **Course rules** (with their number), **Study materials** (with their number), **Versions** and **Export a backup…**; under **uuCourseKit** **Download again** (⇧⌘R) and **Open in uuCourseKit**; under **Switch course** the other linked courses; at the bottom **All courses** (⇧⌘D) and **Link a course**.
+- **Course menu** (name ▾): at the top the full name of the course and when it was downloaded; then **Course settings**, **Course rules** (with their number), **Study materials** (with their number), **Versions**, **Export a backup…** and **Import a backup…**; under **uuCourseKit** **Download again** (⇧⌘R, for a course without a link **Link with uuCourseKit…**) and **Open in uuCourseKit**; under **Switch course** the other linked courses; at the bottom **All courses** (⇧⌘D) and **Link a course**.
 - **Plan to approve**: appears when the agent proposed a plan and is waiting for you. A click opens it ([Plans](06-agent.md#plans)).
 - **Agent**: shows a hidden chat (⇧⌘L).
 - **Preview**: the course as a student sees it, and the review (⌥⌘V, see [Preview and review](08-check-and-review.md#preview-and-review)).

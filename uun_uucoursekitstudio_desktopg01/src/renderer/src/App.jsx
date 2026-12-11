@@ -80,7 +80,7 @@ export default function App() {
         <MenuUpdateCheck />
         <SignInWait />
         {project ? <CourseScreen key={`${project.dir}#${project.n ?? 0}`} {...shared} project={project} onBack={() => setProject(null)} onOpenProject={setProject} onReplaced={(r) => { setProject({ dir: r.dir, name: r.name, n: Date.now() }); setReplaced(r); }} onNewProject={() => { setProject(null); setCreateRequest((n) => n + 1); }} /> : <Dashboard {...shared} onOpen={setProject} createRequest={createRequest} onRestore={() => setRestore(true)} />}
-        {restore && <RestoreBackupDialog onClose={() => setRestore(false)} onDone={(r) => { setRestore(false); setProject({ dir: r.dir, name: r.name, n: Date.now(), ...(r.mode === "version" ? { openTab: "versions" } : {}) }); if (r.mode === "replace" || r.mode === "content") setReplaced(r); }} />}
+        {restore && <RestoreBackupDialog onClose={() => setRestore(false)} onDone={(r) => { setRestore(false); setProject({ dir: r.dir, name: r.name, n: Date.now(), ...(r.mode === "version" ? { openTab: "versions" } : {}) }); if (r.mode === "replace" || r.mode === "content" || (r.mode === "new" && (r.linkMode || r.linkError))) setReplaced(r); }} />}
         {replaced && <ReplacedNote r={replaced} onClose={() => setReplaced(null)} />}
         {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
         {settings && <SettingsDialog theme={theme} onClose={() => { setSettings(false); refreshAgents(); }} />}

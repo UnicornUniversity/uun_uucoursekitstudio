@@ -13,6 +13,7 @@ import TestsView from "./TestsView.jsx";
 import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
 import { ExportBackupDialog, RestoreBackupDialog } from "./BackupDialogs.jsx";
+import { LinkCourseDialog } from "./CourseLink.jsx";
 import HistoryView from "./HistoryView.jsx";
 import RulesDialog from "./RulesDialog.jsx";
 import PlanCanvas from "./PlanCanvas.jsx";
@@ -50,6 +51,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [tab, setTab] = useState(project.openTab ?? "overview");
   useEffect(() => { if (project.openTab) setTab(project.openTab); }, [project]); // a backup restored as a version opens Versions
   const [backup, setBackup] = useState(null); // "export" | "import" (a backup of this branch as a version)
+  const [linking, setLinking] = useState(false); // Propojit s uuCourseKit… of a course not linked
   const [histFocus, setHistFocus] = useState(null); // the history opened at something: { unpublished } | { group } (an agent's request)
   const openHistory = (focus = null) => { setHistFocus({ ...(focus ?? {}), n: Date.now() }); setTab("history"); };
   const [lang, setLang] = useState(null);
@@ -158,6 +160,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   }
   // every way of downloading (button, ⇧⌘R, the course menu, "downloaded …"): local changes are never overwritten without asking
   function requestPull() {
+    if (!linked) { setLinking(true); return; }
     if (pulling || !account?.signedIn) return;
     if (course?.remote && course?.localChanges?.length) setSyncAsk(true);
     else doPull().catch(() => {});
@@ -167,14 +170,16 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const editLang = lang && languages.includes(lang) ? lang : course?.course?.primaryLanguage ?? languages[0];
   const name = lsiText(course?.course?.name, editLang) || project.name;
   const pulled = Boolean(course?.remote);
+  // a course restored from a backup without its link: worked on offline, linked with an address later (Propojit s uuCourseKit)
+  const linked = !course || Boolean(course.project?.course?.bid);
   const pulledAt = course?.remote?.pulledAt;
   shownPull.current = pulledAt ?? null;
   useEffect(() => {
-    if (!pulledAt || !account?.signedIn) return undefined;
+    if (!pulledAt || !account?.signedIn || !linked) return undefined;
     checkRemote();
     const id = setInterval(checkRemote, 15 * 60 * 1000);
     return () => clearInterval(id);
-  }, [pulledAt, account?.signedIn, checkRemote]);
+  }, [pulledAt, account?.signedIn, linked, checkRemote]);
   const syncTitle = !account?.signedIn ? t("Pro stažení se přihlaste do Plus4U", "Sign in to Plus4U to download")
     : remoteNews?.total ? t(`V uuCourseKit ${remoteNews.total === 1 ? "je" : remoteNews.total < 5 ? "jsou" : "je"} ${plural(remoteNews.total, ["nová změna", "nové změny", "nových změn"], [])} od posledního stažení (${formatTs(pulledAt)}). Stáhnout (⇧⌘R)`, `uuCourseKit has ${plural(remoteNews.total, [], ["new change", "new changes"])} since the last download (${formatTs(pulledAt)}). Download (⇧⌘R)`)
     : t(`Stáhnout aktuální stav z uuCourseKit (⇧⌘R) · staženo ${formatTs(pulledAt)}`, `Download the current state from uuCourseKit (⇧⌘R) · downloaded ${formatTs(pulledAt)}`);
@@ -226,8 +231,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     else if (id === "course:sources") { aside(); setTab("sources"); }
     else if (id === "course:versions") { aside(); setTab("versions"); }
     else if (id === "course:backup") setBackup("export");
+    else if (id === "course:importBackup") setBackup("import");
+    else if (id === "course:link") { if (!linked) setLinking(true); else toast(t("Kurz už je propojený s uuCourseKit.", "The course is already linked with uuCourseKit.")); }
     else if (id === "course:changeHistory") { aside(); openHistory(); }
-    else if (id === "course:publish") { aside(); setTab("publish"); }
+    else if (id === "course:publish") { if (!linked) setLinking(true); else { aside(); setTab("publish"); } }
     else if (id === "course:pull") requestPull();
     else if (id === "course:openRemote") { if (course?.project?.course?.url) window.open(course.project.course.url, "_blank"); }
     else if (id === "chat:toggle") { if (hasAgent) setChatOpen((o) => !o); }
@@ -411,10 +418,13 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("history"))}><Ico name="history" /><span>{t("Historie změn", "Change history")}</span></button>
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><Ico name="clock" /><span>{t("Verze", "Versions")}</span></button>
                     <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setBackup("export"); }}><Ico name="download" /><span>{t("Exportovat zálohu…", "Export a backup…")}</span></button>
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setBackup("import"); }}><Ico name="upload" /><span>{t("Importovat zálohu…", "Import a backup…")}</span></button>
                   </div>
                   <div className="pm-grp">
                     <div className="pm-h">uuCourseKit</div>
-                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); requestPull(); }}><Ico name="cloudDown" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
+                    {linked
+                      ? <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); requestPull(); }}><Ico name="cloudDown" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
+                      : <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setLinking(true); }}><Ico name="cloudUp" /><span>{t("Propojit s uuCourseKit…", "Link with uuCourseKit…")}</span></button>}
                     {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><Ico name="open" /><span>{t("Otevřít v uuCourseKit", "Open in uuCourseKit")}</span></button>}
                   </div>
                   <div className="pm-grp">
@@ -439,12 +449,14 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             <div id="projsw" className="tbgroup" role="group" aria-label={t("Kurz", "Course")}>
               {!(chatOpen && hasAgent) && agentsNow && <button type="button" disabled={!hasAgent} title={hasAgent ? t("Zobrazit agenta (⇧⌘L)", "Show agent (⇧⌘L)") : t("Agent není k dispozici: nainstalujte a přihlaste Claude Code nebo Codex (Nastavení…)", "No agent available: install and sign in to Claude Code or Codex (Settings…)")} onClick={() => setChatOpen(true)}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><span>Agent</span></button>}
               {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title={t("Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)", "Preview and review: see the course as a student, go through lessons, mark and comment (⌥⌘V)")} onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>{t("Náhled", "Preview")}</span></button>}
-              {pulled && (
+              {pulled && linked && (
                 <button id="syncbtn" type="button" className={`${pulling ? "spin" : ""}${remoteNews?.total ? " news" : ""}`} disabled={Boolean(pulling) || !account?.signedIn} title={syncTitle} aria-label={syncTitle} onClick={requestPull}>
                   <Ico name={pulling ? "sync" : "cloudDown"} /><span>{t("Stáhnout", "Download")}</span>{remoteNews?.total ? <span className="pubcount">{remoteNews.total}</span> : null}
                 </button>
               )}
-              {!course ? null : pulled
+              {!course ? null : !linked
+                ? <button type="button" className="pubbtn has" title={t("Kurz zatím není propojený s uuCourseKit: vložte adresu kurzu, do kterého ho chcete publikovat", "The course is not linked with uuCourseKit yet: paste the address of the course to publish it to")} onClick={() => setLinking(true)}><Ico name="cloudUp" /><span>{t("Propojit s uuCourseKit", "Link with uuCourseKit")}</span></button>
+                : pulled
                 ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}${tab === "publish" ? " cur" : ""}`} aria-current={tab === "publish" ? "page" : undefined} title={account?.signedIn ? t("Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)", "Review and publish changes to uuCourseKit (⇧⌘P)") : t("Pro publikaci se přihlaste do Plus4U – klikněte (⇧⌘P)", "Sign in to Plus4U to publish – click (⇧⌘P)")} onClick={() => { planHandle?.close(); setTab("publish"); }}><Ico name="cloudUp" /><span>{t("Publikovat", "Publish")}</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
                 : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? t("Načíst aktuální stav větve z uuCourseKit", "Load the current state of the branch from uuCourseKit") : t("Nejdřív se přihlaste do Plus4U", "Sign in to Plus4U first")} onClick={() => requestPull()}><Ico name={pulling ? "sync" : "cloudDown"} /><span>{t("Stáhnout kurz", "Download course")}</span></button>}
             </div>
@@ -489,9 +501,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           {course && (
             <div className="cv-sub cv-row">
               <span className="grow">
+              {!linked ? <><span className="warn-t">{t("nepropojeno s uuCourseKit", "not linked with uuCourseKit")}</span> · <button type="button" className="link" onClick={() => setLinking(true)}>{t("propojit…", "link…")}</button></> : <>
               {t("větev", "branch")} {course.project?.course?.bid}{kitUrl && <> · <a className="link" href={kitUrl} target="_blank" rel="noreferrer" title={t("Otevřít kurz s touto větví v uuCourseKit (v prohlížeči)", "Open the course with this branch in uuCourseKit (in the browser)")}>{t("otevřít v uuCourseKit ↗", "open in uuCourseKit ↗")}</a></>} · {pulled
                 ? <button type="button" className="link" disabled={Boolean(pulling) || !account?.signedIn} onClick={requestPull} title={syncTitle}>{t(`staženo ${formatTs(course.remote.pulledAt)}`, `downloaded ${formatTs(course.remote.pulledAt)}`)}</button>
                 : t("zatím nestaženo", "not downloaded yet")}
+              </>}
               {remoteNews?.total > 0 && <> · <button type="button" className="link sync-news" disabled={Boolean(pulling) || !account?.signedIn} onClick={requestPull} title={syncTitle}>{t(`v uuCourseKit ${plural(remoteNews.total, ["nová změna", "nové změny", "nových změn"], [])}`, `${plural(remoteNews.total, [], ["new change", "new changes"])} in uuCourseKit`)}</button></>}
               {course.incoming && !remoteNews?.total && <> · <button type="button" className="link" onClick={() => reviewChanges("incoming")} title={t("Projít, co poslední stažení přineslo z uuCourseKit, s obsahem před a po", "Review what the last download brought from uuCourseKit, with the content before and after")}>{t(`ze serveru ${plural(course.incoming.count, ["změna", "změny", "změn"], [])}`, `from the server: ${plural(course.incoming.count, [], ["change", "changes"])}`)}</button></>}
               {course.localChanges.length > 0 && <> · <button type="button" className="link" onClick={() => reviewChanges("unpublished")} title={t("Projít nepublikované změny s obsahem před a po", "Review the unpublished changes with the content before and after")}>{t(`lokální změny: ${course.localChanges.length}`, `local changes: ${course.localChanges.length}`)}</button> <button type="button" className="link" onClick={() => openHistory({ unpublished: true })} title={t("Kdo a kdy změny od poslední publikace udělal (Historie změn)", "Who made the changes since the last publish and when (Change history)")}>{t("(historie)", "(history)")}</button></>}
@@ -535,6 +549,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       </section>
       {changeReview && course && pulled && <ChangeReview key={changeReview.n} dir={dir} course={course} lang={editLang} scope={changeReview.scope} onClose={() => { setChangeReview(null); setRevision((r) => r + 1); }} onEdit={(lessonOid, key) => { setChangeReview(null); if (key) openItem(lessonOid, key); else select(`lesson/${lessonOid}`); }} onChanged={() => { setRevision((r) => r + 1); load(); }} />}
       {backup === "export" && <ExportBackupDialog dir={dir} onClose={() => setBackup(null)} />}
+      {linking && course && <LinkCourseDialog dir={dir} project={course.project} onClose={() => setLinking(false)} onLinked={(r) => { setLinking(false); onReplaced?.({ ...r, mode: "link", linkMode: r.mode }); }} />}
       {backup === "import" && <RestoreBackupDialog intoDir={dir} onClose={() => setBackup(null)} onDone={(r) => { setBackup(null); if (r.mode === "replace" || r.mode === "content") onReplaced?.(r); else if (r.mode === "version" && r.dir === dir) { setTab("versions"); setRevision((n) => n + 1); toast(t("Záloha je uložená jako verze: porovnejte ji a obnovte, co potřebujete.", "The backup is saved as a version: compare it and restore what you need.")); } else onOpenProject?.({ dir: r.dir, name: r.name, ...(r.mode === "version" ? { openTab: "versions" } : {}) }); }} />}
       {syncAsk && course && <SyncDialog localCount={course.localChanges?.length ?? 0} status={remoteNews} lang={editLang} busy={Boolean(pulling)} onRun={doPull} onReviewLocal={() => reviewChanges("unpublished")} onClose={() => setSyncAsk(false)} />}
       {previewOpen && course && pulled && <CoursePreview start={previewAt} startMode={previewMode} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}

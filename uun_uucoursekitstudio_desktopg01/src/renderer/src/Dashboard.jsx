@@ -8,6 +8,7 @@ import { Ico, Dialog, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
 import CourseTile from "./CourseTile.jsx";
 import { t } from "./i18n.js";
+import { useCourseUrl, URL_ERROR } from "./CourseLink.jsx";
 
 const FILTERS = [["all", t("Všechny", "All")], ["pulled", t("Stažené", "Downloaded")], ["new", t("Nestažené", "Not downloaded")]];
 
@@ -100,8 +101,9 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
                     <div className="dc-pic">{p.logo ? <CourseTile logo={p.logo} fallbackTitle={lsiText(p.courseName) || p.name} /> : <span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span>}</div>
                     <div className="dc-meta">
                       <b>{p.name}</b>
-                      <span className="mute">{lsiText(p.courseName) || t(`větev ${p.course?.bid}`, `branch ${p.course?.bid}`)}</span>
+                      <span className="mute">{lsiText(p.courseName) || (p.course?.bid ? t(`větev ${p.course.bid}`, `branch ${p.course.bid}`) : "")}</span>
                       <div className="dc-tags">
+                        {!p.course?.bid && <span className="dc-tag plan" title={t("Kurz obnovený ze zálohy bez propojení: propojte ho s adresou kurzu v uuCourseKit, až ji budete mít.", "A course restored from a backup without its link: link it with the address of a course in uuCourseKit once you have it.")}>{t("nepropojeno", "not linked")}</span>}
                         {p.pulledAt ? <span className="dc-tag">{t("staženo", "downloaded")} {formatTs(p.pulledAt)}</span> : <span className="dc-tag plan">{t("zatím nestaženo", "not downloaded yet")}</span>}
                       </div>
                     </div>
@@ -118,9 +120,6 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
     </div>
   );
 }
-
-// a course branch: …/<route>?bid=<branchId> or the branch page …/branch?id=<branchId>
-const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}\/(?:[^?]*\?(.*&)?bid=[0-9a-f]{24}|branch\/?\?(.*&)?id=[0-9a-f]{24})/i;
 
 /** Removing a linked course from Studio: its folder goes to the trash; the course in uuCourseKit stays as it is. */
 function RemoveProjectDialog({ project, onClose, onRemoved }) {
@@ -147,49 +146,19 @@ function RemoveProjectDialog({ project, onClose, onRemoved }) {
 }
 
 function CreateProjectDialog({ onClose, onCreated }) {
-  const [url, setUrl] = useState("");
-  const [name, setName] = useState("");
-  const [touched, setTouched] = useState(false); // the author wrote a name: it is not replaced by the name of the course
-  const [peek, setPeek] = useState(null); // { courseName, branchName } | { error } | "loading"
+  const c = useCourseUrl();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  // the name of the course and its branch, read from uuCourseKit as soon as the address is valid
-  useEffect(() => {
-    const u = url.trim();
-    if (!URL_RE.test(u)) { setPeek(null); return; }
-    let live = true;
-    setPeek("loading");
-    const timer = setTimeout(() => call("projects:peek", u).then((p) => {
-      if (!live) return;
-      setPeek(p);
-      if (!touched && p.courseName) setName(p.branchCode && p.branchCode !== "master" && p.branchName ? `${p.courseName} (${p.branchName})` : p.courseName);
-    }, (e) => live && setPeek({ error: e.message })), 400);
-    return () => { live = false; clearTimeout(timer); };
-  }, [url]);
   async function submit() {
-    if (!URL_RE.test(url.trim())) return setErr(t("Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= nebo stránka větve (branch?id=).", "The address must be a uuCourseKit g02 course with the ?bid= parameter or a branch page (branch?id=)."));
+    if (!c.valid) return setErr(URL_ERROR);
     setBusy(true); setErr("");
-    try { onCreated(await call("projects:create", { courseUrl: url.trim(), name: name.trim() || (peek && peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
+    try { onCreated(await call("projects:create", { courseUrl: c.url.trim(), name: c.name.trim() || (c.peek && c.peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
   }
-  const loading = peek === "loading";
-  const signIn = peek?.error && /sign in|login|Sign in/i.test(peek.error);
-  const info = peek === "loading" ? t("Načítám název kurzu z uuCourseKit…", "Loading the course name from uuCourseKit…")
-    : peek?.error ? t(`Název kurzu se nepodařilo načíst (${signIn ? "přihlaste se do Plus4U" : peek.error}). Zadejte ho ručně.`, `Could not load the course name (${signIn ? "sign in to Plus4U" : peek.error}). Enter it manually.`)
-    : peek?.courseName ? t(`Kurz „${peek.courseName}“, větev ${peek.branchName || peek.branchCode || ""}.`, `Course “${peek.courseName}”, branch ${peek.branchName || peek.branchCode || ""}.`)
-    : peek ? t(`Kurz nalezen (větev ${peek.branchName || peek.branchCode || ""}), ale nemá v uuCourseKit název. Zadejte ho ručně.`, `Course found (branch ${peek.branchName || peek.branchCode || ""}), but it has no name in uuCourseKit. Enter it manually.`)
-    : t("Otevřete kurz v uuCourseKit a zkopírujte adresu z prohlížeče. Parametr bid určuje větev kurzu.", "Open the course in uuCourseKit and copy the address from the browser. The bid parameter selects the course branch.");
   return (
     <Dialog boxId="dialog" as="form" title={t("Propojit kurz z uuCourseKit", "Link a course from uuCourseKit")} onClose={onClose} onSubmit={submit}>
-      <label className="field-label" htmlFor="dlg-input">{t("Adresa kurzu", "Course address")}</label>
-      <input id="dlg-input" name="courseUrl" autoFocus autoComplete="off" spellCheck={false} placeholder="https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <p className={`field-help${loading ? " loading" : peek?.courseName ? " found" : ""}`} aria-live="polite">{loading && <span className="spin" aria-hidden="true" />}{info}</p>
-      <label className="field-label" htmlFor="ck-name">{t("Název projektu", "Project name")}</label>
-      <span className={`field-wrap${loading ? " loading" : ""}`}>
-        <input id="ck-name" className="field" autoComplete="off" aria-busy={loading} placeholder={loading ? t("Načítám název kurzu…", "Loading the course name…") : peek?.courseName || t("Název kurzu se načte z uuCourseKit", "The course name is loaded from uuCourseKit")} value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} />
-        {loading && <span className="spin" aria-hidden="true" />}
-      </span>
+      {c.fields}
       <p id="dlg-err" className="mute">{err}</p>
-      <div className="row"><button type="button" onClick={onClose}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" disabled={busy || peek === "loading"}>{busy ? t("Propojuji…", "Linking…") : t("Propojit", "Link")}</button></div>
+      <div className="row"><button type="button" onClick={onClose}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" disabled={busy || c.loading}>{busy ? t("Propojuji…", "Linking…") : t("Propojit", "Link")}</button></div>
     </Dialog>
   );
 }

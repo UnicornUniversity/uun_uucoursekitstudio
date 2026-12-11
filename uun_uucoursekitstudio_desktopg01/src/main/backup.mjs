@@ -158,7 +158,8 @@ export async function exportBackup(dir, dest, { appVersion = "", missingImages =
   try { chats = (JSON.parse(await readFile(path.join(dir, STUDIO_DIR, "state.json"), "utf8")).chats ?? []).length; } catch { /* no chats */ }
   const manifest = {
     kind: BACKUP_KIND, version: BACKUP_VERSION, appVersion, createdAt: now.toISOString(),
-    name: project.name, course: project.course, courseName: remote?.courseName ?? null, pulledAt: remote?.pulledAt ?? null,
+    // a course not linked (yet) has no course: `origin` says which branch its content came from
+    name: project.name, course: project.course?.bid ? project.course : null, origin: project.course?.bid ? null : project.origin ?? null, courseName: remote?.courseName ?? null, pulledAt: remote?.pulledAt ?? null,
     counts: Object.fromEntries(ENTITY_KINDS.map((k) => [k, Object.keys(model[k]).length])), snapshots, chats,
     agentSessions: Object.keys(files).filter((n) => n.startsWith("agent-sessions/") && n.endsWith(".jsonl")).length,
     missingImages: missingImages.map(({ fileOid, kind = null, oid = null, error = null }) => ({ fileOid, kind, oid, error })),
@@ -190,7 +191,7 @@ export async function readBackup(file) {
   try { manifest = JSON.parse(await zip.file("manifest.json")?.async("string") ?? "null"); } catch { /* below */ }
   if (manifest?.kind !== BACKUP_KIND || !manifest.files || typeof manifest.files !== "object") throw new Error("The file is not a backup of a course.");
   if (!(manifest.version >= 1) || manifest.version > BACKUP_VERSION) throw new Error("The backup was made by a newer version of the app: update the app first.");
-  if (!manifest.course?.bid) throw new Error("The backup does not say which course it belongs to.");
+  if (!manifest.course?.bid && !manifest.origin?.bid && manifest.course !== null) throw new Error("The backup does not say which course it belongs to.");
   for (const name of Object.keys(manifest.files)) safeRel(name);
   return { manifest, zip, size: buf.length };
 }
@@ -230,9 +231,11 @@ async function extract({ manifest, zip }, prefix, target, { filter = () => true,
 
 /**
  * Restores the backup as a new course project in `root` (a new folder from `name` or the name in the backup), with its chats; the
- * agent's conversations go where Claude Code / Codex look for them. → { dir, name, course, chatsRestored, warnings }.
+ * agent's conversations go where Claude Code / Codex look for them. linked false (or a backup of a course not linked): the project is
+ * not linked to any branch (course null, origin = the branch of its content) until the author links it (courseLink.mjs).
+ * → { dir, name, course, chatsRestored, warnings }.
  */
-export async function restoreAsProject({ root, file, name = "", now = new Date(), env = process.env }) {
+export async function restoreAsProject({ root, file, name = "", linked = true, now = new Date(), env = process.env }) {
   const backup = await readBackup(file), { manifest } = backup;
   await mkdir(root, { recursive: true });
   const dir = await freeDir(root, slugOf(name || manifest.name || manifest.courseName || "course"));
@@ -241,8 +244,9 @@ export async function restoreAsProject({ root, file, name = "", now = new Date()
     await mkdir(tmp);
     await extract(backup, COURSE, tmp);
     const project = await readProject(tmp);
-    if (!project?.course?.bid) throw new Error("The backup has no link to a course.");
-    await writeJson(path.join(tmp, STUDIO_DIR, "project.json"), { ...project, name: String(name || project.name || "").trim() || project.name, restoredAt: now.toISOString(), restoredFrom: { file: path.basename(file), createdAt: manifest.createdAt } });
+    if (!project) throw new Error("The backup has no course project.");
+    const link = linked && project.course?.bid ? { course: project.course } : { course: null, origin: project.course?.bid ? project.course : project.origin ?? manifest.origin ?? null };
+    await writeJson(path.join(tmp, STUDIO_DIR, "project.json"), { ...project, ...link, name: String(name || project.name || "").trim() || project.name, restoredAt: now.toISOString(), restoredFrom: { file: path.basename(file), createdAt: manifest.createdAt } });
     if (await stat(dir).catch(() => null)) throw new Error(`The folder already exists: ${dir}`);
     await rename(tmp, dir);
   } catch (e) { await rm(tmp, { recursive: true, force: true }).catch(() => {}); throw e; }
@@ -269,7 +273,7 @@ export async function replaceProject({ root, dir, file, appVersion = "", now = n
   const backup = await readBackup(file), { manifest } = backup;
   const current = await readProject(dir);
   if (!current?.course?.bid) throw new Error("This folder is not a course project.");
-  if (current.course.bid !== manifest.course.bid) throw new Error("The backup belongs to another course (branch). Restore it as a new course instead.");
+  if (current.course.bid !== manifest.course?.bid) throw new Error("The backup belongs to another course (branch). Restore it as a new course instead.");
   await mkdir(autoBackupsDir(root), { recursive: true });
   const safety = path.join(autoBackupsDir(root), `${slugOf(current.name || path.basename(dir))}-${now.toISOString().replace(/[:.]/g, "-")}-before-replace.${BACKUP_EXT}`);
   await exportBackup(dir, safety, { appVersion, now, env });
@@ -306,7 +310,7 @@ export async function importAsSnapshot(dir, file, { now = new Date() } = {}) {
   const backup = await readBackup(file), { manifest } = backup;
   const project = await readProject(dir);
   if (!project?.course?.bid) throw new Error("This folder is not a course project.");
-  if (project.course.bid !== manifest.course.bid) throw new Error("The backup belongs to another course (branch). Restore it as a new course instead.");
+  if (project.course.bid !== manifest.course?.bid) throw new Error("The backup belongs to another course (branch). Restore it as a new course instead.");
   const day = String(manifest.createdAt ?? "").slice(0, 10);
   const id = `${now.toISOString().replace(/[:.]/g, "-")}-backup-${day || "import"}`;
   const target = path.join(snapshotsDir(dir), id);
@@ -329,15 +333,18 @@ export async function importAsSnapshot(dir, file, { now = new Date() } = {}) {
  * the versions, history and chats of the backup do not (they belong to the other course). The current state is first exported into
  * <root>/.backups (…-before-import.ckbackup) and kept as a version "before restore". → { dir, name, safety, counts, pictures, warnings }.
  */
-export async function importContent({ root, dir, file, appVersion = "", now = new Date(), env = process.env }) {
+export async function importContent({ root, dir, file, appVersion = "", now = new Date(), env = process.env, safety = null }) {
   const backup = await readBackup(file), { manifest } = backup;
   const project = await readProject(dir);
-  if (!project?.course?.bid) throw new Error("This folder is not a course project.");
+  if (!project) throw new Error("This folder is not a course project.");
   if (!(await readRemote(dir))) throw new Error("Download the course from uuCourseKit first: the publish compares with the last download.");
   const current = await readModel(dir);
-  await mkdir(autoBackupsDir(root), { recursive: true });
-  const safety = path.join(autoBackupsDir(root), `${slugOf(project.name || path.basename(dir))}-${now.toISOString().replace(/[:.]/g, "-")}-before-import.${BACKUP_EXT}`);
-  await exportBackup(dir, safety, { appVersion, now, env });
+  // `safety`: the backup of the current state was already made by the caller (linking a course, courseLink.mjs)
+  if (!safety) {
+    await mkdir(autoBackupsDir(root), { recursive: true });
+    safety = path.join(autoBackupsDir(root), `${slugOf(project.name || path.basename(dir))}-${now.toISOString().replace(/[:.]/g, "-")}-before-import.${BACKUP_EXT}`);
+    await exportBackup(dir, safety, { appVersion, now, env });
+  }
   const tmp = path.join(root, `.import-${randomBytes(4).toString("hex")}`);
   try {
     await mkdir(tmp);

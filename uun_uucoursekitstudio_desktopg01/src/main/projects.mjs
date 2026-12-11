@@ -26,7 +26,11 @@ export async function listProjects(root = projectsRoot()) {
     const p = await readProject(dir).catch(() => null);
     if (!p) continue;
     const r = await readRemote(dir).catch(() => null);
-    out.push({ dir, name: p.name, course: p.course, createdAt: p.createdAt, pulledAt: r?.pulledAt ?? null, courseName: r?.courseName ?? null, logo: await readLogo(dir).catch(() => null) });
+    const logo = await readLogo(dir).catch(() => null);
+    // a course pulled before 0.3.45 whose branch has no name kept the name of the branch ("Master") as its name: the logo has the right one
+    const branchOnly = r?.courseName && JSON.stringify(r.courseName) === JSON.stringify(r.branch?.name);
+    const courseName = (branchOnly ? logo?.title || null : null) ?? r?.courseName ?? null;
+    out.push({ dir, name: p.name, course: p.course, createdAt: p.createdAt, pulledAt: r?.pulledAt ?? null, courseName, logo });
   }
   // the order the author set on the dashboard (.order.json, folder names); courses not in it (linked since) come first, newest first
   const order = await readOrder(root), at = (p) => order.indexOf(path.basename(p.dir));
