@@ -76,7 +76,7 @@ export async function createProject({ root = projectsRoot(), name, courseUrl, no
   if (!course.bid) throw new Error("The address has no branch: open the course in uuCourseKit and copy the address with ?bid=…");
   const dir = await freeDir(root, slugOf(name || course.awid));
   await mkdir(dir, { recursive: true });
-  const project = { name: name || base, createdAt: now.toISOString(), course: { ...course, url: formatCourseUri(course) } };
+  const project = { name: name || course.awid, createdAt: now.toISOString(), course: { ...course, url: formatCourseUri(course) } };
   await writeProject(dir, project);
   await writeFile(path.join(dir, RULES_FILE), RULES_TEMPLATE, { flag: "wx" }).catch(() => {});
   return { dir, ...project };

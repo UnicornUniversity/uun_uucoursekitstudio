@@ -171,18 +171,23 @@ function CreateProjectDialog({ onClose, onCreated }) {
     setBusy(true); setErr("");
     try { onCreated(await call("projects:create", { courseUrl: url.trim(), name: name.trim() || (peek && peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
   }
+  const loading = peek === "loading";
   const signIn = peek?.error && /sign in|login|Sign in/i.test(peek.error);
   const info = peek === "loading" ? t("Načítám název kurzu z uuCourseKit…", "Loading the course name from uuCourseKit…")
     : peek?.error ? t(`Název kurzu se nepodařilo načíst (${signIn ? "přihlaste se do Plus4U" : peek.error}). Zadejte ho ručně.`, `Could not load the course name (${signIn ? "sign in to Plus4U" : peek.error}). Enter it manually.`)
     : peek?.courseName ? t(`Kurz „${peek.courseName}“, větev ${peek.branchName || peek.branchCode || ""}.`, `Course “${peek.courseName}”, branch ${peek.branchName || peek.branchCode || ""}.`)
+    : peek ? t(`Kurz nalezen (větev ${peek.branchName || peek.branchCode || ""}), ale nemá v uuCourseKit název. Zadejte ho ručně.`, `Course found (branch ${peek.branchName || peek.branchCode || ""}), but it has no name in uuCourseKit. Enter it manually.`)
     : t("Otevřete kurz v uuCourseKit a zkopírujte adresu z prohlížeče. Parametr bid určuje větev kurzu.", "Open the course in uuCourseKit and copy the address from the browser. The bid parameter selects the course branch.");
   return (
     <Dialog boxId="dialog" as="form" title={t("Propojit kurz z uuCourseKit", "Link a course from uuCourseKit")} onClose={onClose} onSubmit={submit}>
       <label className="field-label" htmlFor="dlg-input">{t("Adresa kurzu", "Course address")}</label>
       <input id="dlg-input" name="courseUrl" autoFocus autoComplete="off" spellCheck={false} placeholder="https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <p className="field-help">{info}</p>
+      <p className={`field-help${loading ? " loading" : peek?.courseName ? " found" : ""}`} aria-live="polite">{loading && <span className="spin" aria-hidden="true" />}{info}</p>
       <label className="field-label" htmlFor="ck-name">{t("Název projektu", "Project name")}</label>
-      <input id="ck-name" className="field" autoComplete="off" placeholder={peek?.courseName || t("Název kurzu se načte z uuCourseKit", "The course name is loaded from uuCourseKit")} value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} />
+      <span className={`field-wrap${loading ? " loading" : ""}`}>
+        <input id="ck-name" className="field" autoComplete="off" aria-busy={loading} placeholder={loading ? t("Načítám název kurzu…", "Loading the course name…") : peek?.courseName || t("Název kurzu se načte z uuCourseKit", "The course name is loaded from uuCourseKit")} value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} />
+        {loading && <span className="spin" aria-hidden="true" />}
+      </span>
       <p id="dlg-err" className="mute">{err}</p>
       <div className="row"><button type="button" onClick={onClose}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" disabled={busy || peek === "loading"}>{busy ? t("Propojuji…", "Linking…") : t("Propojit", "Link")}</button></div>
     </Dialog>

@@ -325,11 +325,15 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     /** The name of a course and its branch from its address (for the name of a new project). */
     "projects:peek": async (courseUrl) => {
       const c = parseCourseUri(courseUrl);
-      const r = await clientFor(c.baseUri).loadBranch(c.bid);
+      const client = clientFor(c.baseUri);
+      const r = await client.loadBranch(c.bid);
       const d = r?.data ?? {}, cfg = d.branchConfig?.data ?? {};
       const lang = cfg.primaryLanguage ?? cfg.languages?.[0] ?? "cs";
       const pick = (v) => (v && typeof v === "object" ? v[lang] || Object.values(v).find(Boolean) || "" : v || "");
-      return { courseName: pick(cfg.name), branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang };
+      // a course whose branch config has no name (branchConfig.name null): the name is the title of the course as its logo shows it
+      let courseName = pick(cfg.name);
+      if (!courseName && client.getLogo) courseName = pick((await client.getLogo().catch(() => null))?.title);
+      return { courseName, branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang };
     },
     "projects:create": ({ name, courseUrl }) => createProject({ root, name, courseUrl }),
     "course:open": (dir) => openCourse(dir),

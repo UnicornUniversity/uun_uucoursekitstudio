@@ -49,6 +49,19 @@ test("the name of a new project comes from the course", async () => {
   assert.equal(p.primaryLanguage, "cs");
 });
 
+test("a course whose branch config has no name takes the name of its logo; linking without a name does not fail", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpeek-"));
+  const remote = remoteCourse();
+  const client = fakeClient(remote);
+  const loadBranch = client.loadBranch;
+  client.loadBranch = async (bid) => { const r = structuredClone(await loadBranch(bid)); r.data.branchConfig.data.name = null; return r; };
+  client.getLogo = async () => ({ title: { cs: "Staré pověsti české" } });
+  const api = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => client });
+  assert.equal((await api["projects:peek"](URL_WITH_BID)).courseName, "Staré pověsti české");
+  const p = await api["projects:create"]({ name: "", courseUrl: URL_WITH_BID });
+  assert.ok(p.name, "the project gets a name even when none was given");
+});
+
 test("the journal: a download, edits (merged while typing), undo, and putting a change back", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ckjournal-"));
   const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });

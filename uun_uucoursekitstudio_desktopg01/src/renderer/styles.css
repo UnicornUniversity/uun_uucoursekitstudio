@@ -59,6 +59,13 @@ button.primary:hover{opacity:.88}
 input.field{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
 .field-label{font-size:12px;color:var(--mute);margin-top:4px}
 .field-help{font-size:12px;color:var(--mute);margin:0}
+/* linking a course: while its name loads from uuCourseKit, a spinner by the help and in the name field */
+.field-help.loading{display:flex;align-items:center;gap:7px;color:var(--fg)}
+.field-help.found{color:var(--fg)}
+.field-help .spin,.field-wrap .spin{flex:none;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:au-spin .9s linear infinite}
+.field-wrap{position:relative;display:block}
+.field-wrap .spin{position:absolute;right:12px;top:50%;margin-top:-8px;width:14px;height:14px}
+.field-wrap.loading .field{padding-right:36px}
 .uu5-content{line-height:1.5}
 /* a button with an icon and a label keeps them on one line (as .dash-tools buttons in uu5Mock Studio) */
 .cv-main button:has(> .ico){display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
