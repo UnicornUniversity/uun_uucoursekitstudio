@@ -3,6 +3,7 @@ import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { t } from "./i18n.js";
 import { useEditableImages } from "./inlineImage.js";
+import { sameUu5 } from "./uu5Same.js";
 
 // uu5richtextg01 from the CDN (the uu5 example config does not map it; its dependencies uu5stringg01 and uu_i18ng01 it does)
 const CDN = "https://cdng02.plus4u.net/b686718ad49d3ec4d88936576cd830c2/uu-uu5richtextg01/3.5.1/";
@@ -38,18 +39,28 @@ const toText = (v) => {
 
 /**
  * `value` is the uu5string, `onChange(uu5string)`; its pictures are shown loaded (see useEditableImages). The editor keeps its own EditorState while the author types; a value from outside
- * (the source view, the agent) replaces it.
+ * (the source view, the agent) replaces it. The editor writes a text it only opened in its own way (uu5Same.js): such a text is not saved, and a text
+ * edited back to what it was when it came gives that very text again, so that no change is left where there is none.
  */
 export function RichEditor({ value: raw, onChange: emit, inline = false, placeholder, autoFocus }) {
   // pictures of the course or of uuCourseKit (which need the author's token) are shown as blob URLs; the text given out keeps their src
   const { shown: value, restore } = useEditableImages(raw || "");
-  const onChange = (s) => emit(restore(s));
+  const given = useRef(raw || ""); // the text as it came (from the course, the source view or the agent)
+  const last = useRef(raw || ""); // the text last given out
+  const onChange = (s) => {
+    let out = restore(s);
+    if (sameUu5(out, given.current)) out = given.current;
+    if (out === last.current) return;
+    last.current = out;
+    emit(out);
+  };
   const [L, setL] = useState(lib);
   const [error, setError] = useState(null);
   const [state, setState] = useState(value || "");
   const emitted = useRef(value || "");
   useEffect(() => { if (!L) loadLib().then(setL, (e) => setError(e.message ?? String(e))); }, []);
-  useEffect(() => { if ((value || "") !== emitted.current) { emitted.current = value || ""; setState(value || ""); } }, [value]);
+  // a text from outside replaces the editor's state; the editor's own text coming back (also the text as it came, given out again) does not
+  useEffect(() => { if ((value || "") !== emitted.current && (raw || "") !== last.current) { emitted.current = value || ""; given.current = last.current = raw || ""; setState(value || ""); } }, [value]);
   if (error) return <div className="ef-err">{t("Vizuální editor se nenačetl", "The visual editor failed to load")}: {error}</div>;
   if (!L) return <div className="re-loading mute">{t("Načítám editor…", "Loading the editor…")}</div>;
   // the input of uu5RichText with its own frame and the toolbar inside (not a floating one)
