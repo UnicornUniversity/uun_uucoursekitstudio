@@ -274,6 +274,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     "account:status": () => auth.status(),
     "account:login": () => auth.login(),
     "account:logout": () => auth.logout(),
+    "account:cancelLogin": () => auth.cancel?.() ?? false,
+    "account:reopenLogin": () => auth.reopen?.() ?? false,
     "account:photo": () => auth.photo?.() ?? null,
     /** People of Plus4U by name (Plus4U People findPerson): [{ name, uuIdentity }] and whether there were more than shown. */
     "people:find": async (name) => {

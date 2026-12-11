@@ -38,6 +38,8 @@ If you also use Codex, the same dialog is under **Codex and plugins**; **Install
 
 The **account button** is in the top right corner. Signed out it shows a person icon; a click (**Sign in to Plus4U**) signs you in. Signed in it shows the photo or initials, and its menu shows the name, the uuIdentity and **Sign out of Plus4U**. When the sign-in expires (for example after the computer slept), the button says so and one click signs you in again.
 
+The sign-in opens in your **web browser** (as uuDevKit and the Plus4U plugins of Claude do). If you are already signed in to Plus4U there, it passes without typing and the browser only shows *Signed in to Plus4U*; you can close that tab. Otherwise sign in in the browser (confirm MFA if you have it on); the app then goes on by itself. Meanwhile a strip at the top of the app says the sign-in waits in the browser: **Open again** opens the page again (if you closed the tab), **Cancel** ends it. Once signed in, the app renews the sign-in by itself, so the browser does not open again for a long time. Signing out of the app does not sign you out of Plus4U in the browser.
+
 Without signing in you can work offline with a course already downloaded; downloading and publishing need the sign-in.
 
 ## Next steps

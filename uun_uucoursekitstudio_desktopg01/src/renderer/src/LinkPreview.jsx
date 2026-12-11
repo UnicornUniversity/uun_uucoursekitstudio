@@ -48,7 +48,7 @@ export default function LinkPreview({ url, onCancel, onAdd }) {
   const what = data?.kind === "managementkit" ? t("dokument uuManagementKit", "uuManagementKit document") : t("kniha uuBookKit", "uuBookKit book");
   return (
     <Dialog boxId="linkprev" title={data?.title ? data.title : t("Načítám obsah odkazu…", "Loading the link…")} onClose={onCancel}>
-      {!data ? <p className="mute">{signing ? t("Přihlašuji se do Plus4U… Pokud se otevře přihlášení, dokončete ho (máte-li zapnuté MFA, potvrďte ho).", "Signing in to Plus4U… If a sign-in opens, complete it (confirm MFA if you have it on).") : t("Načítám strukturu stránek…", "Loading the pages…")}</p>
+      {!data ? <p className="mute">{signing ? t("Přihlašuji se do Plus4U… Pokud se v prohlížeči otevře přihlášení, dokončete ho (máte-li zapnuté MFA, potvrďte ho).", "Signing in to Plus4U… If a sign-in opens in your browser, complete it (confirm MFA if you have it on).") : t("Načítám strukturu stránek…", "Loading the pages…")}</p>
         : data.error ? <p className="err">{data.error}</p>
         : (
           <>

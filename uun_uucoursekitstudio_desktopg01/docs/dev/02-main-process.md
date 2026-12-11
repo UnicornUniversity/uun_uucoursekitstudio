@@ -22,7 +22,7 @@ Rules every handler follows:
 - changes of the model go through `course:mutate`, which allows only the operations in `MUTATIONS`, writes only changed entities and records an undo step (`changeLabel` names it);
 - what changes a course emits `course:changed { dir, keys }`, so the window reloads.
 
-`uuAppGetter(auth, emit)` makes GET calls of any Plus4U uuApp with the user's token (uuBookKit, uuManagementKit, Plus4U People); when no token exists yet it emits `auth:signing { base, on }` while the sign-in window may be shown.
+`uuAppGetter(auth, emit)` makes GET calls of any Plus4U uuApp with the user's token (uuBookKit, uuManagementKit, Plus4U People); when no token exists yet it emits `auth:signing { base, on }` while the sign-in may be shown. The sign-in runs in the system browser (`openExternal` of `createPlus4uAuth`): the answer comes to a loopback server, `onWaiting` drives the strip `auth:browser`, `onSignedIn` brings the window to the front. There is no silent sign-in: a kept or refreshed token serves, else the browser opens.
 
 ## Projects and storage
 

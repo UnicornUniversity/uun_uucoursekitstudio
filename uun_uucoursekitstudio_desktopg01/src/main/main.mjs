@@ -75,6 +75,10 @@ app.whenReady().then(async () => {
     file: path.join(app.getPath("userData"), "plus4u-tokens.enc"),
     safeStorage, BrowserWindow, session, partition: "persist:plus4u",
     onChange: () => win?.webContents.send("account:changed"),
+    // the sign-in runs in the system browser (as uuDevKit and the Plus4U MCP plugins): an existing Plus4U sign-in there passes without typing
+    openExternal: (url) => shell.openExternal(url),
+    onWaiting: (p) => win?.webContents.send("auth:browser", p),
+    onSignedIn: () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (process.platform === "darwin") app.focus({ steal: true }); },
   });
   const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, auth, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({

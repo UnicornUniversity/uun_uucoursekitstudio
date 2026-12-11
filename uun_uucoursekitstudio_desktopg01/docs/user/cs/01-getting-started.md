@@ -38,6 +38,8 @@ Používáte-li i Codex, stejný dialog najdete u **Codex a pluginy**; **Nainsta
 
 Vpravo nahoře je **tlačítko účtu**. Bez přihlášení ukazuje ikonu osoby; kliknutím (**Přihlásit do Plus4U**) se přihlásíte. Přihlášený účet ukazuje fotografii nebo iniciály a v nabídce jméno, uuIdentity a **Odhlásit se z Plus4U**. Když přihlášení vyprší (např. po spánku počítače), tlačítko to ukáže a jedním kliknutím se přihlásíte znovu.
 
+Přihlášení se otevře ve vašem **webovém prohlížeči** (stejně jako u uuDevKit a pluginů Plus4U v Claude). Pokud jste v něm do Plus4U už přihlášení, projde bez psaní a prohlížeč jen ukáže *Přihlášeno do Plus4U*; záložku můžete zavřít. Jinak se přihlaste v prohlížeči (máte-li zapnuté MFA, potvrďte ho), aplikace pak pokračuje sama. Mezitím nahoře v aplikaci svítí lišta, že přihlášení čeká v prohlížeči: **Otevřít znovu** otevře stránku znovu (když jste záložku zavřeli), **Zrušit** přihlášení ukončí. Po přihlášení si aplikace přihlášení obnovuje sama, takže se prohlížeč dlouho znovu neotevře. Odhlášení v aplikaci vás neodhlásí z Plus4U v prohlížeči.
+
 Bez přihlášení můžete s už staženým kurzem pracovat offline; pro stažení a publikaci se přihlásit musíte.
 
 ## Další kroky

@@ -35,7 +35,8 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 
 | Channel | Arguments → result |
 | --- | --- |
-| `account:status`, `account:login`, `account:logout`, `account:photo` | the Plus4U sign-in (`plus4uAuth` of the core); login asks for the audiences of all linked courses |
+| `account:status`, `account:login`, `account:logout`, `account:photo` | the Plus4U sign-in (`plus4uAuth` of the core, in the system browser); login asks for the audiences of all linked courses |
+| `account:cancelLogin`, `account:reopenLogin` | Cancel / Open again of the sign-in that waits in the system browser |
 | `people:find` | `name` (≥ 2 characters) → `{ items: [{ name, uuIdentity }], more, total }` from Plus4U People |
 | `people:photo` | `uuIdentity` → data URL or null (cached in `userData/photos`, a missing photo remembered for a week) |
 
@@ -151,7 +152,8 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `pull:progress`, `publish:progress` | `{ dir, step, done?, total?, label? }` | pull, publish |
 | `backup:progress` | `{ dir, step: images \| read \| write \| done, done?, total? }` | `backup:export` |
 | `sources:progress` | `{ dir, id, done, total }` | downloading a book or document |
-| `auth:signing` | `{ base, on }` | a uuApp call that may need the Plus4U sign-in window |
+| `auth:signing` | `{ base, on }` | a uuApp call that may need the Plus4U sign-in |
+| `auth:browser` | `{ on }` | the Plus4U sign-in waits in the system browser (the strip `SignInWait.jsx`) |
 | `account:changed` | — | the Plus4U tokens changed |
 | `setup:progress` | `{ kind, … }` | installing and updating plugins |
 | `update:event` | `{ type: "available" | "progress" | "installing", … }` | the updater |
