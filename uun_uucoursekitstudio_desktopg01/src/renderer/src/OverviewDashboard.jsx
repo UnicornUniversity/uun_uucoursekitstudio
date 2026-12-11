@@ -1,12 +1,11 @@
-// The overview of a course as a dashboard: what it holds (tiles), content per topic, question types and states, its tests and how
-// they cover the lessons and study materials (CoverageMatrix). Numbers come from course:stats (courseModel/stats.mjs).
+// The overview of a course as a dashboard: four tiles (content, tests, materials, review), content per topic, question types and states,
+// and its tests (how they cover the lessons is in the Tests tab). Numbers come from course:stats (courseModel/stats.mjs).
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { t } from "./i18n.js";
 import { HoverTip } from "./ui.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
-import CoverageMatrix from "./CoverageMatrix.jsx";
 import QuestionBrowser from "./QuestionBrowser.jsx";
 
 const STATE_LABEL = { initial: t("Počáteční", "Initial"), underConstruction: t("V přípravě", "In preparation"), onReview: t("Revize", "In review"), published: t("Publikováno", "Published"), passive: t("Pasivní", "Passive") };
@@ -14,9 +13,9 @@ const STATE_ORDER = ["published", "onReview", "underConstruction", "initial", "p
 const KIND = { checkpoint: t("Checkpoint", "Checkpoint"), finalTest: t("Závěrečný test", "Final test"), trialTest: t("Zkušební test", "Trial test"), exam: t("Zkouška", "Exam"), other: t("Test", "Test") };
 const SERIES = [["cards", t("Kartičky", "Cards"), "var(--viz-1)"], ["visible", t("Viditelné otázky", "Visible questions"), "var(--viz-2)"], ["hidden", t("Skryté otázky", "Hidden questions"), "var(--viz-3)"]];
 
-function Tile({ label, value, sub, warn, onClick }) {
-  if (onClick) return <button type="button" className={`od-tile od-click${warn ? " warn" : ""}`} onClick={onClick}><div className="od-v">{value}</div><div className="od-l">{label}</div>{sub && <div className="od-s">{sub}</div>}</button>;
-  return <div className={`od-tile${warn ? " warn" : ""}`}><div className="od-v">{value}</div><div className="od-l">{label}</div>{sub && <div className="od-s">{sub}</div>}</div>;
+function Tile({ label, value, unit, sub, warn, onClick }) {
+  if (onClick) return <button type="button" className={`od-tile od-click${warn ? " warn" : ""}`} onClick={onClick}><div className="od-v">{value}{unit && <span className="od-u"> {unit}</span>}</div><div className="od-l">{label}</div>{sub && <div className="od-s">{sub}</div>}</button>;
+  return <div className={`od-tile${warn ? " warn" : ""}`}><div className="od-v">{value}{unit && <span className="od-u"> {unit}</span>}</div><div className="od-l">{label}</div>{sub && <div className="od-s">{sub}</div>}</div>;
 }
 
 function Legend() {
@@ -97,12 +96,10 @@ export default function OverviewDashboard({ dir, course, lang, revision, onOpen,
   const [stats, setStats] = useState(null);
   const [review, setReview] = useState(null); // the totals of the review report (audit:report)
   const [browse, setBrowse] = useState(null);
-  const [sources, setSources] = useState({});
   const [err, setErr] = useState(null);
   useEffect(() => {
     call("course:stats", dir).then(setStats, (e) => setErr(e.message));
     call("audit:report", dir).then((r) => setReview(r.totals), () => {});
-    call("sources:list", dir).then((l) => setSources(Object.fromEntries(l.map((s) => [s.id, s.title]))), () => {});
   }, [dir, revision]);
   if (err) return <div className="cv-card cv-warn">{err}</div>;
   if (!stats) return <p className="mute">{t("Počítám přehled…", "Computing the overview…")}</p>;
@@ -113,14 +110,11 @@ export default function OverviewDashboard({ dir, course, lang, revision, onOpen,
     <div className="od">
       {browse && <QuestionBrowser dir={dir} lang={lang} initial={browse} onClose={() => setBrowse(null)} onEdit={(lessonOid, key) => { setBrowse(null); onOpenItem?.(lessonOid, key); }} />}
       <div className="od-tiles">
-        <Tile label={t("Lekce", "Lessons")} value={s.lessons} sub={t(`${s.blocks} bloků · ${s.topics} témat`, `${s.blocks} blocks · ${s.topics} topics`)} />
-        <Tile label={t("Kartičky", "Cards")} value={s.cards} />
-        <Tile label={t("Otázky", "Questions")} value={s.questions} sub={t(`z toho ${s.hidden} skrytých`, `${s.hidden} hidden`)} onClick={() => setBrowse({})} />
-        <Tile label={t("Testy", "Tests")} value={s.tests} sub={testSub || t("žádný", "none")} warn={!s.tests && s.lessons > 0} onClick={onOpenTests} />
+        {/* four questions about the course: how much content, is it tested, is it sourced, is it reviewed (details in their tabs) */}
+        <Tile label={t("Obsah", "Content")} value={s.lessons} unit={t("lekcí", "lessons")} sub={t(`${s.cards} kartiček · ${s.questions} otázek${s.hidden ? ` (${s.hidden} skrytých)` : ""} · ${s.blocks} bloků`, `${s.cards} cards · ${s.questions} questions${s.hidden ? ` (${s.hidden} hidden)` : ""} · ${s.blocks} blocks`)} onClick={() => setBrowse({})} />
+        <Tile label={t("Testy", "Tests")} value={s.tests} sub={!s.tests ? t("žádný", "none") : stats.untested.length ? t(`${stats.untested.length} lekcí v žádném testu`, `${stats.untested.length} lessons in no test`) : testSub} warn={(!s.tests && s.lessons > 0) || (stats.untested.length > 0 && s.tests > 0)} onClick={onOpenTests} />
         <Tile label={t("Materiály", "Materials")} value={s.sources} sub={stats.unsourced.length ? t(`${stats.unsourced.length} lekcí bez materiálu`, `${stats.unsourced.length} lessons without material`) : null} warn={stats.unsourced.length > 0 && s.sources > 0} />
-        <Tile label={t("Zrevidováno", "Reviewed")} value={s.reviewable ? `${Math.round((s.reviewed / s.reviewable) * 100)} %` : "–"} sub={t(`${s.reviewed} z ${s.reviewable}`, `${s.reviewed} of ${s.reviewable}`)} />
-        {review && <Tile label={t("Kontrola agentem", "Checked by the agent")} value={review.lessons ? `${Math.round((review.checked / review.lessons) * 100)} %` : "–"} sub={t(`${review.checked} z ${review.lessons} lekcí · ${review.open} otevřených nálezů`, `${review.checked} of ${review.lessons} lessons · ${review.open} open findings`)} warn={review.changed > 0 || review.open > 0} onClick={onOpenReview} />}
-        <Tile label={t("Nezkoušené lekce", "Untested lessons")} value={stats.untested.length} warn={stats.untested.length > 0 && s.tests > 0} sub={t("v žádném testu", "in no test")} />
+        <Tile label={t("Revize", "Review")} value={s.reviewable ? `${Math.round((s.reviewed / s.reviewable) * 100)} %` : "–"} sub={[t("zrevidováno autorem", "reviewed by an author"), review?.lessons ? t(`agent ${Math.round((review.checked / review.lessons) * 100)} %`, `agent ${Math.round((review.checked / review.lessons) * 100)}%`) : null, review?.open ? t(`${review.open} otevřených nálezů`, `${review.open} open findings`) : null].filter(Boolean).join(" · ")} warn={Boolean(review?.open)} onClick={onOpenReview} />
       </div>
       {issues.length > 0 && <div className="cv-card cv-warn tc-issues">{issues.map((x, i) => <div key={i} className={`tc-i ${x.severity}`}>{t(x.message.cs, x.message.en)}</div>)}</div>}
       <div className="od-grid">
@@ -128,7 +122,7 @@ export default function OverviewDashboard({ dir, course, lang, revision, onOpen,
         <section className="cv-card"><h3 className="od-h">{t("Typy otázek", "Question types")}</h3><TypeBars types={stats.types} onPick={setBrowse} /><p className="mute od-p od-tip">{t("Kliknutím na typ zobrazíte jeho otázky.", "Click a type to see its questions.")}</p><h3 className="od-h">{t("Stavy kartiček a otázek", "States of cards and questions")}</h3><StateBar states={stats.states} /></section>
       </div>
       <section className="cv-card"><h3 className="od-h">{t("Testy kurzu", "Tests of the course")}</h3><p className="mute od-p">{t("Očekávaný počet otázek z každého tématu (odhad podle rozsahů a otázek v lekcích).", "Expected number of questions from each topic (estimated from the ranges and the questions in the lessons).")}</p><TestCards tests={stats.tests} topics={stats.topics} lang={lang} onOpen={onOpen} /></section>
-      {stats.tests.length > 0 && <section className="cv-card"><h3 className="od-h">{t("Mapa pokrytí: lekce × testy", "Coverage map: lessons × tests")}</h3><CoverageMatrix stats={stats} lang={lang} onOpen={onOpen} sourcesById={sources} /></section>}
+      {stats.tests.length > 0 && <p className="mute od-p">{t("Které lekce který test zkouší, ukazuje záložka ", "Which lessons each test examines is in the ")}<button type="button" className="link" onClick={onOpenTests}>{t("Testy", "Tests")}</button>{t(".", " tab.")}</p>}
     </div>
   );
 }

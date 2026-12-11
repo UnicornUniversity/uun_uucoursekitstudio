@@ -92,7 +92,7 @@ export default function CourseTree({ notes = {}, review = {}, onResumeReview = n
       <Row depth={0} label={tr("Nastavení kurzu", "Course settings")} icon="settings" active={selected === "course"} onClick={() => onSelect("course")} />
       <Row depth={0} label={tr("Pravidla kurzu", "Course rules")} icon="book" active={selected === "rules"} onClick={() => onSelect("rules")} />
       <SectionHead id="structure" label={tr("Struktura", "Structure")} open={!shut.structure} onToggle={() => toggleSection("structure")}
-        extra={onOpenStructure ? <button type="button" className="link ct-secopen" onClick={onOpenStructure} title={tr("Průchod kurzem: bloky, checkpointy a závěrečný test", "The course from start to end: blocks, checkpoints and the final test")}>{tr("Přehled", "Overview")}</button> : null} />
+        extra={onOpenStructure ? <button type="button" className="link ct-secopen" onClick={onOpenStructure} title={tr("Průchod kurzem: bloky, checkpointy a závěrečný test", "The course from start to end: blocks, checkpoints and the final test")}>{tr("Průchod", "Walk-through")}</button> : null} />
       {!shut.structure && <div id="ct-sec-structure">
       {onResumeReview && total.all > 0 && (
         <button type="button" className="ct-row ct-resume" onClick={onResumeReview} title={tr("Otevřít náhled v režimu Revidovat u další nezrevidované položky od místa, kde jste skončili", "Open the preview in Review mode at the next unreviewed item from where you stopped")}>
@@ -143,7 +143,7 @@ export default function CourseTree({ notes = {}, review = {}, onResumeReview = n
       <button type="button" className="ct-row ct-add" onClick={onAddBlock}><span className="ct-tw"><Ico name="plus" /></span><span className="ct-label">{tr("Přidat blok", "Add block")}</span></button>
       </div>}
       <SectionHead id="tests" label={tr(`Testy (${tests.length})`, `Tests (${tests.length})`)} open={!shut.tests} onToggle={() => toggleSection("tests")}
-        extra={onOpenTests ? <button type="button" className="link ct-secopen" onClick={onOpenTests} title={tr("Přehled všech testů kurzu", "Overview of all tests of the course")}>{tr("Přehled", "Overview")}</button> : null} />
+        extra={onOpenTests ? <button type="button" className="link ct-secopen" onClick={onOpenTests} title={tr("Přehled všech testů kurzu", "Overview of all tests of the course")}>{tr("Seznam", "List")}</button> : null} />
       {!shut.tests && <div id="ct-sec-tests">
       {tests.length === 0 && <p className="mute ct-empty">{tr("Kurz zatím nemá žádný test.", "The course has no test yet.")}</p>}
       {tests.map((te) => testRow(te, 0))}

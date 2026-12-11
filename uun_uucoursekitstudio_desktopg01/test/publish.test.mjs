@@ -230,7 +230,17 @@ test("publishing everything on request sends every entity, not only the changes,
   const cmds = all.ops.map((o) => o.cmd);
   assert.ok(cmds.includes("question/updateByBidAndOid") && cmds.includes("lesson/updateByBidAndOid") && cmds.includes("block/updateByBidAndOid"));
   assert.equal(cmds.filter((c) => c === "question/updateByBidAndOid").length, Object.keys(m.question).length);
-  assert.ok(E.applyLayoutAll(m) > 0);
+  // everything again, but only the picked part: re-publishing chosen items that did not change
+  const q = `question/${Object.keys(m.question)[0]}`;
+  const picked = await previewPublish({ dir: p.dir, client, full: true, only: [q] });
+  assert.deepEqual(picked.ops.map((o) => o.cmd), ["question/updateByBidAndOid"]);
+  assert.ok(picked.tree?.length > 0, "the tree to pick from lists the entities sent again");
+  const pending = E.layoutPending(m);
+  assert.ok(pending.knowledgeCard + pending.question > 0);
+  assert.equal(E.applyLayoutAll(m), pending.knowledgeCard + pending.question, "the upkeep counts what the unifying changes");
+  assert.equal(pending.items.length, pending.knowledgeCard + pending.question);
+  assert.ok(pending.items.every((it) => /^(knowledgeCard|question)\//.test(it.key)));
+  assert.deepEqual(E.layoutPending(m), { knowledgeCard: 0, question: 0, items: [] });
   assert.match(m.question[OID.q1].task.cs ?? Object.values(m.question[OID.q1].task)[0], /Uu5Bricks\.Section|^[^<]/);
   assert.equal(E.applyLayoutAll(m), 0, "idempotent");
 });

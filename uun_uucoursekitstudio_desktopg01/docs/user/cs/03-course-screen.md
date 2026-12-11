@@ -4,7 +4,7 @@ Obrazovka kurzu má tři části: vlevo **agenta** (chat, viz [Agent](06-agent.m
 
 ## Hlavička
 
-- **Menu kurzu** (název ▾): nahoře celý název kurzu a kdy byl stažen; pod ním **Nastavení kurzu**, **Pravidla kurzu** (s počtem), **Studijní materiály** (s počtem) a **Verze**; v části **uuCourseKit** **Stáhnout znovu** (⇧⌘R) a **Otevřít v uuCourseKit**; v části **Přepnout kurz** ostatní propojené kurzy; dole **Všechny kurzy** (⇧⌘D) a **Propojit kurz**.
+- **Menu kurzu** (název ▾): nahoře celý název kurzu a kdy byl stažen; pod ním **Nastavení kurzu**, **Pravidla kurzu** (s počtem), **Studijní materiály** (s počtem), **Verze** a **Exportovat zálohu…**; v části **uuCourseKit** **Stáhnout znovu** (⇧⌘R) a **Otevřít v uuCourseKit**; v části **Přepnout kurz** ostatní propojené kurzy; dole **Všechny kurzy** (⇧⌘D) a **Propojit kurz**.
 - **Plán ke schválení**: objeví se, když agent navrhl plán a čeká na vás. Kliknutím ho otevřete ([Plány](06-agent.md#plány)).
 - **Agent**: ukáže skrytý chat (⇧⌘L).
 - **Náhled**: kurz očima studenta a revize (⌥⌘V, viz [Náhled a revize](08-check-and-review.md#náhled-a-revize)).
@@ -29,7 +29,7 @@ Strom ukazuje kurz v pořadí uuCourseKit:
 - **Přidat blok** pod strukturou,
 - oddíl **Testy** se seznamem testů (druh, název, u checkpointu blok, **!** u testu s chybou v nastavení) a tlačítkem **Přidat test**.
 
-Nadpisy **Struktura** a **Testy** sbalíte a rozbalíte kliknutím (aplikace si to pamatuje). Odkaz **Přehled** vedle nadpisu Struktura otevře průchod kurzem: bloky, mezi nimi jejich checkpointy a na konci závěrečný test; chybějící checkpoint nebo závěrečný test tam rovnou vytvoříte. **Přehled** u Testů otevře kartu Testy. Bloky, témata a lekce rozbalíte šipkou (nebo klávesami → a ←). Barevná tečka u položky ukazuje její [stav](09-states.md); **pravým tlačítkem** stav změníte. Ikona 💬 znamená, že k položce máte komentář pro agenta.
+Nadpisy **Struktura** a **Testy** sbalíte a rozbalíte kliknutím (aplikace si to pamatuje). Odkaz **Průchod** vedle nadpisu Struktura otevře průchod kurzem: bloky, mezi nimi jejich checkpointy a na konci závěrečný test; chybějící checkpoint nebo závěrečný test tam rovnou vytvoříte. **Seznam** u Testů otevře kartu Testy. Bloky, témata a lekce rozbalíte šipkou (nebo klávesami → a ←). Barevná tečka u položky ukazuje její [stav](09-states.md); **pravým tlačítkem** stav změníte. Ikona 💬 znamená, že k položce máte komentář pro agenta.
 
 Kliknutím na položku otevřete její editor na záložce s detailem.
 
@@ -42,19 +42,19 @@ Tlačítko se špendlíkem v hlavičce stromu (**Odepnout strukturu** / **Připn
 | Záložka | Co ukazuje |
 | --- | --- |
 | **Přehled** | Čísla kurzu, obsah po tématech, typy otázek, stavy, testy a mapa pokrytí lekcí testy. |
-| **Materiály** | Studijní materiály a jejich pokrytí lekcí ([Pravidla a studijní materiály](07-rules-and-materials.md)). |
 | **Struktura** | Nahoře průchod kurzem (bloky, jejich checkpointy a závěrečný test), pod ním přehled bloků, témat a karet lekcí, kde ke všemu napíšete komentář pro agenta. |
-| *otevřená položka* | Položka vybraná ve stromu (**Nastavení kurzu**, **Pravidla kurzu**, blok, téma, lekce, kartička, otázka, test) se otevře jako samostatná stránka: záložky nahoře pak nejsou zvýrazněné a nad stránkou je drobečková navigace – tlačítko **‹ Přehled** (nebo jiný pohled, ze kterého jste přišli) vás vrátí zpět a kroky cesty (blok › téma › lekce) otevřou nadřazenou položku. Stejně se otevírají **Verze** (z menu kurzu) a **Publikace** (tlačítkem Publikovat). V hlavičce editoru jsou vpravo nástroje položky (přidat, posunout ↑↓, smazat) a stav změn: **✓ Uloženo**, nebo **Zahodit** a **Uložit**. |
+| *otevřená položka* | Položka vybraná ve stromu (**Nastavení kurzu**, **Pravidla kurzu**, blok, téma, lekce, kartička, otázka, test) se otevře jako samostatná stránka: záložky nahoře pak nejsou zvýrazněné, položka je zvýrazněná ve stromu a zpět se dostanete kliknutím na záložku. U bloku, tématu, lekce a jejich položek je nad stránkou cesta (blok › téma › lekce); její kroky otevřou nadřazenou položku. Stejně se otevírá **Publikace** (tlačítkem Publikovat, které pak zůstane zvýrazněné). V hlavičce editoru jsou vpravo nástroje položky (přidat, posunout ↑↓, smazat) a stav změn: **✓ Uloženo**, nebo **Zahodit** a **Uložit**. |
+| **Materiály** | Studijní materiály a jejich pokrytí lekcí ([Pravidla a studijní materiály](07-rules-and-materials.md)). |
 | **Testy** | Kde mají být testy kurzu, co testy zkoušejí, problémy testů ([Testy](05-tests.md)). |
 | **Grafika** | Obrázky témat a obrázky v otázkách ([Grafika](10-graphics.md)). |
 | **Kontrola** | Věcná revize, test personou, pokrytí testy ([Kontrola a revize](08-check-and-review.md)). |
 | **Stavy** | Kolik obsahu je v jakém stavu, kroky postupu, hromadné změny ([Stavy](09-states.md)). |
 
-Záložky jdou v pořadí práce na kurzu: přehled, vstupy (materiály), obsah (struktura, testy, grafika), nakonec kontrola a stavy před publikací. Před stažením kurzu jsou vidět jen Přehled a Materiály, ostatní přibudou po stažení. Odznak u záložky ukazuje počet: u Materiálů a Testů počet položek, u Struktury 💬 počet komentářů pro agenta, u Kontroly oranžově počet otevřených nálezů.
+Záložky jdou v pořadí práce na kurzu: přehled a struktura (z čeho se kurz skládá), vstupy (materiály), další obsah (testy, grafika), nakonec kontrola a stavy před publikací. Před stažením kurzu jsou vidět jen Přehled a Materiály, ostatní přibudou po stažení. Odznak u záložky ukazuje počet: u Materiálů a Testů počet položek, u Struktury 💬 počet komentářů pro agenta, u Kontroly oranžově počet otevřených nálezů.
 
 ## Přehled
 
-Záložka **Přehled** je výchozí. Nahoře jsou dlaždice: **Lekce** (s počtem bloků a témat), **Kartičky**, **Otázky** (z toho skrytých), **Testy**, **Materiály** (kolik lekcí je bez materiálu), **Zrevidováno** (podíl kartiček a otázek označených v náhledu jako v pořádku) a **Nezkoušené lekce** (lekce, které nezkouší žádný test). Kliknutím na **Otázky** otevřete prohlížeč otázek, kliknutím na **Testy** záložku Testy.
+Záložka **Přehled** je výchozí. Nahoře jsou čtyři dlaždice: **Obsah** (lekce, kartičky, otázky a z toho skryté, bloky; kliknutím otevřete prohlížeč otázek), **Testy** (kolik lekcí nezkouší žádný test; kliknutím otevřete záložku Testy), **Materiály** (kolik lekcí je bez materiálu) a **Revize** (podíl kartiček a otázek zrevidovaných autorem, kolik lekcí zkontroloval agent a kolik nálezů je otevřených; kliknutím otevřete Kontrolu).
 
 Pod nimi:
 
@@ -62,7 +62,7 @@ Pod nimi:
 - **Typy otázek**: kolik otázek je kterého typu. Kliknutím na typ otevřete **prohlížeč otázek**: seznam otázek v pořadí kurzu a vybraná otázka tak, jak ji uvidí student, se správnou odpovědí. Šipkami ↑↓ procházíte, **Upravit** otevře editor.
 - **Stavy kartiček a otázek**.
 - **Testy kurzu**: každý test s limitem, hranicí splnění a odhadem, kolik otázek bere z kterého tématu. Varování ukáže, když část testu nemá z čeho brát otázky.
-- **Mapa pokrytí: lekce × testy** (viz [Testy](05-tests.md#co-testy-zkoušejí)).
+- odkaz na tabulku lekce × testy v záložce [Testy](05-tests.md#co-testy-zkoušejí).
 - Souhrn kurzu: struktura, obsah, jazyky, typ struktury, autoři, větev a kontrola datového modelu.
 
 ## Struktura a komentáře pro agenta

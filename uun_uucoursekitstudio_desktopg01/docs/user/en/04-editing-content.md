@@ -47,7 +47,7 @@ Below the content are the fields of the lesson: **Name**, **Description**, **Tex
 
 A card has a **Name**, **Task (front)**, **Solution (back)**, **Study material (link)** and **State**. The student sees the front, flips the card and reads the back.
 
-Above the editor of a card or question is the lesson navigation: **Back to lesson content**, **Previous item** (⌥↑), the list of lesson items and **Next item** (⌥↓). Unsaved changes are saved as you move on. **Preview** shows how a student will see the item (unsaved changes included); you can **Try as a student** and **Check** the answer.
+Above the editor of a card or question is the lesson navigation: **Previous item** (⌥↑), the list of lesson items and **Next item** (⌥↓). The last step of the path above the page leads back to the lesson. Unsaved changes are saved as you move or leave. **Preview** shows how a student will see the item (unsaved changes included); you can **Try as a student** and **Check** the answer.
 
 **Comment** opens a comment for the agent under the head (as in the course preview, with quick picks like *Wrong correct answer* or *Unclear wording*). The editors of a lesson, topic and block have the same button. Enter saves it; it goes to the agent with your next chat message, and the course tree shows 💬 next to the item.
 

@@ -161,16 +161,16 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
       <button type="button" className="au-fh" onClick={() => setOpen(!open)} aria-expanded={open}>
         <Ico name={open ? "chevD" : "chevR"} />
         <span className={`au-sev ${f.severity}`}>{SEV[f.severity]}</span>
-        <span className="au-cat">{CAT[f.category] ?? f.category}</span>
+        <span className="au-cat" title={ORIGIN[f.origin]}>{CAT[f.category] ?? f.category}</span>
         <span className="au-name">{name?.type ? <span className="ct-kind question" title={t("Otázka", "Question")}>{name.type}</span> : name ? <span className="ct-kind knowledgeCard" title={t("Znalostní kartička", "Knowledge card")}>{"KC"}</span> : null}{name?.hidden && <Ico name="hidden" />}{lsiText(name?.name, lang) || f.key}</span>
         <span className="grow" />
-        <span className="au-origin mute">{ORIGIN[f.origin]}</span>
         {f.comments?.length > 0 && <span className="au-ncom" title={t("Komentáře", "Comments")}>💬 {f.comments.length}</span>}
-        {f.status !== "open" && <span className={`au-status ${f.status}`}>{STATUS[f.status]}{f.statusBy?.name && (f.status === "accepted" || f.status === "rejected") ? ` · ${f.statusBy.name}` : ""}</span>}
-        {fresh && <span className="au-freshtag">{t("nový návrh", "new proposal")}</span>}
-        {f.cardFixed && f.status !== "accepted" && !fixing && <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>}
-        {fixing && <span className="au-fixing"><span className="au-spin" aria-hidden="true" />{t("připravuji opravu…", "preparing a fix…")}</span>}
-        {!fresh && !fixing && hasOld && !noFix && f.status === "open" && <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span>}
+        {/* one state at most, the most pressing one: preparing a fix, a new proposal, resolved, maybe solved, a fix waiting */}
+        {fixing ? <span className="au-fixing"><span className="au-spin" aria-hidden="true" />{t("připravuji opravu…", "preparing a fix…")}</span>
+          : fresh ? <span className="au-freshtag">{t("nový návrh", "new proposal")}</span>
+          : f.status !== "open" ? <span className={`au-status ${f.status}`}>{STATUS[f.status]}{f.statusBy?.name && (f.status === "accepted" || f.status === "rejected") ? ` · ${f.statusBy.name}` : ""}</span>
+          : f.cardFixed ? <span className="au-status" title={t("Kartička lekce byla mezitím upravena", "A card of the lesson was fixed since")}>{t("možná vyřešeno", "maybe solved")}</span>
+          : hasOld && !noFix ? <span className="au-has">{f.newCard && !f.proposal ? t("návrh: nová kartička", "proposal: new card") : t("návrh opravy", "fix proposed")}</span> : null}
       </button>
       {open && (
         <div className="au-fb">
@@ -217,11 +217,14 @@ export function FindingCard({ f, name, names, entity, lang, lessonName, onAccept
               {hasFix && !(f.proposal && f.newCard) && <button type="button" className={(unsure && canCheck) || noFix ? "" : "primary"} disabled={fixing} onClick={() => onAccept(f)} title={f.status === "stale" ? t("Položka se od revize změnila – návrh přepíše uvedená pole", "The item changed since the review – the proposal overwrites the fields shown") : t("Zapíše navrženou opravu do kurzu (vrátit lze ⌘Z)", "Writes the proposed fix into the course (undo with ⌘Z)")}><Ico name="check" />{t("Přijmout opravu", "Accept fix")}</button>}
               {f.code === "duplicate" && onRemove && <button type="button" className={f.data?.sameAnswers ? "primary" : ""} disabled={fixing} onClick={() => onRemove(f)} title={t("Odebere tuto otázku z lekce; když ji nepoužívá jiná lekce, smaže se (vrátit lze ⌘Z)", "Removes this question from its lesson; deleted when no other lesson uses it (undo with ⌘Z)")}><Ico name="trash" />{t("Odebrat tuto otázku", "Remove this question")}</button>}
               {canCheck && !hasFix && !unsure && <button type="button" className="primary" disabled={busy || fixing} onClick={() => onSuggest(f)} title={t("Agent projde jen tuto položku a připraví opravu, kterou pak přijmete nebo zamítnete", "The agent checks only this item and prepares a fix you then accept or reject")}><Ico name="shield" />{t("Navrhnout opravu", "Propose a fix")}</button>}
-              {hasFix && !editing && dir && f.origin !== "auto" && <button type="button" disabled={fixing} onClick={() => { if (!entity) loadEntity(f.key); setEditing(true); }} title={t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it")}>{t("Upravit návrh", "Edit proposal")}</button>}
-              <button type="button" disabled={fixing} onClick={() => onOpen(f)} title={t("Otevře položku v editoru", "Opens the item in the editor")}>{t("Upravit ručně", "Edit by hand")}</button>
-              {onAsk && <button type="button" disabled={fixing} onClick={() => onAsk(f)} title={t("Připojí nález ke zprávě v chatu – napíšete, co chcete, a odešlete sami", "Attaches the finding to a message in the chat – write what you want and send it yourself")}>{t("Probrat s agentem", "Discuss with the agent")}</button>}
+              {/* the rest of what can be done with the finding: in one menu, so the row keeps one leading action and the closing one */}
+              <MoreMenu disabled={fixing} items={[
+                hasFix && !editing && dir && f.origin !== "auto" && { label: t("Upravit návrh", "Edit proposal"), hint: t("Upravit text navržené opravy před přijetím", "Edit the text of the proposed fix before accepting it"), onClick: () => { if (!entity) loadEntity(f.key); setEditing(true); } },
+                { label: t("Upravit ručně", "Edit by hand"), hint: t("Otevře položku v editoru", "Opens the item in the editor"), onClick: () => onOpen(f) },
+                onAsk && { label: t("Probrat s agentem", "Discuss with the agent"), hint: t("Připojí nález ke zprávě v chatu", "Attaches the finding to a chat message"), onClick: () => onAsk(f) },
+                dir && !commenting && { label: t("Komentovat", "Comment"), hint: t("Komentář pro ostatní autory", "A comment for the other authors"), onClick: () => setCommenting(true) },
+              ]} />
               <span className="au-actr">
-              {dir && !commenting && <button type="button" className="quiet" onClick={() => setCommenting(true)} title={t("Komentář pro ostatní autory (co s nálezem udělat, proč…)", "A comment for the other authors (what to do with it, why…)")}>{t("Komentovat", "Comment")}</button>}
               <button type="button" className={f.agentNote === "noFix" ? "primary" : f.cardFixed ? "" : "quiet"} disabled={fixing} onClick={() => onStatus(f, "rejected")} title={t("Nález zmizí ze seznamu otevřených (najdete ho ve filtru Zamítnuto)", "The finding leaves the open list (find it under Rejected)")}>{f.agentNote === "noFix" ? t("Souhlasím, uzavřít", "Agree, close it") : f.cardFixed ? t("Už vyřešeno, uzavřít", "Solved, close it") : t("Není to chyba", "Not a problem")}</button>
               </span>
             </div>
@@ -371,6 +374,81 @@ function TestSim({ stats, lang }) {
         </tr>
       ))}</tbody>
     </table>
+  );
+}
+
+/** "⋯" with the less frequent actions of a row: [{ label, hint, onClick }] (falsy items are left out). */
+function MoreMenu({ items, disabled }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const list = items.filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <span className="addmenu au-more" ref={box}>
+      <button type="button" className="icon" disabled={disabled} aria-haspopup="menu" aria-expanded={open} title={t("Další akce", "More actions")} aria-label={t("Další akce", "More actions")} onClick={() => setOpen(!open)}><Ico name="more" /></button>
+      {open && (
+        <div className="addmenu-list au-more-list" role="menu">
+          {list.map((it) => <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}><span><b>{it.label}</b>{it.hint && <span className="mute">{it.hint}</span>}</span></button>)}
+        </div>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Upkeep of the course: what can be put right in one go, shown only when there is something (now: cards and questions not in the unified
+ * look of uuCourseKit courses yet, e.g. made before Studio wrapped new texts or downloaded from uuCourseKit). Undo takes it back.
+ */
+function UpkeepCard({ dir, revision, lang, lessonName, onOpenItem, onOpen }) {
+  const toast = useToast();
+  const [up, setUp] = useState(null);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [list, setList] = useState(false); // the items shown
+  useEffect(() => { call("course:upkeep", dir).then(setUp, () => setUp(null)); }, [dir, revision]);
+  const cards = up?.layout?.knowledgeCard ?? 0, questions = up?.layout?.question ?? 0;
+  if (!cards && !questions) return null;
+  const what = [cards ? plural(cards, ["kartička", "kartičky", "kartiček"], ["card", "cards"]) : null, questions ? plural(questions, ["otázka", "otázky", "otázek"], ["question", "questions"]) : null].filter(Boolean).join(t(" a ", " and "));
+  async function unify() {
+    setAsk(false); setBusy(true);
+    try {
+      const r = await call("course:mutate", dir, "applyLayoutAll");
+      toast(t(`Vzhled sjednocen u ${r.result} kartiček a otázek. Zpět vrátí změnu, do uuCourseKit se dostane publikací.`, `Look unified for ${plural(r.result, [], ["card or question", "cards and questions"])}. Undo takes it back; it reaches uuCourseKit when you publish.`), { ms: 6000 });
+    } catch (e) { toast(e.message, { err: true }); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="cv-card au-upkeep" role="status">
+      <Ico name="layers" />
+      <div className="grow">
+        <b>{t("Údržba kurzu", "Course upkeep")}</b>
+        <div className="mute">{t(`${what} ${cards && questions ? "nemají" : [2, 3, 4].includes(cards + questions) ? "nemají" : "nemá"} jednotný vzhled kurzů uuCourseKit (velikost a zarovnání textu). Nové a upravené ho dostávají samy.`, `${what} do not have the unified look of uuCourseKit courses (text size and alignment). New and edited ones get it by themselves.`)} <button type="button" className="link" aria-expanded={list} onClick={() => setList(!list)}>{list ? t("Skrýt seznam", "Hide the list") : t("Zobrazit které", "Show which")}</button></div>
+        {list && (
+          <ul className="au-upkeep-list">
+            {(up.layout.items ?? []).map((it) => (
+              <li key={it.key}>
+                <button type="button" onClick={() => (it.lessonOid ? onOpenItem?.(it.lessonOid, it.key) : onOpen?.(it.key))} title={t("Otevřít v editoru", "Open in the editor")}>
+                  <span className={`ct-kind ${it.type ? "question" : "knowledgeCard"}`}>{it.type ?? "KC"}</span>
+                  <span className="grow">{lsiText(it.name, lang) || t("(bez názvu)", "(untitled)")}</span>
+                  {it.lessonOid && <span className="mute">{lessonName?.(it.lessonOid)}</span>}
+                  <Ico name="chevR" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <button type="button" className="primary" disabled={busy} onClick={() => setAsk(true)} title={t("Kartička: zadání 28 px tučně na střed, řešení 15 px. Otázka: zadání 18–24 px podle délky na střed, odpovědi 15 px.", "Card: task 28 px bold centred, solution 15 px. Question: task 18–24 px by its length centred, answers 15 px.")}>{busy ? t("Sjednocuji…", "Unifying…") : t("Sjednotit vzhled", "Unify the look")}</button>
+      {ask && <Confirm title={t("Sjednotit vzhled kartiček a otázek?", "Unify the look of cards and questions?")} okText={t("Sjednotit", "Unify")} onCancel={() => setAsk(false)} onOk={unify}
+        detail={t("Texty kartiček a otázek se obalí do Uu5Bricks.Section a Uu5RichTextBricks.Block: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou. Změny se pak publikují; Zpět je vrátí.", "The texts of the cards and questions are wrapped in Uu5Bricks.Section and Uu5RichTextBricks.Block: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay. The changes are then published; Undo takes them back.")} />}
+    </div>
   );
 }
 
@@ -524,6 +602,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
         {[["report", t("Report", "Report")], ["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
       </div>
 
+      {mode === "report" && <UpkeepCard dir={dir} revision={revision} lang={lang} lessonName={lessonName} onOpenItem={onOpenItem} onOpen={onOpen} />}
       {mode === "report" && <ReviewReport dir={dir} lang={lang} revision={revision} names={data.names} lessonName={lessonName} entities={entities} loadEntity={loadEntity} onAccept={accept} onStatus={setStatus} onOpen={openFinding} onAsk={onAsk} onReload={reload} onRun={hasAgent ? () => setMode("fact") : null} onReviewChanges={onReviewChanges} />}
 
       {mode !== "coverage" && mode !== "report" && busy && progress && (() => {

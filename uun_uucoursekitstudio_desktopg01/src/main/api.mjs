@@ -21,7 +21,7 @@ import { testKindOf, blockOfTest, compareTests } from "./courseModel/testKinds.m
 import { courseStats, drawTest } from "./courseModel/stats.mjs";
 import { searchCourse } from "./courseModel/search.mjs";
 import { sectionCoverage, staleCoverage } from "./coverage.mjs";
-import { branchEbc, shareState, uploadShared, downloadShared, dismissShared } from "./branchShare.mjs";
+import { branchEbc, shareState, uploadShared, downloadShared, dismissShared, autoTakeShared } from "./branchShare.mjs";
 import { readAudit, updateAudit, setFindingStatus, withStatus, readPersonas, writePersonas, personaSuccess, supersede, retireOldGuessable, lsiOf, newId } from "./audit.mjs";
 import { heuristicFindings } from "./auditHeuristics.mjs";
 import { createAuditRunner } from "./auditRunner.mjs";
@@ -423,6 +423,8 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       };
     },
     /** The numbers of the course for the overview: content per topic, types, states, hidden questions, coverage by tests and materials. */
+    /** Upkeep the check offers when there is some: the cards and questions not in the unified look yet ({ knowledgeCard, question }). */
+    "course:upkeep": async (dir) => { dir = await inRoot(dir); return { layout: Edit.layoutPending(await readModel(dir)) }; },
     "course:stats": async (dir) => {
       dir = await inRoot(dir);
       const model = await readModel(dir);
@@ -978,6 +980,14 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       const c = (await readProject(dir)).course;
       const r = await downloadShared(dir, ebcFor(c.baseUri, c.bid), { bid: c.bid, force });
       if (r.ok) { emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); }
+      return r;
+    },
+    /** After a download of the course: takes the shared data of the branch when nothing local is lost (branchShare.mjs autoTakeShared). */
+    "share:auto": async (dir) => {
+      dir = await inRoot(dir);
+      const c = (await readProject(dir)).course;
+      const r = await autoTakeShared(dir, ebcFor(c.baseUri, c.bid), c.bid);
+      if (r.taken) { emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); }
       return r;
     },
     "share:dismiss": async (dir) => { dir = await inRoot(dir); const c = (await readProject(dir)).course; return dismissShared(dir, ebcFor(c.baseUri, c.bid), c.bid); },

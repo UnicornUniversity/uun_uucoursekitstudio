@@ -93,6 +93,16 @@ export async function applyShared(dir, buf) {
   return { files: [...wanted], merged };
 }
 
+/**
+ * A hash of the shared files that a download replaces (rules, materials), without the merged ones (check, review marks): what the author
+ * would lose. Kept with every sync, so a later download knows whether they changed here since.
+ */
+export async function plainHash(dir) {
+  const h = createHash("sha1");
+  for (const rel of (await sharedFiles(dir)).filter((r) => !MERGED[r]).sort()) h.update(rel).update("\0").update(await readFile(path.join(dir, rel))).update("\0");
+  return h.digest("hex");
+}
+
 export async function readShare(dir) { try { return JSON.parse(await readFile(path.join(dir, SHARE_FILE), "utf8")); } catch { return {}; } }
 async function writeShare(dir, s) { await mkdir(path.join(dir, STUDIO_DIR), { recursive: true }); await writeFile(path.join(dir, SHARE_FILE), JSON.stringify(s, null, 2)); }
 
@@ -190,7 +200,7 @@ export async function uploadShared(dir, ebc, { bid, courseName = "", force = fal
     const binary = { data: it.data, name: it.name, type: it.type };
     const out = r ? await ebc.update({ fileOid: r.oid, name: it.name }, binary) : await ebc.create({ searchKey: it.key, name: it.name }, binary);
     const f = out?.createdFile ?? out?.updatedFile ?? out?.file ?? out;
-    next[it.key] = { ...record({ ...r, ...f }), size: it.data.length, local };
+    next[it.key] = { ...record({ ...r, ...f }), size: it.data.length, local, ...(it.key === zKey ? { plain: await plainHash(dir) } : {}) };
     uploaded.push(it.name);
   }
   // the answer of create/update may not carry the new binaryCode: take it from the branch, so this project does not see its own upload as newer
@@ -221,10 +231,26 @@ export async function downloadShared(dir, ebc, { bid, force = false } = {}) {
   }
   const written = await applyShared(dir, data);
   // what was merged in from this project is not in the branch yet: the project then shows local changes to upload
-  const next = { ...kept, [zKey]: { ...record(remote), size: data.length, local: written.merged.length ? hash(data) : hash(await zipShared(dir)) } };
+  const next = { ...kept, [zKey]: { ...record(remote), size: data.length, local: written.merged.length ? hash(data) : hash(await zipShared(dir)), plain: await plainHash(dir) } };
   delete next.dismissed;
   await writeShare(dir, next);
   return { ok: true, files: written.files.length, merged: written.merged, backup, from: who(remote) };
+}
+
+/**
+ * After a download of the course: takes the shared data of the branch when that loses nothing here, i.e. the branch has data this project
+ * has not taken and the rules and materials did not change here since the last sync (or there are none; the check and the review marks merge). { taken: { files, merged, from } } | { ask: true }
+ * (the branch is newer but local data changed or was never synced: the author decides) | { none: true }.
+ */
+export async function autoTakeShared(dir, ebc, bid) {
+  const st = await shareState(dir, ebc, bid);
+  if (!st.newer) return { none: true };
+  // the check and the review marks merge, nothing is lost there; the rules and materials are replaced: only when they did not change here
+  const k = (await readShare(dir))[dataKey(bid)];
+  const lose = k?.plain ? k.plain !== (await plainHash(dir)) : Boolean(st.local.files && st.local.changed);
+  if (lose) return { ask: true };
+  const r = await downloadShared(dir, ebc, { bid });
+  return r.ok ? { taken: { files: r.files, merged: r.merged, from: r.from } } : r.conflict ? { ask: true } : { none: true };
 }
 
 /** The author does not want the shared data the branch has now (the offer comes back when someone uploads again). */

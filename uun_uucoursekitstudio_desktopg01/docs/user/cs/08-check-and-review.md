@@ -17,7 +17,7 @@ Záložka má čtyři části: **Report**, **Věcná revize**, **Test personou**
 
 Pod souhrnem je seznam lekcí se stavem; rozkliknutím lekce uvidíte její nálezy. U nálezu můžete **Upravit návrh** (text opravy nebo nové kartičky před přijetím) a psát **komentáře** pro ostatní autory. Zaškrtnuté nálezy (nebo všechny otevřené) **Předáte agentovi** do chatu i s komentáři. **Vybrat zobrazené** zaškrtne otevřené nálezy v rozbalených lekcích; tlačítko **Není chyba** v liště výběru je uzavře najednou (ve filtru **Vyřešené** je lze znovu otevřít). Stejně je uzavře agent, když mu u předaných nálezů napíšete, že jsou v pořádku. **Sdílet › Exportovat do PDF** uloží report jako PDF pro autora, který tuto aplikaci nemá: přehled lekcí s výsledkem (Prošlo, K opravě, Změněno po kontrole, Nezkontrolováno) a po lekcích komentáře autorů a všechny nálezy (otevřené i vyřešené) s navrženou opravou a komentáři. **Kopírovat** a **Uložit jako soubor** report vyexportují jako Markdown.
 
-Report se sdílí s ostatními autory přes **Sdílená data** větve (lišta v reportu i na kartě Publikovat). Po stažení se nálezy, komentáře a značky revize **sloučí** s vašimi (nic se neztratí; u téhož nálezu platí novější změna), pravidla a materiály se převezmou z větve. Když mezitím nahrál někdo jiný, **Stáhnout, sloučit a nahrát** udělá obojí.
+Report se sdílí s ostatními autory přes **Sdílená data** větve. S každou publikací se nahrají samy a s každým stažením kurzu se samy načtou, pokud jste od posledního načtení neměnili pravidla ani materiály. Jinak se v kurzu ukáže proužek a rozhodnete sami. Lišta **Sdílená data** v reportu se ukáže, jen když je co dělat (ve větvi jsou novější, nebo máte něco nenahraného). Při načtení se nálezy, komentáře a značky revize **sloučí** s vašimi (nic se neztratí; u téhož nálezu platí novější změna), pravidla a materiály se převezmou z větve. Když mezitím nahrál někdo jiný, **Načíst, sloučit a nahrát** udělá obojí. Tlačítka v liště jsou **Načíst z větve** a **Nahrát do větve**.
 
 Kontrola běží lekci po lekci na pozadí; můžete mezitím pracovat jinde. Karta běžící kontroly ukazuje rozsah, průběh (*lekce 3 z 12*) a co agent právě dělá (*čte lekci*, *ověřuje na webu*, *zapisuje nález*…). Kulaté tlačítko **Zastavit kontrolu** ji ukončí po rozpracovaném kroku.
 
@@ -33,12 +33,13 @@ Nálezy mají kategorii (*Nepravdivé tvrzení*, *Zastaralé*, *Špatný klíč 
 
 ### Co s nálezem
 
+Řádek nálezu ukazuje závažnost, kategorii (po najetí myší i původ nálezu), položku, počet komentářů a nejvýš jeden stav: *připravuji opravu*, *nový návrh*, vyřešení, *možná vyřešeno* nebo *návrh opravy*.
+
 Nález s návrhem opravy ukáže, co se po přijetí změní: změněná pole (staré přeškrtnuté, nové zeleně) nebo novou kartičku. Někdy agent nabídne dvě možnosti: **Přidat kartičku, otázka zůstane** a **Upravit otázku takto**; vyberte jednu, nebo **Provést obojí**.
 
 - **Přijmout opravu**: zapíše opravu do kurzu (vrátíte ⌘Z).
 - **Navrhnout opravu**: u nálezu bez návrhu agent prověří jen tuto položku a připraví opravu. **Ověřit znovu** najdete přímo v upozornění „Nález už možná neplatí“, tedy u nálezu, který už možná neplatí (ve stejné lekci jste mezitím přijali opravu kartičky), i když už má návrh opravy: agent posoudí, jestli nález stále platí, a případně připraví aktuální opravu, která nahradí tu starou.
-- **Upravit ručně**: otevře položku v editoru.
-- **Probrat s agentem**: přiloží nález ke zprávě v chatu; napíšete, co chcete, a odešlete sami.
+- V menu **⋯** (další akce): **Upravit návrh** (text opravy před přijetím), **Upravit ručně** (otevře položku v editoru), **Probrat s agentem** (přiloží nález ke zprávě v chatu; napíšete, co chcete, a odešlete sami) a **Komentovat**.
 - **Není to chyba** / **Souhlasím, uzavřít** / **Už vyřešeno, uzavřít**: nález se uzavře. **Znovu otevřít** ho vrátí.
 - U duplicitní otázky **Odebrat tuto otázku**.
 

@@ -10,7 +10,7 @@
 
 ## Historie změn
 
-Záložka **Historie** mezi pohledy kurzu (také **Kurz → Historie změn**, ⇧⌘H) ukazuje, **kdo, kdy a čím** kurz změnil. Číslo na záložce je počet nepublikovaných změn; odkaz **(historie)** u „lokální změny“ v hlavičce kurzu ji otevře rovnou s **Jen od poslední publikace**. V chatu je u kroků agenta, který kurz změnil, **Změny** (otevře záznam toho požadavku) a **Vrátit** (vrátí vše, co požadavek změnil). Historie se ukládá ke kurzu na disk, takže zůstane i po zavření aplikace. Zapisuje se do ní:
+Záložka **Historie** mezi pohledy kurzu (také **Kurz → Historie změn**, ⇧⌘H) ukazuje, **kdo, kdy a čím** kurz změnil. Přepínač nahoře přepíná mezi **Změny** (tento přehled) a **Verze** (uložené verze celého kurzu, viz níže). Číslo na záložce je počet nepublikovaných změn; odkaz **(historie)** u „lokální změny“ v hlavičce kurzu ji otevře rovnou s **Jen od poslední publikace**. V chatu je u kroků agenta, který kurz změnil, **Změny** (otevře záznam toho požadavku) a **Vrátit** (vrátí vše, co požadavek změnil). Historie se ukládá ke kurzu na disk, takže zůstane i po zavření aplikace. Zapisuje se do ní:
 
 | Druh | Co |
 | --- | --- |
@@ -40,7 +40,7 @@ Historie je jen na vašem počítači (kolegové ji nevidí; jejich změny se v 
 
 ## Verze
 
-Záložka **Verze** (nebo **Kurz → Verze**) ukazuje uložené verze celého kurzu. Verze vznikají:
+Záložka **Historie** › **Verze** (nebo **Kurz → Verze**) ukazuje uložené verze celého kurzu. Verze vznikají:
 
 | Druh | Kdy |
 | --- | --- |
@@ -53,7 +53,7 @@ Záložka **Verze** (nebo **Kurz → Verze**) ukazuje uložené verze celého ku
 
 Ruční verzi uložíte nahoře: napište **Popis verze** (např. *Před úpravou lekce 3*) a klikněte na **Uložit verzi**. Hodí se před větší prací agenta.
 
-U verze je počet lekcí, kartiček a otázek a tlačítko **Porovnat s aktuálním**. Porovnání vypíše položky **změněno**, **jen ve verzi** a **jen v aktuálním stavu**, u změněných i pole. Zaškrtněte položky, které chcete vrátit, a klikněte na **Obnovit vybrané z této verze**. Položky se nahradí stavem z verze; ty, které ve verzi nejsou, se odeberou. Aktuální stav se předtím uloží jako verze **Před obnovením**, takže i obnovení jde vrátit.
+U verze je počet lekcí, kartiček a otázek a tlačítko **Porovnat s aktuálním**. Porovnání vypíše položky **změněno**, **jen ve verzi** a **jen v aktuálním stavu**, u změněných i pole. **Projít změny** pod porovnáním je ukáže položku po položce s obsahem před a po. Zaškrtněte položky, které chcete vrátit, a klikněte na **Obnovit vybrané z této verze**. Položky se nahradí stavem z verze; ty, které ve verzi nejsou, se odeberou. Aktuální stav se předtím uloží jako verze **Před obnovením**, takže i obnovení jde vrátit.
 
 ## Záloha kurzu
 
@@ -69,7 +69,7 @@ Soubor obsahuje celý kurz: ukládejte ho na bezpečné místo. Přihlašovací 
 
 - **Jako nový kurz**: vznikne nová složka propojená se stejnou větví, se vším, co záloha obsahuje. Nepublikované změny ze zálohy zůstanou nepublikované, takže je můžete zkontrolovat a publikovat. Hodí se po ztrátě disku nebo na jiném počítači.
 - **Nahradit stávající kurz** (jen pro kurz se stejnou větví): celý kurz se nahradí zálohou, tedy obsah, pravidla, materiály, grafika, verze, historie i chaty. Složka a název kurzu zůstanou. Aktuální stav se předtím uloží jako záloha do skryté složky `.backups` ve složce kurzů a dialog po nahrazení ukáže, jak se jmenuje. Nahrazení vrátíte tak, že tuto zálohu obnovíte stejnou volbou. Když v kurzu pracuje agent, běží kontrola nebo publikace, nahrazení počká, až skončí.
-- **Jako verzi do propojeného kurzu** (jen pro kurz se stejnou větví): aktuální stav se nezmění, záloha se objeví v záložce **Verze** jako **Ze zálohy**. Tam ji porovnáte a obnovíte celou nebo jen vybrané položky. Stejně funguje tlačítko **Načíst zálohu…** v záložce **Verze**.
+- **Jako verzi do propojeného kurzu** (jen pro kurz se stejnou větví): aktuální stav se nezmění, záloha se objeví v záložce **Verze** jako **Ze zálohy**. Tam ji porovnáte a obnovíte celou nebo jen vybrané položky. Stejně funguje tlačítko **Obnovit ze zálohy…** v záložce **Verze**.
 - **Obsah do propojeného kurzu** (do kteréhokoli propojeného kurzu, i když záloha patří k jinému kurzu): bloky, témata, lekce, kartičky, otázky, testy, pravidla a studijní materiály ze zálohy nahradí obsah kurzu. Propojení, název, logo a pozadí kurzu zůstanou. Obsah dostane nové položky, takže ho **Publikovat** v uuCourseKit vytvoří a dosavadní obsah větve smaže. Obrázky z uuCourseKit, které záloha má, se převedou na obrázky kurzu a při publikaci se nahrají znovu. Aktuální stav se předtím uloží do `.backups` (`…-before-import.ckbackup`) a jako verze **Před obnovením**. Verze, historie a chaty ze zálohy se nepřenášejí. Tak založíte nový kurz v uuCourseKit jako kopii jiného: vytvořte prázdný kurz, propojte ho, obnovte do něj obsah a publikujte.
 
 Aplikace kontroluje, že soubor je záloha kurzu a není poškozený (kontrolní součet každého souboru). Poškozenou zálohu neobnoví.
@@ -93,26 +93,30 @@ Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev
 - **Změny v uuCourseKit – stáhnou se po publikaci** a **Smazané v uuCourseKit**,
 - **Upozornění** a seznam **Operace v uuCourseKit** (volání v pořadí, v jakém proběhnou).
 
-**Zkontrolovat znovu** porovnání zopakuje. Když se kurz od uuCourseKit neliší, uvidíte *Kurz je stejný jako v uuCourseKit. Není co publikovat.*
+**Zkontrolovat znovu** porovnání zopakuje. Když se kurz od uuCourseKit neliší, uvidíte jen *Vše je publikované* s časem posledního porovnání a tlačítko Publikovat se skryje.
 
-### Publikovat jen vybrané
+Pod hlavičkou je napsané, do které větve se publikuje (ID větve a kurzu ukáže tooltip). Přepínač **Všechny změny (N)** / **Vybrat…** určuje, co se odešle. Vedle něj je volba **I nezměněné (poslat znovu)**. Přepínač i volba jsou vždy nahoře na stejném místě, i když je vše publikované.
 
-Zapnutím **Publikovat jen vybrané** se ukáže strom změn: bloky › témata › lekce › kartičky a otázky, pak testy a nastavení kurzu. Zaškrtnutí bloku, tématu nebo lekce vybere i vše pod ním. Co vybrané změny potřebují, se přidá samo a vypíše se pod stromem (*Kvůli návaznosti se publikuje i: …*): například nová lekce nové otázky nebo lekce, do které se nová otázka přidává. Odkazy na nové položky, které nevyberete, se zatím do uuCourseKit nepošlou. Po publikaci se kurz znovu stáhne a nevybrané změny zůstanou jako nepublikované. Konflikty je potřeba rozhodnout všechny, i ty mimo výběr.
+### Vybrat, co publikovat
 
-### Publikovat vše a sjednocený vzhled
+Přepnutím na **Vybrat…** se ukáže strom změn: bloky › témata › lekce › kartičky a otázky, pak testy a nastavení kurzu. Zaškrtnutí bloku, tématu nebo lekce vybere i vše pod ním. Co vybrané změny potřebují, se přidá samo a vypíše se pod stromem (*Kvůli návaznosti se publikuje i: …*): například nová lekce nové otázky nebo lekce, do které se nová otázka přidává. Odkazy na nové položky, které nevyberete, se zatím do uuCourseKit nepošlou. Po publikaci se kurz znovu stáhne a nevybrané změny zůstanou jako nepublikované. Konflikty je potřeba rozhodnout všechny, i ty mimo výběr.
 
-Zaškrtnutím **Publikovat vše, nejen změny** se do uuCourseKit znovu pošlou všechny bloky, lekce, kartičky, otázky a testy, i ty beze změny. Změny provedené jen v uuCourseKit se nepřepíšou. Témata se posílají jen se změnou: uuCourseKit by u každé úpravy tématu bez obrázku obrázek odpojil, proto Studio posílá obrázek s každou úpravou tématu. Každé takové nahrání ale v přílohách tématu přidá další soubor.
+### Publikovat vše
 
-Tlačítko **Sjednotit vzhled kartiček a otázek** obalí texty celého kurzu do `Uu5Bricks.Section` s `Uu5RichTextBricks.Block`: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou beze změny. Nové a upravené kartičky a otázky dostávají tento vzhled automaticky. Změnu vrátí **Zpět**.
+Zapnutím **I nezměněné (poslat znovu)** se do uuCourseKit znovu pošlou všechny bloky, lekce, kartičky, otázky a testy, i ty beze změny. Změny provedené jen v uuCourseKit se nepřepíšou. Témata se posílají jen se změnou: uuCourseKit by u každé úpravy tématu bez obrázku obrázek odpojil, proto Studio posílá obrázek s každou úpravou tématu. Každé takové nahrání ale v přílohách tématu přidá další soubor. Spolu s **Vybrat…** pošlete znovu jen vybrané položky, i když se nezměnily: zapněte **I nezměněné**, přepněte na **Vybrat…** a ve stromu zaškrtněte, co chcete přepublikovat.
+
+### Sjednocený vzhled
+
+Když některé kartičky nebo otázky jednotný vzhled nemají (vznikly dřív nebo přišly z uuCourseKit), ukáže se nahoře v **Kontrole › Report** karta **Údržba kurzu** s jejich počtem. Tlačítko **Sjednotit vzhled** obalí texty celého kurzu do `Uu5Bricks.Section` s `Uu5RichTextBricks.Block`: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou beze změny. Nové a upravené kartičky a otázky dostávají tento vzhled automaticky. Změnu vrátí **Zpět**.
 
 ### Konflikty
 
-Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Která verze platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Tlačítka v hlavičce skupiny rozhodnou všechny najednou: **Vše moje** / **Vše z uuCourseKit**, **Obnovit všechny moje** / **Smazat všechny**. Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.
+Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Co platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Tlačítka v hlavičce skupiny rozhodnou všechny najednou: **Vše moje** / **Vše z uuCourseKit**, **Obnovit všechny moje** / **Smazat všechny**. Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.
 
 ### Publikování
 
 1. Klikněte na **Publikovat**.
-2. Potvrzovací dialog řekne, kolik operací se zapíše do větve (nových, změněných, smazaných). **Smazání v uuCourseKit nejde vrátit.**
+2. Potvrzovací dialog řekne, kolik operací se zapíše do větve (nových, změněných, smazaných). **Smazání v uuCourseKit nejde vrátit.** S publikací se do příloh větve nahrají i [sdílená data](08-check-and-review.md) (pravidla, materiály, výsledky kontroly).
 3. Po potvrzení aplikace uloží verzi **Před publikací**, provede operace jednu po druhé (*Publikuji…*) a nakonec kurz znovu stáhne (*Stahuji výsledek z uuCourseKit…*).
 
 Operace jdou ve správném pořadí: nadřazené položky před podřízenými, testy po lekcích a otázkách, nový checkpoint se s blokem propojí, jakmile vznikne. Nové obrázky témat a odpovědí se nahrají spolu s položkami. Položky, které uuCourseKit maže, se nejdřív uzavřou a pak smažou.
@@ -127,7 +131,7 @@ Selže-li operace, publikace se zastaví (*Publikace se zastavila*) a ukáže, k
 
 - odkazem **lokální změny: N** v hlavičce kurzu nebo kartou **Změny k revizi** v Reportu (záložka Kontrola),
 - po stažení z uuCourseKit odkazem **Projít změny** v hlášce, odkazem **ze serveru N změn** v řádku s větví nebo řádkem **Co přišlo ze serveru** v Reportu,
-- v **Verzích** tlačítkem **Projít změny od této verze**.
+- ve **Verzích** v porovnání verze tlačítkem **Projít změny**.
 
 Nahoře zvolíte, které změny: **Nepublikované změny**, **Co přišlo ze serveru**, **Převzaté od kolegy** nebo **Od zvolené verze**. Šipkami (nebo **Další**) přecházíte mezi změnami. Ke změně můžete napsat komentář, otevřít ji v editoru nebo ji **vrátit** (předchozí stav zůstane ve Verzích). Revizi obsahu děláte na záložce Kontrola a v náhledu.
 

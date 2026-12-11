@@ -84,10 +84,10 @@ export default function StatesView({ dir, tree, tests = [], lang, revision, onSe
           <StateDot state="onReview" />{t(`Vše v přípravě k revizi (${toReview})`, `Send all in preparation to review (${toReview})`)}
         </button>
         <button type="button" disabled={!reviewedToPublish.length} onClick={() => onSetState(reviewedToPublish, "published")} title={t("Kartičky, otázky a lekce, které jste v náhledu označili jako v pořádku", "Cards, questions and lessons you marked OK in the preview")}>
-          <StateDot state="published" />{t(`Publikovat zrevidované v náhledu (${reviewedToPublish.length})`, `Publish what you reviewed in the preview (${reviewedToPublish.length})`)}
+          <StateDot state="published" />{t(`Označit zrevidované jako publikované (${reviewedToPublish.length})`, `Mark what you reviewed as published (${reviewedToPublish.length})`)}
         </button>
         <button type="button" disabled={!inReview} onClick={() => onSetState(["course"], "published", { withContent: true, from: ["onReview"] })}>
-          <StateDot state="published" />{t(`Publikovat vše v revizi (${inReview})`, `Publish everything in review (${inReview})`)}
+          <StateDot state="published" />{t(`Označit vše v revizi jako publikované (${inReview})`, `Mark everything in review as published (${inReview})`)}
         </button>
       </div>
 

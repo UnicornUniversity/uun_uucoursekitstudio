@@ -32,11 +32,11 @@ export default function SnapshotsPanel({ dir, onRestored, onReviewChanges, onExp
   return (
     <>
       <form className="cv-row" onSubmit={create}>
-        <input className="field grow" style={{ maxWidth: 460 }} placeholder={t("Popis verze, např. Před úpravou lekce 3", "Version description, e.g. Before editing lesson 3")} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t("Popis verze", "Version description")} />
+        <input className="field grow" style={{ maxWidth: 460, minWidth: 260 }} placeholder={t("Popis verze, např. Před úpravou lekce 3", "Version description, e.g. Before editing lesson 3")} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t("Popis verze", "Version description")} />
         <button type="submit" className="primary"><Ico name="plus" />{t("Uložit verzi", "Save version")}</button>
         <span className="grow" />
         {onExport && <button type="button" onClick={onExport} title={t("Celý kurz do jednoho souboru: obsah, obrázky, materiály, verze, historie a chaty", "The whole course in one file: content, pictures, materials, versions, history and chats")}><Ico name="download" />{t("Exportovat zálohu…", "Export a backup…")}</button>}
-        {onImport && <button type="button" onClick={onImport} title={t("Načíst soubor zálohy tohoto kurzu jako verzi", "Load a backup file of this course as a version")}><Ico name="upload" />{t("Načíst zálohu…", "Load a backup…")}</button>}
+        {onImport && <button type="button" onClick={onImport} title={t("Načíst soubor zálohy tohoto kurzu jako verzi", "Load a backup file of this course as a version")}><Ico name="upload" />{t("Obnovit ze zálohy…", "Restore from a backup…")}</button>}
       </form>
       {!list ? <p className="mute">{t("Načítám…", "Loading…")}</p> : list.length === 0 ? <p className="mute">{t("Zatím žádné verze. Verze vzniká automaticky při každém stažení.", "No versions yet. A version is created automatically on every download.")}</p> : (
         <div className="cv-list">
@@ -47,10 +47,9 @@ export default function SnapshotsPanel({ dir, onRestored, onReviewChanges, onExp
                   <b>{s.label && s.kind === "manual" ? s.label : KIND_TEXT[s.kind] ?? s.kind}{s.kind === "backup" && s.label ? <span className="mute"> · {s.label}</span> : null}</b>
                   <div className="mute" style={{ fontSize: 12 }}>{formatTs(s.createdAt)} · {t(`${s.counts.lesson} lekcí, ${s.counts.knowledgeCard} kartiček, ${s.counts.question} otázek`, `${plural(s.counts.lesson, [], ["lesson", "lessons"])}, ${plural(s.counts.knowledgeCard, [], ["card", "cards"])}, ${plural(s.counts.question, [], ["question", "questions"])}`)}</div>
                 </div>
-                {onReviewChanges && <button type="button" onClick={() => onReviewChanges(`snapshot/${s.id}`)} title={t("Projít změny od této verze položku po položce, s obsahem před a po", "Review the changes since this version item by item, with the content before and after")}>{t("Projít změny od této verze", "Review changes since")}</button>}
                 <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("Skrýt rozdíly", "Hide differences") : t("Porovnat s aktuálním", "Compare with current")}</button>
               </div>
-              {open === s.id && <SnapshotDiff dir={dir} id={s.id} onRestored={() => { load(); onRestored?.(); }} />}
+              {open === s.id && <SnapshotDiff dir={dir} id={s.id} onReview={onReviewChanges ? () => onReviewChanges(`snapshot/${s.id}`) : null} onRestored={() => { load(); onRestored?.(); }} />}
             </div>
           ))}
         </div>
@@ -59,7 +58,7 @@ export default function SnapshotsPanel({ dir, onRestored, onReviewChanges, onExp
   );
 }
 
-function SnapshotDiff({ dir, id, onRestored }) {
+function SnapshotDiff({ dir, id, onReview, onRestored }) {
   const [diff, setDiff] = useState(null);
   const [chosen, setChosen] = useState({});
   const [confirm, setConfirm] = useState(false);
@@ -81,7 +80,7 @@ function SnapshotDiff({ dir, id, onRestored }) {
           <span className="mute" style={{ fontSize: 12 }}>{CHANGE_TEXT[d.change]}{d.fields.length ? ` (${d.fields.slice(0, 4).join(", ")}${d.fields.length > 4 ? "…" : ""})` : ""}</span>
         </label>
       ))}
-      <div style={{ marginTop: 8 }}><button type="button" disabled={!keys.length} onClick={() => setConfirm(true)}><Ico name="undo" /> {t("Obnovit vybrané z této verze", "Restore selected from this version")} ({keys.length})</button></div>
+      <div className="cv-row" style={{ marginTop: 8 }}>{onReview && <button type="button" onClick={onReview} title={t("Změny od této verze položku po položce, s obsahem před a po", "The changes since this version item by item, with the content before and after")}><Ico name="eye" />{t("Projít změny", "Review the changes")}</button>}<button type="button" disabled={!keys.length} onClick={() => setConfirm(true)}><Ico name="undo" /> {t("Obnovit vybrané z této verze", "Restore selected from this version")} ({keys.length})</button></div>
       {confirm && <Confirm title={t("Obnovit vybrané položky?", "Restore the selected items?")} detail={t(`${keys.length} položek se nahradí stavem z verze. Položky, které ve verzi nejsou, se odeberou. Aktuální stav se předtím uloží jako verze, takže změnu jde vrátit.`, `${plural(keys.length, [], ["item", "items"])} will be replaced with their state from the version. Items not in the version are removed. The current state is saved as a version first, so the change can be undone.`)} okText={t("Obnovit", "Restore")} onOk={restore} onCancel={() => setConfirm(false)} />}
     </div>
   );

@@ -4,7 +4,7 @@ The course screen has three parts: the **agent** on the left (the chat, see [The
 
 ## The header
 
-- **Course menu** (name ▾): at the top the full name of the course and when it was downloaded; then **Course settings**, **Course rules** (with their number), **Study materials** (with their number) and **Versions**; under **uuCourseKit** **Download again** (⇧⌘R) and **Open in uuCourseKit**; under **Switch course** the other linked courses; at the bottom **All courses** (⇧⌘D) and **Link a course**.
+- **Course menu** (name ▾): at the top the full name of the course and when it was downloaded; then **Course settings**, **Course rules** (with their number), **Study materials** (with their number), **Versions** and **Export a backup…**; under **uuCourseKit** **Download again** (⇧⌘R) and **Open in uuCourseKit**; under **Switch course** the other linked courses; at the bottom **All courses** (⇧⌘D) and **Link a course**.
 - **Plan to approve**: appears when the agent proposed a plan and is waiting for you. A click opens it ([Plans](06-agent.md#plans)).
 - **Agent**: shows a hidden chat (⇧⌘L).
 - **Preview**: the course as a student sees it, and the review (⌥⌘V, see [Preview and review](08-check-and-review.md#preview-and-review)).
@@ -29,7 +29,7 @@ The tree shows the course in the order of uuCourseKit:
 - **Add block** under the structure,
 - the **Tests** section with the list of tests (kind, name, the block of a checkpoint, **!** for a test with errors in its settings) and the **Add test** button.
 
-Click the **Structure** and **Tests** headings to collapse and expand them (the app remembers it). **Overview** next to Structure opens the course from start to end: the blocks, their checkpoints in between and the final test at the end; a missing checkpoint or final test can be created right there. **Overview** next to Tests opens the Tests tab. Blocks, topics and lessons expand with their arrow (or the → and ← keys). The coloured dot of an item shows its [state](09-states.md); a **right click** changes it. A 💬 icon means you wrote a comment for the agent on the item.
+Click the **Structure** and **Tests** headings to collapse and expand them (the app remembers it). **Walk-through** next to Structure opens the course from start to end: the blocks, their checkpoints in between and the final test at the end; a missing checkpoint or final test can be created right there. **List** next to Tests opens the Tests tab. Blocks, topics and lessons expand with their arrow (or the → and ← keys). The coloured dot of an item shows its [state](09-states.md); a **right click** changes it. A 💬 icon means you wrote a comment for the agent on the item.
 
 A click on an item opens its editor in the detail tab.
 
@@ -42,19 +42,19 @@ The pin button in the tree header (**Unpin structure** / **Pin structure**) hide
 | Tab | What it shows |
 | --- | --- |
 | **Overview** | The numbers of the course, content by topic, question types, states, tests and the coverage map of lessons by tests. |
-| **Materials** | Study materials and their coverage of lessons ([Rules and study materials](07-rules-and-materials.md)). |
 | **Structure** | At the top the course from start to end (blocks, their checkpoints and the final test), below it an overview of blocks, topics and lesson cards, where you comment on anything for the agent. |
-| *the open item* | An item picked in the tree (**Course settings**, **Course rules**, a block, topic, lesson, card, question, test) opens as a page of its own: no tab is highlighted then, and above the page a breadcrumb shows where it is — **‹ Overview** (or the view you came from) takes you back, and the steps of the path (block › topic › lesson) open the item above. **Versions** (from the course menu) and **Publishing** (the Publish button) open the same way. The head of an editor has the tools of the item on the right (add, move ↑↓, delete) and the state of the changes: **✓ Saved**, or **Discard** and **Save**. |
+| *the open item* | An item picked in the tree (**Course settings**, **Course rules**, a block, topic, lesson, card, question, test) opens as a page of its own: no tab is highlighted then, the item is highlighted in the tree, and a tab takes you back. Above a block, topic, lesson and their items is the path (block › topic › lesson); its steps open the item above. **Publishing** (the Publish button, which then stays highlighted) opens the same way. The head of an editor has the tools of the item on the right (add, move ↑↓, delete) and the state of the changes: **✓ Saved**, or **Discard** and **Save**. |
+| **Materials** | Study materials and their coverage of lessons ([Rules and study materials](07-rules-and-materials.md)). |
 | **Tests** | Where the tests of the course belong, what they examine, problems of the tests ([Tests](05-tests.md)). |
 | **Graphics** | Topic pictures and pictures in questions ([Graphics](10-graphics.md)). |
 | **Check** | Fact review, persona test, test coverage ([Check and review](08-check-and-review.md)). |
 | **States** | How much content is in which state, workflow steps, changes in bulk ([States](09-states.md)). |
 
-The tabs follow the work on a course: the overview, the inputs (materials), the content (structure, tests, graphics), and last the check and the states before publishing. Before the course is downloaded only Overview and Materials show; the others appear once it is downloaded. A badge on a tab shows a number: the number of items on Materials and Tests, 💬 the number of comments for the agent on Structure, and in orange the number of open findings on Check.
+The tabs follow the work on a course: the overview and the structure (what the course is made of), the inputs (materials), the rest of the content (tests, graphics), and last the check and the states before publishing. Before the course is downloaded only Overview and Materials show; the others appear once it is downloaded. A badge on a tab shows a number: the number of items on Materials and Tests, 💬 the number of comments for the agent on Structure, and in orange the number of open findings on Check.
 
 ## Overview
 
-**Overview** is the default tab. At the top are tiles: **Lessons** (with the numbers of blocks and topics), **Cards**, **Questions** (how many hidden), **Tests**, **Materials** (how many lessons have no material), **Reviewed** (the share of cards and questions marked OK in the preview) and **Untested lessons** (lessons no test examines). A click on **Questions** opens the question browser, a click on **Tests** the Tests tab.
+**Overview** is the default tab. At the top are four tiles: **Content** (lessons, cards, questions with the hidden ones, blocks; a click opens the question browser), **Tests** (how many lessons no test examines; a click opens the Tests tab), **Materials** (how many lessons have no material) and **Review** (the share of cards and questions reviewed by an author, how many lessons the agent checked and how many findings are open; a click opens Check).
 
 Below them:
 
@@ -62,7 +62,7 @@ Below them:
 - **Question types**: how many questions of each type. A click on a type opens the **question browser**: the questions in the order of the course and the selected one as a student sees it, with the correct answer. Browse with ↑↓; **Edit** opens the editor.
 - **States of cards and questions**.
 - **Tests of the course**: each test with its limit, pass threshold and the expected number of questions from each topic. A warning tells when part of a test has no questions to draw from.
-- **Coverage map: lessons × tests** (see [Tests](05-tests.md#what-the-tests-examine)).
+- a link to the lessons × tests table in the [Tests](05-tests.md#what-the-tests-examine) tab.
 - A summary of the course: structure, content, languages, structure type, authors, branch and the data model check.
 
 ## Structure and comments for the agent

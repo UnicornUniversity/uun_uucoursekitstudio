@@ -10,7 +10,7 @@
 
 ## Change history
 
-The **History** tab among the views of the course (also **Course → Change history**, ⇧⌘H) shows **who changed the course, when and how**. The number on the tab is the count of unpublished changes; the **(history)** link next to "local changes" in the course header opens it with **Only since the last publish**. In the chat, the steps of an agent request that changed the course have **Changes** (opens the entry of that request) and **Undo** (undoes everything the request changed). The history is saved with the course on disk, so it stays after the app is closed. It records:
+The **History** tab among the views of the course (also **Course → Change history**, ⇧⌘H) shows **who changed the course, when and how**. The switch at the top goes between **Changes** (this list) and **Versions** (saved versions of the whole course, see below). The number on the tab is the count of unpublished changes; the **(history)** link next to "local changes" in the course header opens it with **Only since the last publish**. In the chat, the steps of an agent request that changed the course have **Changes** (opens the entry of that request) and **Undo** (undoes everything the request changed). The history is saved with the course on disk, so it stays after the app is closed. It records:
 
 | Kind | What |
 | --- | --- |
@@ -40,7 +40,7 @@ The history is kept on your computer only (colleagues do not see it; their chang
 
 ## Versions
 
-The **Versions** tab (or **Course → Versions**) lists saved versions of the whole course. Versions are created:
+**History** › **Versions** (or **Course → Versions**) lists saved versions of the whole course. Versions are created:
 
 | Kind | When |
 | --- | --- |
@@ -53,7 +53,7 @@ The **Versions** tab (or **Course → Versions**) lists saved versions of the wh
 
 Save a manual version at the top: write a **Version description** (e.g. *Before editing lesson 3*) and click **Save version**. It is useful before a bigger task for the agent.
 
-Each version shows its numbers of lessons, cards and questions and a **Compare with current** button. The comparison lists items **changed**, **only in the version** and **only in the current state**, with the changed fields. Tick the items to bring back and click **Restore selected from this version**. The items are replaced with their state from the version; items not in the version are removed. The current state is saved first as the **Before restore** version, so a restore can be undone too.
+Each version shows its numbers of lessons, cards and questions and a **Compare with current** button. The comparison lists items **changed**, **only in the version** and **only in the current state**, with the changed fields. **Review the changes** under the comparison goes through them item by item with the content before and after. Tick the items to bring back and click **Restore selected from this version**. The items are replaced with their state from the version; items not in the version are removed. The current state is saved first as the **Before restore** version, so a restore can be undone too.
 
 ## Course backup
 
@@ -69,7 +69,7 @@ The file holds the whole course: keep it in a safe place. It never contains sign
 
 - **As a new course**: a new folder linked to the same branch, with everything the backup holds. Unpublished changes of the backup stay unpublished, so you can review and publish them. Useful after losing a disk or on another computer.
 - **Replace the existing course** (only for a course of the same branch): the whole course is replaced by the backup: content, rules, materials, graphics, versions, history and chats. The folder and the name of the course stay. The current state is saved first as a backup in the hidden `.backups` folder of the courses folder, and the dialog shows its name afterwards. To undo the replacement, restore that backup the same way. While the agent works in the course, a check runs or the course is being published, the replacement is refused.
-- **As a version of the linked course** (only for a course of the same branch): the current state does not change; the backup appears in the **Versions** tab as **From a backup**, where you compare it and restore all of it or chosen items. **Load a backup…** in the **Versions** tab does the same.
+- **As a version of the linked course** (only for a course of the same branch): the current state does not change; the backup appears in the **Versions** tab as **From a backup**, where you compare it and restore all of it or chosen items. **Restore from a backup…** in the **Versions** tab does the same.
 - **Content into a linked course** (into any linked course, even when the backup belongs to another course): the blocks, topics, lessons, cards, questions, tests, rules and study materials of the backup replace the content of the course. The link, name, logo and background of the course stay. The content gets new items, so **Publish** creates it in uuCourseKit and deletes what the branch had. The pictures from uuCourseKit the backup holds become pictures of the course and are uploaded again on publish. The current state is first saved into `.backups` (`…-before-import.ckbackup`) and as the version **Before restore**. The versions, history and chats of the backup are not taken over. This is how a new course in uuCourseKit becomes a copy of another: create an empty course, link it, restore the content into it and publish.
 
 The app checks that the file is a course backup and is not damaged (a checksum of every file). A damaged backup is not restored.
@@ -93,26 +93,30 @@ The app compares three states: the last download, your working state and the bra
 - **Changes in uuCourseKit – downloaded after publishing** and **Deleted in uuCourseKit**,
 - **Warnings** and the list **Operations in uuCourseKit** (the calls in the order they will run).
 
-**Check again** repeats the comparison. When the course is the same as in uuCourseKit, you see *The course is the same as in uuCourseKit. Nothing to publish.*
+**Check again** repeats the comparison. When the course is the same as in uuCourseKit, you see only *Everything is published* with the time of the last comparison, and the Publish button is hidden.
 
-### Publish only what you pick
+Under the header it says which branch you publish to (the tooltip shows the branch and course IDs). The **All changes (N)** / **Pick…** switch decides what is sent. Next to it is the **Unchanged too (send again)** option. The switch and the option are always at the same place at the top, also when everything is published.
 
-With **Publish only what you pick** on, the tree of the changes appears: blocks › topics › lessons › cards and questions, then tests and the course settings. Ticking a block, topic or lesson picks everything under it. What the picked changes need is added by itself and listed under the tree (*Published too, because the picked changes need it: …*), e.g. the new lesson of a new question or the lesson a new question is added to. References to new items you did not pick are not sent to uuCourseKit yet. After the publish the course is downloaded again and the changes you did not pick stay unpublished. Every conflict must be decided, also those outside the pick.
+### Pick what to publish
 
-### Publish everything and the unified look
+With **Pick…** on, the tree of the changes appears: blocks › topics › lessons › cards and questions, then tests and the course settings. Ticking a block, topic or lesson picks everything under it. What the picked changes need is added by itself and listed under the tree (*Published too, because the picked changes need it: …*), e.g. the new lesson of a new question or the lesson a new question is added to. References to new items you did not pick are not sent to uuCourseKit yet. After the publish the course is downloaded again and the changes you did not pick stay unpublished. Every conflict must be decided, also those outside the pick.
 
-With **Publish everything, not only the changes** ticked, every block, lesson, card, question and test goes to uuCourseKit again, unchanged ones too. Changes made only in uuCourseKit are not overwritten. Topics go only when they changed: uuCourseKit unlinks the picture of a topic from every update that comes without it, so Studio sends the picture with each update of a topic, and each such upload adds a file to the attachments of the topic.
+### Publish everything
 
-The **Unify the look of cards and questions** button wraps the texts of the whole course in `Uu5Bricks.Section` with `Uu5RichTextBricks.Block`: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay as they are. New and edited cards and questions get this look automatically. **Undo** takes it back.
+With **Unchanged too (send again)** on, every block, lesson, card, question and test goes to uuCourseKit again, unchanged ones too. Changes made only in uuCourseKit are not overwritten. Topics go only when they changed: uuCourseKit unlinks the picture of a topic from every update that comes without it, so Studio sends the picture with each update of a topic, and each such upload adds a file to the attachments of the topic. Together with **Pick…** it sends only the picked items again, even unchanged ones: turn on **Unchanged too**, switch to **Pick…** and tick in the tree what to publish again.
+
+### The unified look
+
+When some cards or questions do not have the unified look (made earlier or downloaded from uuCourseKit), a **Course upkeep** card with their number appears at the top of **Check › Report**. Its **Unify the look** button wraps the texts of the whole course in `Uu5Bricks.Section` with `Uu5RichTextBricks.Block`: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay as they are. New and edited cards and questions get this look automatically. **Undo** takes it back.
 
 ### Conflicts
 
-A conflict is an item changed both here and in uuCourseKit since the last download. For each, choose **Which version applies**: **Mine** or **From uuCourseKit** (for an item deleted in uuCourseKit also **Restore mine** or **Delete**). The buttons in the head of the group decide all of them at once: **All mine** / **All from uuCourseKit**, **Restore all mine** / **Delete all**. You cannot publish until the conflicts are resolved. Your version is also kept in the **Before publishing** version.
+A conflict is an item changed both here and in uuCourseKit since the last download. For each, choose **What applies**: **Mine** or **From uuCourseKit** (for an item deleted in uuCourseKit also **Restore mine** or **Delete**). The buttons in the head of the group decide all of them at once: **All mine** / **All from uuCourseKit**, **Restore all mine** / **Delete all**. You cannot publish until the conflicts are resolved. Your version is also kept in the **Before publishing** version.
 
 ### Publishing itself
 
 1. Click **Publish**.
-2. The confirmation says how many operations will be written to the branch (new, changed, deleted). **Deletions in uuCourseKit cannot be undone.**
+2. The confirmation says how many operations will be written to the branch (new, changed, deleted). **Deletions in uuCourseKit cannot be undone.** The [shared data](08-check-and-review.md) (rules, materials, check results) go to the branch attachments with the publish.
 3. After you confirm, the app saves the **Before publishing** version, runs the operations one after another (*Publishing…*) and finally downloads the course again (*Downloading the result from uuCourseKit…*).
 
 The operations run in the right order: parents before children, tests after lessons and questions, and a new checkpoint is linked to its block as soon as it exists. New topic and answer pictures are uploaded with their items. Items uuCourseKit deletes are closed first and then deleted.
@@ -127,7 +131,7 @@ If an operation fails, publishing stops (*Publishing stopped*) and shows how man
 
 - with the **local changes: N** link in the course header or the **Changes to review** card in the Report (Check tab),
 - after a download from uuCourseKit with **Review them** in the message, with **from the server: N changes** in the branch line or with the **What came from the server** row in the Report,
-- on **Versions** with **Review changes since**.
+- in **Versions**, in the comparison of a version, with **Review the changes**.
 
 At the top you pick which changes: **Unpublished changes**, **What came from the server**, **Taken over from a colleague** or **Since a version**. The arrows (or **Next**) move between changes. You can comment on a change, open it in the editor or **put it back** (the previous state stays in Versions). The review of the content is done on the Check tab and in the preview.
 

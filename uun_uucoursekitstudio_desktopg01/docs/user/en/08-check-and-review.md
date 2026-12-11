@@ -17,7 +17,7 @@ The **Report** shows how far the review of the course is and what is left to do:
 
 Below the summary are the lessons with their state; open a lesson to see its findings. On a finding you can **Edit proposal** (the text of the fix or of the new card before accepting it) and write **comments** for the other authors. **Pass to the agent** attaches the ticked findings (or all open ones) with their comments to the chat. **Select the shown** ticks the open findings of the unfolded lessons; **Not a problem** in the selection bar closes them at once (the **Resolved** filter can reopen them). The agent closes them the same way when you tell it the findings it was passed are fine. **Share › Export to PDF** saves the report as a PDF for an author who does not have this app: the lessons with their result (Passed, To fix, Changed since the check, Not checked) and, lesson by lesson, the comments of the authors and all findings (open and resolved) with the proposed fix and comments. **Copy** and **Save as a file** export the report as Markdown.
 
-The report travels to the other authors with the **Shared data** of the branch (the bar in the report and on the Publish tab). On download, the findings, comments and review marks **merge** with yours (nothing is lost; for the same finding the later change wins); the rules and materials are taken from the branch. When someone uploaded meanwhile, **Download, merge and upload** does both.
+The report travels to the other authors with the **Shared data** of the branch. Every publish uploads them, and every download of the course loads them when you have not changed the rules or materials since the last load. Otherwise a strip appears in the course and you decide. The **Shared data** bar in the report appears only when there is something to do (newer data in the branch, or something not uploaded yet). On loading, the findings, comments and review marks **merge** with yours (nothing is lost; for the same finding the later change wins); the rules and materials are taken from the branch. When someone uploaded meanwhile, **Load, merge and upload** does both. The buttons in the bar are **Load from branch** and **Upload to branch**.
 
 A check runs lesson by lesson in the background; you can work elsewhere meanwhile. The card of a running check shows its scope, the progress (*lesson 3 of 12*) and what the agent is doing (*reading the lesson*, *checking on the web*, *recording a finding*…). The round **Stop the check** button ends it after the current step.
 
@@ -33,12 +33,13 @@ Findings have a category (*Not true*, *Outdated*, *Wrong answer key*, *Ambiguous
 
 ### What to do with a finding
 
+The row of a finding shows the severity, the category (its origin on hover), the item, the number of comments and at most one state: *preparing a fix*, *new proposal*, the resolution, *maybe solved* or *fix proposed*.
+
 A finding with a proposed fix shows what accepting changes: the changed fields (old struck through, new in green) or a new card. Sometimes the agent offers two options: **Add a card, keep the question** and **Change the question like this**; take one, or **Do both**.
 
 - **Accept fix**: writes the fix into the course (undo with ⌘Z).
 - **Propose a fix**: for a finding without a proposal, the agent checks only this item and prepares a fix. **Check again** sits right in the “The finding may be solved already” notice of a finding that may be solved already (you have since accepted a fix of a card in the same lesson), even when it has a proposal: the agent judges whether the finding still holds and, if so, prepares a current fix that replaces the old one.
-- **Edit by hand**: opens the item in the editor.
-- **Discuss with the agent**: attaches the finding to a chat message; you write what you want and send it yourself.
+- In the **⋯** menu (more actions): **Edit proposal** (the text of the fix before accepting it), **Edit by hand** (opens the item in the editor), **Discuss with the agent** (attaches the finding to a chat message; you write what you want and send it yourself) and **Comment**.
 - **Not a problem** / **Agree, close it** / **Solved, close it**: closes the finding. **Reopen** brings it back.
 - For a duplicate question, **Remove this question**.
 

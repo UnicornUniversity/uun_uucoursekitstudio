@@ -145,6 +145,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       if (r.merged) toast(t(`Staženo z uuCourseKit. Vaše změny (${r.keptLocal}) zůstaly zachované a čekají na publikaci.`, `Downloaded from uuCourseKit. Your changes (${r.keptLocal}) were kept and wait to be published.`), { ms: 6000 });
       else toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
         `Course downloaded: ${r.counts.lesson} lessons, ${r.counts.knowledgeCard} cards, ${r.counts.question} questions, ${r.counts.test} tests.${r.localChangesKept ? ` Local changes (${r.localChangesKept}) are kept in the version “Before download”.` : ""}`), { ms: 6000 });
+      // the shared data of the branch (rules, materials, check) come with the download when nothing local is lost; otherwise the strip asks
+      try {
+        const sh = await call("share:auto", dir);
+        if (sh?.taken) setTimeout(() => toast(t(`Načtena sdílená data z větve: pravidla, materiály a výsledky kontroly.${sh.taken.merged?.length ? " Nálezy, komentáře a značky revize se sloučily s vašimi." : ""}`, `Shared data loaded from the branch: rules, materials and check results.${sh.taken.merged?.length ? " Findings, comments and review marks were merged with yours." : ""}`), { ms: 6000 }), 3000);
+      } catch { /* offline or no access to the attachments: the strip offers it later */ }
       await load();
       return r;
     } catch (e) { toast(t(`Stažení se nepodařilo: ${e.message}`, `Download failed: ${e.message}`), { err: true }); throw e; }
@@ -241,8 +246,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   // Navigation (reviewed for UX): the tab bar switches the VIEWS of the whole course (always the same, in the same order). What is
   // opened on its own — an item picked in the tree, Versions, Publishing — is a PAGE: no view is highlighted then, and a breadcrumb
   // above the page says where it is in the course (each step opens that item) with "← <view>" to go back to the view it came from.
-  // The order follows the work on a course: overview, the inputs (materials), the content (structure, tests, graphics), then the
-  // check and the states before Publish in the header. Materials are second also before the course is pulled, so no view moves.
+  // The order follows the work on a course: overview and the structure (what the course is), the inputs (materials), the rest of
+  // the content (tests, graphics), then the check and the states before Publish in the header. Before the course is pulled there is
+  // no structure yet: Materials are second then.
   // A badge says what it counts: 💬 comments for the agent, a plain number of items, a warning number of open findings.
   useEffect(() => {
     let off = false;
@@ -253,9 +259,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const noteCount = Object.values(notes).filter((n) => n?.note).length;
   const views = [
     ["overview", t("Přehled", "Overview")],
-    ["sources", t("Materiály", "Materials"), tabCounts.sources ? { n: tabCounts.sources, title: plural(tabCounts.sources, ["materiál", "materiály", "materiálů"], ["material", "materials"]) } : null],
     ...(pulled ? [
       ["structure", t("Struktura", "Structure"), noteCount ? { n: noteCount, note: true, title: `${plural(noteCount, ["komentář", "komentáře", "komentářů"], ["comment", "comments"])} ${t("pro agenta", "for the agent")}` } : null],
+    ] : []),
+    ["sources", t("Materiály", "Materials"), tabCounts.sources ? { n: tabCounts.sources, title: plural(tabCounts.sources, ["materiál", "materiály", "materiálů"], ["material", "materials"]) } : null],
+    ...(pulled ? [
       ["tests", t("Testy", "Tests"), course?.tests?.length ? { n: course.tests.length, title: plural(course.tests.length, ["test", "testy", "testů"], ["test", "tests"]) } : null],
       ["graphics", t("Grafika", "Graphics")],
       ["audit", t("Kontrola", "Check"), tabCounts.findings ? { n: tabCounts.findings, warn: true, title: plural(tabCounts.findings, ["otevřený nález", "otevřené nálezy", "otevřených nálezů"], ["open finding", "open findings"]) } : null],
@@ -286,9 +294,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     if (kind === "test") { const te = course?.tests?.find((x) => x.oid === oid); return [{ key: "tests", kind: "view", name: viewLabel("tests") }, { key, kind, name: nm(te) }]; }
     return out;
   };
-  const page = tab === "versions" ? [{ key: "versions", name: t("Verze", "Versions") }] : tab === "publish" ? [{ key: "publish", name: t("Publikace", "Publishing") }]
-    : tab !== "entity" || !selected ? null : selected === "course" && !item ? [{ key: "course", name: t("Nastavení kurzu", "Course settings") }] : selected === "rules" ? [{ key: "rules", name: t("Pravidla kurzu", "Course rules") }] : crumbsOf(selected);
-  const goBack = () => setTab(lastView.current);
+  // the path only where there is one (an item in the course). Publishing, course settings and rules have their own heading, the header
+  // button or the tree shows them as open, and the tabs above lead back: a row with "‹ <view> · <page>" only repeated that
+  const page = tab !== "entity" || !selected || selected === "rules" || (selected === "course" && !item) ? null : crumbsOf(selected);
   // a tab bar that scrolls keeps the open tab in view
   useEffect(() => { document.querySelector(".cs .cv-tabs > .on")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab, selected]);
   // what the author has open, for the agent ("this lesson", "the selected question")
@@ -399,13 +407,13 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                     <button type="button" role="menuitem" onClick={courseDo(() => select("course"))}><Ico name="settings" /><span>{t("Nastavení kurzu", "Course settings")}</span></button>
                     <button type="button" role="menuitem" onClick={() => { setProjMenu(null); openRules(); }}><Ico name="book" /><span>{t("Pravidla kurzu", "Course rules")}</span>{rulesCount ? <b className="pm-n">{rulesCount}</b> : <small>{t("žádná", "none")}</small>}</button>
                     <button type="button" role="menuitem" onClick={courseDo(() => setTab("sources"))}><Ico name="layers" /><span>{t("Studijní materiály", "Study materials")}</span>{srcCount ? <b className="pm-n">{srcCount}</b> : srcCount === 0 ? <small>{t("žádné", "none")}</small> : null}</button>
-                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("history"))}><Ico name="clock" /><span>{t("Historie změn", "Change history")}</span></button>
-                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><Ico name="history" /><span>{t("Verze", "Versions")}</span></button>
+                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("history"))}><Ico name="history" /><span>{t("Historie změn", "Change history")}</span></button>
+                    <button type="button" role="menuitem" onClick={courseDo(() => setTab("versions"))}><Ico name="clock" /><span>{t("Verze", "Versions")}</span></button>
                     <button type="button" role="menuitem" onClick={() => { setProjMenu(null); setBackup("export"); }}><Ico name="download" /><span>{t("Exportovat zálohu…", "Export a backup…")}</span></button>
                   </div>
                   <div className="pm-grp">
                     <div className="pm-h">uuCourseKit</div>
-                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); requestPull(); }}><Ico name="download" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
+                    <button type="button" role="menuitem" disabled={Boolean(pulling) || !account?.signedIn} onClick={() => { setProjMenu(null); requestPull(); }}><Ico name="cloudDown" /><span>{pulled ? t("Stáhnout znovu", "Download again") : t("Stáhnout kurz", "Download course")}</span><kbd>⇧⌘R</kbd></button>
                     {course?.project?.course?.url && <button type="button" role="menuitem" onClick={() => { setProjMenu(null); window.open(course.project.course.url, "_blank"); }}><Ico name="open" /><span>{t("Otevřít v uuCourseKit", "Open in uuCourseKit")}</span></button>}
                   </div>
                   <div className="pm-grp">
@@ -432,12 +440,12 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               {pulled && <button id="previewbtn" type="button" className={previewOpen ? "on" : ""} aria-pressed={previewOpen} title={t("Náhled a revize: kurz očima studenta, projít lekce, označit a okomentovat (⌥⌘V)", "Preview and review: see the course as a student, go through lessons, mark and comment (⌥⌘V)")} onClick={() => (previewOpen ? setPreviewOpen(false) : openPreview())}><Ico name="eye" /><span>{t("Náhled", "Preview")}</span></button>}
               {pulled && (
                 <button id="syncbtn" type="button" className={`${pulling ? "spin" : ""}${remoteNews?.total ? " news" : ""}`} disabled={Boolean(pulling) || !account?.signedIn} title={syncTitle} aria-label={syncTitle} onClick={requestPull}>
-                  <Ico name="sync" /><span>{t("Stáhnout", "Download")}</span>{remoteNews?.total ? <span className="pubcount">{remoteNews.total}</span> : null}
+                  <Ico name={pulling ? "sync" : "cloudDown"} /><span>{t("Stáhnout", "Download")}</span>{remoteNews?.total ? <span className="pubcount">{remoteNews.total}</span> : null}
                 </button>
               )}
               {!course ? null : pulled
-                ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}`} title={account?.signedIn ? t("Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)", "Review and publish changes to uuCourseKit (⇧⌘P)") : t("Pro publikaci se přihlaste do Plus4U – klikněte (⇧⌘P)", "Sign in to Plus4U to publish – click (⇧⌘P)")} onClick={() => { planHandle?.close(); setTab("publish"); }}><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.4 18.4A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3" /></svg><span>{t("Publikovat", "Publish")}</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
-                : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? t("Načíst aktuální stav větve z uuCourseKit", "Load the current state of the branch from uuCourseKit") : t("Nejdřív se přihlaste do Plus4U", "Sign in to Plus4U first")} onClick={() => requestPull()}><Ico name="sync" /><span>{t("Stáhnout kurz", "Download course")}</span></button>}
+                ? <button type="button" className={`pubbtn${course?.localChanges?.length ? " has" : ""}${tab === "publish" ? " cur" : ""}`} aria-current={tab === "publish" ? "page" : undefined} title={account?.signedIn ? t("Zkontrolovat a publikovat změny do uuCourseKit (⇧⌘P)", "Review and publish changes to uuCourseKit (⇧⌘P)") : t("Pro publikaci se přihlaste do Plus4U – klikněte (⇧⌘P)", "Sign in to Plus4U to publish – click (⇧⌘P)")} onClick={() => { planHandle?.close(); setTab("publish"); }}><Ico name="cloudUp" /><span>{t("Publikovat", "Publish")}</span>{course?.localChanges?.length ? <span className="pubcount">{course.localChanges.length}</span> : null}</button>
+                : <button type="button" className="pubbtn has" disabled={Boolean(pulling) || !account?.signedIn} title={account?.signedIn ? t("Načíst aktuální stav větve z uuCourseKit", "Load the current state of the branch from uuCourseKit") : t("Nejdřív se přihlaste do Plus4U", "Sign in to Plus4U first")} onClick={() => requestPull()}><Ico name={pulling ? "sync" : "cloudDown"} /><span>{t("Stáhnout kurz", "Download course")}</span></button>}
             </div>
             <div id="acctgrp">
             <AccountButton account={account} onChange={onAccountChange} />
@@ -498,12 +506,11 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
           {/* the views stay at hand on a long page: a strip with the background of the window sticks to the top */}
           {course && <div className="cv-tabsbar">
           <div className="cv-tabs" role="tablist" aria-label={t("Pohledy na kurz", "Views of the course")}>
-              {views.map(([id, label, badge]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}{badge && <span className={`cv-tab-n${badge.warn ? " warn" : ""}${badge.note ? " note" : ""}`} title={badge.title} aria-label={badge.title}>{badge.note && <span aria-hidden="true">💬</span>}{badge.n}</span>}</button>)}
+              {views.map(([id, label, badge]) => <button key={id} type="button" role="tab" aria-selected={tab === id || (id === "history" && tab === "versions")} className={tab === id || (id === "history" && tab === "versions") ? "on" : ""} onClick={() => setTab(id)}>{label}{badge && <span className={`cv-tab-n${badge.warn ? " warn" : ""}${badge.note ? " note" : ""}`} title={badge.title} aria-label={badge.title}>{badge.note && <span aria-hidden="true">💬</span>}{badge.n}</span>}</button>)}
             </div>
           </div>}
           {page && (
             <nav className="cv-crumbs" aria-label={t("Kde jste", "Where you are")}>
-              <button type="button" className="secondary sm" title={t(`Zpět na ${viewLabel(lastView.current)}`, `Back to ${viewLabel(lastView.current)}`)} onClick={goBack}><Ico name="back" /><span>{viewLabel(lastView.current)}</span></button>
               <ol>
                 {page.map((c, i) => (
                   <li key={c.key}>
@@ -514,7 +521,14 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </ol>
             </nav>
           )}
-          {!course ? <div className="cs-loading" role="status"><span className="cs-spin" aria-hidden="true" /><span>{t("Otevírám kurz…", "Opening the course…")}</span></div> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : tab === "history" ? <HistoryView key={histFocus?.n ?? 0} focus={histFocus} dir={dir} lang={editLang} onOpen={select} onOpenItem={openItem} onReviewChanges={reviewChanges} /> : <SnapshotsPanel key={revision} dir={dir} onRestored={load} onReviewChanges={reviewChanges} onExport={() => setBackup("export")} onImport={() => setBackup("import")} />}
+          {!course ? <div className="cs-loading" role="status"><span className="cs-spin" aria-hidden="true" /><span>{t("Otevírám kurz…", "Opening the course…")}</span></div> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} branchName={lsiText(course.remote?.branch?.name, editLang)} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : <>
+            {/* one place for what happened to the course: the changes one by one, or the saved versions of the whole course */}
+            <span className="ef-seg hj-mode" role="radiogroup" aria-label={t("Historie", "History")}>
+              <button type="button" role="radio" aria-checked={tab === "history"} onClick={() => setTab("history")}>{t("Změny", "Changes")}</button>
+              <button type="button" role="radio" aria-checked={tab === "versions"} onClick={() => setTab("versions")}>{t("Verze", "Versions")}</button>
+            </span>
+            {tab === "history" ? <HistoryView key={histFocus?.n ?? 0} focus={histFocus} dir={dir} lang={editLang} onOpen={select} onOpenItem={openItem} onReviewChanges={reviewChanges} /> : <SnapshotsPanel key={revision} dir={dir} onRestored={load} onReviewChanges={reviewChanges} onExport={() => setBackup("export")} onImport={() => setBackup("import")} />}
+          </>}
         </div></div>
         </div>
       </section>

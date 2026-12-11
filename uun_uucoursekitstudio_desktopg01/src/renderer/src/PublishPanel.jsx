@@ -5,7 +5,6 @@ import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
-import { ShareCard } from "./ShareData.jsx";
 import { HandOverCard } from "./ChangePack.jsx";
 
 const LIST_MAX = 8; // rows of a group shown before "Show all"
@@ -18,7 +17,7 @@ const GROUPS = [
   ["remoteDeleted", t("Smazané v uuCourseKit", "Deleted in uuCourseKit")],
 ];
 
-export default function PublishPanel({ dir, lang, account, onAccountChange, onDone, onReviewChanges }) {
+export default function PublishPanel({ dir, lang, account, branchName, onAccountChange, onDone, onReviewChanges }) {
   const [preview, setPreview] = useState(null);
   const [shareRev, setShareRev] = useState(0);
   const [openAll, setOpenAll] = useState({}); // the groups of changes shown in full
@@ -31,7 +30,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   const [full, setFull] = useState(false); // publish everything, not only the changes (on request)
   const [partial, setPartial] = useState(false); // publish only the picked part
   const [pick, setPick] = useState([]); // the picked keys (a node picks everything under it)
-  const [relayout, setRelayout] = useState(false);
+  const [checkedAt, setCheckedAt] = useState(null); // when uuCourseKit was compared last
   const toast = useToast();
 
   // the publish runs in the app, not in this panel: leaving the tab and coming back shows it still running, and its end arrives as an event
@@ -39,7 +38,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   const only = (p = partial, k = pick) => (p ? k : null);
   const check = useCallback(async (res = resolutions, f = full, o = only()) => {
     setLoading(true); setResult(null);
-    try { setPreview(await call("publish:preview", dir, res, { full: f, only: o })); } catch (e) { toast(t(`Kontrola se nepodařila: ${e.message}`, `Check failed: ${e.message}`), { err: true }); }
+    try { setPreview(await call("publish:preview", dir, res, { full: f, only: o })); setCheckedAt(new Date()); } catch (e) { toast(t(`Kontrola se nepodařila: ${e.message}`, `Check failed: ${e.message}`), { err: true }); }
     finally { setLoading(false); setProgress(null); }
   }, [dir, resolutions, full, partial, pick, toast]);
   useEffect(() => {
@@ -52,7 +51,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   async function finish(r) {
     setRunning(false); setProgress(null); setResult(r);
     if (r.ok && r.nothing) toast(t("Není co publikovat.", "Nothing to publish."));
-    else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); setPick([]); onDone?.(); await check({}, false, partial ? [] : null); }
+    else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); setPartial(false); setPick([]); onDone?.(); await check({}, false, null); }
     else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
     else { toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 }); await check(resolutions); setResult(r); }
     // uuCourseKit dropped the picture of a topic: it is back as a new local picture, the next publish uploads it
@@ -63,7 +62,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
     }
     // the shared data went to the branch attachments with it: say so only when it did not go smoothly
     if (r.ok && r.share?.error) toast(t(`Sdílená data se do větve nenahrála: ${r.share.error}`, `The shared data was not uploaded to the branch: ${r.share.error}`), { err: true, ms: 9000 });
-    else if (r.ok && r.share?.conflict) toast(t("Sdílená data se nenahrála: ve větvi jsou novější od jiného autora. Viz Sdílená data kurzu níže.", "The shared data was not uploaded: the branch has newer data from another author. See Shared course data below."), { err: true, ms: 9000 });
+    else if (r.ok && r.share?.conflict) toast(t("Sdílená data se nenahrála: ve větvi jsou novější od jiného autora. Viz Kontrola → Report → Sdílená data.", "The shared data was not uploaded: the branch has newer data from another author. See Check → Report → Shared data."), { err: true, ms: 9000 });
     setShareRev((n) => n + 1);
   }
   useEffect(() => on("publish:done", (e) => {
@@ -83,53 +82,42 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
   }
 
 
-  const toggleFull = (f) => { setFull(f); check(resolutions, f); };
+  const toggleFull = (f) => { setFull(f); check(resolutions, f, only()); };
+  // with "everything again" on, picking chooses from every item: that re-publishes chosen items that did not change
   const togglePartial = (p) => { setPartial(p); check(resolutions, full, only(p)); };
   const setPicked = (keys) => { setPick(keys); check(resolutions, full, keys); };
-  /** Every card and question in the look of uuCourseKit courses (Section + RichText Block, font sizes by the rules); undo takes it back. */
-  async function applyLayout() {
-    setRelayout(false);
-    try {
-      const r = await call("course:mutate", dir, "applyLayoutAll");
-      toast(r.result ? t(`Vzhled sjednocen u ${r.result} kartiček a otázek. Zpět vrátí změnu.`, `Look unified for ${plural(r.result, [], ["card or question", "cards and questions"])}. Undo takes it back.`) : t("Všechny kartičky a otázky už mají sjednocený vzhled.", "All cards and questions already have the unified look."), { ms: 6000 });
-      onDone?.(); await check();
-    } catch (e) { toast(e.message, { err: true }); }
-  }
-
   if (!account?.signedIn) return <SignInCard account={account} onAccountChange={onAccountChange} />;
   const changes = preview?.changes ?? [];
   const toSend = preview?.ops?.length ?? 0;
+  const nothing = Boolean(preview && !loading && !running && changes.length === 0 && !toSend); // the course is the same as in uuCourseKit
   return (
     <>
       <div className="ed-head">
         <h2 className="cv-h2">{t("Publikace do uuCourseKit", "Publish to uuCourseKit")}</h2><span className="grow" />
         <button type="button" disabled={loading || running} onClick={() => check()}><Ico name="sync" />{t("Zkontrolovat znovu", "Check again")}</button>
-        <button type="button" className="primary" disabled={loading || running || !toSend || preview?.blocked?.length > 0} onClick={() => setConfirm(true)}>{running ? t("Publikuji…", "Publishing…") : `${t("Publikovat", "Publish")}${toSend ? ` (${toSend})` : ""}`}</button>
+        {!nothing && <button type="button" className="primary" disabled={loading || running || !toSend || preview?.blocked?.length > 0} onClick={() => setConfirm(true)}>{running ? t("Publikuji…", "Publishing…") : `${t("Publikovat", "Publish")}${toSend ? ` (${toSend})` : ""}`}</button>}
       </div>
-      {preview?.target && <p className="mute" style={{ margin: 0, fontSize: 12 }}>{t(`Cíl: větev ${preview.target.bid} kurzu ${preview.target.awid}. Před publikací se uloží verze „Před publikací“.`, `Target: branch ${preview.target.bid} of course ${preview.target.awid}. A “Before publishing” version is saved before publishing.`)}</p>}
-      <div className="cv-card pub-opts">
-        <label className="ef-toggle">
-          <input type="checkbox" className="st-tog" checked={full} disabled={loading || running} onChange={(e) => toggleFull(e.target.checked)} />
-          <span><span className="ef-label">{t("Publikovat vše, nejen změny", "Publish everything, not only the changes")}</span>
-            <span className="ef-help">{t("Pošle do uuCourseKit znovu všechny bloky, témata, lekce, kartičky, otázky a testy. Změny jen v uuCourseKit se nepřepíšou.", "Sends every block, topic, lesson, card, question and test to uuCourseKit again. Changes made only in uuCourseKit are not overwritten.")}</span></span>
-        </label>
-        <label className="ef-toggle">
-          <input type="checkbox" className="st-tog" checked={partial} disabled={loading || running} onChange={(e) => togglePartial(e.target.checked)} />
-          <span><span className="ef-label">{t("Publikovat jen vybrané", "Publish only what you pick")}</span>
-            <span className="ef-help">{t("Vyberte bloky, témata, lekce, kartičky, otázky nebo testy. Co vybrané potřebuje (např. novou lekci nové otázky), se přidá samo. Ostatní změny zůstanou nepublikované.", "Pick blocks, topics, lessons, cards, questions or tests. What they need (e.g. the new lesson of a new question) is added by itself. The other changes stay unpublished.")}</span></span>
-        </label>
-        <button type="button" disabled={loading || running} onClick={() => setRelayout(true)} title={t("Kartička: zadání 28 px tučně na střed, řešení 15 px. Otázka: zadání 18–24 px podle délky na střed, odpovědi 15 px.", "Card: task 28 px bold centred, solution 15 px. Question: task 18–24 px by its length centred, answers 15 px.")}>{t("Sjednotit vzhled kartiček a otázek", "Unify the look of cards and questions")}</button>
-      </div>
-      {relayout && <Confirm title={t("Sjednotit vzhled kartiček a otázek?", "Unify the look of cards and questions?")} okText={t("Sjednotit", "Unify")} onCancel={() => setRelayout(false)} onOk={applyLayout}
-        detail={t("Texty kartiček a otázek celého kurzu se obalí do Uu5Bricks.Section a Uu5RichTextBricks.Block: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou. Změny se pak publikují; Zpět je vrátí.", "The texts of the cards and questions of the whole course are wrapped in Uu5Bricks.Section and Uu5RichTextBricks.Block: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay. The changes are then published; Undo takes them back.")} />}
+      {preview?.target && <p className="mute" style={{ margin: 0, fontSize: 12 }} title={t(`Větev ${preview.target.bid} kurzu ${preview.target.awid}`, `Branch ${preview.target.bid} of course ${preview.target.awid}`)}>{branchName ? t(`Do větve „${branchName}“ v uuCourseKit.`, `To the branch “${branchName}” in uuCourseKit.`) : t("Do propojené větve v uuCourseKit.", "To the linked branch in uuCourseKit.")}</p>}
+      {preview && (
+        // what goes: the changes or everything again, all of it or a picked part. One row at the top: switching it changes only what is below
+        <div className="pub-scope">
+          <span className="ef-seg" role="radiogroup" aria-label={t("Co publikovat", "What to publish")}>
+            <button type="button" role="radio" aria-checked={!partial} disabled={loading || running} onClick={() => partial && togglePartial(false)}>{full ? t("Vše", "Everything") : t(`Všechny změny${changes.length ? ` (${changes.length})` : ""}`, `All changes${changes.length ? ` (${changes.length})` : ""}`)}</button>
+            <button type="button" role="radio" aria-checked={partial} disabled={loading || running || (!partial && !full && !changes.length)} onClick={() => !partial && togglePartial(true)} title={t("Vyberte bloky, témata, lekce, kartičky, otázky nebo testy. Co vybrané potřebuje (např. novou lekci nové otázky), se přidá samo. Ostatní zůstane nepublikované.", "Pick blocks, topics, lessons, cards, questions or tests. What they need (e.g. the new lesson of a new question) is added by itself. The rest stays unpublished.")}>{t("Vybrat…", "Pick…")}</button>
+          </span>
+          <label className="pub-full" title={t("Pošle do uuCourseKit znovu i bloky, témata, lekce, kartičky, otázky a testy beze změny (např. po změně formátu). Změny jen v uuCourseKit se nepřepíšou.", "Sends blocks, topics, lessons, cards, questions and tests without a change to uuCourseKit again too (e.g. after a change of the format). Changes made only in uuCourseKit are not overwritten.")}>
+            <input type="checkbox" className="st-tog" checked={full} disabled={loading || running} onChange={(e) => toggleFull(e.target.checked)} />
+            {t("I nezměněné (poslat znovu)", "Unchanged too (send again)")}
+          </label>
+        </div>
+      )}
+      {nothing && <div className="cv-card pub-done"><Ico name="check" /><span className="grow"><b>{t("Vše je publikované", "Everything is published")}</b>{checkedAt && <span className="mute">{t(" · ověřeno ", " · checked ")}{checkedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}<div className="mute">{t("Kurz je stejný jako v uuCourseKit.", "The course is the same as in uuCourseKit.")}</div></span></div>}
       <HandOverCard dir={dir} revision={`${shareRev}:${preview?.changes?.length ?? ""}`} onReview={onReviewChanges} />
-      <ShareCard dir={dir} revision={shareRev} />
       {(loading || running) && <div className="cv-progress"><span className="st run" />{running ? (progress?.step === "publish" ? `${progress.label ?? t("Publikuji", "Publishing")} (${progress.done + 1}/${progress.total})` : progress?.step === "refresh" || progress?.step === "lessons" ? t("Stahuji výsledek z uuCourseKit…", "Downloading the result from uuCourseKit…") : t("Publikuji…", "Publishing…")) : progress?.step === "lessons" ? t(`Porovnávám s uuCourseKit (${progress.done}/${progress.total})…`, `Comparing with uuCourseKit (${progress.done}/${progress.total})…`) : t("Porovnávám s uuCourseKit…", "Comparing with uuCourseKit…")}</div>}
       {result && !result.ok && result.failed && (
         <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div>{(result.failed.code || result.failed.errorMap) && <details className="pub-err"><summary className="mute">{t("Podrobnosti chyby z uuCourseKit", "Error details from uuCourseKit")}{result.failed.code ? `: ${result.failed.code}` : ""}</summary><pre>{JSON.stringify(result.failed.errorMap ?? { code: result.failed.code }, null, 2)}</pre></details>}<div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
       )}
       {partial && preview?.tree?.length > 0 && <PickTree tree={preview.tree} pick={pick} onPick={setPicked} added={preview.added ?? []} lang={lang} disabled={loading || running} />}
-      {preview && !loading && changes.length === 0 && <div className="cv-card">{t("Kurz je stejný jako v uuCourseKit. Není co publikovat.", "The course is the same as in uuCourseKit. Nothing to publish.")}</div>}
       {preview && changes.length > 0 && (
         // a short summary first: a new course has hundreds of new items, the lists below show only their start
         <div className="pub-sum">{GROUPS.map(([status, title]) => { const n = changes.filter((c) => c.status === status).length; return n ? <a key={status} href={`#pub-${status}`} className={`pub-chip ${status}`} onClick={(e) => { e.preventDefault(); document.getElementById(`pub-${status}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{title.split(" – ")[0]} <b>{n}</b></a> : null; })}</div>
@@ -155,7 +143,7 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
                 <span className="li-kind">{KIND_LABEL[c.kind] ?? c.kind}</span>
                 <span className="grow">{lsiText(c.name, lang) || c.oid || t("Nastavení kurzu", "Course settings")}{c.fields?.length ? <span className="mute"> · {c.fields.slice(0, 5).join(", ")}{c.fields.length > 5 ? "…" : ""}</span> : null}</span>
                 {(status === "conflict" || status === "remoteDeleted") && (
-                  <span className="ef-seg" role="radiogroup" aria-label={t("Která verze platí", "Which version applies")}>
+                  <span className="ef-seg" role="radiogroup" aria-label={t("Co platí", "What applies")}>
                     {[["mine", status === "remoteDeleted" ? t("Obnovit moji", "Restore mine") : t("Moje", "Mine")], ["theirs", status === "remoteDeleted" ? t("Smazat", "Delete") : t("Z uuCourseKit", "From uuCourseKit")]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={resolutions[c.key] === v} onClick={() => decide(c.key, v)}>{l}</button>)}
                   </span>
                 )}
@@ -169,8 +157,8 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
       {preview?.warnings?.length > 0 && <div className="cv-card cv-warn"><b>{t("Upozornění", "Warnings")}</b>{preview.warnings.map((w, i) => <div key={i} className="mute">{w.message}</div>)}</div>}
       {preview?.blocked?.length > 0 && <div className="cv-card cv-warn"><b>{t(`Rozhodněte ${preview.blocked.length} konfliktů`, `Resolve ${plural(preview.blocked.length, [], ["conflict", "conflicts"])}`)}</b><div className="mute">{t("U každého zvolte, jestli platí vaše verze, nebo verze z uuCourseKit. Vaše verze zůstane i ve verzi „Před publikací“.", "For each, choose whether your version or the uuCourseKit version applies. Your version is also kept in the “Before publishing” version.")}</div></div>}
       {toSend > 0 && (
-        <details className="cv-card">
-          <summary className="mute" style={{ cursor: "pointer" }}>{t("Operace v uuCourseKit", "Operations in uuCourseKit")} ({toSend})</summary>
+        <details className="cv-card pub-adv">
+          <summary><Ico name="list" /><span className="pub-adv-t">{t("Operace v uuCourseKit", "Operations in uuCourseKit")}</span><span className="mute pub-adv-h">{t(`${toSend} volání v pořadí, v jakém proběhnou`, `${toSend} calls in the order they run`)}</span><span className="pub-adv-chev"><Ico name="chevD" /></span></summary>
           <ol className="pub-ops">{preview.ops.map((o) => <li key={o.id}><span>{o.label}</span> <code className="mute">{o.cmd}</code></li>)}</ol>
         </details>
       )}
@@ -181,8 +169,8 @@ export default function PublishPanel({ dir, lang, account, onAccountChange, onDo
             const nNew = changes.filter((c) => c.status === "create").length;
             const nChanged = changes.filter((c) => c.status === "update" || (c.status === "conflict" && resolutions[c.key] === "mine")).length;
             const nDeleted = changes.filter((c) => c.status === "delete").length;
-            return t(`Do větve ${preview.target.bid} se zapíše ${toSend} operací (${nNew} nových, ${nChanged} změněných, ${nDeleted} smazaných). Smazání v uuCourseKit nejde vrátit. Potom se kurz znovu stáhne.`,
-              `${plural(toSend, [], ["operation", "operations"])} will be written to branch ${preview.target.bid} (${nNew} new, ${nChanged} changed, ${nDeleted} deleted). Deletions in uuCourseKit cannot be undone. The course is then downloaded again.`);
+            return t(`Do větve ${preview.target.bid} se zapíše ${toSend} operací (${nNew} nových, ${nChanged} změněných, ${nDeleted} smazaných). Smazání v uuCourseKit nejde vrátit. Před publikací se uloží verze „Před publikací“, potom se kurz znovu stáhne. S publikací se do příloh větve nahrají i pravidla, materiály a výsledky kontroly.`,
+              `${plural(toSend, [], ["operation", "operations"])} will be written to branch ${preview.target.bid} (${nNew} new, ${nChanged} changed, ${nDeleted} deleted). Deletions in uuCourseKit cannot be undone. A “Before publishing” version is saved first, then the course is downloaded again. The rules, materials and check results go to the branch attachments with it.`);
           })()} />
       )}
     </>

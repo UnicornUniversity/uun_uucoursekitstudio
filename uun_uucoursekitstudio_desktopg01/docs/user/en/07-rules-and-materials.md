@@ -53,7 +53,7 @@ PDF files cannot be added yet.
 The list has two parts: **In the project (offline)** and **Links (online)**. Each material has actions:
 
 - **View**: the text the agent reads, with **Search the text** and the way to the original (**Open online**, **Open file**, **Show in folder**),
-- **Download offline** / **Update the offline copy**: downloads or refreshes the text of a document (with progress *Downloading 3/40…*),
+- **Save offline** / **Update the offline copy**: saves or refreshes the text of a document in the project (with progress *Saving 3/40…*),
 - **Remove**: removes the material from the project (for a file, its copy too); the course content does not change.
 
 The agent reads materials part by part, searches them, and can work with uuBookKit books and uuManagementKit documents directly.

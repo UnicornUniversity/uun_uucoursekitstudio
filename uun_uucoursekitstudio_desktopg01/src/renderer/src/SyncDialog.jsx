@@ -26,7 +26,7 @@ export function SyncDialog({ localCount, status, lang, busy, onRun, onReviewLoca
     : null;
 
   return (
-    <Dialog boxId="dialog" title={conflicts ? t(`Která verze platí? (${conflicts.length})`, `Which version applies? (${conflicts.length})`) : t("Stáhnout z uuCourseKit", "Download from uuCourseKit")} onClose={busy ? () => {} : onClose}>
+    <Dialog boxId="dialog" title={conflicts ? t(`Co platí? (${conflicts.length})`, `What applies? (${conflicts.length})`) : t("Stáhnout z uuCourseKit", "Download from uuCourseKit")} onClose={busy ? () => {} : onClose}>
       <div className="sync-dlg">
         {!conflicts && <>
           <p className="mute">
@@ -56,7 +56,7 @@ export function SyncDialog({ localCount, status, lang, busy, onRun, onReviewLoca
               <div key={c.key} className="pub-row">
                 <span className="li-kind">{KIND_LABEL[c.kind] ?? c.kind}</span>
                 <span className="grow">{lsiText(c.name, lang) || c.oid || t("Nastavení kurzu", "Course settings")}{c.fields?.length ? <span className="mute"> · {c.fields.slice(0, 4).join(", ")}{c.fields.length > 4 ? "…" : ""}</span> : null}</span>
-                <span className="ef-seg" role="radiogroup" aria-label={t("Která verze platí", "Which version applies")}>
+                <span className="ef-seg" role="radiogroup" aria-label={t("Co platí", "What applies")}>
                   {[["mine", t("Moje", "Mine")], ["theirs", t("Z uuCourseKit", "From uuCourseKit")]].map(([v, l]) => (
                     <button key={v} type="button" role="radio" aria-checked={resolutions[c.key] === v} onClick={() => setResolutions((r) => ({ ...r, [c.key]: v }))}>{l}</button>
                   ))}

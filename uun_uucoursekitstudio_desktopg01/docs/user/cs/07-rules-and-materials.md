@@ -53,7 +53,7 @@ PDF zatím přidat nejde.
 Seznam má dvě části: **V projektu (offline)** a **Odkazy (online)**. U materiálu jsou akce:
 
 - **Zobrazit**: text, který agent čte, s polem **Hledat v textu**, odkazem na originál (**Otevřít online**, **Otevřít soubor**, **Zobrazit ve složce**),
-- **Stáhnout offline** / **Aktualizovat offline kopii**: stáhne nebo obnoví text dokumentu (s průběhem *Stahuji 3/40…*),
+- **Uložit offline** / **Aktualizovat offline kopii**: uloží nebo obnoví text dokumentu v projektu (s průběhem *Ukládám 3/40…*),
 - **Odebrat**: odebere materiál z projektu (u souboru i jeho kopii); obsah kurzu se nezmění.
 
 Agent materiály čte po částech, hledá v nich a s knihami uuBookKit a dokumenty uuManagementKit umí pracovat i přímo.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { sharedFiles, sharedRel, zipShared, uploadShared, downloadShared, shareState, dataKey, rulesKey, hash } from "../src/main/branchShare.mjs";
+import { sharedFiles, sharedRel, zipShared, uploadShared, downloadShared, shareState, autoTakeShared, dataKey, rulesKey, hash } from "../src/main/branchShare.mjs";
 
 async function project(files) {
   const dir = await mkdtemp(path.join(tmpdir(), "ckshare-"));
@@ -139,4 +139,29 @@ test("the author's own upload reported under another binaryCode is not data of a
   assert.equal((await uploadShared(a, branch, { bid })).unchanged, true, "no conflict with its own upload");
   branch.other(dataKey(bid), Buffer.from("x"));
   assert.equal((await shareState(a, branch, bid)).newer, true, "an upload of someone else (another time) still is");
+});
+
+test("after a download the newer shared data is taken by itself, unless local data changed since the last sync", async () => {
+  const branch = fakeBranch(), bid = "b1";
+  const a = await project(BASE), b = await project({ ...BASE, "rules.md": "# Starší" });
+  await uploadShared(a, branch, { bid, courseName: "Kurz" });
+  // b never synced and has its own rules: the author decides
+  assert.deepEqual(await autoTakeShared(b, branch, bid), { ask: true });
+  await downloadShared(b, branch, { bid, force: true });
+  assert.deepEqual(await autoTakeShared(b, branch, bid), { none: true }); // nothing newer
+  // a uploads again: b has not changed anything since, so it is taken
+  await writeFile(path.join(a, "rules.md"), "# Pravidla\n- R-1 Vykat");
+  await uploadShared(a, branch, { bid, courseName: "Kurz" });
+  const r = await autoTakeShared(b, branch, bid);
+  assert.ok(r.taken);
+  assert.equal(await readFile(path.join(b, "rules.md"), "utf8"), "# Pravidla\n- R-1 Vykat");
+  // a uploads once more while b changed its rules: ask, keep b's rules
+  await writeFile(path.join(a, "rules.md"), "# Pravidla\n- R-1 Tykat");
+  await uploadShared(a, branch, { bid, courseName: "Kurz" });
+  await writeFile(path.join(b, "rules.md"), "# Moje");
+  assert.deepEqual(await autoTakeShared(b, branch, bid), { ask: true });
+  assert.equal(await readFile(path.join(b, "rules.md"), "utf8"), "# Moje");
+  // a project without any shared data takes it
+  const c = await project({ ".studio/remote.json": "{}" });
+  assert.ok((await autoTakeShared(c, branch, bid)).taken);
 });

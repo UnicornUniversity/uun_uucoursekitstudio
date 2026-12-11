@@ -25,8 +25,8 @@ Barevná tečka u položky ve stromu ukazuje její stav. Změna stavu je jen v p
 Záložka **Stavy** ukazuje, jak daleko je kurz: kolik **lekcí**, **kartiček**, **otázek** a **testů** je v kterém stavu. Nabízí tři kroky postupu jedním kliknutím:
 
 - **Vše v přípravě k revizi (N)**: bloky, témata, lekce, kartičky, otázky a testy v přípravě (a nové) půjdou do revize,
-- **Publikovat zrevidované v náhledu (N)**: kartičky, otázky a lekce, které jste v [náhledu](08-check-and-review.md#náhled-a-revize) označili jako v pořádku,
-- **Publikovat vše v revizi (N)**.
+- **Označit zrevidované jako publikované (N)**: kartičky, otázky a lekce, které jste v [náhledu](08-check-and-review.md#náhled-a-revize) označili jako v pořádku,
+- **Označit vše v revizi jako publikované (N)**.
 
 „Publikovat“ tu znamená nastavit stav *Publikováno*; do uuCourseKit se změna odešle až při [publikaci](11-versions-and-publishing.md#publikace).
 

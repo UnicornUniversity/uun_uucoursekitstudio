@@ -306,7 +306,6 @@ function ItemNav({ nav, draft, lang }) {
     if (draft.dirty && !(await draft.save())) { toast(t("Změny se nepodařilo uložit, zůstávám u položky.", "Couldn’t save the changes; staying on this item."), { err: true }); return; }
     nav.go(key);
   }
-  async function back() { if (draft.dirty && !(await draft.save())) return; nav.back(); }
   useEffect(() => {
     const k = (e) => {
       if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
@@ -319,7 +318,8 @@ function ItemNav({ nav, draft, lang }) {
   const label = (it, n) => `${n + 1}. ${it.type === "knowledgeCard" ? t("Kartička", "Card") : it.qtype ?? t("Otázka", "Question")} · ${lsiText(it.name, lang) || t("(bez názvu)", "(untitled)")}`;
   return (
     <div className="inav">
-      <button type="button" className="quiet inav-back" onClick={back} title={t("Zpět na obsah lekce", "Back to lesson content")}><Ico name="back" /><span className="inav-lesson">{nav.lessonName || t("Lekce", "Lesson")}</span></button>
+      {/* back to the lesson is the last step of the path above (leaving saves the draft, see useDraft) */}
+      <span className="mute inav-t">{t("Položky lekce", "Items of the lesson")}</span>
       <span className="grow" />
       <button type="button" className="icon" disabled={i <= 0} onClick={() => go(keys[i - 1])} title={t("Předchozí položka (⌥↑)", "Previous item (⌥↑)")} aria-label={t("Předchozí položka", "Previous item")}><Ico name="back" /></button>
       <select className="field inav-sel" value={nav.current} onChange={(e) => go(e.target.value)} aria-label={t("Položka lekce", "Lesson item")}>

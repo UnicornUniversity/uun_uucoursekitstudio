@@ -25,8 +25,8 @@ The coloured dot of an item in the tree shows its state. A change of state is lo
 The **States** tab shows how far the course is: how many **lessons**, **cards**, **questions** and **tests** are in each state. It offers three workflow steps in one click:
 
 - **Send all in preparation to review (N)**: blocks, topics, lessons, cards, questions and tests in preparation (and new ones) go to review,
-- **Publish what you reviewed in the preview (N)**: the cards, questions and lessons you marked OK in the [preview](08-check-and-review.md#preview-and-review),
-- **Publish everything in review (N)**.
+- **Mark what you reviewed as published (N)**: the cards, questions and lessons you marked OK in the [preview](08-check-and-review.md#preview-and-review),
+- **Mark everything in review as published (N)**.
 
 “Publish” here means setting the state *Published*; the change is sent to uuCourseKit when you [publish](11-versions-and-publishing.md#publishing).
 

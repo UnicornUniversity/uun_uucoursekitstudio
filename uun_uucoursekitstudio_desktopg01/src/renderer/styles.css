@@ -1159,7 +1159,7 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 :root{--viz-1:#2a78d6;--viz-2:#eb6834;--viz-3:#1baf7a;--viz-seq:#2a78d6;--viz-bad:#e34948}
 :root[data-theme="dark"]{--viz-1:#3987e5;--viz-2:#d95926;--viz-3:#199e70;--viz-seq:#3987e5;--viz-bad:#e66767}
 .od{display:flex;flex-direction:column;gap:12px}
-.od-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.od-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .od-tile{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .od-tile.warn{border-color:color-mix(in srgb,#e0a030 55%,var(--line))}
 .od-v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -1779,7 +1779,6 @@ button.cc-note:hover,button.cc-note.on{color:var(--acc);background:color-mix(in 
 .sh-dot.ok{background:#2fa36b}.sh-dot.todo{background:#e0a030}.sh-dot.new{background:var(--acc)}.sh-dot.err{background:var(--viz-bad)}
 /* the summary of the changes to publish (jump to a group) and "Show all" of a long group */
 .pub-sum{display:flex;flex-wrap:wrap;gap:6px}
-.pub-opts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .pub-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;color:var(--fg);text-decoration:none;cursor:pointer}
 .pub-chip b{font-variant-numeric:tabular-nums}
 .pub-chip.delete,.pub-chip.conflict{color:var(--viz-bad);border-color:color-mix(in srgb,var(--viz-bad) 40%,transparent)}
@@ -2289,3 +2288,50 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 #signinwait .sw-msg{flex:1 1 auto;min-width:0;text-wrap:pretty}
 #signinwait button{flex:none;white-space:nowrap}
 #signinwait .spin{flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:au-spin 1s linear infinite}
+
+/* Publish: one choice of what to publish, the "all published" state, the advanced options folded */
+.pub-scope{display:flex;align-items:center;gap:10px}
+.pub-done{display:flex;align-items:flex-start;gap:10px}
+.pub-done > .ico{color:var(--ok, #2e9d5b);width:20px;height:20px;flex:none;margin-top:1px}
+.pub-adv{padding:0;overflow:hidden}
+.pub-adv > summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 18px;cursor:pointer;user-select:none;font-size:13px;border-radius:inherit;transition:background .15s}
+.pub-adv > summary::-webkit-details-marker{display:none}
+.pub-adv > summary:hover{background:color-mix(in srgb, var(--acc) 6%, transparent)}
+.pub-adv > summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.pub-adv > summary > .ico{width:16px;height:16px;color:var(--mute);flex:none}
+.pub-adv-t{font-weight:600}
+.pub-adv-h{font-size:12px}
+.pub-adv-chev{margin-left:auto;display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:999px;color:var(--mute);transition:transform .2s ease, background .15s}
+.pub-adv-chev .ico{width:16px;height:16px}
+.pub-adv > summary:hover .pub-adv-chev{background:color-mix(in srgb, var(--acc) 10%, transparent);color:var(--acc)}
+.pub-adv[open] .pub-adv-chev{transform:rotate(180deg)}
+.pub-adv[open] > summary{border-bottom:1px solid var(--line);border-radius:inherit inherit 0 0}
+.pub-adv > .ef-toggle{display:flex;flex-direction:row;align-items:flex-start;gap:12px;padding:14px 18px 16px}
+.pub-adv > .ef-toggle > input{flex:none;margin-top:2px}
+/* Check: the upkeep the course needs (shown only when there is some) */
+.au-upkeep{display:flex;align-items:center;gap:14px}
+.au-upkeep > .ico{width:20px;height:20px;color:var(--acc);flex:none}
+.au-upkeep .mute{font-size:12.5px;margin-top:2px}
+/* History: the changes or the versions of the course */
+.hj-mode{margin-bottom:12px}
+/* a finding: the less frequent actions under "⋯" */
+.au-more{display:inline-flex}
+.au-more-list{left:0;right:auto;width:280px}
+.od-u{font-size:13px;font-weight:500;color:var(--mute);line-height:0}
+.au-upkeep{align-items:flex-start}
+.au-upkeep > .primary{margin-top:2px}
+.au-upkeep-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.au-upkeep-list button{display:flex;align-items:center;gap:10px;width:100%;height:auto;padding:7px 10px;border:0;border-radius:8px;background:none;text-align:left;color:var(--fg);font-size:13px;cursor:pointer}
+.au-upkeep-list button:hover,.au-upkeep-list button:focus-visible{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.au-upkeep-list button .mute{font-size:12px}
+.au-upkeep-list button > .ico{width:14px;height:14px;color:var(--mute);flex:none}
+.au-upkeep-list .ct-kind{flex:none;min-width:40px;justify-content:center}
+.au-upkeep .mute .link{color:var(--acc);font-size:inherit;margin-left:4px}
+.pub-adv > .pub-ops{margin:0;padding:14px 18px 16px 44px;max-height:420px;overflow:auto}
+.pub-scope{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.pub-full{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--fg);cursor:pointer}
+.pub-full:has(input:disabled){opacity:.6;cursor:default}
+/* the page open from the header (Publish) shows as open there, as a tab does */
+#dash-top .tbgroup .pubbtn.cur:not(#x1):not(#x2){box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
+#dash-top .tbgroup .pubbtn.cur.has:not(:disabled):not(#x1):not(#x2){box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent);color:#fff}
+.inav-t{font-size:12.5px;padding-left:6px}

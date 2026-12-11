@@ -235,6 +235,21 @@ export function numberCheckpoints(model) {
   return renamed;
 }
 
+/**
+ * The cards and questions whose texts are not in the layout of courseModel/layout.mjs yet: what applyLayoutAll would change.
+ * { knowledgeCard: n, question: n, items: [{ key, name, type, lessonOid }] } (lessonOid: the first lesson the item is in, to open it there).
+ */
+export function layoutPending(model) {
+  const out = { knowledgeCard: 0, question: 0, items: [] };
+  for (const kind of ["knowledgeCard", "question"]) for (const e of Object.values(model[kind] ?? {})) {
+    if (JSON.stringify(applyLayout(kind, e)) === JSON.stringify(e)) continue;
+    out[kind]++;
+    const lessonOid = kind === "knowledgeCard" ? (e.lessonOidList ?? [])[0] ?? null : (e.usageList ?? []).find((u) => u.type === "lesson")?.oid ?? null;
+    out.items.push({ key: `${kind}/${e.oid}`, name: e.name ?? null, type: kind === "question" ? e.type ?? null : null, lessonOid });
+  }
+  return out;
+}
+
 /** Every card and question of the course in the layout of courseModel/layout.mjs (texts downloaded from uuCourseKit included). */
 export function applyLayoutAll(model) {
   let n = 0;
