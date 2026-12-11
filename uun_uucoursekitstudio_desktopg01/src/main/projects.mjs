@@ -42,6 +42,19 @@ const ORDER_FILE = ".order.json";
 async function readOrder(root) {
   try { const v = JSON.parse(await readFile(path.join(root, ORDER_FILE), "utf8")); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
 }
+/**
+ * Removes a linked course from Studio: its folder (with everything Studio keeps of it, .studio/ too) goes to the trash of the system,
+ * from where it can be put back; nothing changes in uuCourseKit. `trash(path)` moves a path to the trash (Electron's shell.trashItem).
+ */
+export async function removeProject(root, dir, { trash }) {
+  if (path.dirname(path.resolve(dir)) !== path.resolve(root)) throw new Error("Only a course folder of the projects folder can be removed.");
+  if (!(await readProject(dir).catch(() => null))) throw new Error("The folder is not a linked course.");
+  await trash(dir);
+  const order = await readOrder(root), name = path.basename(dir);
+  if (order.includes(name)) await writeFile(path.join(root, ORDER_FILE), JSON.stringify(order.filter((n) => n !== name), null, 2));
+  return true;
+}
+
 /** The order of the courses on the dashboard: `dirs` = the project folders in the new order (only folders of `root` are kept). */
 export async function setProjectOrder(root, dirs) {
   const names = (Array.isArray(dirs) ? dirs : []).filter((d) => typeof d === "string" && path.dirname(d) === root).map((d) => path.basename(d));

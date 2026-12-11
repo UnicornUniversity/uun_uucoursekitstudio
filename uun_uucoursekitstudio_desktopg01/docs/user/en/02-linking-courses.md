@@ -49,6 +49,10 @@ Either way the state before the download is kept in the **Before download** vers
 
 When the course opens and then every 15 minutes, the app checks whether the course changed in uuCourseKit since the last download. If it did, the number of changes shows on the **Download** button and in the branch line (**N new changes in uuCourseKit**). Nothing is downloaded by the check: you take the changes by downloading.
 
+## Removing a course
+
+Point at the tile of the course in the course list and click the trash icon. The course disappears from Studio and its folder goes to the Trash, from where you can put it back (the course then shows in the list again). The course in uuCourseKit stays as it is, and you can link it again at any time. When the course has unpublished changes, the dialog says so: after the removal they stay only in the folder in the Trash. A course cannot be removed while publishing, the agent or a check runs on it.
+
 ## Where courses live
 
 Each course is a folder in the **projects folder**, by default `~/Documents/uuCourseKit Studio`. The course folder holds:

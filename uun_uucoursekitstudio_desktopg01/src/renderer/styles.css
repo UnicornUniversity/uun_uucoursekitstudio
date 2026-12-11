@@ -1620,6 +1620,12 @@ body[data-glass] .cv-ctx.on{background:var(--glass-thick);box-shadow:var(--glass
 .cv-crumbs li b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* dashboard: the courses are reordered by dragging; a line shows where the course goes */
 #dash-grid .dcw{position:relative}
+#dash-grid .dc-rm{position:absolute;top:8px;right:8px;z-index:3;display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--mute);opacity:0;transition:opacity .12s}
+#dash-grid .dcw:hover .dc-rm,#dash-grid .dc-rm:focus-visible{opacity:1}
+#dash-grid .dc-rm:hover{color:#d64545;border-color:currentColor}
+#dialog p.warn{color:#c98500}
+#dash-grid.list .dc-rm{top:50%;transform:translateY(-50%)}
+#dash-grid .dc-rm svg{width:15px;height:15px}
 #dash-grid .dcw.dragging{opacity:.4}
 #dash-grid .dcw.drop-before::before,#dash-grid .dcw.drop-after::after{content:"";position:absolute;z-index:2;background:var(--acc);border-radius:2px;pointer-events:none}
 #dash-grid:not(.list) .dcw.drop-before::before{left:-9px;top:6px;bottom:6px;width:3px}

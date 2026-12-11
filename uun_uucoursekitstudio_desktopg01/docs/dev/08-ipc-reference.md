@@ -47,6 +47,8 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `projects:peek` | `courseUrl` → `{ courseName, branchName, branchCode, primaryLanguage }` |
 | `projects:create` | `{ name, courseUrl }` → the new project |
 | `projects:reveal` | `dir?` → shows the course (or the root) in the file manager |
+| `projects:removeInfo` | `dir` → `{ unpublished, busy }`: the count of unpublished changes (null when it cannot be told) and whether publishing, the agent or a check runs |
+| `projects:remove` | `dir` → `true`; moves the course folder to the system trash (`shell.trashItem`) and drops it from `.order.json`; refused while something runs; uuCourseKit is not touched |
 | `course:open` | `dir` → `{ project, course, tree, tests, lessons, counts, states, remote, localChanges, invalid, testIssues }` |
 | `course:entity` | `dir, key` → `{ key, data, validation }` |
 | `course:lesson` | `dir, oid` → the lesson, its items with data, sharing and validation, the languages |

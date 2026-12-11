@@ -6,7 +6,7 @@ import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
 import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
-import { listProjects, createProject, projectsRoot, setProjectOrder } from "./projects.mjs";
+import { listProjects, createProject, projectsRoot, setProjectOrder, removeProject } from "./projects.mjs";
 import { parseCourseUri } from "./courseUri.mjs";
 import { importImage, readAsset, toDataUrl, cachedImage } from "./assets.mjs";
 import path from "node:path";
@@ -107,7 +107,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** Downloads a linked material (web page, uuBookKit book, uuManagementKit document) into the sources of the course. */
   async function refreshSource(dir, id) {
@@ -302,6 +302,23 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "projects:reveal": async (dir) => { reveal(dir ? await inRoot(dir) : root); return true; },
     "projects:list": () => listProjects(root),
+    /** What removing a course would leave behind: its unpublished changes (null when they cannot be told) and whether something runs. */
+    "projects:removeInfo": async (dir) => {
+      dir = await inRoot(dir);
+      const unpublished = await changesFor(dir, "unpublished").then((x) => x.changes.length, () => null);
+      return { unpublished, busy: publishing.has(dir) || agents.busy(dir) || Boolean(audits.running(dir)) };
+    },
+    /** Removes a linked course from Studio: its folder goes to the trash (it can be put back from there); uuCourseKit is not touched. */
+    "projects:remove": async (dir) => {
+      dir = await inRoot(dir);
+      if (!trash) throw new Error(L("Odebrání kurzu tu není k dispozici.", "Removing a course is not available here."));
+      if (publishing.has(dir)) throw new Error(L("Probíhá publikace: počkejte, až skončí.", "Publishing is running: wait until it ends."));
+      if (agents.busy(dir)) throw new Error(L("Agent na kurzu pracuje: nejdřív ho zastavte.", "The agent is working on the course: stop it first."));
+      if (audits.running(dir)) throw new Error(L("Probíhá kontrola kurzu: počkejte, až skončí.", "A check of the course is running: wait until it ends."));
+      await removeProject(await realpath(root).catch(() => path.resolve(root)), dir, { trash });
+      history.clear?.(dir);
+      return true;
+    },
     "projects:order": (dirs) => setProjectOrder(root, dirs), // the order of the courses on the dashboard (dragged)
     /** The name of a course and its branch from its address (for the name of a new project). */
     "projects:peek": async (courseUrl) => {

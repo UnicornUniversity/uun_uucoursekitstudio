@@ -81,6 +81,7 @@ app.whenReady().then(async () => {
     photoDir: path.join(app.getPath("userData"), "photos"),
     setup,
     reveal: (p) => shell.showItemInFolder(p),
+    trash: (p) => shell.trashItem(p),
     appInfo: () => ({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform }),
     openPath: (p) => shell.openPath(p),
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },

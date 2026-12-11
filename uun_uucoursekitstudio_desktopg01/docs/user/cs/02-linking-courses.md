@@ -49,6 +49,10 @@ V obou případech se stav před stažením uloží do verze **Před stažením*
 
 Aplikace při otevření kurzu a pak každých 15 minut zjistí, jestli se kurz v uuCourseKit od posledního stažení změnil. Když ano, ukáže počet změn na tlačítku **Stáhnout** a v řádku s větví (**v uuCourseKit N nových změn**). Nic se přitom nestahuje: změny převezmete až stažením.
 
+## Odebrání kurzu
+
+Najeďte na dlaždici kurzu v přehledu a klikněte na ikonu koše. Kurz zmizí ze Studia a jeho složka se přesune do Koše, odkud ji můžete vrátit (pak se kurz v přehledu objeví znovu). Kurz v uuCourseKit zůstane, jak je, a můžete ho kdykoli propojit znovu. Má-li kurz nepublikované změny, dialog to řekne: po odebrání zůstanou jen ve složce v Koši. Kurz nejde odebrat, dokud na něm běží publikace, agent nebo kontrola.
+
 ## Kde kurzy leží
 
 Každý kurz je složka ve **složce projektů**, standardně `~/Documents/uuCourseKit Studio`. Ve složce kurzu je:

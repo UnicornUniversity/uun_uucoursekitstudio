@@ -15,6 +15,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
   const [projects, setProjects] = useState(null);
   const [root, setRoot] = useState("");
   const [creating, setCreating] = useState(false);
+  const [removing, setRemoving] = useState(null); // the project whose removal is being confirmed
   useEffect(() => { if (createRequest) setCreating(true); }, [createRequest]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -105,12 +106,14 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
                       </div>
                     </div>
                   </button>
+                  <button type="button" className="dc-rm" title={t("Odebrat kurz ze Studia", "Remove the course from Studio")} aria-label={t(`Odebrat kurz ${p.name}`, `Remove the course ${p.name}`)} onClick={() => setRemoving(p)}><Ico name="trash" /></button>
                 </div>
               ))}
             </div>
           </section>
         </main></div>
       </section>
+      {removing && <RemoveProjectDialog project={removing} onClose={() => setRemoving(null)} onRemoved={() => { setRemoving(null); toast(t(`Kurz „${removing.name}“ je odebraný. Jeho složka je v Koši.`, `The course “${removing.name}” is removed. Its folder is in the Trash.`)); call("app:menuContext", null).catch(() => {}); load(); }} />}
       {creating && <CreateProjectDialog onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); load(); open(p); }} />}
     </div>
   );
@@ -118,6 +121,30 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
 
 // a course branch: …/<route>?bid=<branchId> or the branch page …/branch?id=<branchId>
 const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}\/(?:[^?]*\?(.*&)?bid=[0-9a-f]{24}|branch\/?\?(.*&)?id=[0-9a-f]{24})/i;
+
+/** Removing a linked course from Studio: its folder goes to the trash; the course in uuCourseKit stays as it is. */
+function RemoveProjectDialog({ project, onClose, onRemoved }) {
+  const [info, setInfo] = useState(null); // { unpublished, busy } | { error }
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { call("projects:removeInfo", project.dir).then(setInfo, (e) => setInfo({ error: e.message })); }, [project.dir]);
+  async function submit() {
+    setBusy(true); setErr("");
+    try { await call("projects:remove", project.dir); onRemoved(); } catch (e) { setErr(e.message); setBusy(false); }
+  }
+  const n = info?.unpublished;
+  return (
+    <Dialog boxId="dialog" as="form" title={t("Odebrat propojený kurz", "Remove the linked course")} onClose={onClose} onSubmit={submit}>
+      <p>{t(`Kurz „${project.name}“ zmizí ze Studia. Jeho složka se přesune do Koše, odkud ji můžete vrátit. Kurz v uuCourseKit zůstane, jak je, a můžete ho kdykoli propojit znovu.`, `The course “${project.name}” disappears from Studio. Its folder goes to the Trash, from where you can put it back. The course in uuCourseKit stays as it is, and you can link it again at any time.`)}</p>
+      {info == null ? <p className="mute">{t("Zjišťuji nepublikované změny…", "Checking for unpublished changes…")}</p>
+        : n > 0 ? <p className="warn"><b>{t(`Kurz má ${n} nepublikovaných změn.`, `The course has ${n} unpublished changes.`)}</b> {t("V uuCourseKit nejsou; po odebrání zůstanou jen ve složce v Koši.", "They are not in uuCourseKit; after the removal they stay only in the folder in the Trash.")}</p>
+        : n == null && !info.error ? <p className="mute">{t("Nepublikované změny se nepodařilo zjistit (kurz možná ještě nebyl stažen).", "Unpublished changes could not be checked (the course may not be downloaded yet).")}</p> : null}
+      {info?.busy && <p className="warn">{t("Na kurzu teď běží publikace, agent nebo kontrola. Počkejte, až skončí.", "Publishing, the agent or a check is running on the course now. Wait until it ends.")}</p>}
+      <p id="dlg-err" className="mute">{err || info?.error || ""}</p>
+      <div className="row"><button type="button" onClick={onClose} autoFocus>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" className="danger" disabled={busy || info == null || info.busy || Boolean(info.error)}>{busy ? t("Odebírám…", "Removing…") : t("Odebrat kurz", "Remove course")}</button></div>
+    </Dialog>
+  );
+}
 
 function CreateProjectDialog({ onClose, onCreated }) {
   const [url, setUrl] = useState("");
