@@ -27,7 +27,7 @@ See also [Getting started](01-getting-started.md#first-start).
 
 ## Updates
 
-At start and then every 6 hours the app checks whether there is:
+At start and then regularly (every half hour for a new version of the app, every 6 hours for plugins) the app checks whether there is:
 
 - a **newer version of the app**: a strip *Version X is available* with **Update** (downloads, installs and restarts), **Notes** (release notes on GitHub) and **Later**,
 - **newer plugins** of Claude Code or Codex: a strip *Plugin updates: …* with **Update** and **Later**. The plugins apply from the next message to the agent.

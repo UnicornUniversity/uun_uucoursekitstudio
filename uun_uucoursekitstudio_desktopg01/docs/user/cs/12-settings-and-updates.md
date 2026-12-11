@@ -27,7 +27,7 @@ Viz také [Začínáme](01-getting-started.md#první-spuštění).
 
 ## Aktualizace
 
-Aplikace při startu a pak každých 6 hodin zjišťuje, zda je k dispozici:
+Aplikace při startu a pak průběžně (novou verzi aplikace každou půlhodinu, pluginy každých 6 hodin) zjišťuje, zda je k dispozici:
 
 - **novější verze aplikace**: pruh *Je k dispozici verze X* s tlačítky **Aktualizovat** (stáhne, nainstaluje a restartuje), **Novinky** (poznámky k vydání na GitHubu) a **Později**,
 - **novější pluginy** Claude Code nebo Codexu: pruh *Aktualizace pluginů: …* s **Aktualizovat** a **Později**. Pluginy platí od příští zprávy agentovi.

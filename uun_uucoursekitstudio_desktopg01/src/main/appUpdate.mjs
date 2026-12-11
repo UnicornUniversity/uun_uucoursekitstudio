@@ -1,4 +1,4 @@
-// The app updates itself from the releases on GitHub, as uu5Mock Studio: a check at start and every 6 hours (and Check for Updates…
+// The app updates itself from the releases on GitHub, as uu5Mock Studio: a check at start and every half hour, 6 hours once a newer version is known (and Check for Updates…
 // in the menu); a newer version is offered in a strip; Update downloads the zip of the release, checks it (size, sha256, bundle id,
 // version), and a script swaps the app bundle after the app quits and opens the new one. Without a way to replace itself (not
 // packaged, not macOS, no write access to Applications) the strip says so; the app never sends the user to download a file.
@@ -9,6 +9,11 @@ import { spawn } from "node:child_process";
 import { checkGithub, githubRepo, compareVersions, selfUpdate } from "@uun/uustudio-core";
 
 const SIX_HOURS = 6 * 3600 * 1000;
+// a check that found nothing newer is trusted only half an hour: right after a release GitHub may still answer with the previous one
+// (the app checked 40 s after 0.3.45 was published and did not see it for 6 hours); unauthenticated GitHub allows 60 requests an hour
+const HALF_HOUR = 30 * 60 * 1000;
+/** How long the result of the last check stands: a newer version found 6 hours, nothing found half an hour. */
+export const checkTtl = (state) => (state?.update ? SIX_HOURS : HALF_HOUR);
 const BUNDLE_ID = "net.uun.uucoursekitstudio";
 
 /** `app`, `net`, `shell` of Electron; `emit(channel, payload)` to the window; `file` where the state is kept (userData/update.json). */
@@ -49,7 +54,7 @@ export function createAppUpdater({ app, net, shell, emit, file }) {
   async function check({ manual = false } = {}) {
     if (!enabled()) return { status: "off" };
     const s = load();
-    if (!manual && s.checkedAt && s.checkedBy === version() && Date.now() - s.checkedAt < SIX_HOURS) { const u = known(); if (u) emit("update:event", { type: "available", ...u, canReplace: await canReplace() }); return { status: "skipped" }; }
+    if (!manual && s.checkedAt && s.checkedBy === version() && Date.now() - s.checkedAt < checkTtl(s)) { const u = known(); if (u) emit("update:event", { type: "available", ...u, canReplace: await canReplace() }); return { status: "skipped" }; }
     const r = await checkGithub({ current: version(), fetchJson });
     if (r.status === "error") return r; // reported only to someone who asked
     save({ checkedAt: Date.now(), checkedBy: version(), update: r.status === "available" ? { version: r.version, url: r.url, notes: r.notes, zip: r.zip ?? null } : null });
@@ -85,11 +90,11 @@ export function createAppUpdater({ app, net, shell, emit, file }) {
     } finally { fs.rmSync(work, { recursive: true, force: true }); }
   }
 
-  /** Background checks: soon after start, then every 6 hours. */
+  /** Background checks: soon after start, then every half hour (GitHub is asked only when the last result has expired, checkTtl). */
   function start() {
     if (!enabled()) return;
     setTimeout(() => check().catch(() => {}), 8000);
-    setInterval(() => check().catch(() => {}), SIX_HOURS).unref?.();
+    setInterval(() => check().catch(() => {}), HALF_HOUR).unref?.();
   }
 
   return {
