@@ -52,6 +52,10 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
   async function finish(r) {
     setRunning(false); setProgress(null); setResult(r);
     if (r.ok && r.nothing) toast(t("Není co publikovat.", "Nothing to publish."));
+    else if (r.ok && r.logo && r.total === 1 && !r.keys?.length) { // only the logo went (or was refused): no "published N operations"
+      if (r.logo.ok) { toast(t("Logo kurzu je uložené v uuCourseKit.", "The course logo is saved in uuCourseKit."), { ms: 6000 }); setPick((k) => k.filter((x) => x !== "logo")); onDone?.(); }
+      await check(resolutions, full, only());
+    }
     else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); setPartial(false); setPick([]); onDone?.(); await check({}, false, null); }
     else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
     else { toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 }); await check(resolutions); setResult(r); }
@@ -92,6 +96,7 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
   if (!account?.signedIn) return <SignInCard account={account} onAccountChange={onAccountChange} />;
   const changes = preview?.changes ?? [];
   const toSend = preview?.ops?.length ?? 0;
+  const logoPicked = pick.includes("logo");
   const nothing = Boolean(preview && !loading && !running && changes.length === 0 && !toSend); // the course is the same as in uuCourseKit
   return (
     <>
@@ -120,7 +125,7 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
       {result && !result.ok && result.failed && (
         <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div>{(result.failed.code || result.failed.errorMap) && <details className="pub-err"><summary className="mute">{t("Podrobnosti chyby z uuCourseKit", "Error details from uuCourseKit")}{result.failed.code ? `: ${result.failed.code}` : ""}</summary><pre>{JSON.stringify(result.failed.errorMap ?? { code: result.failed.code }, null, 2)}</pre></details>}<div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
       )}
-      {preview?.logo && <div className="cv-card pub-logo"><Ico name="sparkle" /><span className="grow"><b>{t("Logo kurzu", "Course logo")}</b><span className="mute"> · {logoFieldLabels(preview.logo.fields)}</span><div className="mute">{t("Uloží se do Vizuálního nastavení kurzu a vygenerují se z něj obrázky pro sdílení a ikona.", "Saved to the Visual settings of the course; the sharing picture and the icon are generated from it.")}</div></span></div>}
+      {preview?.logo && <div className="cv-card pub-logo"><Ico name="sparkle" /><span className="grow"><b>{t("Logo kurzu", "Course logo")}</b><span className="mute"> · {logoFieldLabels(preview.logo.fields)}</span><div className="mute">{partial && !logoPicked ? t("Není vybráno: při této publikaci se neodešle.", "Not picked: it is not sent with this publish.") : t("Uloží se do Vizuálního nastavení kurzu a vygenerují se z něj obrázky pro sdílení a ikona.", "Saved to the Visual settings of the course; the sharing picture and the icon are generated from it.")}</div></span>{partial && <label className="pub-logo-pick"><input type="checkbox" checked={logoPicked} disabled={loading || running} onChange={(e) => setPicked(e.target.checked ? [...pick, "logo"] : pick.filter((k) => k !== "logo"))} /> {t("Publikovat", "Publish")}</label>}</div>}
       {partial && preview?.tree?.length > 0 && <PickTree tree={preview.tree} pick={pick} onPick={setPicked} added={preview.added ?? []} lang={lang} disabled={loading || running} />}
       {preview && changes.length > 0 && (
         // a short summary first: a new course has hundreds of new items, the lists below show only their start

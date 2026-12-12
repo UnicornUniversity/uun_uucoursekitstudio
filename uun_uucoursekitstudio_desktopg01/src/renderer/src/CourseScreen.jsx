@@ -116,7 +116,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
   const [logo, setLogo] = useState(null); // the course logo: its icon in the switcher
-  useEffect(() => { const l = () => call("course:logo", dir).then(setLogo, () => setLogo(null)); l(); return on("course:logoChanged", (e) => { if (!e?.dir || e.dir === dir) l(); }); }, [dir, lastPull]);
+  useEffect(() => { const l = () => call("course:logo", dir).then(setLogo, () => setLogo(null)); l(); return on("course:logoChanged", (e) => { if (!e?.dir || sameCourse(e.dir)) l(); }); }, [dir, lastPull]);
   const toast = useToast();
   const sameCourse = (d) => d?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop();
 

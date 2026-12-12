@@ -102,3 +102,15 @@ test("publishCourse: `only` without logo does not publish it; only: [logo] does"
   assert.equal(r2.logo.ok, true);
   assert.equal(c.sent.some((x) => x[0] === "setLogo"), true);
 });
+
+test("previewPublish: a partial selection lists the logo op only when it is picked", async () => {
+  const { dir, c } = await downloaded();
+  await setLogoLocal(dir, { textBackground: "light" });
+  const none = await previewPublish({ dir, client: c, only: [] });
+  assert.ok(none.logo, "the card is still shown");
+  assert.equal(none.ops.some((o) => o.id === "logo"), false);
+  const picked = await previewPublish({ dir, client: c, only: ["logo"] });
+  assert.ok(picked.ops.some((o) => o.id === "logo"));
+  const all = await previewPublish({ dir, client: c });
+  assert.ok(all.ops.some((o) => o.id === "logo"));
+});

@@ -440,7 +440,7 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   }
   if (localImagesOf(local.course).length && changes.some((c) => c.key === "course")) warnings.push({ key: "course", message: tr("Obrázky v textech nastavení kurzu se nenahrají: kurz nemá vlastní úložiště příloh. Vložte je do kartiček, otázek nebo popisů lekcí.", "Pictures in the texts of the course settings are not uploaded: the course has no attachments of its own. Put them into cards, questions or lesson descriptions.") });
   const logoCh = await logoChanges(dir);
-  const logoOp = logoCh ? [{ id: "logo", label: tr("Logo kurzu", "Course logo"), cmd: "sys/uuAppWorkspace/productInfo/setLogo", key: "logo" }] : [];
+  const logoOp = logoCh && (!Array.isArray(only) || only.includes("logo")) ? [{ id: "logo", label: tr("Logo kurzu", "Course logo"), cmd: "sys/uuAppWorkspace/productInfo/setLogo", key: "logo" }] : [];
   return { changes, ops: [...ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), ...logoOp], logo: logoCh ? { fields: logoCh.fields } : null, blocked, warnings, plan: ops, local, created, sent,
     tree: changeTree(changes, local, remote.model), ...(selection ? { selected: [...selection.keys], added: selection.added, view } : {}) };
 }
