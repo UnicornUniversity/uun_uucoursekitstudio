@@ -7,8 +7,11 @@ import { call, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Dialog, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { ChangeDiff } from "./ChangeDiff.jsx";
+import { logoFieldLabels } from "./LogoCard.jsx";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "");
+// an item of the pack: an entity, or the logo of the course (key "logo")
+const itemLabel = (x) => (x.kind === "logo" ? t("Logo kurzu", "Course logo") : `${KIND_LABEL[x.kind]}: ${lsiText(x.name, "cs") || x.key}`);
 const who = (p) => p?.name || t("autor bez přihlášení", "an author not signed in");
 
 /**
@@ -36,7 +39,7 @@ export function HandOverCard({ dir, revision, onReview }) {
     } catch (e) { toast(t(`Předání se nepodařilo: ${e.message}`, `Hand-over failed: ${e.message}`), { err: true, ms: 8000 }); }
     finally { setBusy(false); }
   };
-  const total = counts?.total ?? st?.local ?? 0;
+  const total = counts ? counts.total + (st?.logo ? 1 : 0) : st?.local ?? 0; // the logo edit is handed over too
   if (!total && !(st?.mine && st.manifest)) return null;
   const m = st?.manifest;
   const sent = m && st.mine ? (m.publishedAt ? t(`Kolega ${who(m.publishedBy)} vaše změny publikoval – stáhněte kurz.`, `${who(m.publishedBy)} published your changes – download the course.`) : t(`Předáno ${when(m.at)}, čeká na publikaci.`, `Handed over ${when(m.at)}, waiting to be published.`)) : null;
@@ -104,15 +107,15 @@ function TakeDialog({ dir, onClose, onDone }) {
           <div className="tk-list">
             {plan.items.filter((x) => x.action === "conflict").map((x) => (
               <div key={x.key} className="tk-conf">
-                <div className="cv-row"><b className="grow">{KIND_LABEL[x.kind]}: {lsiText(x.name, "cs") || x.key}</b>
+                <div className="cv-row"><b className="grow">{itemLabel(x)}</b>
                   <label className="tr-inl"><input type="radio" checked={res[x.key] === "mine"} onChange={() => setRes({ ...res, [x.key]: "mine" })} />{t("Moje", "Mine")}</label>
                   <label className="tr-inl"><input type="radio" checked={res[x.key] === "theirs"} onChange={() => setRes({ ...res, [x.key]: "theirs" })} />{t("Převzaté", "Theirs")}</label>
                 </div>
-                <ChangeDiff before={x.mine} after={x.theirs} lang="cs" />
+                {x.kind === "logo" ? <p className="mute">{t(`Logo jste upravili i vy. Liší se: ${logoFieldLabels(x.fields)}.`, `You edited the logo too. Different: ${logoFieldLabels(x.fields)}.`)}</p> : <ChangeDiff before={x.mine} after={x.theirs} lang="cs" />}
               </div>
             ))}
             {plan.items.filter((x) => x.action !== "conflict").map((x) => (
-              <div key={x.key} className="tk-row"><span className={`crv-ch ${x.change}`}>{{ added: t("Nové", "New"), removed: t("Odebráno", "Removed"), changed: t("Změněno", "Changed") }[x.change]}</span><span className="grow">{KIND_LABEL[x.kind]}: {lsiText(x.name, "cs") || x.key}</span><span className="mute">{ACTION[x.action]}</span></div>
+              <div key={x.key} className="tk-row"><span className={`crv-ch ${x.change}`}>{{ added: t("Nové", "New"), removed: t("Odebráno", "Removed"), changed: t("Změněno", "Changed") }[x.change]}</span><span className="grow">{itemLabel(x)}</span><span className="mute">{ACTION[x.action]}</span></div>
             ))}
           </div>
           <div className="row">

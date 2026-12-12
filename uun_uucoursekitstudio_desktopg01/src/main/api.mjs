@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { L } from "./uiLang.mjs";
 import { reviewState, setReviewed, readMarks, fpMatches } from "./review.mjs";
 import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
-import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
-import { readLogo, setLogoLocal, discardLogoLocal, readServerLogo } from "./courseLogo.mjs";
+import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey, packCount } from "./changePack.mjs";
+import { readLogo, setLogoLocal, discardLogoLocal, readServerLogo, logoChanges } from "./courseLogo.mjs";
 import { uploadLogoImages } from "./sync/publishLogo.mjs";
 import { realpath } from "node:fs/promises";
 import { listProjects, createProject, projectsRoot, setProjectOrder, removeProject, linkedCourse } from "./projects.mjs";
@@ -989,12 +989,13 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       dir = await inRoot(dir);
       const c = linkOf(await readProject(dir)), ebc = ebcFor(c.baseUri, c.bid);
       const f = (await ebc.files()).get(packKey(c.bid)) ?? null, kept = await readPacks(dir);
-      const local = await changesFor(dir, "unpublished").then((x) => x.changes.length, () => null);
-      if (!f) return { remote: null, local };
+      const logo = Boolean(await logoChanges(dir).catch(() => null)); // the logo is handed over too
+      const local = await changesFor(dir, "unpublished").then((x) => x.changes.length + (logo ? 1 : 0), () => null);
+      if (!f) return { remote: null, local, logo };
       let manifest = kept.cache?.binaryCode === f.binaryCode ? kept.cache.manifest : null;
       if (!manifest) { manifest = (await readPack((await ebc.getData(f.oid)).data)).manifest; await writePacks(dir, { ...kept, cache: { binaryCode: f.binaryCode, manifest } }); }
-      const { items = [], ...m } = manifest;
-      return { remote: { mts: f.binaryMts ?? f.sys?.mts ?? null }, manifest: { ...m, count: items.length }, mine: kept.uploaded === f.binaryCode, taken: kept.taken === f.binaryCode, dismissed: kept.dismissed === f.binaryCode, local };
+      const { items = [], ...m } = manifest; // eslint-disable-line no-unused-vars
+      return { remote: { mts: f.binaryMts ?? f.sys?.mts ?? null }, manifest: { ...m, count: packCount(manifest) }, mine: kept.uploaded === f.binaryCode, taken: kept.taken === f.binaryCode, dismissed: kept.dismissed === f.binaryCode, local, logo };
     },
     /** Uploads the unpublished changes as a pack for another author (with a note), and the shared data (comments, review marks). */
     "changes:packUpload": async (dir, { note = "" } = {}) => {
@@ -1008,7 +1009,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       await writePacks(dir, { ...(await readPacks(dir)), uploaded: now?.binaryCode ?? null, cache: now ? { binaryCode: now.binaryCode, manifest: p.manifest } : null });
       let share = null;
       try { share = await api["share:upload"](dir); } catch (e) { share = { error: String(e?.message ?? e) }; }
-      return { items: p.manifest.items.length, share };
+      return { items: packCount(p.manifest), share };
     },
     /** What taking the pack over would do: the items with the action (apply | same | conflict) and both versions for the conflicts. */
     "changes:packPlan": async (dir) => {
@@ -1017,7 +1018,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       if (!f) throw new Error(L("Ve větvi nejsou žádné předané změny.", "The branch has no handed-over changes."));
       const pack = await readPack((await ebc.getData(f.oid)).data);
       const remote = await readRemote(dir);
-      return { manifest: { ...pack.manifest, items: undefined, count: pack.manifest.items.length }, newerBase: Boolean(remote?.pulledAt && pack.manifest.basePulledAt && remote.pulledAt < pack.manifest.basePulledAt), items: (await planTake(dir, pack)).map((x) => (x.action === "conflict" ? x : { ...x, mine: undefined, theirs: undefined })) };
+      return { manifest: { ...pack.manifest, items: undefined, count: packCount(pack.manifest) }, newerBase: Boolean(remote?.pulledAt && pack.manifest.basePulledAt && remote.pulledAt < pack.manifest.basePulledAt), items: (await planTake(dir, pack)).map((x) => (x.action === "conflict" ? x : { ...x, mine: undefined, theirs: undefined })) };
     },
     /** Takes the pack over (resolutions { key: "mine" | "theirs" } for the conflicts). */
     "changes:packTake": async (dir, resolutions = {}) => {

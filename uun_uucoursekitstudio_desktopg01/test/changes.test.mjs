@@ -7,7 +7,8 @@ import path from "node:path";
 import { createApi } from "../src/main/api.mjs";
 import { createProject } from "../src/main/projects.mjs";
 import { readModel } from "../src/main/courseStore.mjs";
-import { packChanges, readPack, planTake, applyPack } from "../src/main/changePack.mjs";
+import { packChanges, readPack, planTake, applyPack, packCount, LOGO_KEY } from "../src/main/changePack.mjs";
+import { setLogoLocal, logoChanges } from "../src/main/courseLogo.mjs";
 import { remoteCourse, fakeClient, OID, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
 
 async function course(rc = remoteCourse()) {
@@ -109,6 +110,35 @@ test("a pack of changes: taken over into another copy three-way, with a conflict
   const tk = await b.api["changes:list"](b.dir, "taken");
   assert.equal(tk.from.by.name, "A");
   assert.ok(tk.changes.some((c) => c.key === `knowledgeCard/${OID.card1}`));
+});
+
+test("the logo edit travels in the pack: alone too, taken over as the receiver's edit three-way, a conflict when both edited it", async () => {
+  const a = await course(), b = await course(), c = await course();
+  const PIC = "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=";
+  await setLogoLocal(a.dir, { imageUri: PIC, textBackground: "dark" });
+  const p = await packChanges(a.dir, { from: { name: "A" } });
+  assert.ok(p, "a pack with only the logo");
+  assert.deepEqual(p.manifest.items, [], "the logo is not an entity item: an older app reads the pack");
+  assert.deepEqual(p.manifest.logo.fields.sort(), ["imageUri", "textBackground"]);
+  assert.equal(packCount(p.manifest), 1);
+  const pack = await readPack(p.buf);
+  assert.equal(pack.logo.imageUri, PIC);
+  // B has the logo of uuCourseKit: the edit of A becomes the edit of B, which B's publish sends
+  const plan = await planTake(b.dir, pack);
+  assert.equal(plan.find((x) => x.key === LOGO_KEY).action, "apply");
+  const r = await applyPack(b.dir, pack, {});
+  assert.equal(r.applied, 1);
+  assert.deepEqual((await logoChanges(b.dir)).dtoIn, { imageUri: PIC, textBackground: "dark" });
+  assert.equal((await planTake(b.dir, pack)).find((x) => x.key === LOGO_KEY).action, "same", "taken twice: nothing more");
+  // C edited the logo itself: a conflict; unresolved it stays C's, "theirs" takes A's
+  await setLogoLocal(c.dir, { textBackground: "light" });
+  assert.equal((await planTake(c.dir, pack)).find((x) => x.key === LOGO_KEY).action, "conflict");
+  await applyPack(c.dir, pack, {});
+  assert.deepEqual((await logoChanges(c.dir)).dtoIn, { textBackground: "light" });
+  await applyPack(c.dir, pack, { [LOGO_KEY]: "theirs" });
+  assert.deepEqual((await logoChanges(c.dir)).dtoIn, { imageUri: PIC, textBackground: "dark" });
+  // the hand-over card counts it
+  assert.equal((await packChanges(b.dir)) !== null, true);
 });
 
 /** A branch with attachments in memory (as in branchShare.test.mjs). */

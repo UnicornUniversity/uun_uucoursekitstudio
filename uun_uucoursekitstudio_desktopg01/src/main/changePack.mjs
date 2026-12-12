@@ -4,6 +4,9 @@
 // publish compares (sync/publish.mjs): the receiver's item still as in the sender's base → the sender's version is written; already the
 // same → nothing; changed on both sides → a conflict the receiver decides (mine | theirs). Only the items of the pack are written, after
 // a snapshot; .studio/taken.json keeps what was taken (the review of changes, scope "taken").
+// The logo of the course travels too (an edit of Visual settings not published yet, courseLogo.mjs): logo.json in the zip with the
+// changed fields, manifest.logo { fields, base } with the values uuCourseKit had for them at the sender; outside manifest.items, so an
+// older app reads the rest of the pack. Taken over it becomes the receiver's logo edit, which their publish sends.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
@@ -12,6 +15,12 @@ import { readModel, readRemote, writeEntity, deleteEntity, writeJson, STUDIO_DIR
 import { createSnapshot, readSnapshotModel } from "./snapshots.mjs";
 import { baseSnapshotId, changeSet, TAKEN_FILE } from "./changes.mjs";
 import { assetFile } from "./assets.mjs";
+import { logoChanges, readServerLogo, readLocalLogo, mergeLogo, sameValue, setLogoLocal } from "./courseLogo.mjs";
+
+export const LOGO_KEY = "logo";
+const LOGO_NAME = { cs: "Logo kurzu", en: "Course logo" };
+/** How many items a pack has: the entities and the logo. */
+export const packCount = (manifest) => (manifest?.items?.length ?? 0) + (manifest?.logo ? 1 : 0);
 
 export const packKey = (bid) => `ckstudio-changes-${bid}`;
 export const PACKS_FILE = path.join(STUDIO_DIR, "packs.json"); // { uploaded, taken, dismissed: binaryCode } of the pack in the branch
@@ -27,12 +36,15 @@ export async function packChanges(dir, { from = null, note = "", now = new Date(
   const remote = await readRemote(dir), baseId = await baseSnapshotId(dir, remote);
   if (!baseId) throw new Error("The state of the last download is not known: download the course from uuCourseKit first.");
   const changes = changeSet(await readSnapshotModel(dir, baseId), await readModel(dir));
-  if (!changes.length) return null;
+  const logo = await logoChanges(dir), logoServer = logo ? await readServerLogo(dir) : null;
+  if (!changes.length && !logo) return null;
   const zip = new JSZip(), assets = new Set();
   const manifest = {
     kind: "uucoursekit-changes", version: 1, bid: remote.bid, at: now.toISOString(), from, note: String(note ?? "").slice(0, 4000), basePulledAt: remote.pulledAt,
     items: changes.map((c) => ({ key: c.key, change: c.change, name: c.name ?? null, base: remote.entities?.[c.key]?.hash ?? null })),
+    ...(logo ? { logo: { fields: logo.fields, base: Object.fromEntries(logo.fields.map((k) => [k, logoServer?.[k] ?? null])) } } : {}),
   };
+  if (logo) zip.file("logo.json", JSON.stringify(logo.dtoIn, null, 2), { date: DATE, createFolders: false });
   for (const c of changes) if (c.after) { zip.file(fileOfKey(c.key), JSON.stringify(c.after, null, 2), { date: DATE, createFolders: false }); for (const a of assetsOf(c.after)) assets.add(a); }
   for (const a of assets) { const data = await readFile(assetFile(dir, a)).catch(() => null); if (data) zip.file(a, data, { date: DATE, binary: true, createFolders: false }); }
   zip.file("manifest.json", JSON.stringify(manifest, null, 2), { date: DATE, createFolders: false });
@@ -54,7 +66,9 @@ export async function readPack(buf) {
     if (f) entities[it.key] = JSON.parse(await f.async("string"));
   }
   for (const [name, f] of Object.entries(zip.files)) if (!f.dir && /^assets\/[\w.-]+$/.test(name)) assets[name] = await f.async("nodebuffer");
-  return { manifest, entities, assets };
+  const logoFile = manifest.logo ? zip.file("logo.json") : null;
+  const logo = logoFile ? JSON.parse(await logoFile.async("string")) : null;
+  return { manifest, entities, assets, logo };
 }
 
 /** What taking the pack over would do, per item: { key, kind, name, change, action: "apply" | "same" | "conflict", mine, theirs }. */
@@ -65,7 +79,16 @@ export async function planTake(dir, pack) {
     const mh = mine ? hashOf(mine) : null, th = theirs ? hashOf(theirs) : null;
     const action = mh === th ? "same" : mh === (it.base ?? null) ? "apply" : "conflict";
     return { key: it.key, kind: it.key.split("/")[0], name: it.name, change: it.change, action, mine, theirs };
-  });
+  }).concat(pack.logo && pack.manifest.logo ? [await planLogo(dir, pack)] : []);
+}
+
+/** The logo of the pack against the receiver's logo (uuCourseKit + their edit), field by field, the same three-way decision. */
+async function planLogo(dir, pack) {
+  const fields = pack.manifest.logo.fields ?? Object.keys(pack.logo), base = pack.manifest.logo.base ?? {};
+  const now = mergeLogo(await readServerLogo(dir), await readLocalLogo(dir));
+  const mine = Object.fromEntries(fields.map((k) => [k, now[k] ?? null])), theirs = Object.fromEntries(fields.map((k) => [k, pack.logo[k] ?? null]));
+  const action = fields.every((k) => sameValue(mine[k], theirs[k])) ? "same" : fields.every((k) => sameValue(mine[k], base[k])) ? "apply" : "conflict";
+  return { key: LOGO_KEY, kind: LOGO_KEY, name: LOGO_NAME, change: "changed", fields, action, mine, theirs };
 }
 
 /**
@@ -77,6 +100,7 @@ export async function applyPack(dir, pack, resolutions = {}, { now = new Date() 
   const take = plan.filter((p) => p.action === "apply" || (p.action === "conflict" && resolutions[p.key] === "theirs"));
   const snapshot = await createSnapshot(dir, { kind: "before-take", label: `before taking changes (${take.length})`, now });
   for (const p of take) {
+    if (p.key === LOGO_KEY) { await setLogoLocal(dir, p.theirs); continue; }
     const [kind, oid] = p.key.split("/");
     if (p.theirs) await writeEntity(dir, kind, p.theirs); else if (kind !== "course") await deleteEntity(dir, kind, oid);
   }
