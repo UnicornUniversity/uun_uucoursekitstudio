@@ -103,6 +103,10 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
     addQuestionImage: (bid, oid, { language, index, desc, image }) => postFile("question/addImageByBidAndOid", { bid, oid, language, index, ...(desc ? { desc } : {}) }, { ...image, field: "image" }),
     /** The logo of the course as set in its Visual settings: { title, subtitle, imageUri, spec, background: { from, to, direction } }. */
     getLogo: () => get("sys/uuAppWorkspace/productInfo/getLogo"),
+    /** Saves the Visual settings of the course (only the changed fields; a removed one as null), as VisualSettingsModal of Plus4U does. */
+    setLogo: (dtoIn) => post("sys/uuAppWorkspace/productInfo/setLogo", dtoIn),
+    /** A picture generated from the logo (type "social" | "icon"), as PNG; uuCourseKit keeps it for the language "en". */
+    setProductLogo: (type, png) => postFile("sys/uuAppWorkspace/productLogo/set", { type, language: "en" }, { name: `${type}.png`, type: "image/png", data: png, field: "logo" }),
     /** A file of the branch (the background pictures of fullBackgroundImageMap / dimmedBackgroundImageMap), as uuStudyEngine reads it. */
     getBranchFile: (bid, fileOid) => getBinary(`${baseUri}/branch/ebc/file/getDataByOid?${new URLSearchParams({ oid: bid, "uuEbcData.fileOid": fileOid })}`),
     loadBranch: (bid) => get("branch/load", { id: bid }),

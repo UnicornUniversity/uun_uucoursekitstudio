@@ -7,6 +7,7 @@ import { saveLogo, readLogo, setLogoLocal, logoChanges, discardLogoLocal, logoCo
 import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { remoteCourse, fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
+import { createCourseKitClient } from "../src/main/courseKitClient.mjs";
 
 const SERVER = { title: { cs: "Kurz", en: "Course" }, subtitle: { cs: "" }, spec: "course", background: { from: "#083da8", to: "#0094dd", direction: "bottomRight" },
   imageUri: "https://x/public/assets/default-logo.svg", textBackground: "dark", typeMap: { social: { logoUri: "https://x/s.png" } } };
@@ -94,4 +95,22 @@ test("pull keeps the edits of the logo and reports a field changed on both sides
   const r2 = await pull({ dir: p.dir, client: c });
   assert.deepEqual(r2.logoConflict, []);
   assert.deepEqual((await readLogo(p.dir)).pending, ["textBackground"], "uuCourseKit has the title now: no longer an edit");
+});
+
+test("client: setLogo posts the fields, setProductLogo sends a PNG as multipart", async () => {
+  const sent = [];
+  const fetch = async (url, init) => { sent.push({ url, init }); return new Response(JSON.stringify({ uuAppErrorMap: {} }), { status: 200 }); };
+  const base = "https://uuapp.plus4u.net/uu-coursekit-maing02/b8f667b40a6134f85ba3b9d4bddc916f";
+  const c = createCourseKitClient({ baseUri: base, token: async () => "T", fetch });
+  await c.setLogo({ textBackground: "light", imageUri: null });
+  assert.equal(sent[0].url, `${base}/sys/uuAppWorkspace/productInfo/setLogo`);
+  assert.equal(sent[0].init.method, "POST");
+  assert.deepEqual(JSON.parse(sent[0].init.body), { textBackground: "light", imageUri: null });
+  await c.setProductLogo("icon", Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  assert.equal(sent[1].url, `${base}/sys/uuAppWorkspace/productLogo/set`);
+  assert.match(sent[1].init.headers["Content-Type"], /^multipart\/form-data; boundary=/);
+  const body = Buffer.from(sent[1].init.body).toString("latin1");
+  assert.match(body, /name="type"\r\n\r\nicon/);
+  assert.match(body, /name="language"\r\n\r\nen/);
+  assert.match(body, /name="logo"; filename="icon\.png"/);
 });
