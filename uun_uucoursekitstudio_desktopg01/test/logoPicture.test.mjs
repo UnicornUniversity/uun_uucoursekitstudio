@@ -34,10 +34,14 @@ test("generateLogoPicture: the picture becomes a local edit of the logo (a data 
   const images = fakeImages({ fitLogo: async (buf, { size }) => { assert.equal(size, LOGO_PICTURE.size); return PNG(300); } });
   const r = await generateLogoPicture(dir, { extra: "anténa LoRa", rules: ["Barvy kurzu: modrá a oranžová."], lang: "cs", images });
   assert.equal(r.ok, true, r.message);
-  assert.match(r.logo.imageUri, /^data:image\/png;base64,/);
+  // an SVG around the PNG: Plus4U stretches the picture of the 16x9 tile to its box (64 × the height left), an SVG keeps its proportions
+  assert.match(r.logo.imageUri, /^data:image\/svg\+xml;base64,/);
+  const svg = Buffer.from(r.logo.imageUri.split(",")[1], "base64").toString("utf8");
+  assert.match(svg, /preserveAspectRatio="xMidYMid meet"/);
+  const inner = /href="data:image\/png;base64,([^"]+)"/.exec(svg)?.[1];
   assert.equal(r.logo.imageUrl, r.logo.imageUri, "the window shows the data URL");
   assert.deepEqual(r.logo.pending, ["imageUri"]);
-  assert.equal(Buffer.from(r.logo.imageUri.split(",")[1], "base64").toString("hex"), PNG(300).toString("hex"));
+  assert.equal(Buffer.from(inner ?? "", "base64").toString("hex"), PNG(300).toString("hex"));
   assert.equal(await exists(path.join(dir, ".studio", "logo-picture.png")), false, "no second copy");
   assert.equal(await exists(path.join(dir, "assets", "logo.png")), false, "the full-size picture is not kept");
   assert.match(images.prompts[0], /Matematika 6/);
@@ -87,7 +91,7 @@ test("a data: picture survives a download: the same in uuCourseKit ends the edit
   await pruneLogoLocal(dir);
   const l = await readLogo(dir);
   assert.deepEqual(l.pending, []);
-  assert.match(l.imageUrl, /^data:image\/png;base64,/);
+  assert.match(l.imageUrl, /^data:image\/svg\+xml;base64,/);
   // an edit of the picture here while uuCourseKit changed it too: the edit wins and is reported
   await generateLogoPicture(dir, { images: fakeImages({ bytes: PNG(77) }) });
   const now = await readServerLogo(dir);

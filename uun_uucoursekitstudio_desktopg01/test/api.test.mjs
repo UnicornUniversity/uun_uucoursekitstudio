@@ -151,7 +151,7 @@ test("logo: course:logoGenerate sets the generated picture as an edit and tells 
   const r = await api["course:logoGenerate"](p.dir, { extra: "anténa" });
   assert.equal(r.ok, true, r.message);
   assert.deepEqual(r.logo.pending, ["imageUri"]);
-  assert.match(r.logo.imageUrl, /^data:image\/png;base64,/);
+  assert.match(r.logo.imageUrl, /^data:image\/svg\+xml;base64,/);
   assert.ok(events.some(([n]) => n === "course:logoChanged"));
   const bare = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => fakeClient(remoteCourse()) });
   const none = await bare["course:logoGenerate"](p.dir, {});

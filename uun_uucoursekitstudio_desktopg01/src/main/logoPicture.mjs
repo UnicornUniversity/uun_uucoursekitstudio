@@ -37,6 +37,16 @@ export function fitLogoPicture(nativeImage, buf, { size = LOGO_PICTURE.size } = 
 export const dataUrlOf = (buf) => `data:${sniffImageType(buf) ?? "image/png"};base64,${Buffer.from(buf).toString("base64")}`;
 
 /**
+ * The picture for imageUri: the PNG inside an SVG. Plus4U5Elements.Logo stretches the picture of the 16x9 tile to its box (64 px wide,
+ * as high as the title leaves), so a PNG gets squashed and looks cut off; an SVG keeps its proportions in that box (as the default
+ * picture of uuCourseKit, an SVG, does).
+ */
+export function logoImageUri(png) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><image href="${dataUrlOf(png)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"/></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
+/**
  * Generates the logo picture and saves it as a local edit of the logo: { ok: true, logo, prompt, reused } or { ok: false, code, message }
  * (message in English for the agent; logoPictureMessage() for the window). The data URL in the edit is the only copy: the full-size
  * picture the model made is deleted (unless it came from the cache of generated pictures, where it may be used by something else).
@@ -73,7 +83,7 @@ async function generate(dir, { extra, rules, lang, images, variation }) {
     if (!r.reused) await rm(rawFile, { force: true }).catch(() => {});
   }
   if (out.length > LOGO_PICTURE.maxBytes) { const kb = Math.round(out.length / 1024); return { ok: false, code: "tooLarge", kb, message: `The picture is too large for the logo (${kb} kB, at most ${LOGO_PICTURE.maxBytes / 1024} kB).`, prompt }; }
-  const next = await setLogoLocal(dir, { imageUri: dataUrlOf(out) });
+  const next = await setLogoLocal(dir, { imageUri: logoImageUri(out) });
   return { ok: true, logo: next, prompt, reused: Boolean(r.reused) };
 }
 

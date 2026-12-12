@@ -309,11 +309,11 @@ test("course_logo_picture_generate: a writing tool that sets the logo picture an
   const r = await run("course_logo_picture_generate", { extra: "a LoRa antenna" });
   assert.equal(r.ok, true, r.message);
   assert.deepEqual(r.pending, ["imageUri"]);
-  assert.match(r.imageUri, /^data:image\/png \(a picture generated here/);
+  assert.match(r.imageUri, /^data:image\/svg\+xml \(a picture generated here/);
   assert.equal(heard, 1);
   assert.match(prompts[0], /a LoRa antenna/);
   const got = await run("course_logo_get", {});
-  assert.match(got.logo.imageUri, /^data:image\/png \(a picture generated here, 2 kB\)$/, "not the bytes");
+  assert.match(got.logo.imageUri, /^data:image\/svg\+xml \(a picture generated here, \d+ kB\)$/, "not the bytes");
   // course_logo_set does not take a data picture; without images the tool says why
   assert.match((await run("course_logo_set", { imageUri: "data:image/png;base64,AAAA" })).message ?? "", /course_logo_picture_generate/);
   assert.match((await run("course_logo_set", { imageUri: "  data:image/png;base64,AAAA" })).message ?? "", /course_logo_picture_generate/, "spaces before data: too");
