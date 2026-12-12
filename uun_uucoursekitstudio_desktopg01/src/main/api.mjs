@@ -1,5 +1,6 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
+import { randomUUID } from "node:crypto";
 import { L } from "./uiLang.mjs";
 import { reviewState, setReviewed, readMarks, fpMatches } from "./review.mjs";
 import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
@@ -42,7 +43,7 @@ import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { recordChange, recordPublish, readJournal, journalEntry, objectOf, pruneJournal, MERGE_WITHIN } from "./journal.mjs";
 import { topicPrompt, styleRules, backgroundRules, backgroundPrompt, logoRules } from "./imagePrompt.mjs";
-import { generateLogoPicture } from "./logoPicture.mjs";
+import { generateLogoPicture, logoPictureMessage, LOGO_WISH_MAX } from "./logoPicture.mjs";
 import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor, sameDimmed, copyBackground } from "./courseBackground.mjs";
 import { saveChatImages, readChatImage } from "./attachments.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
@@ -395,12 +396,17 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
      * Generates the picture of the logo by the graphics rules and the course (+ the wish `extra`): a local edit of the logo (imageUri
      * = a data URL, uploaded with the logo on publish). { ok, message?, logo }; without an image model { ok: false, message }.
      */
-    "course:logoGenerate": async (dir, { extra = "", lang } = {}) => {
+    "course:logoGenerate": async (dir, opts) => {
       dir = await inRoot(dir);
+      const { extra = "", lang } = opts ?? {};
       setup?.images?.reset?.();
-      const r = await generateLogoPicture(dir, { extra: String(extra ?? ""), rules: await logoRules(dir), lang, images: setup?.images ?? null });
+      let r;
+      try {
+        // a new variation each time: "Generate" again means a new picture, not the cached one
+        r = await generateLogoPicture(dir, { extra: String(extra ?? "").slice(0, LOGO_WISH_MAX), rules: await logoRules(dir), lang, images: setup?.images ?? null, variation: randomUUID().slice(0, 8) });
+      } catch (e) { r = { ok: false, message: String(e?.message ?? e) }; }
       if (r.ok) emit("course:logoChanged", { dir });
-      return { ok: r.ok, ...(r.message ? { message: r.message } : {}), logo: r.logo ?? (await readLogo(dir).catch(() => null)) };
+      return { ok: r.ok, ...(r.ok ? { reused: Boolean(r.reused) } : { message: logoPictureMessage(r) }), logo: r.logo ?? (await readLogo(dir).catch(() => null)) };
     },
     /** Draws and uploads the generated pictures of the logo as uuCourseKit has it (e.g. after a failed upload). */
     "course:logoRefreshImages": async (dir) => {

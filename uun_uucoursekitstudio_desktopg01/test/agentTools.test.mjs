@@ -316,6 +316,11 @@ test("course_logo_picture_generate: a writing tool that sets the logo picture an
   assert.match(got.logo.imageUri, /^data:image\/png \(a picture generated here, 2 kB\)$/, "not the bytes");
   // course_logo_set does not take a data picture; without images the tool says why
   assert.match((await run("course_logo_set", { imageUri: "data:image/png;base64,AAAA" })).message ?? "", /course_logo_picture_generate/);
+  assert.match((await run("course_logo_set", { imageUri: "  data:image/png;base64,AAAA" })).message ?? "", /course_logo_picture_generate/, "spaces before data: too");
+  // the wish is capped, each call is a new prompt
+  await run("course_logo_picture_generate", { extra: "z".repeat(2000) });
+  assert.ok(!prompts[1].includes("z".repeat(301)) && prompts[1].includes("z".repeat(300)));
+  assert.match(prompts[1], /Variant \S+/);
   const bare = createCourseTools({ dir: p.dir }).tools.find((x) => x.name === "course_logo_picture_generate");
   assert.match(JSON.parse((await bare.handler({}, {})).content[0].text).message, /not available/);
 });

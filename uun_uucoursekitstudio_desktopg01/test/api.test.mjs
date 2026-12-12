@@ -156,6 +156,32 @@ test("logo: course:logoGenerate sets the generated picture as an edit and tells 
   const bare = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => fakeClient(remoteCourse()) });
   const none = await bare["course:logoGenerate"](p.dir, {});
   assert.equal(none.ok, false);
-  assert.equal(none.message, "Picture generation is not available in this app.");
+  assert.equal(none.message, "Generování obrázků není v této aplikaci k dispozici.", "in the language of the app (Czech until the window says otherwise)");
   assert.deepEqual(none.logo.pending, ["imageUri"], "the logo as it is");
+});
+
+test("logo: course:logoGenerate takes null options, caps the wish, makes each request a new prompt and says when the picture was reused", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckapi-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(500, 3)]);
+  const { writeFile, mkdir } = await import("node:fs/promises");
+  const prompts = [];
+  let reused = false;
+  const images = { reset() {}, generate: async (dir, { prompt, name }) => { prompts.push(prompt); await mkdir(path.join(dir, "assets"), { recursive: true }); await writeFile(path.join(dir, "assets", `${name}.png`), png); return { file: `assets/${name}.png`, reused }; }, fitLogo: async (buf) => buf };
+  const api = createApi({ root, setup: { images, channels: {} }, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => fakeClient(remoteCourse()) });
+  await api["course:pull"](p.dir);
+  const a = await api["course:logoGenerate"](p.dir, null);
+  assert.equal(a.ok, true, a.message);
+  assert.equal(a.reused, false);
+  await api["course:logoGenerate"](p.dir, { extra: "y".repeat(5000) });
+  assert.notEqual(prompts[0].replace(/Variant \S+/, ""), prompts[0], "a variation in the prompt");
+  assert.ok(!prompts[1].includes("y".repeat(301)) && prompts[1].includes("y".repeat(300)), "the wish capped at 300 characters");
+  reused = true;
+  const c = await api["course:logoGenerate"](p.dir, {});
+  assert.equal(c.reused, true);
+  // the image generator throws (an error of OpenAI): a message, not a throw
+  images.generate = async () => { throw new Error("OpenAI returned 500."); };
+  const e = await api["course:logoGenerate"](p.dir, {});
+  assert.equal(e.ok, false);
+  assert.match(e.message, /Obrázek se nepodařilo vygenerovat: OpenAI returned 500/);
 });

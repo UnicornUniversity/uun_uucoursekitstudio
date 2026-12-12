@@ -1,6 +1,7 @@
 // The tools of the agent for the course (MCP server "course-studio"): reading the course and its sources, and changing it through the
 // same operations and validation as the editors (courseModel/edit.mjs). Everything stays local until the author publishes.
 // `tool()` objects serve Claude in-process (createSdkMcpServer) and Codex over HTTP (studioMcpHttp of the core).
+import { randomUUID } from "node:crypto";
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
@@ -13,7 +14,7 @@ import * as Edit from "./courseModel/edit.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
 import { topicPrompt, styleRules, backgroundRules, logoRules } from "./imagePrompt.mjs";
-import { generateLogoPicture, shortImageUri } from "./logoPicture.mjs";
+import { generateLogoPicture, shortImageUri, LOGO_WISH_MAX } from "./logoPicture.mjs";
 import { readLogo, setLogoLocal, EDITABLE } from "./courseLogo.mjs";
 import { readAsset, cachedImage } from "./assets.mjs";
 import { sniff } from "./attachments.mjs";
@@ -283,7 +284,7 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
     }, guard(async (patch) => {
       const now = await readLogo(dir);
       if (!now) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
-      if (/^data:/i.test(String(patch.imageUri ?? ""))) return text({ ok: false, message: "A picture is not given as data: use course_logo_picture_generate to make one, or give its https address." });
+      if (/^data:/i.test(String(patch.imageUri ?? "").trim())) return text({ ok: false, message: "A picture is not given as data: use course_logo_picture_generate to make one, or give its https address." });
       const l = await setLogoLocal(dir, mergeLogoPatch(now, patch));
       onLogo();
       return text({ ok: true, pending: l.pending });
@@ -292,7 +293,8 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
       extra: z.string().optional(),
     }, guard(async ({ extra }) => {
       if (!images) return text({ ok: false, message: "Picture generation is not available in this app." });
-      const r = await generateLogoPicture(dir, { extra: extra ?? "", rules: await logoRules(dir), lang: langOf(), images });
+      // the wish capped; a new variation each call, so a repeated call gives a new picture
+      const r = await generateLogoPicture(dir, { extra: String(extra ?? "").slice(0, LOGO_WISH_MAX), rules: await logoRules(dir), lang: langOf(), images, variation: randomUUID().slice(0, 8) });
       if (!r.ok) return text({ ok: false, message: r.message });
       onLogo();
       return text({ ok: true, pending: r.logo.pending, imageUri: shortImageUri(r.logo.imageUri), reused: r.reused });

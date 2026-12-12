@@ -82,7 +82,7 @@ export function backgroundPrompt(model, { rules = [], colors = null, extra = "",
  * The prompt of the logo picture: one simple emblem of the subject, readable even at 32 px (the icon), drawn on white (made
  * transparent afterwards) in colours that stand out on the background of the logo. `rules` = the graphics rules of the course.
  */
-export function logoPicturePrompt(model, { rules = [], extra = "", lang, background = null } = {}) {
+export function logoPicturePrompt(model, { rules = [], extra = "", lang, background = null, variation = null } = {}) {
   const l = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
   const topics = Object.values(model.topic ?? {}).map((t) => plain(t.name, l)).filter(Boolean).slice(0, 8);
   return [
@@ -90,6 +90,7 @@ export function logoPicturePrompt(model, { rules = [], extra = "", lang, backgro
     plain(model.course?.desc, l) && `The course is about: ${plain(model.course?.desc, l).replace(/[.!?]+$/, "")}.`,
     topics.length && `Its topics include: ${topics.join("; ")}.`,
     extra && `Author's wish: ${extra}.`,
+    variation && `Variant ${variation}: a fresh take on the subject, different from earlier versions.`,
     "One clear, simple object or symbol of the subject (not a scene), bold flat shapes with even outlines, a few colours, no fine details: it must read well at 32 × 32 pixels (the app icon is made from it) and in the corner of a course tile.",
     background?.from && `It is shown over a gradient from ${background.from} to ${background.to ?? background.from}: use colours that stand out clearly against it (e.g. light or vivid tones on a dark background).`,
     rules.length && `Follow the course rules for graphics (they may be in another language): ${rules.join(" ")}`,
