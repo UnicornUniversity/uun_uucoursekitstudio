@@ -2270,14 +2270,17 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 .bk-sum{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:0 0 12px;font-size:13px}
 .bk-list{margin:6px 0 10px;padding-left:20px;font-size:13px;line-height:1.6}
 .bk-opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer}
-.bk-opt span{display:flex;flex-direction:column;gap:2px}
+.bk-opt>span{display:flex;flex-direction:column;gap:2px}
 .bk-opt small{font-size:12px;line-height:1.4}
 .bk-opt.off{opacity:.55;cursor:default}
-#dialog .bk-opt input[type=radio]{flex:none;width:auto;padding:0;margin:3px 0 0}
+#dialog .bk-opt input[type=radio],#dialog .bk-opt input[type=checkbox]{flex:none;width:auto;padding:0;margin:3px 0 0}
 /* a new course from a backup: how it is linked (the branch of the backup, another address, not yet) */
 .bk-sub{margin:2px 0 8px 24px;padding:4px 0 4px 12px;border-left:2px solid var(--line)}
 .bk-sub .bk-opt{margin:6px 0 4px}
-.bk-sub .warn .link{margin-left:4px}
+.bk-sub>.field-label{display:block;margin:4px 0 6px}
+.bk-sub>select.field{display:block;width:100%;margin-bottom:4px}
+.bk-fields{margin:2px 0 8px 26px}
+.bk-fields>.field-label{display:block;margin:4px 0 6px}
 .warn-t{color:var(--warn,#d97706);font-weight:600}
 #dialog p.err{color:#d23c3c;font-size:13px}
 #dialog .warn{display:flex;gap:6px;align-items:flex-start;color:#c27712;font-size:13px}

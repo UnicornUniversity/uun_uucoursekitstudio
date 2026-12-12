@@ -2,7 +2,7 @@
 // chats, import into the same course as a version; damaged and unsafe backups are refused.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, mkdir, readdir, stat, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, mkdir, readdir, stat, realpath, rm, rename } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
@@ -11,7 +11,7 @@ import { createProject } from "../src/main/projects.mjs";
 import { readModel, readProject } from "../src/main/courseStore.mjs";
 import { listSnapshots, readSnapshotModel } from "../src/main/snapshots.mjs";
 import { remoteImages, restoreAsProject, readBackup, safeRel, claudeProjectKey, BACKUP_KIND } from "../src/main/backup.mjs";
-import { remoteCourse, fakeClient, OID, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
+import { remoteCourse, fakeClient, OID, URL_WITH_BID, BASE, BID } from "./fixtures/remoteCourse.mjs";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ffbf1e000502027f3d3b3b0f0000000049454e44ae426082", "hex");
 
@@ -76,13 +76,18 @@ test("export downloads the missing pictures, packs the whole course with its cha
   assert.equal(info.name, "Kurz zálohy");
   assert.deepEqual(info.matches.map((m) => m.dir), [s.dir]);
 
+  // the course of the branch is still in the app: a second one linked with it is refused, nothing is restored
+  await assert.rejects(s.api["backup:restore"](dest, { mode: "new", name: "Obnovený kurz" }), /už je propojený kurz „Kurz zálohy“|already linked/);
+  assert.equal((await s.api["projects:list"]()).length, 1);
+  // the course is gone (a lost disk, another computer): the backup brings it back linked with its branch
+  const orig = path.join(s.tmp, "puvodni");
+  await rename(s.dir, orig);
   const restored = await s.api["backup:restore"](dest, { mode: "new", name: "Obnovený kurz" });
-  assert.notEqual(restored.dir, s.dir);
   assert.equal(restored.name, "Obnovený kurz");
-  assert.deepEqual(await readModel(restored.dir), await readModel(s.dir), "the same content");
+  assert.deepEqual(await readModel(restored.dir), await readModel(orig), "the same content");
   assert.deepEqual(await readFile(path.join(restored.dir, "assets", "abc123-nova.png")), PNG);
-  assert.equal((await readdir(path.join(restored.dir, ".studio", "images"))).length, (await readdir(path.join(s.dir, ".studio", "images"))).length);
-  assert.equal((await listSnapshots(restored.dir)).length, (await listSnapshots(s.dir)).length);
+  assert.equal((await readdir(path.join(restored.dir, ".studio", "images"))).length, (await readdir(path.join(orig, ".studio", "images"))).length);
+  assert.equal((await listSnapshots(restored.dir)).length, (await listSnapshots(orig)).length);
   // still an unpublished change: the state of the last download came along
   const ch = await s.api["changes:list"](restored.dir, "unpublished");
   assert.ok(ch.changes.some((c) => c.key === `question/${OID.q1}`));
@@ -128,7 +133,7 @@ test("a backup imported into the same course is a version; the working state doe
   assert.equal((await readModel(s.dir)).question[OID.q1].name.cs, "Otázka");
 });
 
-test("a backup of another branch is not imported as a version", async () => {
+test("a backup of another branch is imported as a version with new local ids: the whole version replaces the content, a chosen item is added", async () => {
   const s = await setup();
   const dest = path.join(s.tmp, "o.ckbackup");
   s.setDest(dest);
@@ -138,7 +143,58 @@ test("a backup of another branch is not imported as a version", async () => {
   m.course.bid = "0".repeat(24);
   zip.file("manifest.json", JSON.stringify(m));
   await writeFile(dest, await zip.generateAsync({ type: "nodebuffer" }));
-  await assert.rejects(s.api["backup:restore"](dest, { mode: "version", dir: s.dir }), /another course/);
+  const before = await readModel(s.dir);
+  const r = await s.api["backup:restore"](dest, { mode: "version", dir: s.dir });
+  assert.equal(r.snapshot.kind, "backup");
+  assert.equal(r.snapshot.foreign, true);
+  assert.deepEqual(await readModel(s.dir), before, "the working state does not change");
+  const snap = await readSnapshotModel(s.dir, r.snapshot.id);
+  assert.ok(Object.keys(snap.question).length > 0 && Object.keys(snap.question).every((oid) => oid.startsWith("local:")), "new items of this course");
+  assert.equal(snap.course.oid, before.course.oid, "the settings tied to the branch are those of the course");
+  // a chosen question is added as a new one, the one the course has stays
+  const q = Object.keys(snap.question)[0];
+  await s.api["snapshots:restore"](s.dir, r.snapshot.id, [`question/${q}`]);
+  const after = await readModel(s.dir);
+  assert.ok(after.question[q] && after.question[OID.q1], "added next to the existing question");
+  // the whole version: the content of the course becomes that of the backup
+  const diff = await s.api["snapshots:diff"](s.dir, r.snapshot.id);
+  const keys = (diff.changes ?? diff).map((d) => d.key);
+  await s.api["snapshots:restore"](s.dir, r.snapshot.id, keys);
+  const whole = await readModel(s.dir);
+  assert.deepEqual(Object.keys(whole.question).sort(), Object.keys(snap.question).sort());
+});
+
+test("the content of a backup of the same branch replaces the content of the course with its oids kept: publish sends only the differences", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "same.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  const q = (await s.api["course:entity"](s.dir, `question/${OID.q1}`)).data;
+  await s.api["course:mutate"](s.dir, "updateEntity", `question/${OID.q1}`, { ...q, name: { cs: "Po záloze" } });
+  const r = await s.api["backup:restore"](dest, { mode: "content", dir: s.dir });
+  assert.equal(r.same, true);
+  const model = await readModel(s.dir);
+  assert.equal(model.question[OID.q1].name.cs, "Otázka", "the content of the backup, the same oid");
+  assert.ok(!Object.keys(model.question).some((oid) => oid.startsWith("local:")));
+  const pre = await s.api["publish:preview"](s.dir, {});
+  assert.equal(pre.changes.filter((c) => c.status === "create" || c.status === "delete").length, 0, "nothing created or deleted");
+  assert.ok((await listSnapshots(s.dir)).some((x) => x.kind === "before-restore"));
+});
+
+test("a second course linked with a branch the app has a course of is refused: Add a course, a new course from a backup with another address", async () => {
+  const s = await setup();
+  await assert.rejects(s.api["projects:create"]({ name: "Kopie", courseUrl: URL_WITH_BID }), /už je propojený kurz „Kurz zálohy“|already linked/);
+  // the branch page (branch?id=) is the same branch as ?bid=
+  await assert.rejects(s.api["projects:create"]({ name: "Kopie", courseUrl: `${BASE}/branch?id=${BID}` }), /už je propojený|already linked/);
+  assert.deepEqual((await s.api["projects:peek"](`${BASE}/branch?id=${BID}`)).linkedIn, { dir: s.dir, name: "Kurz zálohy" });
+  const peek = await s.api["projects:peek"](URL_WITH_BID);
+  assert.deepEqual(peek.linkedIn, { dir: s.dir, name: "Kurz zálohy" });
+  assert.equal((await s.api["projects:peek"](URL_WITH_BID, { except: s.dir })).linkedIn, null, "the course itself does not count");
+  const dest = path.join(s.tmp, "dup.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  await assert.rejects(s.api["backup:restore"](dest, { mode: "new", name: "Kopie", link: "other", courseUrl: URL_WITH_BID }), /už je propojený|already linked/);
+  assert.equal((await s.api["projects:list"]()).length, 1, "nothing is restored");
 });
 
 test("damaged, foreign and unsafe backups are refused and leave nothing behind", async () => {
@@ -298,7 +354,11 @@ test("a backup restored without its link: a course not linked, working offline; 
   const info = await s.api["backup:inspect"](again);
   assert.deepEqual(info.matches, []);
   assert.equal((await readProject((await s.api["backup:restore"](again, { mode: "new", name: "Kopie 2" })).dir)).course, null);
-  // linked with the branch it came from: the link comes back, nothing else changes
+  // linked with the branch it came from: refused while the course of that branch is in the app
+  await assert.rejects(s.api["projects:link"](r.dir, { courseUrl: URL_WITH_BID, name: "Kopie" }), /už je propojený|already linked/);
+  assert.equal((await readProject(r.dir)).course, null);
+  // without it, the link comes back, nothing else changes
+  await rename(s.dir, path.join(s.tmp, "puvodni"));
   const snaps = (await listSnapshots(r.dir)).length;
   const l = await s.api["projects:link"](r.dir, { courseUrl: URL_WITH_BID, name: "Kopie" });
   assert.equal(l.mode, "same");

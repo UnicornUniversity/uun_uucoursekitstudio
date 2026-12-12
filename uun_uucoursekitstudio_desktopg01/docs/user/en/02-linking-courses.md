@@ -1,4 +1,4 @@
-# 2. Linking and downloading a course
+# 2. Adding and downloading a course
 
 ## The course list
 
@@ -12,19 +12,21 @@ Each course has a tile (from the Visual settings of the course in uuCourseKit, o
 
 Strips offering an update of the app or of the plugins may appear under the header (see [Updates](12-settings-and-updates.md#updates)).
 
-## Linking a course
+## Adding a course
 
 1. Open the course in uuCourseKit and copy its address from the browser. It must contain the **`?bid=`** parameter: it selects the **course branch** you will work with. For example `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`. The address of the branch page `https://uuapp.plus4u.net/uu-coursekit-maing02/…/branch?id=…` is accepted too.
-2. Click **Link course** in the course list (or **File → Link a Course…**, ⌘N).
+2. Click **Add course** in the course list (or **File → Add a Course from uuCourseKit…**, ⌘N).
 3. Paste the address into **Course address**. As soon as it is valid, the app loads the course and branch names from uuCourseKit (for example *Course “IoT Essentials”, branch …*). Without a Plus4U sign-in the name is not loaded; enter it manually.
 4. **Project name** is filled with the course name (for a branch other than `master` with the branch name too). You can change it.
-5. Click **Link**. The course appears in the list and opens.
+5. Click **Add and download**. The course appears in the list, opens and is downloaded right away (see [Downloading the course](#downloading-the-course)). The course stays linked with its branch in uuCourseKit: it is downloaded from there and published there.
 
 An address that is not a uuCourseKit g02 course with `?bid=` is refused (*The address must be a uuCourseKit g02 course with the ?bid= parameter or a branch page (branch?id=).*).
 
+Each course (branch) in uuCourseKit can be linked in the app only once: two courses linked with one course would overwrite each other on publish. When the address leads to a course you already have in the app, the dialog says so and does not add it again. The same holds for importing a backup and for **Link with uuCourseKit** of a course not linked.
+
 ## Downloading the course
 
-A linked course is empty at first. On the course screen click **Download course** in the top right (you must be signed in to Plus4U). The line under the header shows the progress: *Loading branch*, *Loading structure*, *Loading lessons*, *Loading tests*, *Saving*. At the end the app tells how many lessons, cards, questions and tests it downloaded.
+An added course is downloaded right after it is added (you must be signed in to Plus4U). When you are not signed in or the download fails, the course stays empty: sign in and click **Download course** in the top right of the course screen. The line under the header shows the progress: *Loading branch*, *Loading structure*, *Loading lessons*, *Loading tests*, *Saving*. At the end the app tells how many lessons, cards, questions and tests it downloaded.
 
 After the download:
 
@@ -65,7 +67,7 @@ The projects folder also holds `GLOBAL_RULES.md`, the rules for all courses. Ope
 
 ## Switching courses
 
-On the course screen the **course switcher** (course name ▾) is in the header. Its menu holds the actions of the open course (see [The course screen](03-course-screen.md#the-header)) and, under **Courses**, the other courses, **All courses** and **Link a course**. You can also open a course from **File → Open Course**. Go back to the list with **File → Dashboard** (⇧⌘D) or **File → Close Course** (⇧⌘W).
+On the course screen the **course switcher** (course name ▾) is in the header. Its menu holds the actions of the open course (see [The course screen](03-course-screen.md#the-header)) and, under **Courses**, the other courses, **All courses** and **Add a course**. You can also open a course from **File → Open Course**. Go back to the list with **File → Dashboard** (⇧⌘D) or **File → Close Course** (⇧⌘W).
 
 ## The order of the courses
 

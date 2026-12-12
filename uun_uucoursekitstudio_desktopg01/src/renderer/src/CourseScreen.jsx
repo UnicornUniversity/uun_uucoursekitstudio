@@ -172,6 +172,13 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const pulled = Boolean(course?.remote);
   // a course restored from a backup without its link: worked on offline, linked with an address later (Propojit s uuCourseKit)
   const linked = !course || Boolean(course.project?.course?.bid);
+  // a course just added from uuCourseKit (Přidat kurz) is downloaded right away, once: signed in, linked and not downloaded yet
+  const autoPulled = useRef(false);
+  useEffect(() => {
+    if (!project.autoPull || autoPulled.current || !course || course.remote || !linked || pulling || !account?.signedIn) return;
+    autoPulled.current = true;
+    doPull().catch(() => {});
+  }, [project.autoPull, course, linked, account?.signedIn]);
   const pulledAt = course?.remote?.pulledAt;
   shownPull.current = pulledAt ?? null;
   useEffect(() => {
@@ -434,7 +441,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
                   </div>
                   <div className="pm-grp pm-foot">
                     <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onBack(); }}><Ico name="grid" /><span>{t("Všechny kurzy", "All courses")}</span><kbd>⇧⌘D</kbd></button>
-                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><Ico name="plus" /><span>{t("Propojit kurz", "Link a course")}</span></button>
+                    <button type="button" role="menuitem" onClick={() => { setProjMenu(null); onNewProject?.(); }}><Ico name="plus" /><span>{t("Přidat kurz", "Add a course")}</span></button>
                   </div>
                 </div>
               )}

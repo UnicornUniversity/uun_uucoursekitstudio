@@ -1,5 +1,5 @@
-// The offline backup of a whole course (main/backup.mjs): exporting it into one file, and restoring it as a new course or as a version
-// of the course of the same branch.
+// The offline backup of a whole course (main/backup.mjs): exporting it into one file, and restoring it as a new course or into a course
+// the app has (its content replaced, or added as a version).
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, on, lsiText, formatTs } from "./api.js";
@@ -53,12 +53,16 @@ export function ExportBackupDialog({ dir, onClose }) {
 }
 
 /**
- * Soubor → Obnovit ze zálohy…: picks the file, says what it holds, and restores it as a new course or (when a course of the same
- * branch is linked) replaces that course or adds the backup to it as a version. onDone({ dir, name, mode, safety? }).
+ * Soubor → Importovat zálohu… (or Kurz → Importovat zálohu… with intoDir): picks the file, says what it holds, and restores it as a
+ * new course or into a course the app has: its content replaced now (mode "content"; with the versions, history and chats of a backup
+ * of the same branch: mode "replace") or added as a version (mode "version") the Versions tab compares and restores.
+ * onDone({ dir, name, mode, safety? }).
  */
 export function RestoreBackupDialog({ onClose, onDone, file = null, intoDir = null }) {
   const [info, setInfo] = useState(null);
-  const [mode, setMode] = useState("new");
+  const [mode, setMode] = useState(intoDir ? "into" : "new"); // new | into (a course the app has)
+  const [how, setHow] = useState("version"); // into a course: content (replace it now) | version (compare first)
+  const [full, setFull] = useState(false); // content of a backup of the same branch: its versions, history and chats too (mode "replace")
   const [name, setName] = useState("");
   const [target, setTarget] = useState(intoDir);
   const [link, setLink] = useState("same"); // a new course: same (the branch of the backup) | other (an address now) | none (linked later)
@@ -72,25 +76,32 @@ export function RestoreBackupDialog({ onClose, onDone, file = null, intoDir = nu
       if (!i) return onClose();
       setInfo(i);
       setName(i.name || lsiText(i.courseName) || "");
-      if (!i.course?.bid) setLink("none"); // a backup of a course not linked: no address of its own
-      const into = intoDir && i.matches.find((m) => sameDir(m.dir, intoDir));
-      if (into) { setMode("version"); setTarget(into.dir); } else if (intoDir) { setMode("content"); setTarget(intoDir); } else setTarget(i.matches[0]?.dir ?? null);
+      // a backup of a course not linked has no address of its own; the course of its branch already in the app is not linked twice:
+      // the backup goes into that course rather (the dialog starts there)
+      if (!i.course?.bid || i.matches.length) setLink("none");
+      if (i.matches.length && !intoDir) setMode("into");
+      const into = intoDir && (i.projects ?? []).find((m) => sameDir(m.dir, intoDir));
+      setTarget(into ? into.dir : intoDir ?? i.matches[0]?.dir ?? i.projects?.[0]?.dir ?? null);
     }, (e) => live && setErr(e.message));
     return () => { live = false; };
   }, []);
-  // the courses the content of the backup can go into: any linked course (the one open first)
-  const others = info ? (info.projects ?? []) : [];
-  const pick = (m) => { setMode(m); if (m === "content") setTarget(intoDir ?? others[0]?.dir ?? null); else if (m !== "new") setTarget(info.matches.some((x) => x.dir === target) ? target : info.matches[0]?.dir ?? null); };
-  const targetName = (list) => list.find((m) => m.dir === target)?.name ?? "";
+  // the courses the backup can go into: every course with a download (linked, or restored without its link)
+  const courses = info ? (info.projects ?? []) : [];
+  const same = Boolean(info?.matches.some((m) => m.dir === target)); // the backup is of the branch of the chosen course
+  const targetName = courses.find((m) => m.dir === target)?.name ?? "";
+  const restoreMode = mode === "new" ? "new" : how === "version" ? "version" : full && same ? "replace" : "content";
   async function submit() {
     setBusy(true); setErr("");
+    if (mode === "new" && link === "other" && other.taken) { setBusy(false); return; }
     if (mode === "new" && link === "other" && !other.valid) { setErr(URL_ERROR); setBusy(false); return; }
-    const opts = mode !== "new" ? { mode, dir: target } : link === "other" ? { mode, link, courseUrl: other.url.trim(), name: other.name.trim() || name.trim() } : { mode, link, name: name.trim() };
+    const opts = mode !== "new" ? { mode: restoreMode, dir: target } : link === "other" ? { mode, link, courseUrl: other.url.trim(), name: other.name.trim() || name.trim() } : { mode, link, name: name.trim() };
     try { onDone(await call("backup:restore", info.file, opts)); }
     catch (e) { setErr(e.message); setBusy(false); }
   }
+  const submitText = busy ? (restoreMode === "replace" ? t("Nahrazuji…", "Replacing…") : mode === "new" ? (link === "other" ? t("Vytvářím a propojuji…", "Creating and linking…") : t("Vytvářím kurz…", "Creating the course…")) : restoreMode === "version" ? t("Přidávám verzi…", "Adding the version…") : t("Nahrazuji…", "Replacing…"))
+    : restoreMode === "replace" ? t("Nahradit kurz", "Replace the course") : restoreMode === "content" ? t("Nahradit obsah", "Replace the content") : restoreMode === "version" ? t("Přidat verzi", "Add the version") : t("Vytvořit kurz", "Create the course");
   return (
-    <Dialog boxId="dialog" as="form" title={t("Obnovit ze zálohy", "Restore from a backup")} onClose={busy ? () => {} : onClose} onSubmit={submit}>
+    <Dialog boxId="dialog" as="form" title={t("Importovat zálohu", "Import a backup")} onClose={busy ? () => {} : onClose} onSubmit={submit}>
       {!info ? (err ? <p className="err">{err}</p> : <p className="mute">{t("Vyberte soubor zálohy…", "Choose a backup file…")}</p>) : (
         <>
           <div className="bk-sum">
@@ -100,52 +111,61 @@ export function RestoreBackupDialog({ onClose, onDone, file = null, intoDir = nu
             {info.missingImages?.length > 0 && <span className="warn"><Ico name="alert" />{t(`V záloze chybí ${plural(info.missingImages.length, ["obrázek", "obrázky", "obrázků"], [])} z uuCourseKit (při exportu nešly stáhnout).`, `${plural(info.missingImages.length, [], ["picture", "pictures"])} from uuCourseKit are missing in the backup (they could not be downloaded on export).`)}</span>}
           </div>
           <label className="bk-opt">
-            <input type="radio" name="bk-mode" checked={mode === "new"} onChange={() => pick("new")} />
-            <span><b>{t("Jako nový kurz", "As a new course")}</b><small className="mute">{t("Nová složka s obsahem, pravidly, materiály, verzemi, historií a chaty ze zálohy. Nepublikované změny ze zálohy zůstanou nepublikované.", "A new folder with the content, rules, materials, versions, history and chats of the backup. Unpublished changes of the backup stay unpublished.")}</small></span>
+            <input type="radio" name="bk-mode" checked={mode === "new"} onChange={() => setMode("new")} />
+            <span><b>{t("Vytvořit nový kurz", "Create a new course")}</b><small className="mute">{t("Nová složka s obsahem, pravidly, materiály, verzemi, historií a chaty ze zálohy. Nepublikované změny ze zálohy zůstanou nepublikované.", "A new folder with the content, rules, materials, versions, history and chats of the backup. Unpublished changes of the backup stay unpublished.")}</small></span>
           </label>
           {mode === "new" && (
             <div className="bk-sub" role="radiogroup" aria-label={t("Propojení s uuCourseKit", "Link with uuCourseKit")}>
-              <label className={`bk-opt${info.course?.bid ? "" : " off"}`}>
-                <input type="radio" name="bk-link" disabled={!info.course?.bid} checked={link === "same"} onChange={() => setLink("same")} />
-                <span><b>{t("S kurzem, ke kterému záloha patří", "With the course the backup belongs to")}</b><small className="mute">{info.course?.bid ? <>{t("Kurz bude propojený se stejnou větví jako záloha", "The course is linked with the branch of the backup")} (<span title={info.course.url}>{t("větev", "branch")} {info.course.bid}</span>).</> : t("Záloha je z kurzu, který nebyl propojený s uuCourseKit.", "The backup is of a course that was not linked with uuCourseKit.")}</small></span>
+              <label className={`bk-opt${info.course?.bid && !info.matches.length ? "" : " off"}`}>
+                <input type="radio" name="bk-link" disabled={!info.course?.bid || info.matches.length > 0} checked={link === "same"} onChange={() => setLink("same")} />
+                <span><b>{t("S kurzem, ke kterému záloha patří", "With the course the backup belongs to")}</b><small className="mute">{!info.course?.bid ? t("Záloha je z kurzu, který nebyl propojený s uuCourseKit.", "The backup is of a course that was not linked with uuCourseKit.")
+                  : info.matches.length ? t(`Tento kurz v uuCourseKit už v aplikaci máte („${info.matches[0].name}“) a druhý kurz propojený s ním by se při publikaci s prvním přepisoval. Zálohu importujte do něj volbou Do stávajícího kurzu.`, `You already have this course of uuCourseKit in the app (“${info.matches[0].name}”), and a second course linked with it would overwrite the first one on publish. Import the backup into it with Into an existing course.`)
+                  : <>{t("Po importu bude kurz propojený se stejným kurzem v uuCourseKit jako záloha", "After the import the course is linked with the same course in uuCourseKit as the backup")} (<span title={info.course.url}>{t("větev", "branch")} {info.course.bid}</span>).</>}</small></span>
               </label>
               <label className="bk-opt">
                 <input type="radio" name="bk-link" checked={link === "other"} onChange={() => { setLink("other"); if (!other.name) other.setName(name); }} />
                 <span><b>{t("S jiným kurzem v uuCourseKit", "With another course in uuCourseKit")}</b><small className="mute">{t("Vložíte adresu kurzu. Aplikace ho stáhne (nastavení, logo, název) a přenese do něj obsah zálohy, publikace ho pak v uuCourseKit vytvoří. Verze, historie a výsledky kontroly ze zálohy se nepřenášejí.", "You paste the address of a course. The app downloads it (settings, logo, name) and puts the content of the backup into it; publishing then creates it in uuCourseKit. The versions, history and check results of the backup are not taken over.")}</small></span>
               </label>
+              {link === "other" && <div className="bk-fields">{other.fields}</div>}
               <label className="bk-opt">
                 <input type="radio" name="bk-link" checked={link === "none"} onChange={() => setLink("none")} />
                 <span><b>{t("Zatím nepropojovat", "Do not link yet")}</b><small className="mute">{t("Kurz bude v aplikaci bez propojení: můžete ho upravovat, kontrolovat i s ním pracovat s agentem. Až budete mít adresu kurzu, propojíte ho (Propojit s uuCourseKit) a pak publikujete.", "The course is in the app without a link: you can edit it, check it and work with the agent. Once you have the address of a course, you link it (Link with uuCourseKit) and then publish.")}</small></span>
               </label>
-              {link === "other" ? other.fields : <><label className="field-label" htmlFor="bk-name">{t("Název projektu", "Project name")}</label><input id="bk-name" className="field" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></>}
-              {link === "same" && info.matches.length > 0 && (
-                <p className="warn"><Ico name="alert" />{t(`Kurz se stejnou větví už v aplikaci máte („${info.matches[0].name}“). Druhá kopie by publikovala do stejného kurzu v uuCourseKit a změny by se navzájem přepisovaly.`, `You already have a course of the same branch in the app (“${info.matches[0].name}”). A second copy would publish into the same course in uuCourseKit and the changes would overwrite each other.`)} <button type="button" className="link" onClick={() => pick("replace")}>{t("Raději nahradit stávající kurz", "Replace the existing course instead")}</button></p>
-              )}
+              {link !== "other" && <><label className="field-label" htmlFor="bk-name">{t("Název projektu", "Project name")}</label><input id="bk-name" className="field" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></>}
             </div>
           )}
-          <label className={`bk-opt${info.matches.length ? "" : " off"}`}>
-            <input type="radio" name="bk-mode" disabled={!info.matches.length} checked={mode === "replace"} onChange={() => pick("replace")} />
-            <span><b>{t("Nahradit stávající kurz", "Replace the existing course")}</b><small className="mute">{info.matches.length ? t("Celý kurz se nahradí zálohou: obsah, pravidla, materiály, grafika, verze, historie i chaty. Aktuální stav se předtím uloží jako záloha do složky kurzů (.backups), takže nahrazení jde vrátit obnovou z ní.", "The whole course is replaced by the backup: content, rules, materials, graphics, versions, history and chats. The current state is saved first as a backup in the courses folder (.backups), so the replacement can be undone by restoring it.") : t("Žádný propojený kurz nemá stejnou větev jako záloha.", "No linked course has the branch of the backup.")}</small></span>
+          <label className={`bk-opt${courses.length ? "" : " off"}`}>
+            <input type="radio" name="bk-mode" disabled={!courses.length} checked={mode === "into"} onChange={() => setMode("into")} />
+            <span><b>{t("Do stávajícího kurzu", "Into an existing course")}</b><small className="mute">{courses.length ? t("Záloha se načte do kurzu, který v aplikaci máte. Jeho propojení s uuCourseKit zůstane a do uuCourseKit se nic neodešle, dokud kurz nepublikujete.", "The backup goes into a course you have in the app. Its link with uuCourseKit stays and nothing is sent to uuCourseKit until you publish the course.") : t("V aplikaci zatím nemáte žádný stažený kurz.", "You have no downloaded course in the app yet.")}</small></span>
           </label>
-          <label className={`bk-opt${info.matches.length ? "" : " off"}`}>
-            <input type="radio" name="bk-mode" disabled={!info.matches.length} checked={mode === "version"} onChange={() => pick("version")} />
-            <span><b>{t("Jako verzi do propojeného kurzu", "As a version of the linked course")}</b><small className="mute">{info.matches.length ? t("Aktuální stav kurzu se nezmění. Zálohu najdete v záložce Verze, kde ji porovnáte a obnovíte celou nebo jen vybrané položky.", "The current state of the course does not change. The backup appears in the Versions tab, where you compare it and restore all of it or chosen items.") : t("Žádný propojený kurz nemá stejnou větev jako záloha.", "No linked course has the branch of the backup.")}</small></span>
-          </label>
-          <label className={`bk-opt${others.length ? "" : " off"}`}>
-            <input type="radio" name="bk-mode" disabled={!others.length} checked={mode === "content"} onChange={() => pick("content")} />
-            <span><b>{t("Obsah do propojeného kurzu", "Content into a linked course")}</b><small className="mute">{others.length ? t("Bloky, témata, lekce, kartičky, otázky, testy, pravidla a studijní materiály ze zálohy nahradí obsah kurzu, i když záloha patří k jinému kurzu. Propojení, název, logo a pozadí kurzu zůstanou. Publikace pak obsah v uuCourseKit vytvoří a dosavadní obsah větve smaže. Aktuální stav se předtím uloží jako záloha (.backups) a jako verze „Před obnovením“. Verze, historie a chaty ze zálohy se nepřenášejí.", "The blocks, topics, lessons, cards, questions, tests, rules and study materials of the backup replace the content of the course, even when the backup belongs to another course. The link, name, logo and background of the course stay. Publishing then creates the content in uuCourseKit and deletes what the branch has now. The current state is first saved as a backup (.backups) and as the version “Before restore”. The versions, history and chats of the backup are not taken over.") : t("Nejdřív propojte kurz s uuCourseKit.", "Link a course with uuCourseKit first.")}</small></span>
-          </label>
-          {mode === "content" && !intoDir && others.length > 0 && <><label className="field-label" htmlFor="bk-into">{t("Kurz, do kterého obsah přijde", "The course the content goes into")}</label><select id="bk-into" className="field" value={target ?? ""} onChange={(e) => setTarget(e.target.value)}>{others.map((m) => <option key={m.dir} value={m.dir}>{m.name}</option>)}</select></>}
-          {mode === "content" && intoDir && <p className="field-help">{t(`Obsah kurzu „${targetName(others)}“ se nahradí obsahem zálohy.`, `The content of the course “${targetName(others)}” is replaced by the content of the backup.`)}</p>}
-          {(mode === "replace" || mode === "version") && info.matches.length > 1 && <label className="field-label" htmlFor="bk-target">{mode === "replace" ? t("Kurz, který se nahradí", "The course to replace") : t("Kurz", "Course")}</label>}
-          {(mode === "replace" || mode === "version") && info.matches.length > 1 && <select id="bk-target" className="field" value={target ?? ""} onChange={(e) => setTarget(e.target.value)} aria-label={t("Kurz", "Course")}>{info.matches.map((m) => <option key={m.dir} value={m.dir}>{m.name}</option>)}</select>}
-          {(mode === "replace" || mode === "version") && info.matches.length === 1 && <p className="field-help">{mode === "replace" ? t(`Nahradí se kurz „${info.matches[0].name}“.`, `The course “${info.matches[0].name}” is replaced.`) : t(`Do kurzu „${info.matches[0].name}“.`, `Into the course “${info.matches[0].name}”.`)}</p>}
+          {mode === "into" && courses.length > 0 && (
+            <div className="bk-sub">
+              {!intoDir && courses.length > 1 ? <><label className="field-label" htmlFor="bk-into">{t("Kurz", "Course")}</label><select id="bk-into" className="field" value={target ?? ""} onChange={(e) => setTarget(e.target.value)}>{courses.map((m) => <option key={m.dir} value={m.dir}>{m.name}{info.matches.some((x) => x.dir === m.dir) ? t(" (kurz zálohy)", " (the course of the backup)") : ""}</option>)}</select></>
+                : <p className="field-help">{t(`Do kurzu „${targetName}“.`, `Into the course “${targetName}”.`)}</p>}
+              <div role="radiogroup" aria-label={t("Jak zálohu načíst", "How to load the backup")}>
+                <label className="bk-opt">
+                  <input type="radio" name="bk-how" checked={how === "version"} onChange={() => setHow("version")} />
+                  <span><b>{t("Přidat jako verzi", "Add as a version")}</b><small className="mute">{t("Aktuální stav kurzu se nezmění. Záloha bude v záložce Verze: porovnáte ji s aktuálním stavem, obnovíte celou nebo jen vybrané položky a pak kurz publikujete.", "The current state of the course does not change. The backup is in the Versions tab: you compare it with the current state, restore all of it or chosen items and then publish the course.")}{same ? "" : t(" Záloha je z jiného kurzu, takže se položky nespárují: obnovení celé verze nahradí obsah kurzu, vybrané položky se přidají jako nové.", " The backup is of another course, so its items are not paired: restoring the whole version replaces the content of the course, chosen items are added as new ones.")}</small></span>
+                </label>
+                <label className="bk-opt">
+                  <input type="radio" name="bk-how" checked={how === "content"} onChange={() => setHow("content")} />
+                  <span><b>{t("Nahradit obsah", "Replace the content")}</b><small className="mute">{t("Bloky, témata, lekce, kartičky, otázky, testy, pravidla a studijní materiály ze zálohy nahradí obsah kurzu. Název, logo a pozadí kurzu zůstanou.", "The blocks, topics, lessons, cards, questions, tests, rules and study materials of the backup replace the content of the course. The name, logo and background of the course stay.")} {same ? t("Záloha je z tohoto kurzu, takže Publikovat pošle do uuCourseKit jen rozdíly.", "The backup is of this course, so Publish sends only the differences to uuCourseKit.") : t("Záloha je z jiného kurzu: obsah dostane nové položky, Publikovat ho v uuCourseKit vytvoří a dosavadní obsah kurzu smaže.", "The backup is of another course: the content gets new items, Publish creates it in uuCourseKit and deletes what the course has now.")} {t("Aktuální stav se předtím uloží jako záloha (.backups) a jako verze „Před obnovením“.", "The current state is first saved as a backup (.backups) and as the version “Before restore”.")}</small></span>
+                </label>
+                {how === "content" && same && (
+                  <label className="bk-opt bk-sub">
+                    <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />
+                    <span><b>{t("Převzít i verze, historii změn a chaty ze zálohy", "Take over the versions, change history and chats of the backup too")}</b><small className="mute">{t("Nahradí se celý kurz, i grafika. Aktuální stav se uloží jen jako záloha do složky kurzů (.backups), nahrazení vrátíte jejím importem.", "The whole course is replaced, the graphics too. The current state is saved only as a backup in the courses folder (.backups); importing it undoes the replacement.")}</small></span>
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
           {err && <p className="err">{err}</p>}
         </>
       )}
       <div className="row">
         <button type="button" disabled={busy} onClick={onClose}>{t("Zrušit", "Cancel")}</button>
-        {info && <button type="submit" className={mode === "replace" || mode === "content" ? "danger" : "primary"} disabled={busy || (mode === "new" ? (link === "other" ? !other.valid || other.loading : !name.trim()) : !target)}>{busy ? (mode === "replace" ? t("Nahrazuji…", "Replacing…") : mode === "new" && link === "other" ? t("Obnovuji a propojuji…", "Restoring and linking…") : t("Obnovuji…", "Restoring…")) : mode === "replace" ? t("Nahradit kurz", "Replace the course") : mode === "content" ? t("Nahradit obsah", "Replace the content") : t("Obnovit", "Restore")}</button>}
+        {info && <button type="submit" className={restoreMode === "replace" || restoreMode === "content" ? "danger" : "primary"} disabled={busy || (mode === "new" ? (link === "other" ? !other.valid || other.loading : link === "same" && info.matches.length > 0 ? true : !name.trim()) : !target)}>{submitText}</button>}
       </div>
     </Dialog>
   );
@@ -159,14 +179,15 @@ export function ReplacedNote({ r, onClose }) {
   const linkMode = r.mode === "link" || r.mode === "new" ? r.linkMode : null; // "same" | "content" | null
   const title = r.mode === "content" ? t("Obsah kurzu je nahrazený zálohou", "The content of the course is replaced by the backup")
     : r.mode === "link" ? t("Kurz je propojený s uuCourseKit", "The course is linked with uuCourseKit")
-    : r.mode === "new" ? (r.linkError ? t("Kurz je obnovený, ale nepropojený", "The course is restored, but not linked") : t("Kurz je obnovený a propojený", "The course is restored and linked"))
+    : r.mode === "new" ? (r.linkError ? t("Kurz je vytvořený, ale nepropojený", "The course is created, but not linked") : t("Kurz je vytvořený a propojený", "The course is created and linked"))
     : t("Kurz je nahrazený zálohou", "The course is replaced by the backup");
-  const intro = r.mode === "content" || linkMode === "content" ? t("Obsah zatím není v uuCourseKit: publikujte kurz (Publikovat), tím se obsah ve větvi vytvoří a dosavadní obsah větve smaže.", "The content is not in uuCourseKit yet: publish the course (Publish), which creates the content in the branch and deletes what the branch had.")
+  const intro = r.mode === "content" && r.same ? t("Publikujte kurz (Publikovat): do uuCourseKit se pošle jen to, čím se obsah zálohy liší od kurzu v uuCourseKit.", "Publish the course (Publish): only what the content of the backup changes against the course in uuCourseKit is sent.")
+    : r.mode === "content" || linkMode === "content" ? t("Obsah zatím není v uuCourseKit: publikujte kurz (Publikovat), tím se obsah ve větvi vytvoří a dosavadní obsah větve smaže.", "The content is not in uuCourseKit yet: publish the course (Publish), which creates the content in the branch and deletes what the branch had.")
     : linkMode === "same" ? t("Kurz je znovu propojený se svým kurzem v uuCourseKit. Stáhněte aktuální stav (Stáhnout): vaše nepublikované změny zůstanou zachované.", "The course is linked with its course in uuCourseKit again. Download the current state (Download): your unpublished changes are kept.")
     : null;
   const where = r.mode === "content" ? t("Najdete ho ve složce kurzů ve skryté složce .backups a v záložce Verze jako verzi „Před obnovením“, ze které můžete obnovit vše nebo vybrané položky.", "It is in the hidden .backups folder of the courses folder and in the Versions tab as the version “Before restore”, from which you can restore everything or chosen items.")
     : linkMode ? t("Najdete ho ve složce kurzů ve skryté složce .backups. Obsahuje i verze, historii změn a výsledky kontroly z doby před propojením.", "It is in the hidden .backups folder of the courses folder. It also holds the versions, the change history and the check results from before the link.")
-    : t("Najdete ho ve složce kurzů ve skryté složce .backups. Nahrazení vrátíte tak, že tuto zálohu obnovíte volbou Nahradit stávající kurz.", "It is in the hidden .backups folder of the courses folder. To undo the replacement, restore this backup with Replace the existing course.");
+    : t("Najdete ho ve složce kurzů ve skryté složce .backups. Nahrazení vrátíte tak, že tuto zálohu importujete do stávajícího kurzu volbou Nahradit obsah se zaškrtnutým převzetím verzí, historie a chatů.", "It is in the hidden .backups folder of the courses folder. To undo the replacement, import this backup into the existing course with Replace the content and the versions, history and chats taken over.");
   return (
     <Dialog boxId="dialog" title={title} onClose={onClose}>
       {intro && <p>{intro}</p>}

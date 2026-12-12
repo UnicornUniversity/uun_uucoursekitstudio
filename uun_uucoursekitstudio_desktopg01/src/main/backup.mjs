@@ -21,7 +21,7 @@ import path from "node:path";
 import { KINDS, ENTITY_KINDS } from "./courseModel/normalize.mjs";
 import { VARIANTS, SIZES } from "./courseBackground.mjs";
 import { readModel, readProject, readRemote, writeJson, writeModel, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
-import { transplant } from "./courseModel/transplant.mjs";
+import { transplant, KEEP_OF_TARGET } from "./courseModel/transplant.mjs";
 import { cachedImage, saveAsset } from "./assets.mjs";
 import { applyLayout } from "./courseModel/layout.mjs";
 import { snapshotsDir, createSnapshot } from "./snapshots.mjs";
@@ -299,31 +299,58 @@ export async function replaceProject({ root, dir, file, appVersion = "", now = n
   return { dir, name: (await readProject(dir)).name, safety, chatsRestored, warnings };
 }
 
+/** The settings of the course `src` with the fields tied to the branch (name, logo, backgrounds…) taken from `target`. */
+const keepOfTarget = (src, target) => {
+  const course = { ...src };
+  for (const k of KEEP_OF_TARGET) { if (target && k in target) course[k] = target[k]; else delete course[k]; }
+  return course;
+};
+
 const CONTENT = (rel) => rel === KINDS.course.file || rel === RULES_FILE || ENTITY_KINDS.some((k) => rel.startsWith(`${KINDS[k].dir}/`));
 const PICTURES = (rel) => rel.startsWith("assets/") || rel.startsWith(`${STUDIO_DIR}/images/`);
 
 /**
- * Imports the content of the backup into the course `dir` (the same branch) as a version of kind "backup": nothing of the working
- * state changes; the pictures the version uses are added (never overwritten). → the manifest of the version.
+ * Imports the content of the backup into the course `dir` as a version of kind "backup": nothing of the working state changes; the
+ * pictures the version uses are added (never overwritten). A backup of the same branch keeps its oids, so the Versions tab pairs its
+ * items with those of the course. A backup of another course (or of a course not linked) is transplanted first: its items get new
+ * local ids and the settings tied to the branch are those of this course, so restoring the whole version is what mode "content" does
+ * (without the rules and study materials) and restoring chosen items adds them as new ones. → the manifest of the version
+ * (`foreign: true` for a backup of another course).
  */
 export async function importAsSnapshot(dir, file, { now = new Date() } = {}) {
   const backup = await readBackup(file), { manifest } = backup;
   const project = await readProject(dir);
-  if (!project?.course?.bid) throw new Error("This folder is not a course project.");
-  if (project.course.bid !== manifest.course?.bid) throw new Error("The backup belongs to another course (branch). Restore it as a new course instead.");
+  if (!project) throw new Error("This folder is not a course project.");
+  const foreign = !project.course?.bid || project.course.bid !== manifest.course?.bid;
   const day = String(manifest.createdAt ?? "").slice(0, 10);
   const id = `${now.toISOString().replace(/[:.]/g, "-")}-backup-${day || "import"}`;
   const target = path.join(snapshotsDir(dir), id);
+  const tmp = foreign ? path.join(path.dirname(dir), `.import-${randomBytes(4).toString("hex")}`) : null;
   try {
     await mkdir(target, { recursive: true });
-    await extract(backup, COURSE, target, { filter: CONTENT });
     await extract(backup, COURSE, dir, { filter: PICTURES, overwrite: false });
-    const model = await readModel(target);
-    if (!model.course) throw new Error("The backup has no course settings.");
-    const snap = { id, label: `${manifest.name ?? manifest.courseName ?? ""} · ${day}`.replace(/^ · /, ""), kind: "backup", createdAt: now.toISOString(), backupCreatedAt: manifest.createdAt ?? null, counts: Object.fromEntries(ENTITY_KINDS.map((k) => [k, Object.keys(model[k]).length])) };
+    let model;
+    if (!foreign) {
+      await extract(backup, COURSE, target, { filter: CONTENT });
+      model = await readModel(target);
+      if (!model.course) throw new Error("The backup has no course settings.");
+    } else {
+      await mkdir(tmp);
+      await extract(backup, COURSE, tmp, { filter: CONTENT });
+      const imageFor = async (fileOid, label) => {
+        try { return await saveAsset(dir, await cachedImage(dir, fileOid, async () => { throw new Error("not in the backup"); }), label); } catch { return null; }
+      };
+      ({ model } = await transplant(await readModel(tmp), await readModel(dir), { imageFor }));
+      for (const kind of ENTITY_KINDS) for (const [oid, e] of Object.entries(model[kind])) model[kind][oid] = applyLayout(kind, e);
+      await writeModel(target, model);
+      const rules = await readFile(path.join(tmp, RULES_FILE)).catch(() => null);
+      if (rules) await writeFile(path.join(target, RULES_FILE), rules);
+    }
+    const snap = { id, label: `${manifest.name ?? manifest.courseName ?? ""} · ${day}`.replace(/^ · /, ""), kind: "backup", ...(foreign ? { foreign: true } : {}), createdAt: now.toISOString(), backupCreatedAt: manifest.createdAt ?? null, counts: Object.fromEntries(ENTITY_KINDS.map((k) => [k, Object.keys(model[k]).length])) };
     await writeJson(path.join(target, "manifest.json"), snap);
     return snap;
   } catch (e) { await rm(target, { recursive: true, force: true }).catch(() => {}); throw e; }
+  finally { if (tmp) await rm(tmp, { recursive: true, force: true }).catch(() => {}); }
 }
 
 /**
@@ -331,7 +358,9 @@ export async function importAsSnapshot(dir, file, { now = new Date() } = {}) {
  * lessons, cards, questions and tests of the backup become new entities of this course (local ids), the ones it has now go, so the
  * next publish creates the content in the linked branch and deletes what was there. The rules and the study materials come with it;
  * the versions, history and chats of the backup do not (they belong to the other course). The current state is first exported into
- * <root>/.backups (…-before-import.ckbackup) and kept as a version "before restore". → { dir, name, safety, counts, pictures, warnings }.
+ * <root>/.backups (…-before-import.ckbackup) and kept as a version "before restore". A backup of the same branch keeps its oids (only
+ * the name, logo and backgrounds of the course stay), so the publish sends just what differs. → { dir, name, same, safety, counts,
+ * pictures, warnings }.
  */
 export async function importContent({ root, dir, file, appVersion = "", now = new Date(), env = process.env, safety = null }) {
   const backup = await readBackup(file), { manifest } = backup;
@@ -355,7 +384,9 @@ export async function importContent({ root, dir, file, appVersion = "", now = ne
     const imageFor = async (fileOid, label) => {
       try { return await saveAsset(dir, await cachedImage(dir, fileOid, async () => { throw new Error("not in the backup"); }), label); } catch { return null; }
     };
-    const { model, pictures } = await transplant(src, current, { imageFor });
+    // a backup of the same branch keeps its oids: the publish then sends only what differs from the branch, nothing is created anew
+    const same = Boolean(project.course?.bid) && project.course.bid === manifest.course?.bid;
+    const { model, pictures } = same ? { model: { ...src, course: keepOfTarget(src.course, current.course) }, pictures: { converted: 0, missing: 0 } } : await transplant(src, current, { imageFor });
     await createSnapshot(dir, { label: "before restore", kind: "before-restore", now });
     for (const kind of ENTITY_KINDS) for (const [oid, e] of Object.entries(model[kind])) model[kind][oid] = applyLayout(kind, e);
     await writeModel(dir, model);
@@ -369,7 +400,7 @@ export async function importContent({ root, dir, file, appVersion = "", now = ne
     const warnings = [];
     if (pictures.missing) warnings.push(`${pictures.missing} pictures of the other course are not in the backup: they keep their address in its branch and are not copied into this course.`);
     const counts = Object.fromEntries(ENTITY_KINDS.map((k) => [k, Object.keys(model[k]).length]));
-    return { dir, name: project.name, from: manifest.name ?? null, safety, counts, pictures, warnings };
+    return { dir, name: project.name, from: manifest.name ?? null, same, safety, counts, pictures, warnings };
   } finally { await rm(tmp, { recursive: true, force: true }).catch(() => {}); }
 }
 

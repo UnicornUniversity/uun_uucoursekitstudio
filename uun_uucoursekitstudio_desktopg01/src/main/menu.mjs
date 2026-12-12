@@ -26,7 +26,7 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
   const file = {
     label: L("Soubor", "File"),
     submenu: [
-      item(L("Propojit kurz…", "Link a Course…"), "project:new", { accelerator: "CmdOrCtrl+N" }),
+      item(L("Přidat kurz z uuCourseKit…", "Add a Course from uuCourseKit…"), "project:new", { accelerator: "CmdOrCtrl+N" }),
       {
         label: L("Otevřít kurz", "Open Course"),
         submenu: projects.length
@@ -36,7 +36,7 @@ export function buildMenuTemplate({ platform = process.platform, appName = "uuCo
       item(L("Dashboard (všechny kurzy)", "Dashboard"), "project:close", { accelerator: "Shift+CmdOrCtrl+D", enabled: has }),
       item(L("Zavřít kurz", "Close Course"), "project:close", { accelerator: "Shift+CmdOrCtrl+W", enabled: has }),
       sep,
-      item(L("Obnovit ze zálohy…", "Restore from a Backup…"), "backup:restore"),
+      item(L("Importovat zálohu…", "Import a Backup…"), "backup:restore"),
       sep,
       item(L("Pravidla pro všechny kurzy…", "Rules for All Courses…"), "rules:global"),
       sep,

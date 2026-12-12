@@ -44,7 +44,7 @@ Bez přihlášení můžete s už staženým kurzem pracovat offline; pro staže
 
 ## Další kroky
 
-1. [Propojte kurz](02-linking-courses.md) z uuCourseKit a stáhněte ho.
+1. [Přidejte kurz](02-linking-courses.md) z uuCourseKit, rovnou se stáhne.
 2. Rozhlédněte se po [obrazovce kurzu](03-course-screen.md).
 3. Napište agentovi, co má udělat ([Agent](06-agent.md)), nebo upravujte sami ([Úpravy obsahu](04-editing-content.md)).
 

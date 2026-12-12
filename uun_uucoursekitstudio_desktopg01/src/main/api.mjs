@@ -6,7 +6,7 @@ import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
 import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
 import { readLogo } from "./courseLogo.mjs";
 import { realpath } from "node:fs/promises";
-import { listProjects, createProject, projectsRoot, setProjectOrder, removeProject } from "./projects.mjs";
+import { listProjects, createProject, projectsRoot, setProjectOrder, removeProject, linkedCourse } from "./projects.mjs";
 import { parseCourseUri } from "./courseUri.mjs";
 import { importImage, readAsset, toDataUrl, cachedImage } from "./assets.mjs";
 import path from "node:path";
@@ -275,6 +275,11 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     return { dir, project, incoming, course: model.course, tree, tests, lessons, counts, states, remote: remote ? { pulledAt: remote.pulledAt, bid: remote.bid, branch: remote.branch, courseName: remote.courseName } : null, localChanges: remote ? localChanges(model, remote) : [], invalid, testIssues };
   }
 
+  /** Refuses a second course linked with the branch `course`: both would publish into it and overwrite each other. */
+  const notLinkedYet = async (course, except = null) => {
+    const p = await linkedCourse(root, course, except);
+    if (p) throw new Error(L(`S tímto kurzem v uuCourseKit už je propojený kurz „${p.name}“. Dva kurzy propojené se stejným kurzem by se při publikaci navzájem přepisovaly: pracujte v „${p.name}“, zálohu importujte do něj.`, `The course “${p.name}” is already linked with this course in uuCourseKit. Two courses linked with one course would overwrite each other on publish: work in “${p.name}”, import the backup into it.`));
+  };
   const api = {
     "app:info": async () => ({ root, ...appInfo() }),
     "account:status": () => auth.status(),
@@ -329,8 +334,10 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     "projects:order": (dirs) => setProjectOrder(root, dirs), // the order of the courses on the dashboard (dragged)
     /** The name of a course and its branch from its address (for the name of a new project). */
-    "projects:peek": async (courseUrl) => {
+    "projects:peek": async (courseUrl, { except = null } = {}) => {
       const c = parseCourseUri(courseUrl);
+      // a course of the app already linked with it: the dialog says so and does not link a second one
+      const linkedIn = await linkedCourse(root, c, except ? await inRoot(except) : null);
       const client = clientFor(c.baseUri);
       const r = await client.loadBranch(c.bid);
       const d = r?.data ?? {}, cfg = d.branchConfig?.data ?? {};
@@ -341,9 +348,14 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (!courseName && client.getLogo) courseName = pick((await client.getLogo().catch(() => null))?.title);
       // linking a course with content to a branch that has some: the publish replaces it (the window says so first)
       const hasContent = (cfg.blockOidList ?? []).length > 0;
-      return { courseName, branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang, hasContent };
+      return { courseName, branchName: pick(d.name), branchCode: d.code ?? null, primaryLanguage: lang, hasContent, linkedIn };
     },
-    "projects:create": ({ name, courseUrl }) => createProject({ root, name, courseUrl }),
+    "projects:create": async ({ name, courseUrl }) => {
+      let c = null;
+      try { c = parseCourseUri(courseUrl); } catch { /* createProject says what is wrong with the address */ }
+      if (c) await notLinkedYet(c);
+      return createProject({ root, name, courseUrl });
+    },
     /**
      * Links a course not linked yet (restored from a backup without its link) with the branch of `courseUrl` (courseLink.mjs): the same
      * branch it came from gets its link back; another one is downloaded and gets the content of the course. → { dir, name, mode, … }.
@@ -354,6 +366,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
       if (audits.running?.(dir)) throw new Error(L("V kurzu běží kontrola: počkejte, až skončí, nebo ji zastavte.", "A check of the course is running: wait until it ends or stop it."));
       let c;
       try { c = parseCourseUri(courseUrl); } catch { throw new Error(L("Vložte adresu kurzu v uuCourseKit (…/uu-coursekit-maing02/…?bid=…).", "Paste the address of a course in uuCourseKit (…/uu-coursekit-maing02/…?bid=…).")); }
+      await notLinkedYet(c, dir);
       const r = await linkProject({ root, dir, courseUrl, name, client: clientFor(c.baseUri), appVersion: appInfo().version ?? "", onProgress: (p) => emit("pull:progress", { dir, ...p }) });
       history.clear?.(dir); // undo would bring back the content of the course before it was linked
       emit("course:changed", { dir, keys: [] }); emit("rules:changed", { dir }); emit("notes:changed", { dir }); emit("journal:changed", { dir });
@@ -1194,8 +1207,9 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
     },
     /**
      * Restores a backup. mode "new": a new course project (name); "replace": the whole course `dir` of the same branch (its current
-     * state is backed up into <root>/.backups first); "version": into the course `dir` of the same branch as a version the Versions
-     * tab compares and restores item by item. → { mode, dir, name, … }.
+     * state is backed up into <root>/.backups first); "content": the content of the backup into any course `dir` with a download;
+     * "version": into any course `dir` as a version the Versions tab compares and restores item by item (a backup of another course
+     * with new local ids). → { mode, dir, name, … }.
      */
     "backup:restore": async (file, { mode = "new", dir = null, name = "", link = "same", courseUrl = "" } = {}) => {
       if (typeof file !== "string" || !file) throw new Error(L("Není vybraný soubor zálohy.", "No backup file is chosen."));
@@ -1227,13 +1241,16 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
         return { mode, dir, name: (await readProject(dir))?.name ?? path.basename(dir), snapshot: snap };
       }
       // link "same": the branch of the backup; "none": not linked (the author links it later); "other": linked with `courseUrl` right away
+      // (never a second course linked with a branch the app has a course of: checked before anything is restored)
+      if (link === "same") await notLinkedYet((await readBackup(file)).manifest.course);
+      if (link === "other") { let c = null; try { c = parseCourseUri(courseUrl); } catch { /* projects:link says so */ } if (c) await notLinkedYet(c); }
       const r = await restoreAsProject({ root, file, name, linked: link === "same" });
       if (link !== "other") return { mode: "new", ...r };
       try {
         const l = await api["projects:link"](r.dir, { courseUrl, name });
         return { ...r, ...l, mode: "new", linkMode: l.mode, warnings: [...r.warnings, ...(l.warnings ?? [])] };
       } catch (e) {
-        return { mode: "new", ...r, linkError: e.message, warnings: [...r.warnings, L(`Kurz je obnovený, ale propojení se nepodařilo (${e.message}). Propojte ho později (Propojit s uuCourseKit).`, `The course is restored, but linking failed (${e.message}). Link it later (Link with uuCourseKit).`)] };
+        return { mode: "new", ...r, linkError: e.message, warnings: [...r.warnings, L(`Kurz je vytvořený, ale propojení se nepodařilo (${e.message}). Propojte ho později (Propojit s uuCourseKit).`, `The course is created, but linking failed (${e.message}). Link it later (Link with uuCourseKit).`)] };
       }
     },
   };

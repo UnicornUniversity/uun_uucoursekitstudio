@@ -3,7 +3,7 @@
 Příručka je pro autory, kteří v aplikaci tvoří a upravují kurzy uuCourseKit. Postupuje podle toho, co děláte: od první instalace přes stažení kurzu, úpravy obsahu a testů, práci s agentem a kontrolu kvality až po publikaci zpět do uuCourseKit.
 
 1. [Začínáme](01-getting-started.md): co potřebujete, instalace, první spuštění, Claude Code a pluginy, přihlášení do Plus4U.
-2. [Propojení a stažení kurzu](02-linking-courses.md): adresa kurzu s `?bid=`, přehled kurzů, složka projektů, stažení kurzu.
+2. [Přidání a stažení kurzu](02-linking-courses.md): adresa kurzu s `?bid=`, přehled kurzů, složka projektů, stažení kurzu.
 3. [Obrazovka kurzu](03-course-screen.md): strom kurzu, záložky, hlavička, jazyk úprav.
 4. [Úpravy obsahu](04-editing-content.md): nastavení kurzu, bloky, témata, lekce, znalostní kartičky, otázky T01–T09, skryté otázky.
 5. [Testy](05-tests.md): checkpoint, závěrečný test, zkušební testy, zkoušky, rozsahy lekcí, výchozí nastavení a kontroly.

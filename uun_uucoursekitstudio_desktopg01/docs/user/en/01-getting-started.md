@@ -44,7 +44,7 @@ Without signing in you can work offline with a course already downloaded; downlo
 
 ## Next steps
 
-1. [Link a course](02-linking-courses.md) from uuCourseKit and download it.
+1. [Add a course](02-linking-courses.md) from uuCourseKit; it is downloaded right away.
 2. Look around the [course screen](03-course-screen.md).
 3. Tell the agent what to do ([The agent](06-agent.md)), or edit yourself ([Editing content](04-editing-content.md)).
 

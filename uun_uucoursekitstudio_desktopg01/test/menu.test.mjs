@@ -44,5 +44,5 @@ test("without an agent the Agent items that need one are greyed", () => {
 test("the backup: export needs an open course, restore is always there", () => {
   const t0 = buildMenuTemplate({ platform: "darwin", appName: "uuCourseKit Studio", projects: [], current: null, send: () => {} });
   assert.equal(find(t0, "Exportovat zálohu…").enabled, false);
-  assert.notEqual(find(t0, "Obnovit ze zálohy…").enabled, false);
+  assert.notEqual(find(t0, "Importovat zálohu…").enabled, false);
 });

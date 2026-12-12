@@ -36,7 +36,7 @@ export default function SnapshotsPanel({ dir, onRestored, onReviewChanges, onExp
         <button type="submit" className="primary"><Ico name="plus" />{t("Uložit verzi", "Save version")}</button>
         <span className="grow" />
         {onExport && <button type="button" onClick={onExport} title={t("Celý kurz do jednoho souboru: obsah, obrázky, materiály, verze, historie a chaty", "The whole course in one file: content, pictures, materials, versions, history and chats")}><Ico name="download" />{t("Exportovat zálohu…", "Export a backup…")}</button>}
-        {onImport && <button type="button" onClick={onImport} title={t("Načíst soubor zálohy tohoto kurzu jako verzi", "Load a backup file of this course as a version")}><Ico name="upload" />{t("Obnovit ze zálohy…", "Restore from a backup…")}</button>}
+        {onImport && <button type="button" onClick={onImport} title={t("Načíst soubor zálohy do tohoto kurzu jako verzi nebo jako jeho obsah", "Load a backup file into this course as a version or as its content")}><Ico name="upload" />{t("Importovat zálohu…", "Import a backup…")}</button>}
       </form>
       {!list ? <p className="mute">{t("Načítám…", "Loading…")}</p> : list.length === 0 ? <p className="mute">{t("Zatím žádné verze. Verze vzniká automaticky při každém stažení.", "No versions yet. A version is created automatically on every download.")}</p> : (
         <div className="cv-list">

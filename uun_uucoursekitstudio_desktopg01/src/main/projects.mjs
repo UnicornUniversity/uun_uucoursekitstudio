@@ -42,6 +42,17 @@ export async function listProjects(root = projectsRoot()) {
   });
 }
 
+/**
+ * The course of the app linked with the branch `course` ({ awid, bid }), other than `except`: two courses linked with one branch would
+ * publish into it and overwrite each other. → { dir, name } | null.
+ */
+export async function linkedCourse(root, course, except = null) {
+  if (!course?.bid) return null;
+  const same = (a, b) => path.resolve(a) === path.resolve(b);
+  const p = (await listProjects(root)).find((x) => x.course?.bid === course.bid && (!course.awid || !x.course.awid || x.course.awid === course.awid) && !(except && same(x.dir, except)));
+  return p ? { dir: p.dir, name: p.name } : null;
+}
+
 const ORDER_FILE = ".order.json";
 async function readOrder(root) {
   try { const v = JSON.parse(await readFile(path.join(root, ORDER_FILE), "utf8")); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }

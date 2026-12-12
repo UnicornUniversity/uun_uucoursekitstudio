@@ -72,8 +72,8 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
         <header id="dash-top" className="drag">
           <h1>{t("Kurzy", "Courses")}</h1>
           <div className="dash-tools">
-            {onRestore && <button type="button" onClick={onRestore} title={t("Obnovit kurz ze souboru zálohy (.ckbackup)", "Restore a course from a backup file (.ckbackup)")}><Ico name="upload" />{t("Obnovit ze zálohy", "Restore from backup")}</button>}
-            <span id="dash-new" className="dash-split"><button id="dash-newbtn" type="button" className="primary" onClick={() => setCreating(true)}><Ico name="plus" />{t("Propojit kurz", "Link course")}</button></span>
+            {onRestore && <button type="button" onClick={onRestore} title={t("Načíst soubor zálohy (.ckbackup) jako nový kurz nebo do kurzu, který máte", "Load a backup file (.ckbackup) as a new course or into a course you have")}><Ico name="upload" />{t("Importovat zálohu", "Import a backup")}</button>}
+            <span id="dash-new" className="dash-split"><button id="dash-newbtn" type="button" className="primary" onClick={() => setCreating(true)}><Ico name="plus" />{t("Přidat kurz", "Add course")}</button></span>
             <AccountButton account={account} onChange={onAccountChange} />
           </div>
         </header>
@@ -93,7 +93,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
             </div>
             <div id="dash-grid" className={view === "list" ? "list" : ""}>
               {projects == null ? <p className="dc-none mute">{t("Načítám…", "Loading…")}</p> : shown.length === 0 ? (
-                <p className="dc-none mute">{projects.length ? t("Žádný kurz neodpovídá filtru.", "No course matches the filter.") : t("Zatím tu není žádný kurz. Propojte kurz z uuCourseKit: vložte jeho adresu s parametrem ?bid= (větev kurzu). Kurz se stáhne do počítače a můžete s ním pracovat i offline.", "No courses yet. Link a course from uuCourseKit: paste its address with the ?bid= parameter (the course branch). The course is downloaded to your computer and you can work with it offline too.")}</p>
+                <p className="dc-none mute">{projects.length ? t("Žádný kurz neodpovídá filtru.", "No course matches the filter.") : t("Zatím tu není žádný kurz. Přidejte kurz z uuCourseKit: vložte jeho adresu (větev kurzu). Kurz se stáhne do počítače a můžete s ním pracovat i offline.", "No courses yet. Add a course from uuCourseKit: paste its address (the course branch). The course is downloaded to your computer and you can work with it offline too.")}</p>
               ) : shown.map((p) => (
                 <div key={p.dir} className={`dcw${drag?.dir === p.dir ? " dragging" : ""}${drag?.over === p.dir ? (drag.after ? " drop-after" : " drop-before") : ""}`} {...dragProps(p)}>
                   <button type="button" className="dc" onClick={() => open(p)} title={t(`${p.dir}\nPořadí změníte přetažením (nebo ⌥ + šipka).`, `${p.dir}\nDrag to change the order (or ⌥ + arrow).`)}
@@ -116,7 +116,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
         </main></div>
       </section>
       {removing && <RemoveProjectDialog project={removing} onClose={() => setRemoving(null)} onRemoved={() => { setRemoving(null); toast(t(`Kurz „${removing.name}“ je odebraný. Jeho složka je v Koši.`, `The course “${removing.name}” is removed. Its folder is in the Trash.`)); call("app:menuContext", null).catch(() => {}); load(); }} />}
-      {creating && <CreateProjectDialog onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); load(); open(p); }} />}
+      {creating && <CreateProjectDialog onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); load(); onOpen({ dir: p.dir, name: p.name, autoPull: true }); }} />}
     </div>
   );
 }
@@ -150,15 +150,16 @@ function CreateProjectDialog({ onClose, onCreated }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit() {
+    if (c.taken) return;
     if (!c.valid) return setErr(URL_ERROR);
     setBusy(true); setErr("");
     try { onCreated(await call("projects:create", { courseUrl: c.url.trim(), name: c.name.trim() || (c.peek && c.peek.courseName) || "" })); } catch (e) { setErr(e.message); setBusy(false); }
   }
   return (
-    <Dialog boxId="dialog" as="form" title={t("Propojit kurz z uuCourseKit", "Link a course from uuCourseKit")} onClose={onClose} onSubmit={submit}>
+    <Dialog boxId="dialog" as="form" title={t("Přidat kurz z uuCourseKit", "Add a course from uuCourseKit")} onClose={onClose} onSubmit={submit}>
       {c.fields}
       <p id="dlg-err" className="mute">{err}</p>
-      <div className="row"><button type="button" onClick={onClose}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" disabled={busy || c.loading}>{busy ? t("Propojuji…", "Linking…") : t("Propojit", "Link")}</button></div>
+      <div className="row"><button type="button" onClick={onClose}>{t("Zrušit", "Cancel")}</button><button id="dlg-ok" type="submit" disabled={busy || c.loading || Boolean(c.taken)}>{busy ? t("Přidávám…", "Adding…") : t("Přidat a stáhnout", "Add and download")}</button></div>
     </Dialog>
   );
 }

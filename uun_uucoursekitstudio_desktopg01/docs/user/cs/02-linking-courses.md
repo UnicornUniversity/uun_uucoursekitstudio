@@ -1,4 +1,4 @@
-# 2. Propojení a stažení kurzu
+# 2. Přidání a stažení kurzu
 
 ## Přehled kurzů
 
@@ -12,19 +12,21 @@ Každý kurz má dlaždici (podle Visual settings kurzu v uuCourseKit, jinak prv
 
 Pod hlavičkou se mohou objevit pruhy s nabídkou aktualizace aplikace nebo pluginů (viz [Aktualizace](12-settings-and-updates.md#aktualizace)).
 
-## Propojení kurzu
+## Přidání kurzu
 
 1. V uuCourseKit otevřete kurz a v prohlížeči zkopírujte jeho adresu. Musí obsahovat parametr **`?bid=`**: ten určuje **větev kurzu**, se kterou budete pracovat. Například `https://uuapp.plus4u.net/uu-coursekit-maing02/…/courseMenu?bid=…`. Přijme se i adresa stránky větve `https://uuapp.plus4u.net/uu-coursekit-maing02/…/branch?id=…`.
-2. V přehledu klikněte na **Propojit kurz** (nebo **Soubor → Propojit kurz…**, ⌘N).
+2. V přehledu klikněte na **Přidat kurz** (nebo **Soubor → Přidat kurz z uuCourseKit…**, ⌘N).
 3. Do pole **Adresa kurzu** vložte adresu. Jakmile je platná, aplikace načte z uuCourseKit název kurzu a větve (například *Kurz „IoT Essentials“, větev …*). Bez přihlášení do Plus4U se název nenačte; zadejte ho ručně.
 4. **Název projektu** se vyplní názvem kurzu (u jiné větve než `master` i s názvem větve). Můžete ho přepsat.
-5. Klikněte na **Propojit**. Kurz se objeví v přehledu a otevře se.
+5. Klikněte na **Přidat a stáhnout**. Kurz se objeví v přehledu, otevře se a rovnou se stáhne (viz [Stažení kurzu](#stažení-kurzu)). Kurz zůstane propojený se svou větví v uuCourseKit: odtud se stahuje a tam se publikuje.
 
 Adresa, která není kurz uuCourseKit g02 s `?bid=`, se nepřijme (*Adresa musí být kurz uuCourseKit g02 s parametrem ?bid= nebo stránka větve (branch?id=).*).
 
+Každý kurz (větev) v uuCourseKit může být v aplikaci propojený jen jednou: dva kurzy propojené se stejným kurzem by se při publikaci navzájem přepisovaly. Když adresa vede na kurz, který v aplikaci už máte, dialog to řekne a kurz znovu nepřidá. Totéž platí pro import zálohy a pro **Propojit s uuCourseKit** u kurzu bez propojení.
+
 ## Stažení kurzu
 
-Propojený kurz je zatím prázdný. Na obrazovce kurzu klikněte vpravo nahoře na **Stáhnout kurz** (musíte být přihlášení do Plus4U). Průběh ukazuje řádek pod hlavičkou: *Načítám větev*, *Načítám strukturu*, *Načítám lekce*, *Načítám testy*, *Ukládám*. Na konci aplikace oznámí, kolik lekcí, kartiček, otázek a testů stáhla.
+Přidaný kurz se stáhne hned po přidání (musíte být přihlášení do Plus4U). Když přihlášení nejste nebo stažení selže, kurz zůstane prázdný: přihlaste se a na obrazovce kurzu klikněte vpravo nahoře na **Stáhnout kurz**. Průběh ukazuje řádek pod hlavičkou: *Načítám větev*, *Načítám strukturu*, *Načítám lekce*, *Načítám testy*, *Ukládám*. Na konci aplikace oznámí, kolik lekcí, kartiček, otázek a testů stáhla.
 
 Po stažení:
 
@@ -65,7 +67,7 @@ Ve stejné složce projektů je i `GLOBAL_RULES.md`, pravidla pro všechny kurzy
 
 ## Přepínání kurzů
 
-Na obrazovce kurzu je vlevo nahoře **přepínač kurzu** (název kurzu ▾). V jeho nabídce jsou akce otevřeného kurzu (viz [Obrazovka kurzu](03-course-screen.md#hlavička)) a pod nadpisem **Kurzy** seznam ostatních kurzů, **Všechny kurzy** a **Propojit kurz**. Kurz otevřete také z **Soubor → Otevřít kurz**. Do přehledu se vrátíte přes **Soubor → Dashboard (všechny kurzy)** (⇧⌘D) nebo **Soubor → Zavřít kurz** (⇧⌘W).
+Na obrazovce kurzu je vlevo nahoře **přepínač kurzu** (název kurzu ▾). V jeho nabídce jsou akce otevřeného kurzu (viz [Obrazovka kurzu](03-course-screen.md#hlavička)) a pod nadpisem **Kurzy** seznam ostatních kurzů, **Všechny kurzy** a **Přidat kurz**. Kurz otevřete také z **Soubor → Otevřít kurz**. Do přehledu se vrátíte přes **Soubor → Dashboard (všechny kurzy)** (⇧⌘D) nebo **Soubor → Zavřít kurz** (⇧⌘W).
 
 ## Pořadí kurzů
 

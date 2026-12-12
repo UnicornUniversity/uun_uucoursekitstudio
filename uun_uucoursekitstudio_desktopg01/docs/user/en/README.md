@@ -3,7 +3,7 @@
 This guide is for authors who create and edit uuCourseKit courses with the app. It follows what you do: from the first install through downloading a course, editing content and tests, working with the agent and checking quality, to publishing back to uuCourseKit.
 
 1. [Getting started](01-getting-started.md): what you need, install, first start, Claude Code and plugins, signing in to Plus4U.
-2. [Linking and downloading a course](02-linking-courses.md): the course address with `?bid=`, the course list, the projects folder, downloading.
+2. [Adding and downloading a course](02-linking-courses.md): the course address with `?bid=`, the course list, the projects folder, downloading.
 3. [The course screen](03-course-screen.md): the course tree, the tabs, the header, the editing language.
 4. [Editing content](04-editing-content.md): course settings, blocks, topics, lessons, knowledge cards, questions T01–T09, hidden questions.
 5. [Tests](05-tests.md): checkpoint, final test, trial tests, exams, lesson ranges, presets and checks.

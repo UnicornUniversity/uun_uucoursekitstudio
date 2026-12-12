@@ -90,7 +90,7 @@ app.whenReady().then(async () => {
     openPath: (p) => shell.openPath(p),
     openUrl: (url) => { if (typeof url === "string" && /^https:\/\//.test(url)) { shell.openExternal(url); return true; } return false; },
     pickImage: async () => (await dialog.showOpenDialog(win, { title: L("Vybrat obrázek", "Choose a picture"), properties: ["openFile"], filters: [{ name: L("Obrázky", "Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] })).filePaths?.[0] ?? null,
-    pickBackup: async () => (await dialog.showOpenDialog(win, { title: L("Obnovit ze zálohy", "Restore from a backup"), properties: ["openFile"], filters: [{ name: L("Záloha kurzu", "Course backup"), extensions: ["ckbackup", "zip"] }] })).filePaths?.[0] ?? null,
+    pickBackup: async () => (await dialog.showOpenDialog(win, { title: L("Importovat zálohu", "Import a backup"), properties: ["openFile"], filters: [{ name: L("Záloha kurzu", "Course backup"), extensions: ["ckbackup", "zip"] }] })).filePaths?.[0] ?? null,
     pickRulesFile: async () => (await dialog.showOpenDialog(win, { title: L("Importovat pravidla", "Import rules"), properties: ["openFile"], filters: [{ name: L("Pravidla", "Rules"), extensions: ["zip", "md", "txt"] }] })).filePaths?.[0] ?? null,
     // the app works without an agent too: the window hides what needs one, the menu greys the Agent items
     onAgents: (r) => { const ok = Boolean(r?.any); win?.webContents.send("agent:availability", r); if (ok !== agentsOk) { agentsOk = ok; rebuildMenu().catch(() => {}); } },
