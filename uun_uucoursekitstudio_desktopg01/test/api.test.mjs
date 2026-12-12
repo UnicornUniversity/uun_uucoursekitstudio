@@ -137,3 +137,25 @@ test("logo: a download and a publish with the logo tell the window (course:logoC
   assert.equal(r.logo?.ok, true);
   assert.ok(events.some(([n, d]) => n === "course:logoChanged" && d === real), "after a publish of the logo");
 });
+
+test("logo: course:logoGenerate sets the generated picture as an edit and tells the window; without a model a message", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckapi-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const events = [];
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(500, 3)]);
+  const { writeFile, mkdir } = await import("node:fs/promises");
+  const images = { reset() {}, generate: async (dir, { name }) => { await mkdir(path.join(dir, "assets"), { recursive: true }); await writeFile(path.join(dir, "assets", `${name}.png`), png); return { file: `assets/${name}.png` }; }, fitLogo: async (buf) => buf };
+  const api = createApi({ root, setup: { images, channels: {} }, auth: { status: async () => ({ signedIn: true }) }, emit: (name, data) => events.push([name, data?.dir]), clientFor: () => fakeClient(remoteCourse()) });
+  await api["course:pull"](p.dir);
+  events.length = 0;
+  const r = await api["course:logoGenerate"](p.dir, { extra: "anténa" });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.logo.pending, ["imageUri"]);
+  assert.match(r.logo.imageUrl, /^data:image\/png;base64,/);
+  assert.ok(events.some(([n]) => n === "course:logoChanged"));
+  const bare = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, clientFor: () => fakeClient(remoteCourse()) });
+  const none = await bare["course:logoGenerate"](p.dir, {});
+  assert.equal(none.ok, false);
+  assert.equal(none.message, "Picture generation is not available in this app.");
+  assert.deepEqual(none.logo.pending, ["imageUri"], "the logo as it is");
+});

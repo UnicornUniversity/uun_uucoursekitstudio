@@ -293,3 +293,29 @@ test("course_logo_set merges a title / background patch over the current logo; n
   assert.equal("background" in got, false);
   assert.deepEqual(r.pending.sort(), ["background", "title"]);
 });
+
+test("course_logo_picture_generate: a writing tool that sets the logo picture and tells the window; course_logo_get shortens it", async () => {
+  assert.ok(WRITE_TOOLS.includes("course_logo_picture_generate"));
+  assert.ok(writeToolNames().includes("mcp__course-studio__course_logo_picture_generate"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "cktools-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(2000, 1)]);
+  const prompts = [];
+  const images = { generate: async (dir, { prompt }) => { prompts.push(prompt); await writeFile(path.join(dir, "assets-logo.png"), png); return { file: "assets-logo.png" }; } };
+  let heard = 0;
+  const { tools } = createCourseTools({ dir: p.dir, images, onLogo: () => heard++ });
+  const run = async (name, args) => JSON.parse((await tools.find((x) => x.name === name).handler(args, {})).content[0].text);
+  const r = await run("course_logo_picture_generate", { extra: "a LoRa antenna" });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.pending, ["imageUri"]);
+  assert.match(r.imageUri, /^data:image\/png \(a picture generated here/);
+  assert.equal(heard, 1);
+  assert.match(prompts[0], /a LoRa antenna/);
+  const got = await run("course_logo_get", {});
+  assert.match(got.logo.imageUri, /^data:image\/png \(a picture generated here, 2 kB\)$/, "not the bytes");
+  // course_logo_set does not take a data picture; without images the tool says why
+  assert.match((await run("course_logo_set", { imageUri: "data:image/png;base64,AAAA" })).message ?? "", /course_logo_picture_generate/);
+  const bare = createCourseTools({ dir: p.dir }).tools.find((x) => x.name === "course_logo_picture_generate");
+  assert.match(JSON.parse((await bare.handler({}, {})).content[0].text).message, /not available/);
+});

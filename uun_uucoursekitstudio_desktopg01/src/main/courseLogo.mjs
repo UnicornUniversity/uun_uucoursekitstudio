@@ -104,7 +104,8 @@ export async function readLogo(dir) {
     const type = Object.entries(EXT).find(([, e]) => server.image.endsWith(`.${e}`))?.[0];
     if (data && type) imageUrl = `data:${type};base64,${data.toString("base64")}`;
   }
-  if (!imageUrl && logo.imageUri && /^https:\/\//.test(logo.imageUri)) imageUrl = logo.imageUri;
+  // an address, or a picture generated here (logoPicture.mjs: a data URL kept in the edit until publish)
+  if (!imageUrl && logo.imageUri && (/^https:\/\//.test(logo.imageUri) || /^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(logo.imageUri))) imageUrl = logo.imageUri;
   const { image, ...fields } = logo; // eslint-disable-line no-unused-vars
   return { ...fields, imageUrl, pending: diffFields(server, local) };
 }

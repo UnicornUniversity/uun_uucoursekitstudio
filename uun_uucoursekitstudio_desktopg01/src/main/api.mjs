@@ -41,7 +41,8 @@ import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, prev
 import { createAgentSessions } from "./agentSession.mjs";
 import { createHistory } from "./history.mjs";
 import { recordChange, recordPublish, readJournal, journalEntry, objectOf, pruneJournal, MERGE_WITHIN } from "./journal.mjs";
-import { topicPrompt, styleRules, backgroundRules, backgroundPrompt } from "./imagePrompt.mjs";
+import { topicPrompt, styleRules, backgroundRules, backgroundPrompt, logoRules } from "./imagePrompt.mjs";
+import { generateLogoPicture } from "./logoPicture.mjs";
 import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor, sameDimmed, copyBackground } from "./courseBackground.mjs";
 import { saveChatImages, readChatImage } from "./attachments.mjs";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
@@ -390,6 +391,17 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
     /** An edit of the logo (the editable fields of Visual settings), uploaded on publish. */
     "course:logoSet": async (dir, patch) => { dir = await inRoot(dir); const l = await setLogoLocal(dir, patch ?? {}); emit("course:logoChanged", { dir }); return l; },
     "course:logoDiscard": async (dir) => { dir = await inRoot(dir); await discardLogoLocal(dir); emit("course:logoChanged", { dir }); return readLogo(dir); },
+    /**
+     * Generates the picture of the logo by the graphics rules and the course (+ the wish `extra`): a local edit of the logo (imageUri
+     * = a data URL, uploaded with the logo on publish). { ok, message?, logo }; without an image model { ok: false, message }.
+     */
+    "course:logoGenerate": async (dir, { extra = "", lang } = {}) => {
+      dir = await inRoot(dir);
+      setup?.images?.reset?.();
+      const r = await generateLogoPicture(dir, { extra: String(extra ?? ""), rules: await logoRules(dir), lang, images: setup?.images ?? null });
+      if (r.ok) emit("course:logoChanged", { dir });
+      return { ok: r.ok, ...(r.message ? { message: r.message } : {}), logo: r.logo ?? (await readLogo(dir).catch(() => null)) };
+    },
     /** Draws and uploads the generated pictures of the logo as uuCourseKit has it (e.g. after a failed upload). */
     "course:logoRefreshImages": async (dir) => {
       dir = await inRoot(dir);

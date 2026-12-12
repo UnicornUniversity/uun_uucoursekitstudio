@@ -36,3 +36,11 @@ test("iconProps: as uuCourseKit's IconLogo — the picture over the background (
   assert.deepEqual(own, { text: "M6", cssBackground: `url(https://x/b.png) center / cover,${G}`, cssColor: "#000000" });
   assert.equal(iconProps({ ...LOGO, typeMap: { icon: { imageUri: "https://x/i.png" } } }).cssBackground, `url(https://x/i.png) center / contain,${G}`);
 });
+
+test("logoProps / iconProps: a generated picture as a data URL (no imageUrl copy) is used as the picture", () => {
+  const uri = "data:image/png;base64,iVBORw0KGgo=";
+  const logo = { ...LOGO, imageUri: uri, imageUrl: uri };
+  assert.equal(logoProps(logo).imageUri, uri);
+  assert.equal(logoProps({ ...logo, imageUrl: undefined }).imageUri, uri);
+  assert.match(iconProps(logo).cssBackground, /^url\("?data:image\/png;base64,iVBORw0KGgo="?\) center \/ contain,/);
+});

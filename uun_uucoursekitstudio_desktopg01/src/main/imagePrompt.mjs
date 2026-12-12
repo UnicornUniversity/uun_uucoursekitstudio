@@ -76,3 +76,28 @@ export function backgroundPrompt(model, { rules = [], colors = null, extra = "",
     "No text, letters, numbers, logos, user interface or people's faces in the picture. Wide 3:2 composition.",
   ].filter(Boolean).join(" ");
 }
+
+// ---- the picture of the course logo (Plus4U5Elements.Logo: the illustration in the corner of the tile, the icon is made from it) ----
+/**
+ * The prompt of the logo picture: one simple emblem of the subject, readable even at 32 px (the icon), drawn on white (made
+ * transparent afterwards) in colours that stand out on the background of the logo. `rules` = the graphics rules of the course.
+ */
+export function logoPicturePrompt(model, { rules = [], extra = "", lang, background = null } = {}) {
+  const l = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
+  const topics = Object.values(model.topic ?? {}).map((t) => plain(t.name, l)).filter(Boolean).slice(0, 8);
+  return [
+    `Square emblem illustration for the logo of the online course "${plain(model.course?.name, l)}".`,
+    plain(model.course?.desc, l) && `The course is about: ${plain(model.course?.desc, l).replace(/[.!?]+$/, "")}.`,
+    topics.length && `Its topics include: ${topics.join("; ")}.`,
+    extra && `Author's wish: ${extra}.`,
+    "One clear, simple object or symbol of the subject (not a scene), bold flat shapes with even outlines, a few colours, no fine details: it must read well at 32 × 32 pixels (the app icon is made from it) and in the corner of a course tile.",
+    background?.from && `It is shown over a gradient from ${background.from} to ${background.to ?? background.from}: use colours that stand out clearly against it (e.g. light or vivid tones on a dark background).`,
+    rules.length && `Follow the course rules for graphics (they may be in another language): ${rules.join(" ")}`,
+    "Plain pure white background (#FFFFFF) with nothing else on it — no frame, no badge, no circle behind the object, no shadow, no ground (it is made transparent afterwards); the drawing itself must not use white. The object centred, filling most of the square. No text, letters, numbers or logos of companies.",
+  ].filter(Boolean).join(" ");
+}
+
+/** The rules for the logo picture: the graphics rules of the course (style of pictures, colours of the course), each once. */
+export async function logoRules(dir) {
+  return [...new Set([...(await styleRules(dir)), ...(await backgroundRules(dir))])];
+}

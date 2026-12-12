@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { toTile, TILE } from "./topicPicture.mjs";
 import { patternFiles, pictureFiles } from "./courseBackground.mjs";
+import { fitLogoPicture } from "./logoPicture.mjs";
 import { claudeEnv, codexEnv, codexPlugins, codebaseAccess, imageGen, loadPrerequisites, marketplaceGroups } from "@uun/uustudio-core";
 
 const EXT = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" };
@@ -75,6 +76,8 @@ export function createSetup({ userDataDir, safeStorage, auth = null, nativeImage
     return { ...r, file: await fitTopicPicture(nativeImage, dir, r.file) };
   };
   images.fitTopic = (dir, rel, opts) => fitTopicPicture(nativeImage, dir, rel, opts);
+  /** The logo picture made transparent, cut to the drawing, square and small (logoPicture.mjs); without nativeImage the picture stays as it is. */
+  if (nativeImage) images.fitLogo = (buf, opts) => fitLogoPicture(nativeImage, buf, opts);
   /** The background of the course drawn by code (JPEG), both variants, all sizes. */
   images.backgroundPattern = (dir, opts) => patternFiles(dir, opts, nativeImage);
   /** The background from a picture in the course folder (generated, or chosen by the author): both variants, all sizes. */

@@ -12,7 +12,8 @@ import { validateEntity, QUESTION_TYPES } from "./courseModel/schemas.mjs";
 import * as Edit from "./courseModel/edit.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
-import { topicPrompt, styleRules, backgroundRules } from "./imagePrompt.mjs";
+import { topicPrompt, styleRules, backgroundRules, logoRules } from "./imagePrompt.mjs";
+import { generateLogoPicture, shortImageUri } from "./logoPicture.mjs";
 import { readLogo, setLogoLocal, EDITABLE } from "./courseLogo.mjs";
 import { readAsset, cachedImage } from "./assets.mjs";
 import { sniff } from "./attachments.mjs";
@@ -30,7 +31,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set", "course_logo_picture_generate"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -267,11 +268,12 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
     tool("course_background_remove", "Remove the background picture of a variant ('full', 'dimmed' or 'both') from the course on publish (uuStudyEngine then shows the gradient or the main colour). undo: true takes back a new picture or a removal that was not published yet.", {
       variant: z.enum(["full", "dimmed", "both"]), undo: z.boolean().optional(),
     }, guard(async ({ variant, undo }) => report(await change("updateEntity", "course", withoutBackground((await readModel(dir)).course, variant, { undo: Boolean(undo) })), {}))),
-    tool("course_logo_get", "The logo of the course (Visual settings in uuCourseKit: the tile in Plus4U, the picture for sharing and the icon are made from it): title and subtitle (per language), textBackground ('dark' = light text on a dark background, 'light' = dark text), background { from, to, direction bottomRight|topRight }, imageUri (the picture; the uuCourseKit default is <course address>/public/assets/default-logo.svg), imagePlacement upFront|watermark, companyLogoUri (footer). `pending` = fields changed here and not published yet. Also the rules of the section 'Grafika'.", {},
+    tool("course_logo_get", "The logo of the course (Visual settings in uuCourseKit: the tile in Plus4U, the picture for sharing and the icon are made from it): title and subtitle (per language), textBackground ('dark' = light text on a dark background, 'light' = dark text), background { from, to, direction bottomRight|topRight }, imageUri (the picture; the uuCourseKit default is <course address>/public/assets/default-logo.svg), imagePlacement upFront|watermark, companyLogoUri (footer); a picture generated here (course_logo_picture_generate) shows as 'data:image/png (…)'. `pending` = fields changed here and not published yet. Also the rules of the section 'Grafika'.", {},
       guard(async () => {
         const logo = await readLogo(dir);
         if (!logo) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
         const { imageUrl, pending, ...fields } = logo; // eslint-disable-line no-unused-vars
+        if (fields.imageUri) fields.imageUri = shortImageUri(fields.imageUri); // a generated picture: its type and size, not its bytes
         return text({ logo: fields, pending, editable: EDITABLE, rules: await backgroundRules(dir) });
       })),
     tool("course_logo_set", "Change the logo of the course: only the given fields, each merged over the current logo (title and subtitle as { cs, en, … }: only the given languages change, a language null removes it; background: only the given keys of { from, to, direction } change; textBackground; imageUri (null = no picture); imagePlacement; companyLogoUri). A field null removes it. Saved here and uploaded to uuCourseKit when the author publishes, with the pictures generated from it. Read course_logo_get first and say what you change.", {
@@ -281,9 +283,19 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
     }, guard(async (patch) => {
       const now = await readLogo(dir);
       if (!now) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
+      if (/^data:/i.test(String(patch.imageUri ?? ""))) return text({ ok: false, message: "A picture is not given as data: use course_logo_picture_generate to make one, or give its https address." });
       const l = await setLogoLocal(dir, mergeLogoPatch(now, patch));
       onLogo();
       return text({ ok: true, pending: l.pending });
+    })),
+    tool("course_logo_picture_generate", "Generate the picture of the course logo (the illustration in the logo instead of uuCourseKit's default monitor; the icon and the picture for sharing are drawn from the logo when publishing) with the OpenAI image model: one simple emblem of the subject, square, on a transparent background, readable even at 32 px. The prompt is built from the graphics rules of the course, the course and the colours of the logo; `extra` adds a wish (in English, e.g. 'a LoRa antenna with IoT nodes'). Saved as a change of the logo here (imageUri) and uploaded when the author publishes; the author can take it back. Only when the author has picture generation on in Settings.", {
+      extra: z.string().optional(),
+    }, guard(async ({ extra }) => {
+      if (!images) return text({ ok: false, message: "Picture generation is not available in this app." });
+      const r = await generateLogoPicture(dir, { extra: extra ?? "", rules: await logoRules(dir), lang: langOf(), images });
+      if (!r.ok) return text({ ok: false, message: r.message });
+      onLogo();
+      return text({ ok: true, pending: r.logo.pending, imageUri: shortImageUri(r.logo.imageUri), reused: r.reused });
     })),
     // the personas of the persona test (Check › Persona test): model students the course is tested with. Not the target group
     // of the rules – the test reads only these. Allowed in Plan mode too: like rules, they describe the students, not the content.
