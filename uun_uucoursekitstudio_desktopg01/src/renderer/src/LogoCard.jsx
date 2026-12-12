@@ -76,7 +76,11 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   const [draft, setDraft] = useState(null); // the fields being typed, saved after a pause
   const [view, setView] = useState("hero");
   const [linkOpen, setLinkOpen] = useState(false); // the "own link" mode of the picture while its address is being typed
-  const [busy, setBusy] = useState(null); // "images" (refreshing the pictures) | "generate" (generating the picture of the logo)
+  // what runs now, each action on its own (one finishing never clears another): images (refreshing the pictures), generate (the picture)
+  const [busyMap, setBusyMap] = useState({});
+  const busyRef = useRef({});
+  const setBusy = (k, v) => { busyRef.current = { ...busyRef.current, [k]: v }; setBusyMap(busyRef.current); };
+  const busy = Object.values(busyMap).some(Boolean);
   const [wish, setWish] = useState(null); // the panel Generate: the wish for the model
   const draftRef = useRef(null);
   draftRef.current = draft;
@@ -93,25 +97,31 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   }, [draft]);
   useEffect(() => () => { if (draftRef.current) call("course:logoSet", dir, draftRef.current).catch(() => {}); }, [dir]); // a draft not saved yet goes on leaving
   const refreshImages = () => {
-    setBusy("images");
+    setBusy("images", true);
     call("course:logoRefreshImages", dir).then((r) => {
       if (!r?.ok) toast(r?.error ?? t("Obrázky loga se nepodařilo nahrát.", "The logo pictures could not be uploaded."), { err: true });
       else if (r.types?.length) toast(t(`Nahráno: ${r.types.join(", ")}.`, `Uploaded: ${r.types.join(", ")}.`));
       else toast(t("Nebylo co nahrát: obrázky loga jsou aktuální nebo je nelze vykreslit.", "Nothing to upload: the logo pictures are up to date or cannot be drawn."));
-    }, (e) => toast(e.message, { err: true })).finally(() => setBusy(null));
+    }, (e) => toast(e.message, { err: true })).finally(() => setBusy("images", false));
   };
   const generate = async (extra) => {
-    setWish(null); setBusy("generate");
+    if (Object.values(busyRef.current).some(Boolean)) return;
+    setWish(null); setBusy("generate", true);
     try {
-      // what was typed goes first, so the generated picture is not overwritten by a draft saved after it
-      if (draftRef.current) { const d = draftRef.current; setDraft(null); await call("course:logoSet", dir, d); }
+      // what was typed goes first, so the generated picture is not overwritten by a draft saved after it; the draft goes only once saved
+      if (draftRef.current) {
+        const d = draftRef.current;
+        const l = await call("course:logoSet", dir, d);
+        setLogo(l); setDraft((x) => (x === d ? null : x));
+      }
       setLinkOpen(false);
       const r = await call("course:logoGenerate", dir, { extra, lang });
       if (r?.logo) setLogo(r.logo);
       if (!r?.ok) toast(r?.message ?? t("Obrázek se nepodařilo vygenerovat.", "The picture could not be generated."), { err: true, ms: 9000 });
+      else if (r.reused) toast(t("Obrázek loga je stejný jako minule (použit už vygenerovaný); do uuCourseKit se nahraje při publikaci.", "The logo picture is the same as before (an already generated one was used); uploaded to uuCourseKit when you publish."), { ms: 7000 });
       else toast(t("Obrázek loga vygenerován; do uuCourseKit se nahraje při publikaci.", "Logo picture generated; uploaded to uuCourseKit when you publish."));
     } catch (e) { toast(e.message, { err: true, ms: 9000 }); }
-    finally { setBusy(null); }
+    finally { setBusy("generate", false); }
   };
   if (!logo) return <div className="cv-card lg-card"><b>{t("Logo kurzu", "Course logo")}</b><p className="mute">{t("Logo se stáhne s kurzem.", "The logo comes with the course download.")}</p></div>;
 
@@ -140,12 +150,12 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
       <div className="gv-head lg-head">
         <b>{t("Logo kurzu", "Course logo")}</b>
         {pending.length > 0 && <span className="bg-state new" title={logoFieldLabels(pending)}>{t("čeká na publikaci", "waits for publish")}</span>}
-        {busy === "generate" && <span className="gv-prog"><span className="st run" />{t("Generuji obrázek…", "Generating the picture…")}</span>}
+        {busyMap.generate && <span className="gv-prog"><span className="st run" />{t("Generuji obrázek…", "Generating the picture…")}</span>}
         <span className="grow" />
         <Seg label={t("Náhled", "Preview")} value={view} onChange={setView} options={[["hero", t("Logo", "Logo")], ["icon", t("Ikona", "Icon")], ["social", t("Sdílení", "Sharing")]]} />
         <MoreMenu items={[
           pending.length > 0 && { label: t("Vrátit změny loga", "Take back the logo changes"), hint: logoFieldLabels(pending), onClick: () => { setDraft(null); setLinkOpen(false); call("course:logoDiscard", dir).then(setLogo, (e) => toast(e.message, { err: true })); } },
-          { label: t("Obnovit obrázky loga", "Refresh the logo pictures"), hint: t("Znovu vykreslí a nahraje obrázek pro sdílení a ikonu", "Draws and uploads the sharing picture and the icon again"), disabled: Boolean(busy), onClick: refreshImages },
+          { label: t("Obnovit obrázky loga", "Refresh the logo pictures"), hint: t("Znovu vykreslí a nahraje obrázek pro sdílení a ikonu", "Draws and uploads the sharing picture and the icon again"), disabled: busy, onClick: refreshImages },
           settingsUrl && { label: t("Otevřít Vizuální nastavení v uuCourseKit", "Open Visual settings in uuCourseKit"), hint: t("Další nastavení: logo, sociální sítě, ikona, horní lišta", "More settings: logo, social, icon, top bar"), onClick: () => window.open(settingsUrl, "_blank") },
           onAsk && { label: t("Požádat agenta", "Ask the agent"), hint: t("Navrhne celé logo: texty, barvy i obrázek", "Proposes the whole logo: texts, colours and the picture"), onClick: () => onAsk(t("Navrhni celé logo kurzu (course_logo_get) podle pravidel v oddílu Grafika: název, podnadpis, barvy pozadí a textu a obrázek loga (jednoduchý symbol tématu kurzu). Po mém souhlasu ho nastav (course_logo_set) a obrázek vygeneruj (course_logo_picture_generate).", "Propose the whole course logo (course_logo_get) by the rules in the section Grafika: title, subtitle, background and text colours, and the logo picture (a simple symbol of the subject). Once I agree, set it (course_logo_set) and generate the picture (course_logo_picture_generate).")) },
         ]} />
@@ -214,13 +224,13 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
                 <span className={`lg-thumb${shown.imageUrl ? "" : " empty"}`} style={shown.imageUrl ? { background: backgroundCss({ ...bg, to: bg.to ?? bg.from }) } : undefined} title={IMAGE_NAME[imageMode]}>
                   {shown.imageUrl ? <img src={shown.imageUrl} alt="" /> : "—"}
                 </span>
-                <button type="button" className={wish != null ? "on" : ""} disabled={Boolean(busy)} aria-expanded={wish != null} onClick={() => setWish(wish == null ? "" : null)} title={t("Obrázek loga přes OpenAI podle pravidel grafiky a obsahu kurzu (zapíná se v Nastavení)", "The logo picture with OpenAI by the graphics rules and the content of the course (turned on in Settings)")}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
-                <PickMenu label={t("Vybrat…", "Choose…")} disabled={Boolean(busy)} items={[
+                <button type="button" className={wish != null ? "on" : ""} disabled={busy} aria-expanded={wish != null} onClick={() => setWish(wish == null ? "" : null)} title={t("Obrázek loga přes OpenAI podle pravidel grafiky a obsahu kurzu (zapíná se v Nastavení)", "The logo picture with OpenAI by the graphics rules and the content of the course (turned on in Settings)")}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
+                <PickMenu label={t("Vybrat…", "Choose…")} disabled={busy} items={[
                   defaultImage && { label: t("výchozí uuCourseKit", "uuCourseKit default"), on: imageMode === "default", onClick: () => { setLinkOpen(false); set({ imageUri: defaultImage }); } },
                   { label: t("vlastní odkaz", "own link"), hint: t("adresa obrázku https://…", "a picture address https://…"), on: imageMode === "link", onClick: () => { setLinkOpen(true); if (shown.imageUri === defaultImage || generated) set({ imageUri: null }); } },
                   { label: t("žádný", "none"), on: imageMode === "none", onClick: () => { setLinkOpen(false); set({ imageUri: null }); } },
                 ]} />
-                <button type="button" disabled={Boolean(busy) || (!shown.imageUri && !linkOpen)} onClick={() => { setLinkOpen(false); set({ imageUri: null }); }}>{t("Odebrat", "Remove")}</button>
+                <button type="button" disabled={busy || (!shown.imageUri && !linkOpen)} onClick={() => { setLinkOpen(false); set({ imageUri: null }); }}>{t("Odebrat", "Remove")}</button>
                 <span className="lg-kind mute">{IMAGE_NAME[imageMode]}</span>
               </div>
             </div>
@@ -228,10 +238,10 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
               <div className="lg-field">
                 <span />
                 <div className="lg-gen" role="group" aria-label={t("Vygenerovat obrázek loga", "Generate the logo picture")}>
-                  <input className="field" autoFocus value={wish} placeholder={t("např. anténa LoRa, IoT uzly", "e.g. a LoRa antenna, IoT nodes")} aria-label={t("Co má obrázek ukazovat (nepovinné)", "What the picture should show (optional)")}
-                    onChange={(e) => setWish(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setWish(null); if (e.key === "Enter") generate(wish); }} />
-                  <button type="button" onClick={() => setWish(null)}>{t("Zrušit", "Cancel")}</button>
-                  <button type="button" className="primary" onClick={() => generate(wish)}><Ico name="sparkle" />{t("Vygenerovat", "Generate")}</button>
+                  <input className="field" autoFocus value={wish} maxLength={300} disabled={busy} placeholder={t("např. anténa LoRa, IoT uzly", "e.g. a LoRa antenna, IoT nodes")} aria-label={t("Co má obrázek ukazovat (nepovinné)", "What the picture should show (optional)")}
+                    onChange={(e) => setWish(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setWish(null); if (e.key === "Enter" && !busy) generate(wish); }} />
+                  <button type="button" disabled={busy} onClick={() => setWish(null)}>{t("Zrušit", "Cancel")}</button>
+                  <button type="button" className="primary" disabled={busy} onClick={() => generate(wish)}><Ico name="sparkle" />{t("Vygenerovat", "Generate")}</button>
                 </div>
               </div>
             )}
