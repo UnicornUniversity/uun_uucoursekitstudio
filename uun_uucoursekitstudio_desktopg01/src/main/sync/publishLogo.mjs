@@ -19,15 +19,19 @@ export async function uploadLogoImages({ client, renderLogo, logo }) {
   } catch (e) { return { ok: false, error: String(e?.message ?? e) }; }
 }
 
-/** null when nothing waits; else { ok, fields, error?, denied?, images? }. */
+/** null when nothing waits; else { ok, fields, error?, denied?, images? }. Never throws: the logo is independent of the content. */
 export async function publishLogo({ dir, client, renderLogo = null }) {
-  const ch = await logoChanges(dir);
-  if (!ch) return null;
-  const logo = mergeLogo(await readServerLogo(dir), await readLocalLogo(dir));
-  try { await client.setLogo(ch.dtoIn); }
-  catch (e) { return { ok: false, fields: ch.fields, error: String(e?.message ?? e), denied: isDenied(e) }; }
-  await discardLogoLocal(dir);
-  const images = await uploadLogoImages({ client, renderLogo, logo });
-  await saveLogo(dir, client).catch(() => null);
-  return { ok: true, fields: ch.fields, images };
+  let fields = [];
+  try {
+    const ch = await logoChanges(dir);
+    if (!ch) return null;
+    fields = ch.fields;
+    const logo = mergeLogo(await readServerLogo(dir), await readLocalLogo(dir));
+    try { await client.setLogo(ch.dtoIn); }
+    catch (e) { return { ok: false, fields, error: String(e?.message ?? e), denied: isDenied(e) }; }
+    await discardLogoLocal(dir);
+    const images = await uploadLogoImages({ client, renderLogo, logo });
+    await saveLogo(dir, client).catch(() => null);
+    return { ok: true, fields, images };
+  } catch (e) { return { ok: false, fields, error: String(e?.message ?? e) }; }
 }

@@ -481,9 +481,11 @@ async function restoreLostTopicPictures(dir, before) {
 export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date(), full = false, only = null, renderLogo = null }) {
   const pre = await previewPublish({ dir, client, resolutions, onProgress, full, only });
   if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
-  if (!pre.plan.length && !pre.logo) return { ok: true, nothing: true, changes: pre.changes };
+  const logoWanted = !!pre.logo && (!Array.isArray(only) || only.includes("logo")); // a partial publish sends the logo only when it is picked
+  const sendLogo = () => (logoWanted ? publishLogo({ dir, client, renderLogo }) : null);
+  if (!pre.plan.length && !logoWanted) return { ok: true, nothing: true, changes: pre.changes };
   if (!pre.plan.length) {
-    const logo = await publishLogo({ dir, client, renderLogo });
+    const logo = await sendLogo();
     return { ok: true, done: logo?.ok ? 1 : 0, total: 1, keys: [], logo };
   }
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
@@ -502,7 +504,7 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
     await writeFile(createdFile(dir), JSON.stringify({ oids: [...new Set([...pre.created, ...Object.values(result.idMap)])], sent }, null, 2));
     await writeModel(dir, after);
     await carryStudioData(dir, result.idMap, pre.local, after); // review marks, Check and comments follow the new oids
-    const logo = await publishLogo({ dir, client, renderLogo });
+    const logo = await sendLogo();
     return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, logo };
   }
   await rm(createdFile(dir), { force: true });
@@ -525,6 +527,6 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   const lostPictures = await restoreLostTopicPictures(dir, pre.local);
   await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
   const keys = [...new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)))].sort(); // what went to uuCourseKit (the journal records it)
-  const logo = await publishLogo({ dir, client, renderLogo });
-  return { ok: true, done: result.done.length, total: pre.plan.length + (pre.logo ? 1 : 0), logo, keys, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
+  const logo = await sendLogo();
+  return { ok: true, done: result.done.length, total: pre.plan.length + (logoWanted ? 1 : 0), logo, keys, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
 }

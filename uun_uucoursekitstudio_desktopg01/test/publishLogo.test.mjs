@@ -74,3 +74,31 @@ test("previewPublish lists the logo; publishCourse with only the logo publishes 
   assert.equal(r.nothing, undefined);
   assert.deepEqual((await readLogo(dir)).pending, []);
 });
+
+test("publishLogo: an internal failure (not in the client calls) is contained: ok false, no throw", async () => {
+  const { c } = await downloaded();
+  const r = await publishLogo({ dir: null, client: c, renderLogo: render });
+  assert.equal(r.ok, false);
+  assert.ok(r.error);
+});
+
+test("publishCourse: a logo the server answers with an unexpected error leaves the content result intact", async () => {
+  const { dir, c } = await downloaded();
+  await setLogoLocal(dir, { textBackground: "light" });
+  c.setLogo = async () => { throw new TypeError("boom"); };
+  const r = await publishCourse({ dir, client: c, renderLogo: render });
+  assert.equal(r.logo.ok, false);
+  assert.match(r.logo.error, /boom/);
+  assert.deepEqual((await readLogo(dir)).pending, ["textBackground"]);
+});
+
+test("publishCourse: `only` without logo does not publish it; only: [logo] does", async () => {
+  const { dir, c } = await downloaded();
+  await setLogoLocal(dir, { textBackground: "light" });
+  const r1 = await publishCourse({ dir, client: c, renderLogo: render, only: ["course"] });
+  assert.equal(c.sent.some((x) => x[0] === "setLogo"), false);
+  assert.ok(!r1.logo);
+  const r2 = await publishCourse({ dir, client: c, renderLogo: render, only: ["logo"] });
+  assert.equal(r2.logo.ok, true);
+  assert.equal(c.sent.some((x) => x[0] === "setLogo"), true);
+});
