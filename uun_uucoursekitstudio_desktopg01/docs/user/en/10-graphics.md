@@ -4,22 +4,25 @@ A course needs topic pictures (the tiles in the course menu) and pictures as ans
 
 ## Course logo
 
-The **Course logo** card is the first on the Graphics tab. It edits the visual settings of the course in uuCourseKit:
+The **Course logo** card is the first on the Graphics tab. It edits the visual settings of the course in uuCourseKit. The card header holds the **Logo · Icon · Sharing** switch and the **⋯** menu; the preview is on the left, the settings in groups on the right:
 
-- **Title** and **Subtitle** (separately for each language of the course),
-- **Text** – the text colour for the **Light** and **Dark** display,
-- **Background** – two colours and the direction of the gradient,
-- **Picture**: **default**, **link** or **none**, placed **In front** / as a **Watermark**,
-- **Footer** – the footer graphic.
+- **Text** – **Title** and **Subtitle** (separately for each language of the course; **Use the course name** fills in the name) and **Text colour**: **Light** (light text on a dark background) or **Dark**,
+- **Background** – two colours and the direction of the gradient on one row, with a small sample of the gradient,
+- **Picture** – a thumbnail of the picture and the buttons **Generate…**, **Choose…** (**uuCourseKit default**, **own link**, **none**) and **Remove**; below them **Placement**: **Up front** / **Watermark**,
+- **More** (expands) – **Footer**, the address of a company logo.
 
-The preview is drawn by the same component as in uuCourseKit (`Plus4U5Elements.Logo.View`). The **Logo · Icon · Sharing** switch also shows the icon and the picture for sharing a link, which are generated from the logo. Offline the app shows its own tile instead of the preview.
+The preview is drawn by the same component as in uuCourseKit (`Plus4U5Elements.Logo.View`) and scaled into a frame of one size for all three views, so nothing moves when you switch. **Icon** shows the icon enlarged and next to it at its real size of 32 px; **Sharing** shows the picture for sharing a link. The icon and the sharing picture are made from the logo on publish. Below the preview it says where each view is used. Offline the app shows its own tile instead of the preview. In a narrow window the preview and the settings are stacked.
+
+### Generate the logo picture
+
+**Generate…** opens a small panel: write what the picture should show (optional, e.g. *a LoRa antenna, IoT nodes*) and press **Generate**. The OpenAI model draws the picture by the rules in the Grafika section, the name and content of the course and the background colours of the logo: a simple symbol on a transparent background, cropped and centred, at most 256 px. It replaces the logo picture (instead of the uuCourseKit default monitor), and the icon and the sharing picture are then made from the logo. It is a logo edit like any other: shown at once, waiting for publish, and **⋯ → Take back the logo changes** takes it back. Generation is turned on in **Settings… → Picture generation**; when it is off, the card says so.
 
 Edits stay with you until you publish the course. While any waits, the card shows the badge **waits for publish**; its tooltip tells which fields changed. The **⋯** menu offers:
 
 - **Take back the logo changes** – sets the fields back to uuCourseKit (only while an edit waits),
 - **Refresh the logo pictures** – draws and uploads the generated pictures again (e.g. after a failed upload),
 - **Open Visual settings in uuCourseKit** – opens the visual settings of the course in the browser,
-- **Ask the agent** – the agent edits the logo in the chat (the `course_logo_get` and `course_logo_set` tools; the logo cannot be changed in Plan mode).
+- **Ask the agent** – the agent proposes the whole logo, picture included, and sets it once you agree (the `course_logo_get`, `course_logo_set` and `course_logo_picture_generate` tools; the logo cannot be changed in Plan mode).
 
 Further settings (a logo of its own, the picture for social networks, the icon, the top bar) are in **⋯ → Open Visual settings in uuCourseKit**.
 

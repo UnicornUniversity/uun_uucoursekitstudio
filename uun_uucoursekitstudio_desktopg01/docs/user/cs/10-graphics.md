@@ -4,22 +4,25 @@ Kurz potřebuje obrázky témat (dlaždice v menu kurzu) a obrázky odpovědí u
 
 ## Logo kurzu
 
-Karta **Logo kurzu** je na záložce Grafika první. Upravuje vizuální nastavení kurzu v uuCourseKit:
+Karta **Logo kurzu** je na záložce Grafika první. Upravuje vizuální nastavení kurzu v uuCourseKit. V záhlaví karty je přepínač **Logo · Ikona · Sdílení** a menu **⋯**; vlevo je náhled, vpravo nastavení ve skupinách:
 
-- **Název** a **Podnadpis** (zvlášť pro každý jazyk kurzu),
-- **Text** – barva textu pro **Světlé** a **Tmavé** zobrazení,
-- **Pozadí** – dvě barvy a směr přechodu,
-- **Obrázek**: **výchozí**, **odkaz** nebo **žádný**, s umístěním **V popředí** / **Vodoznak**,
-- **Patička** – grafika patičky.
+- **Text** – **Název** a **Podnadpis** (zvlášť pro každý jazyk kurzu; odkaz **Použít název kurzu** doplní název) a **Barva textu**: **Světlé** (světlý text na tmavém pozadí) nebo **Tmavé**,
+- **Pozadí** – dvě barvy a směr přechodu na jednom řádku, s malým vzorkem přechodu,
+- **Obrázek** – náhled obrázku a tlačítka **Vygenerovat…**, **Vybrat…** (**výchozí uuCourseKit**, **vlastní odkaz**, **žádný**) a **Odebrat**; pod nimi **Umístění**: **V popředí** / **Vodoznak**,
+- **Další** (rozbalí se) – **Patička**, odkaz na logo firmy.
 
-Náhled kreslí logo stejnou komponentou jako uuCourseKit (`Plus4U5Elements.Logo.View`). Přepínač **Logo · Ikona · Sdílení** ukazuje i ikonu a obrázek pro sdílení odkazu, které se z loga vygenerují. Bez připojení ukáže aplikace místo náhledu vlastní dlaždici.
+Náhled kreslí logo stejnou komponentou jako uuCourseKit (`Plus4U5Elements.Logo.View`) a zmenší ho do rámečku, který má pro všechny tři pohledy stejnou velikost, takže se při přepínání nic neposouvá. **Ikona** se ukáže zvětšená a vedle ní ve skutečné velikosti 32 px; **Sdílení** ukazuje obrázek pro sdílení odkazu. Ikona i obrázek pro sdílení se z loga vytvoří při publikaci. Pod náhledem je napsáno, kde se který pohled používá. Bez připojení ukáže aplikace místo náhledu vlastní dlaždici. Na úzkém okně jsou náhled a nastavení pod sebou.
+
+### Vygenerovat obrázek loga
+
+**Vygenerovat…** otevře malý panel: napište, co má obrázek ukazovat (nepovinné, např. *anténa LoRa, IoT uzly*), a stiskněte **Vygenerovat**. Obrázek nakreslí model OpenAI podle pravidel v oddílu Grafika, názvu a obsahu kurzu a barev pozadí loga: jednoduchý symbol na průhledném pozadí, oříznutý a vycentrovaný, zmenšený na nejvýš 256 px. Nahradí obrázek loga (místo výchozího monitoru uuCourseKit) a z loga se pak vytvoří i ikona a obrázek pro sdílení. Je to úprava loga jako každá jiná: hned se ukáže, čeká na publikaci a **⋯ → Vrátit změny loga** ji vrátí. Generování se zapíná v **Nastavení… → Generování obrázků**; když je vypnuté, karta to oznámí.
 
 Úpravy zůstávají jen u vás, dokud kurz nepublikujete. Dokud nějaká čeká, ukazuje karta štítek **čeká na publikaci**; která pole se změnila, prozradí jeho popisek. Menu **⋯** nabízí:
 
 - **Vrátit změny loga** – vrátí pole podle uuCourseKit (jen když nějaká úprava čeká),
 - **Obnovit obrázky loga** – znovu nakreslí a nahraje vygenerované obrázky (např. po neúspěšném nahrání),
 - **Otevřít Vizuální nastavení v uuCourseKit** – otevře vizuální nastavení kurzu v prohlížeči,
-- **Požádat agenta** – agent logo upraví v chatu (nástroje `course_logo_get` a `course_logo_set`; v režimu Plán se logo měnit nedá).
+- **Požádat agenta** – agent navrhne celé logo, včetně obrázku, a po vašem souhlasu ho nastaví (nástroje `course_logo_get`, `course_logo_set` a `course_logo_picture_generate`; v režimu Plán se logo měnit nedá).
 
 Další nastavení (vlastní logo, obrázek pro sociální sítě, ikona, horní lišta) najdete v **⋯ → Otevřít Vizuální nastavení v uuCourseKit**.
 
