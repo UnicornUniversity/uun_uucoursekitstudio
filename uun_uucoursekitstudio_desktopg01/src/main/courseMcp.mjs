@@ -76,6 +76,18 @@ function testCheckOf(model, oid) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
+/** A patch of course_logo_set merged over the logo shown: an LSI (title, subtitle) and the background change only in the given keys (null removes one). */
+export function mergeLogoPatch(logo, patch) {
+  const out = { ...(patch ?? {}) };
+  const over = (cur, p) => {
+    const m = { ...(cur && typeof cur === "object" ? cur : {}) };
+    for (const [k, v] of Object.entries(p)) { if (v == null || v === "") delete m[k]; else m[k] = v; }
+    return Object.keys(m).length ? m : null;
+  };
+  for (const k of ["title", "subtitle", "background"]) if (out[k] && typeof out[k] === "object") out[k] = over(logo?.[k], out[k]);
+  return out;
+}
+
 export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onLogo = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
@@ -262,13 +274,14 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
         const { imageUrl, pending, ...fields } = logo; // eslint-disable-line no-unused-vars
         return text({ logo: fields, pending, editable: EDITABLE, rules: await backgroundRules(dir) });
       })),
-    tool("course_logo_set", "Change the logo of the course: only the given fields (title and subtitle as { cs, en, … } — give every language the logo has; textBackground; background; imageUri (null = no picture); imagePlacement; companyLogoUri). Saved here and uploaded to uuCourseKit when the author publishes, with the pictures generated from it. Read course_logo_get first and say what you change.", {
-      title: z.record(z.string(), z.string()).optional(), subtitle: z.record(z.string(), z.string()).optional(), textBackground: z.enum(["dark", "light"]).optional(),
-      background: z.object({ from: z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb"), to: z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb").optional(), direction: z.enum(["bottomRight", "topRight"]).optional() }).optional(),
+    tool("course_logo_set", "Change the logo of the course: only the given fields, each merged over the current logo (title and subtitle as { cs, en, … }: only the given languages change, a language null removes it; background: only the given keys of { from, to, direction } change; textBackground; imageUri (null = no picture); imagePlacement; companyLogoUri). A field null removes it. Saved here and uploaded to uuCourseKit when the author publishes, with the pictures generated from it. Read course_logo_get first and say what you change.", {
+      title: z.record(z.string(), z.string().nullable()).nullable().optional(), subtitle: z.record(z.string(), z.string().nullable()).nullable().optional(), textBackground: z.enum(["dark", "light"]).optional(),
+      background: z.object({ from: z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb").optional(), to: z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb").nullable().optional(), direction: z.enum(["bottomRight", "topRight"]).optional() }).nullable().optional(),
       imageUri: z.string().url().nullable().optional(), imagePlacement: z.enum(["upFront", "watermark"]).optional(), companyLogoUri: z.string().url().nullable().optional(),
     }, guard(async (patch) => {
-      if (!(await readLogo(dir))) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
-      const l = await setLogoLocal(dir, patch);
+      const now = await readLogo(dir);
+      if (!now) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
+      const l = await setLogoLocal(dir, mergeLogoPatch(now, patch));
       onLogo();
       return text({ ok: true, pending: l.pending });
     })),

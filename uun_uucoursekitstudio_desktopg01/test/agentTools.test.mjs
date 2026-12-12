@@ -270,3 +270,26 @@ test("course_logo_set is a writing tool (not in Plan mode); it checks colours an
   assert.equal(schema.safeParse({ background: { from: "#112233", to: "#445566" } }).success, true);
   assert.equal(schema.safeParse({ background: { from: "red" } }).success, false);
 });
+
+test("course_logo_set merges a title / background patch over the current logo; null removes a field or a language", async () => {
+  const { call } = await setup();
+  // the downloaded logo: title { cs }, background { from, to, direction }
+  await call("course_logo_set", { title: { en: "Mathematics 6" } });
+  let got = (await call("course_logo_get", {})).json.logo;
+  assert.deepEqual(got.title, { cs: "Matematika 6", en: "Mathematics 6" }, "the other language stays");
+  await call("course_logo_set", { title: { cs: "Matematika 6+" } });
+  got = (await call("course_logo_get", {})).json.logo;
+  assert.deepEqual(got.title, { cs: "Matematika 6+", en: "Mathematics 6" }, "an earlier edit of another language stays too");
+  await call("course_logo_set", { background: { from: "#112233" } });
+  got = (await call("course_logo_get", {})).json.logo;
+  assert.deepEqual(got.background, { from: "#112233", to: "#0094dd", direction: "bottomRight" }, "to and direction stay");
+  await call("course_logo_set", { title: { en: null } });
+  assert.deepEqual((await call("course_logo_get", {})).json.logo.title, { cs: "Matematika 6+" });
+  await call("course_logo_set", { subtitle: { cs: "Praktický kurz" } });
+  const r = (await call("course_logo_set", { subtitle: null, background: null })).json;
+  assert.equal(r.ok, true);
+  got = (await call("course_logo_get", {})).json.logo;
+  assert.ok(!got.subtitle?.cs, "the subtitle removed (the downloaded one is empty)");
+  assert.equal("background" in got, false);
+  assert.deepEqual(r.pending.sort(), ["background", "title"]);
+});
