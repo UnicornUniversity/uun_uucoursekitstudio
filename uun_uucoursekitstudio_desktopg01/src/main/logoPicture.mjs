@@ -1,5 +1,5 @@
 // The picture of the course logo (Visual settings › imageUri: the illustration of Plus4U5Elements.Logo; the icon and the picture for
-// sharing are drawn from the logo when publishing): generated square on white by the image model, the white made transparent and the
+// sharing are drawn from the logo when publishing): generated square on a plain white or black background (black under a light picture for a dark logo) by the image model, that background made transparent and the
 // picture cut to the drawing (topicPicture.mjs), made small (at most 256 px, a few tens of kB) and kept as a local edit of the logo
 // with imageUri = a data: URL, so it shows at once, waits for publish and goes back with "Take back the logo changes".
 import { readFile, rm } from "node:fs/promises";
@@ -58,7 +58,7 @@ async function generate(dir, { extra, rules, lang, images, variation }) {
   if (!server) return { ok: false, code: "notDownloaded", message: "The logo is not downloaded yet: download the course first." };
   const [model, logo] = await Promise.all([readModel(dir), readLogo(dir)]);
   const wish = String(extra ?? "").trim().slice(0, LOGO_WISH_MAX);
-  const prompt = logoPicturePrompt(model, { rules, extra: wish, lang, background: logo?.background ?? null, variation });
+  const prompt = logoPicturePrompt(model, { rules, extra: wish, lang, background: logo?.background ?? null, textBackground: logo?.textBackground ?? null, variation });
   const r = await images.generate(dir, { prompt, name: "logo", size: "1024x1024", quality: "medium" });
   if (!r?.file) return { ok: false, code: "generator", message: r?.message ?? "The picture was not generated.", prompt };
   const rawFile = path.join(dir, r.file);

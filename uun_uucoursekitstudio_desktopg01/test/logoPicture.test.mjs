@@ -6,7 +6,7 @@ import path from "node:path";
 import { generateLogoPicture, LOGO_PICTURE, LOGO_WISH_MAX, shortImageUri, logoPictureMessage } from "../src/main/logoPicture.mjs";
 import { setUiLang } from "../src/main/uiLang.mjs";
 import { readLogo, logoChanges, discardLogoLocal, saveLogo, pruneLogoLocal, logoConflict, readServerLogo } from "../src/main/courseLogo.mjs";
-import { logoPicturePrompt } from "../src/main/imagePrompt.mjs";
+import { logoPicturePrompt, logoContrast } from "../src/main/imagePrompt.mjs";
 import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
@@ -94,12 +94,12 @@ test("a data: picture survives a download: the same in uuCourseKit ends the edit
   assert.deepEqual(logoConflict(prev, { ...now, imageUri: "https://x/other.png" }, { imageUri: "data:image/png;base64,AAAA" }), ["imageUri"]);
 });
 
-test("logoPicturePrompt: a square emblem on white, readable small, no text", () => {
+test("logoPicturePrompt: a square emblem on a plain background (black: uuCourseKit's default logo is dark), readable small, no text", () => {
   const p = logoPicturePrompt({ course: { name: { cs: "Bezdrátové IoT sítě" } }, topic: { a: { name: { cs: "LoRaWAN" } } } }, { lang: "cs", rules: [] });
   assert.match(p, /Bezdrátové IoT sítě/);
   assert.match(p, /LoRaWAN/);
   assert.match(p, /32 × 32/);
-  assert.match(p, /white background/);
+  assert.match(p, /black background \(#000000\)/);
   assert.match(p, /No text/);
 });
 
@@ -156,4 +156,30 @@ test("logoPictureMessage: the messages for the window in the language of the app
     assert.equal(logoPictureMessage({ code: "noModel" }), "Picture generation is not available in this app.");
     assert.match(logoPictureMessage({ code: "busy" }), /already/);
   } finally { setUiLang("cs"); }
+});
+
+test("logoContrast: a dark blue gradient wants a light picture in a contrasting hue, drawn on black", () => {
+  const c = logoContrast({ from: "#083da8", to: "#0094dd" }, "light");
+  assert.equal(c.dark, true);
+  assert.equal(c.hue, "blue");
+  assert.equal(c.key, "#000000");
+});
+
+test("logoContrast: a pale background wants a dark picture drawn on white; nothing known → uuCourseKit's dark default, black key", () => {
+  const c = logoContrast({ from: "#f4f6fb", to: "#e8eef9" }, "dark");
+  assert.equal(c.dark, false);
+  assert.equal(c.key, "#FFFFFF");
+  assert.equal(logoContrast(null).key, "#000000");
+  assert.equal(logoContrast(null, "dark").key, "#FFFFFF");
+});
+
+test("logoPicturePrompt: on a dark blue logo it asks for light tones, no blue, a black key, and puts this over the colour rules", () => {
+  const p = logoPicturePrompt({ course: { name: { cs: "IoT" } } }, { lang: "cs", rules: ["Používej modrou paletu."], background: { from: "#083da8", to: "#0094dd" }, textBackground: "light" });
+  assert.match(p, /#083da8/);
+  assert.match(p, /dark/i);
+  assert.match(p, /not .*blue/i);
+  assert.match(p, /black background \(#000000\)/);
+  assert.doesNotMatch(p, /white background/);
+  assert.ok(p.indexOf("Používej modrou") < p.indexOf("#000000"), "the contrast and key come after the rules");
+  assert.match(p, /even over the colour rules|take precedence/i);
 });

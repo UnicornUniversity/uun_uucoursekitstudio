@@ -15,6 +15,7 @@ export function backgroundOf(px, w, h) {
   if (cs.some((c) => c[3] < 250)) return null; // already transparent
   let avg = [0, 1, 2].map((k) => Math.round(cs.reduce((a, c) => a + c[k], 0) / 4));
   if (avg.every((v) => v >= 245)) avg = [255, 255, 255]; // "white" of a generated picture (253–255) is white
+  else if (avg.every((v) => v <= 10)) avg = [0, 0, 0]; // and its "black" (0–8) black
   return cs.every((c) => [0, 1, 2].every((k) => Math.abs(c[k] - avg[k]) < 18)) ? avg : null;
 }
 
