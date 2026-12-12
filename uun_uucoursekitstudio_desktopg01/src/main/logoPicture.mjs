@@ -27,7 +27,7 @@ export function fitLogoPicture(nativeImage, buf, { size = LOGO_PICTURE.size } = 
   let img = nativeImage.createFromBuffer(buf);
   const s = img.getSize();
   if (!s.width || !s.height) throw new Error("The picture could not be read.");
-  const t = toTile(img.toBitmap(), s.width, s.height, { ratio: 1, pad: 0.04 });
+  const t = toTile(img.toBitmap(), s.width, s.height, { ratio: 1, pad: 0.12 }); // a margin: Plus4U puts the picture to the edge of the tile
   img = nativeImage.createFromBitmap(t.px, { width: t.width, height: t.height });
   const side = Math.min(size, t.width);
   return img.resize({ width: side, height: side, quality: "best" }).toPNG();
