@@ -1,6 +1,8 @@
 // Publishing the logo of the course: its own step next to the content (a refusal — the author may not change Visual settings — never
 // stops the rest). The changed fields go by setLogo, then the pictures uuCourseKit generates from the logo (social, icon) are drawn by
 // the same Plus4U components in a hidden window (logoRender.mjs) and uploaded, unless the course has its own picture of that type.
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import { L } from "../uiLang.mjs";
 import { logoChanges, readServerLogo, mergeLogo, pruneLogoLocal, writeServerLogo, saveLogo } from "../courseLogo.mjs";
 
@@ -31,6 +33,8 @@ export async function publishLogo({ dir, client, renderLogo = null }) {
     let sent = ch.dtoIn, refused = null;
     try { await client.setLogo(sent); }
     catch (e) {
+      // what uuCourseKit answered, for finding out why (the window shows only a short message)
+      await writeFile(path.join(dir, ".studio", "logo-publish-error.json"), JSON.stringify({ at: new Date().toISOString(), fields, status: e?.status ?? null, code: e?.code ?? null, message: String(e?.message ?? e), paramMap: e?.paramMap ?? e?.dtoOut?.uuAppErrorMap ?? null }, null, 2)).catch(() => {});
       // a picture generated here goes as a data: URL (tens of kB) that uuCourseKit may not take: the rest is sent once more without it,
       // the picture stays an edit here. When that fails too, the first error is the one told.
       const rest = Object.fromEntries(Object.entries(sent).filter(([k]) => k !== "imageUri"));
