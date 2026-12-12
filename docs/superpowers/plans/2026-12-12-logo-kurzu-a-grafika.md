@@ -768,8 +768,11 @@ const LOGO = { title: { cs: "Kurz", en: "Course" }, subtitle: { cs: "" }, spec: 
   background: { from: "#083da8", to: "#0094dd", direction: "bottomRight" }, imageUri: "https://x/a.svg", imageUrl: "data:image/svg+xml;base64,AA==", companyLogoUri: null };
 
 test("backgroundCss: gradient by the direction, one colour without `to`", () => {
-  assert.equal(backgroundCss(LOGO.background), "linear-gradient(to bottom right, #083da8, #0094dd)");
-  assert.equal(backgroundCss({ from: "#111111", direction: "topRight" }), "#111111");
+  assert.equal(backgroundCss(LOGO.background), "linear-gradient(135deg, #083da8 0%, #0094dd 100%)");
+  assert.equal(backgroundCss({ from: "#111111", to: "#222222", direction: "topRight" }), "linear-gradient(45deg, #111111 0%, #222222 100%)");
+  assert.equal(backgroundCss({ from: "#111111", to: "#222222", direction: "bottomRight", color: "#333333" }), "linear-gradient(135deg, #111111 0%, #222222 100%),#333333");
+  assert.equal(backgroundCss({ from: "#111111" }), undefined, "one colour without `to` is no gradient (as the library)");
+  assert.equal(backgroundCss("red"), "red");
   assert.equal(backgroundCss(null), undefined);
 });
 
@@ -784,7 +787,7 @@ test("logoProps: the text in the language, the copy of the picture, empty subtit
 });
 
 test("iconProps: the colour of the text as uuCourseKit draws the icon", () => {
-  assert.deepEqual(iconProps(LOGO), { cssBackground: "linear-gradient(to bottom right, #083da8, #0094dd)", cssColor: "#ffffff" });
+  assert.deepEqual(iconProps(LOGO), { cssBackground: "linear-gradient(135deg, #083da8 0%, #0094dd 100%)", cssColor: "#ffffff" });
   assert.equal(iconProps({ ...LOGO, textBackground: "light" }).cssColor, "#000000");
 });
 ```
@@ -797,21 +800,23 @@ Expected: FAIL. Modul neexistuje.
 
 - [ ] **Step 3: Vytvořit `src/renderer/src/logoProps.js`**
 
-Když Task 1 ukázal, že `Logo` chce `background` jako objekt, vrátit v `logoProps` `background: logo.background` místo CSS řetězce. Test `logoProps` pak doplnit o tuto kontrolu.
+Task 1 ověřil: `Plus4U5Elements.Logo.View` chce `background` jako CSS řetězec. Převod je převzatý z knihovny (`getBackground`): `135deg` pro `bottomRight`, jinak `45deg`; `color` se připojí za čárku.
 
 ```js
 // The props of Plus4U5Elements.Logo and of the icon (Uu5Elements.TouchButton) from the Visual settings of a course, as VisualSettingsModal
 // of Plus4U draws them (its getLogoProps): texts in one language, the picture (the downloaded copy when it is the same), the colours.
-const DIR = { bottomRight: "to bottom right", topRight: "to top right" };
 
 const pick = (lsi, lang) => {
   if (lsi == null || typeof lsi !== "object") return lsi || undefined;
   return lsi[lang] || Object.values(lsi).find(Boolean) || undefined;
 };
+/** The background as Plus4U5Elements.Logo converts it (its getBackground): a gradient 135deg (bottomRight) or 45deg, then the colour. */
 export function backgroundCss(bg) {
-  if (!bg?.from && !bg?.color) return undefined;
-  if (bg.from && bg.to) return `linear-gradient(${DIR[bg.direction] ?? DIR.bottomRight}, ${bg.from}, ${bg.to})`;
-  return bg.from ?? bg.color;
+  if (typeof bg === "string") return bg || undefined;
+  const parts = [];
+  if (bg?.from && bg?.to) parts.push(`linear-gradient(${bg.direction === "bottomRight" ? 135 : 45}deg, ${bg.from} 0%, ${bg.to} 100%)`);
+  if (bg?.color) parts.push(bg.color);
+  return parts.join(",") || undefined;
 }
 export function logoProps(logo, lang = "cs") {
   const out = {
@@ -833,7 +838,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Vytvořit `src/renderer/src/CourseLogo.jsx`**
 
-Načtení knihovny podle výsledku Task 1, step 1. Ruční mapování jen tehdy, když ho Task 1 potřeboval.
+Task 1 ověřil: registr knihovnu nezná a build 1.48.0 z cdng02 potřebuje další knihovny. Funguje build, který načítá sám uuCourseKit (`cdn.plus4u.net/uu-plus4u5g02/1.0.0/`) s mapováním níže. Komponenta s přímými props je `Plus4U5Elements.Logo.View` (samotné `Logo` si data načítá samo podle `uri`). Při načtení knihovna zaloguje neškodnou chybu `oidc/getClientId`.
 
 ```jsx
 // The logo of a course drawn by Plus4U5Elements.Logo (as uuCourseKit and Plus4U show it), loaded from the CDN on demand; offline or
@@ -847,9 +852,16 @@ let lib = null, loading = null;
 export function loadPlus4U() {
   if (lib) return Promise.resolve(lib);
   loading ??= (async () => {
+    // the build uuCourseKit itself loads (the library registry is not on in the app; the newer cdng02 build needs more libraries)
+    const C = "https://cdn.plus4u.net/";
+    if (!window.Uu5Loader.config().imports?.["uu_plus4u5g02-elements"]) window.Uu5Loader.config({ imports: {
+      "uu_plus4u5g02": `${C}uu-plus4u5g02/1.0.0/uu_plus4u5g02.min.js`, "uu_plus4u5g02/": `${C}uu-plus4u5g02/1.0.0/`,
+      "uu_plus4u5g02-elements": `${C}uu-plus4u5g02/1.0.0/uu_plus4u5g02-elements.min.js`,
+      "uu_appg01": `${C}uu-appg01/6.0.0/uu_appg01.min.js`, "uu_appg01_core": `${C}uu-appg01-core/6.0.0/uu_appg01_core.min.js`, "uu_appg01_oidc": `${C}uu-appg01-oidc/4.0.0/uu_appg01_oidc.min.js`,
+    } });
     const m = await window.Uu5Loader.import("uu_plus4u5g02-elements");
     const L = m.default ?? m;
-    if (!L.Logo) throw new Error("Plus4U5Elements.Logo is not in the library.");
+    if (!L.Logo?.View) throw new Error("Plus4U5Elements.Logo.View is not in the library.");
     return (lib = L);
   })();
   loading.catch(() => { loading = null; });
@@ -866,7 +878,7 @@ export default function CourseLogo({ logo, lang = "cs", type = "hero", fallbackT
   const L = usePlus4U();
   if (!logo) return null;
   if (!L) return <CourseTile logo={logo} fallbackTitle={fallbackTitle} lang={lang} />;
-  return <div className={className}><L.Logo type={type} {...logoProps(logo, lang)} /></div>;
+  return <div className={className}><L.Logo.View type={type} {...logoProps(logo, lang)} /></div>;
 }
 
 export function CourseIcon({ logo, size = "s", className }) {
@@ -950,8 +962,8 @@ export default function LogoRender({ logo, types }) {
   if (!libs) return null;
   return (
     <div style={{ background: "transparent", padding: 0 }}>
-      {types.includes("social") && <div ref={refs.social} style={{ width: 1200 }}><libs.P.Logo type="_center" {...logoProps(logo, "en")} /></div>}
-      {types.includes("icon") && <div ref={refs.icon} style={{ display: "inline-block", marginTop: 20 }}><libs.E.TouchButton size="s" {...iconProps(logo)} /></div>}
+      {types.includes("social") && <div ref={refs.social} data-logo="social" style={{ width: 1200 }}><libs.P.Logo.View type="_center" {...logoProps(logo, "en")} /></div>}
+      {types.includes("icon") && <div ref={refs.icon} data-logo="icon" style={{ display: "inline-block", marginTop: 20 }}><libs.E.TouchButton size="s" {...iconProps(logo)} /></div>}
     </div>
   );
 }
@@ -974,7 +986,7 @@ if (m) {
 
 - [ ] **Step 2: Main proces `src/main/logoRender.mjs`**
 
-Pokud Task 1 ukázal, že funguje jen offscreen `paint`, nahradit `capturePage` sběrem posledního `paint` obrázku a jeho `crop(rect)`.
+Task 1 ověřil: `offscreen: true` + `capturePage(rect)` dá přesně 1200 × 630 a 32 × 32 (skryté okno bez offscreen zachytí v měřítku displeje). Obdélník musí být ve viewportu, proto se prvek před měřením posune `scrollIntoView`. Zaoblené rohy berou barvu pozadí stránky, proto průhledné okno a stránka.
 
 ```js
 // The pictures uuCourseKit generates from the logo (social, icon), drawn in a hidden window by the renderer page #logo-render with the same
@@ -983,7 +995,7 @@ export function createLogoRenderer({ BrowserWindow, origin, preload, timeout = 3
   return async function renderLogo(logo, types) {
     const { imageUri, ...rest } = logo; // the picture by its address (the window loads it from uuCourseKit)
     const payload = Buffer.from(JSON.stringify({ logo: { ...rest, imageUri, imageUrl: imageUri }, types }), "utf8").toString("base64url");
-    const w = new BrowserWindow({ show: false, width: 1300, height: 1000, useContentSize: true, webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false, zoomFactor: 1 } });
+    const w = new BrowserWindow({ show: false, width: 1300, height: 900, useContentSize: true, transparent: true, backgroundColor: "#00000000", webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false, offscreen: true, zoomFactor: 1 } });
     try {
       await w.loadURL(`${origin}/index.html#logo-render=${payload}`);
       const started = Date.now();
@@ -996,7 +1008,14 @@ export function createLogoRenderer({ BrowserWindow, origin, preload, timeout = 3
         if (!rects) await new Promise((res) => setTimeout(res, 200));
       }
       const out = {};
-      for (const t of types) if (rects[t]?.width) out[t] = (await w.webContents.capturePage(rects[t])).toPNG();
+      for (const t of types) {
+        if (!rects[t]?.width) continue;
+        // the rectangle must be inside the viewport: scroll the element to the top left, measure again
+        const r = await w.webContents.executeJavaScript(`(() => { const box = document.querySelector('[data-logo="${t}"]'), el = box.firstElementChild ?? box; el.scrollIntoView({ block: "start", inline: "start" }); const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) }; })()`);
+        let img = await w.webContents.capturePage(r);
+        if (img.getSize().width !== r.width) img = img.resize({ width: r.width, height: r.height, quality: "best" });
+        out[t] = img.toPNG();
+      }
       return out;
     } finally { w.destroy(); }
   };
