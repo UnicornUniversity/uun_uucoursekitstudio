@@ -1136,6 +1136,13 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .lg-thumb{width:48px;height:48px;border-radius:10px;border:1px solid var(--line);flex:none;display:grid;place-items:center;overflow:hidden;color:var(--mute)}
 .lg-thumb img{width:84%;height:84%;object-fit:contain}
 .lg-thumb.empty{border-style:dashed}
+.lg-thumb.gen{border-style:solid;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.lg-thumb .au-spin{width:18px;height:18px}
+.lg-inline > button .au-spin{margin-right:6px}
+.lg-gen-over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
+  background:color-mix(in srgb,var(--panel) 72%,transparent);backdrop-filter:blur(3px);font-size:13px;color:var(--mute);animation:cs-appear .2s ease forwards;opacity:0}
+.lg-gen-over b{color:var(--fg);font-size:14px;font-weight:600}
+.lg-gen-spin{width:34px;height:34px;border-radius:50%;border:3px solid color-mix(in srgb,var(--acc) 22%,transparent);border-top-color:var(--acc);animation:au-spin .9s linear infinite;margin-bottom:4px}
 .lg-inline > button,.lg-pick > button{white-space:nowrap;display:inline-flex;align-items:center}
 .lg-inline > button .ico{width:15px;height:15px;margin-right:4px}
 .lg-inline > button.on{border-color:var(--acc)}

@@ -81,6 +81,14 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   const busyRef = useRef({});
   const setBusy = (k, v) => { busyRef.current = { ...busyRef.current, [k]: v }; setBusyMap(busyRef.current); };
   const busy = Object.values(busyMap).some(Boolean);
+  const genOn = Boolean(busyMap.generate);
+  const [genSec, setGenSec] = useState(0); // how long the picture has been generating (the preview says it)
+  useEffect(() => {
+    if (!genOn) return undefined;
+    const t0 = Date.now(); setGenSec(0);
+    const id = setInterval(() => setGenSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [genOn]);
   const [wish, setWish] = useState(null); // the panel Generate: the wish for the model
   const draftRef = useRef(null);
   draftRef.current = draft;
@@ -150,7 +158,7 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
       <div className="gv-head lg-head">
         <b>{t("Logo kurzu", "Course logo")}</b>
         {pending.length > 0 && <span className="bg-state new" title={logoFieldLabels(pending)}>{t("čeká na publikaci", "waits for publish")}</span>}
-        {busyMap.generate && <span className="gv-prog"><span className="st run" />{t("Generuji obrázek…", "Generating the picture…")}</span>}
+        {genOn && <span className="gv-prog"><span className="au-spin" />{t("Generuji obrázek loga…", "Generating the logo picture…")}</span>}
         <span className="grow" />
         <Seg label={t("Náhled", "Preview")} value={view} onChange={setView} options={[["hero", t("Logo", "Logo")], ["icon", t("Ikona", "Icon")], ["social", t("Sdílení", "Sharing")]]} />
         <MoreMenu items={[
@@ -175,6 +183,13 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
               <Fit key={view} className="lg-fit-logo" width={NATURAL[view]}>
                 <CourseLogo logo={shown} lang={view === "social" ? "en" : lang} type={view === "social" ? "_center" : "hero"} fallbackTitle={courseName} />
               </Fit>
+            )}
+            {genOn && (
+              <div className="lg-gen-over" role="status" aria-live="polite">
+                <span className="lg-gen-spin" />
+                <b>{t("Generuji obrázek loga…", "Generating the logo picture…")}</b>
+                <span>{t(`${genSec} s · obvykle do minuty`, `${genSec} s · usually within a minute`)}</span>
+              </div>
             )}
           </div>
           <ul className="lg-uses">
@@ -221,10 +236,10 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
             <div className="lg-field">
               <label>{t("Obrázek", "Picture")}</label>
               <div className="lg-ctl lg-inline">
-                <span className={`lg-thumb${shown.imageUrl ? "" : " empty"}`} style={shown.imageUrl ? { background: backgroundCss({ ...bg, to: bg.to ?? bg.from }) } : undefined} title={IMAGE_NAME[imageMode]}>
-                  {shown.imageUrl ? <img src={shown.imageUrl} alt="" /> : "—"}
+                <span className={`lg-thumb${shown.imageUrl ? "" : " empty"}${genOn ? " gen" : ""}`} style={shown.imageUrl ? { background: backgroundCss({ ...bg, to: bg.to ?? bg.from }) } : undefined} title={IMAGE_NAME[imageMode]}>
+                  {genOn ? <span className="au-spin" /> : shown.imageUrl ? <img src={shown.imageUrl} alt="" /> : "—"}
                 </span>
-                <button type="button" className={wish != null ? "on" : ""} disabled={busy} aria-expanded={wish != null} onClick={() => setWish(wish == null ? "" : null)} title={t("Obrázek loga přes OpenAI podle pravidel grafiky a obsahu kurzu (zapíná se v Nastavení)", "The logo picture with OpenAI by the graphics rules and the content of the course (turned on in Settings)")}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
+                <button type="button" className={wish != null ? "on" : ""} disabled={busy} aria-expanded={wish != null} onClick={() => setWish(wish == null ? "" : null)} title={t("Obrázek loga přes OpenAI podle pravidel grafiky a obsahu kurzu (zapíná se v Nastavení)", "The logo picture with OpenAI by the graphics rules and the content of the course (turned on in Settings)")}>{genOn ? <><span className="au-spin" />{t("Generuji…", "Generating…")}</> : <><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</>}</button>
                 <PickMenu label={t("Vybrat…", "Choose…")} disabled={busy} items={[
                   defaultImage && { label: t("výchozí uuCourseKit", "uuCourseKit default"), on: imageMode === "default", onClick: () => { setLinkOpen(false); set({ imageUri: defaultImage }); } },
                   { label: t("vlastní odkaz", "own link"), hint: t("adresa obrázku https://…", "a picture address https://…"), on: imageMode === "link", onClick: () => { setLinkOpen(true); if (shown.imageUri === defaultImage || generated) set({ imageUri: null }); } },
