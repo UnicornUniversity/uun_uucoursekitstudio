@@ -1,7 +1,7 @@
 // Publishing the logo of the course: its own step next to the content (a refusal — the author may not change Visual settings — never
 // stops the rest). The changed fields go by setLogo, then the pictures uuCourseKit generates from the logo (social, icon) are drawn by
 // the same Plus4U components in a hidden window (logoRender.mjs) and uploaded, unless the course has its own picture of that type.
-import { logoChanges, readServerLogo, readLocalLogo, mergeLogo, discardLogoLocal, saveLogo } from "../courseLogo.mjs";
+import { logoChanges, readServerLogo, mergeLogo, pruneLogoLocal, writeServerLogo, saveLogo } from "../courseLogo.mjs";
 
 export const LOGO_TYPES = ["social", "icon"];
 export const typesToRender = (logo) => LOGO_TYPES.filter((t) => !logo?.typeMap?.[t]?.logoUri);
@@ -26,10 +26,15 @@ export async function publishLogo({ dir, client, renderLogo = null }) {
     const ch = await logoChanges(dir);
     if (!ch) return null;
     fields = ch.fields;
-    const logo = mergeLogo(await readServerLogo(dir), await readLocalLogo(dir));
+    const server = await readServerLogo(dir);
     try { await client.setLogo(ch.dtoIn); }
     catch (e) { return { ok: false, fields, error: String(e?.message ?? e), denied: isDenied(e) }; }
-    await discardLogoLocal(dir);
+    // uuCourseKit has now what was sent: the copy says so (even when the download below fails) and only those edits stop being edits;
+    // an edit made meanwhile (the agent, a card closing) stays for the next publish
+    const logo = mergeLogo(server, ch.dtoIn);
+    if (logo.imageUri !== server?.imageUri) logo.image = null; // the downloaded picture was the old one
+    await writeServerLogo(dir, logo);
+    await pruneLogoLocal(dir);
     const images = await uploadLogoImages({ client, renderLogo, logo });
     await saveLogo(dir, client).catch(() => null);
     return { ok: true, fields, images };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, access } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { saveLogo, readLogo, setLogoLocal, logoChanges, discardLogoLocal, logoConflict, sameValue, mergeLogo, readServerLogo } from "../src/main/courseLogo.mjs";
+import { saveLogo, readLogo, setLogoLocal, logoChanges, discardLogoLocal, pruneLogoLocal, writeServerLogo, logoConflict, sameValue, mergeLogo, readServerLogo } from "../src/main/courseLogo.mjs";
 import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { remoteCourse, fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
@@ -113,4 +113,15 @@ test("client: setLogo posts the fields, setProductLogo sends a PNG as multipart"
   assert.match(body, /name="type"\r\n\r\nicon/);
   assert.match(body, /name="language"\r\n\r\nen/);
   assert.match(body, /name="logo"; filename="icon\.png"/);
+});
+
+test("pruneLogoLocal drops only the edits uuCourseKit has now; writeServerLogo replaces the server copy", async () => {
+  const dir = await course();
+  await setLogoLocal(dir, { textBackground: "light", subtitle: { cs: "Jiný" } });
+  await pruneLogoLocal(dir);
+  assert.deepEqual((await readLogo(dir)).pending.sort(), ["subtitle", "textBackground"], "nothing changed in uuCourseKit");
+  await writeServerLogo(dir, { ...(await readServerLogo(dir)), textBackground: "light" });
+  await pruneLogoLocal(dir);
+  assert.deepEqual((await readLogo(dir)).pending, ["subtitle"]);
+  assert.equal((await readServerLogo(dir)).textBackground, "light");
 });

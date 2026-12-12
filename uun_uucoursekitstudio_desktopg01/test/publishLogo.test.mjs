@@ -7,7 +7,7 @@ import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { publishCourse, previewPublish } from "../src/main/sync/publish.mjs";
 import { publishLogo, typesToRender } from "../src/main/sync/publishLogo.mjs";
-import { setLogoLocal, readLogo } from "../src/main/courseLogo.mjs";
+import { setLogoLocal, readLogo, readServerLogo } from "../src/main/courseLogo.mjs";
 import { remoteCourse, fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
 
 async function downloaded() {
@@ -113,4 +113,31 @@ test("previewPublish: a partial selection lists the logo op only when it is pick
   assert.ok(picked.ops.some((o) => o.id === "logo"));
   const all = await previewPublish({ dir, client: c });
   assert.ok(all.ops.some((o) => o.id === "logo"));
+});
+
+test("publishLogo: an edit made while setLogo runs stays an edit; only what went out is dropped", async () => {
+  const { dir, c } = await downloaded();
+  await setLogoLocal(dir, { textBackground: "light" });
+  const send = c.setLogo;
+  c.setLogo = async (dto) => { await setLogoLocal(dir, { subtitle: { cs: "Nový podnadpis" } }); return send(dto); };
+  const r = await publishLogo({ dir, client: c, renderLogo: render });
+  assert.equal(r.ok, true);
+  assert.deepEqual(c.sent[0], ["setLogo", { textBackground: "light" }]);
+  const l = await readLogo(dir);
+  assert.deepEqual(l.pending, ["subtitle"]);
+  assert.equal(l.subtitle.cs, "Nový podnadpis");
+  assert.equal(l.textBackground, "light");
+});
+
+test("publishLogo: the refresh after setLogo fails → logo.json has what was sent, no edit is left", async () => {
+  const { dir, c } = await downloaded();
+  await setLogoLocal(dir, { textBackground: "light", imageUri: "https://x/new.png" });
+  c.getLogo = async () => { throw new Error("offline"); };
+  const r = await publishLogo({ dir, client: c, renderLogo: render });
+  assert.equal(r.ok, true);
+  const s = await readServerLogo(dir);
+  assert.equal(s.textBackground, "light");
+  assert.equal(s.imageUri, "https://x/new.png");
+  assert.equal(s.image, null, "the downloaded copy belonged to the old picture");
+  assert.deepEqual((await readLogo(dir)).pending, []);
 });

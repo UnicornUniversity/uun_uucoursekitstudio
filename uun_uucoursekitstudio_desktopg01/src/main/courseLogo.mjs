@@ -56,6 +56,8 @@ export async function saveLogo(dir, client) {
 }
 
 export const readServerLogo = (dir) => readJsonOr(serverFile(dir));
+/** Replaces the copy of uuCourseKit (after a setLogo: what was sent, until the next download). */
+export const writeServerLogo = (dir, logo) => writeJson(serverFile(dir), logo);
 export const readLocalLogo = (dir) => readJsonOr(localFile(dir));
 
 async function writeLocal(dir, server, local) {
