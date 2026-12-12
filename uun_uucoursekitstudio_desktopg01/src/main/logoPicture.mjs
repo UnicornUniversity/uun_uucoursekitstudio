@@ -27,7 +27,7 @@ export function fitLogoPicture(nativeImage, buf, { size = LOGO_PICTURE.size } = 
   let img = nativeImage.createFromBuffer(buf);
   const s = img.getSize();
   if (!s.width || !s.height) throw new Error("The picture could not be read.");
-  const t = toTile(img.toBitmap(), s.width, s.height, { ratio: 1, pad: 0.12 }); // a margin: Plus4U puts the picture to the edge of the tile
+  const t = toTile(img.toBitmap(), s.width, s.height, { ratio: 1, pad: 0.2 }); // a margin as in the default picture of uuCourseKit (~20 %): Plus4U puts the picture at the bottom edge, and with a two-line title its box reaches below the tile
   img = nativeImage.createFromBitmap(t.px, { width: t.width, height: t.height });
   const side = Math.min(size, t.width);
   return img.resize({ width: side, height: side, quality: "best" }).toPNG();
