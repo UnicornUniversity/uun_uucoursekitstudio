@@ -107,6 +107,10 @@ export default function BackgroundCard({ dir, lang, bg, onChanged, onAsk }) {
   const [copy, setCopy] = useState(null); // the address of the course to take the background from
   // the dimmed variant (studying): a quieter picture of its own, or the same picture as the full one (e.g. a light, calm picture)
   const [dimmed, setDimmed] = useState(() => { try { return localStorage.getItem("ckstudio.bgDimmed") ?? "soft"; } catch { return "soft"; } });
+  // the dimmed variant a drawn or chosen background gets: the choice of the panel Generate (the menu tells which one)
+  const dimmedHint = dimmed === "same"
+    ? t("Ztlumená varianta: stejný obrázek jako plné (mění se v panelu Vygenerovat)", "Dimmed variant: the same picture as the full one (changed in the Generate panel)")
+    : t("Ztlumená varianta: klidnější vlastní obrázek, rozmazaný a tmavší (mění se v panelu Vygenerovat)", "Dimmed variant: a quieter picture of its own, blurred and darker (changed in the Generate panel)");
   useEffect(() => { try { localStorage.setItem("ckstudio.bgDimmed", dimmed); } catch { /* per viewer */ } }, [dimmed]);
   const pickFor = (variant) => run("pick", () => call("course:backgroundPick", dir, { variant }), t("Obrázek nastaven; do uuCourseKit se nahraje při publikaci.", "Picture set; uploaded to uuCourseKit when you publish."));
 
@@ -172,8 +176,8 @@ export default function BackgroundCard({ dir, lang, bg, onChanged, onAsk }) {
           {bg?.pending && <button type="button" disabled={Boolean(busy)} onClick={() => run("undo", () => call("course:backgroundRemove", dir, "both", true), t("Změna pozadí vrácena.", "Background change taken back."))}><Ico name="undo" />{t("Vrátit změnu", "Take back")}</button>}
           <span className="grow" />
           <MoreMenu disabled={Boolean(busy)} items={[
-            { label: t("Nakreslit z barev", "Draw from the colours"), hint: t("Klidný přechod barev kurzu, bez modelu, zdarma", "A calm gradient of the course colours; no model, free"), onClick: () => run("pattern", () => call("course:backgroundGenerate", dir, { mode: "pattern", dimmed }), t("Pozadí nakresleno z barev kurzu.", "Background drawn from the course colours.")) },
-            { label: t("Vybrat obrázek…", "Choose a picture…"), hint: t("Jeden obrázek pro obě varianty", "One picture for both variants"), onClick: () => run("pick", () => call("course:backgroundPick", dir, { dimmed }), t("Pozadí nastaveno z obrázku.", "Background set from the picture.")) },
+            { label: t("Nakreslit z barev", "Draw from the colours"), hint: `${t("Klidný přechod barev kurzu, bez modelu, zdarma", "A calm gradient of the course colours; no model, free")}. ${dimmedHint}`, onClick: () => run("pattern", () => call("course:backgroundGenerate", dir, { mode: "pattern", dimmed }), t("Pozadí nakresleno z barev kurzu.", "Background drawn from the course colours.")) },
+            { label: t("Vybrat obrázek…", "Choose a picture…"), hint: dimmedHint, onClick: () => run("pick", () => call("course:backgroundPick", dir, { dimmed }), t("Pozadí nastaveno z obrázku.", "Background set from the picture.")) },
             { label: t("Převzít z kurzu…", "Take over from a course…"), hint: t("Obrázky i barvy z jiného kurzu v uuCourseKit", "Pictures and colours from another course in uuCourseKit"), onClick: () => setCopy("") },
             onAsk && { label: t("Požádat agenta", "Ask the agent"), onClick: () => onAsk(t("Navrhni pozadí kurzu podle pravidel (course_background_get). Když pravidla pro pozadí chybí, navrhni je a po mém souhlasu je zapiš do oddílu Pozadí kurzu; pak pozadí vygeneruj (course_background_generate).", "Propose the course background by the rules (course_background_get). If there are no rules for the background, propose them and record them in the section Pozadí kurzu once I agree; then generate the background (course_background_generate).")) },
             hasPicture && { label: t("Odebrat obrázky", "Remove pictures"), hint: t("Zůstane přechod nebo barva", "The gradient or colour stays"), sep: true, onClick: () => run("remove", () => call("course:backgroundRemove", dir, "both"), t("Obrázky pozadí se odeberou při publikaci; zůstane přechod nebo barva.", "The background pictures are removed on publish; the gradient or colour stays.")) },

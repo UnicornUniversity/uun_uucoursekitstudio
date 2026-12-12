@@ -220,7 +220,7 @@ function PickTree({ tree, pick, onPick, added, lang, disabled }) {
   return (
     <div className="cv-card pk-card">
       <div className="pub-ghead"><b>{t(`Co publikovat (vybráno ${picked} z ${all.length})`, `What to publish (${picked} of ${all.length} picked)`)}</b>
-        <span className="pub-all"><button type="button" disabled={disabled} onClick={() => onPick(all)}>{t("Vybrat vše", "Pick all")}</button><button type="button" disabled={disabled || !pick.length} onClick={() => onPick([])}>{t("Zrušit výběr", "Clear")}</button></span>
+        <span className="pub-all"><button type="button" disabled={disabled} onClick={() => onPick(pick.includes("logo") ? [...all, "logo"] : all)}>{t("Vybrat vše", "Pick all")}</button><button type="button" disabled={disabled || !pick.length} onClick={() => onPick([])}>{t("Zrušit výběr", "Clear")}</button></span>
       </div>
       <ul className="pk-tree">{tree.map((n) => <PickNode key={n.key} n={n} depth={0} set={set} toggle={toggle} open={open} setOpen={setOpen} lang={lang} disabled={disabled} />)}</ul>
       {addedNames.length > 0 && <p className="mute pk-added">{t(`Kvůli návaznosti se publikuje i: ${addedNames.join(", ")}.`, `Published too, because the picked changes need it: ${addedNames.join(", ")}.`)}</p>}
