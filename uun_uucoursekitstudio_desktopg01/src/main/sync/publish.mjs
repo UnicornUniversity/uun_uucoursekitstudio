@@ -12,6 +12,8 @@ import { fieldChanges } from "../snapshots.mjs";
 import { backgroundOps } from "../courseBackground.mjs";
 import { IMAGE_KINDS, localImagesOf, fieldsWithImages, withImageUrls, entityFileUrl } from "../inlineImages.mjs";
 import { writeSources } from "../courseSources.mjs";
+import { publishLogo } from "./publishLogo.mjs";
+import { logoChanges } from "../courseLogo.mjs";
 
 const isLocal = (oid) => /^local:/.test(String(oid ?? ""));
 const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
@@ -437,7 +439,9 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
     if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: tr(`Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.`, `Answer ${i + 1} of the question “${Object.values(q.name ?? {}).find(Boolean) ?? ""}” has no picture: it will not be created in uuCourseKit.`) }); });
   }
   if (localImagesOf(local.course).length && changes.some((c) => c.key === "course")) warnings.push({ key: "course", message: tr("Obrázky v textech nastavení kurzu se nenahrají: kurz nemá vlastní úložiště příloh. Vložte je do kartiček, otázek nebo popisů lekcí.", "Pictures in the texts of the course settings are not uploaded: the course has no attachments of its own. Put them into cards, questions or lesson descriptions.") });
-  return { changes, ops: ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), blocked, warnings, plan: ops, local, created, sent,
+  const logoCh = await logoChanges(dir);
+  const logoOp = logoCh ? [{ id: "logo", label: tr("Logo kurzu", "Course logo"), cmd: "sys/uuAppWorkspace/productInfo/setLogo", key: "logo" }] : [];
+  return { changes, ops: [...ops.map(({ id, label, cmd, key }) => ({ id, label, cmd, key })), ...logoOp], logo: logoCh ? { fields: logoCh.fields } : null, blocked, warnings, plan: ops, local, created, sent,
     tree: changeTree(changes, local, remote.model), ...(selection ? { selected: [...selection.keys], added: selection.added, view } : {}) };
 }
 
@@ -474,10 +478,14 @@ async function restoreLostTopicPictures(dir, before) {
  * Publishes the working state. Conflicts must be resolved (resolutions). A snapshot is made first. After a full success the course is
  * downloaded again (the working state = the branch); after a failure the new entities keep the oids they got, so a retry continues.
  */
-export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date(), full = false, only = null }) {
+export async function publishCourse({ dir, client, resolutions = {}, onProgress = () => {}, now = () => new Date(), full = false, only = null, renderLogo = null }) {
   const pre = await previewPublish({ dir, client, resolutions, onProgress, full, only });
   if (pre.blocked.length) return { ok: false, blocked: pre.blocked, changes: pre.changes };
-  if (!pre.plan.length) return { ok: true, nothing: true, changes: pre.changes };
+  if (!pre.plan.length && !pre.logo) return { ok: true, nothing: true, changes: pre.changes };
+  if (!pre.plan.length) {
+    const logo = await publishLogo({ dir, client, renderLogo });
+    return { ok: true, done: logo?.ok ? 1 : 0, total: 1, keys: [], logo };
+  }
   const snapshot = await createSnapshot(dir, { kind: "before-publish", label: `before publish (${pre.plan.length} operations)`, now: now() });
   await cacheTopicPictures(dir, client, pre.local, (await readProject(dir))?.course?.bid);
   const result = await execute(pre.plan, client, { onProgress, readImage: (file) => readAsset(dir, file),
@@ -494,7 +502,8 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
     await writeFile(createdFile(dir), JSON.stringify({ oids: [...new Set([...pre.created, ...Object.values(result.idMap)])], sent }, null, 2));
     await writeModel(dir, after);
     await carryStudioData(dir, result.idMap, pre.local, after); // review marks, Check and comments follow the new oids
-    return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap };
+    const logo = await publishLogo({ dir, client, renderLogo });
+    return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, logo };
   }
   await rm(createdFile(dir), { force: true });
   onProgress({ step: "refresh" });
@@ -516,5 +525,6 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   const lostPictures = await restoreLostTopicPictures(dir, pre.local);
   await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
   const keys = [...new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)))].sort(); // what went to uuCourseKit (the journal records it)
-  return { ok: true, done: result.done.length, total: pre.plan.length, keys, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
+  const logo = await publishLogo({ dir, client, renderLogo });
+  return { ok: true, done: result.done.length, total: pre.plan.length + (pre.logo ? 1 : 0), logo, keys, snapshot: snapshot.id, idMap: result.idMap, pulledAt: pulled.pulledAt, issues: pulled.issues, ...(lostPictures.length ? { lostPictures } : {}) };
 }
