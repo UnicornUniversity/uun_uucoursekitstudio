@@ -12,6 +12,7 @@ import { buildMenuTemplate } from "./menu.mjs";
 import { createAppUpdater } from "./appUpdate.mjs";
 import { installHelpSearch } from "./helpSearch.mjs";
 import { createSetup } from "./setup.mjs";
+import { createLogoRenderer } from "./logoRender.mjs";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
 const ICON = path.resolve(import.meta.dirname, "../../build/icon.png");
@@ -83,6 +84,7 @@ app.whenReady().then(async () => {
   const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, auth, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({
     photoDir: path.join(app.getPath("userData"), "photos"),
+    renderLogo: createLogoRenderer({ BrowserWindow, origin: ORIGIN, preload: path.join(import.meta.dirname, "preload.cjs") }),
     setup,
     reveal: (p) => shell.showItemInFolder(p),
     trash: (p) => shell.trashItem(p),

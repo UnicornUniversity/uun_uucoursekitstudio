@@ -108,7 +108,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   /** The branch the course is linked to; a course not linked yet (restored from a backup without its link) has none. */
   const linkOf = (project) => {
@@ -236,7 +236,7 @@ export function createApi({ photoDir = null, auth, emit = () => {}, reveal = () 
   /** A publish and what goes with it (the shared data, the taken pack); `onProgress` gets its steps. */
   async function publishRun(dir, resolutions, onProgress, { full = false, only = null } = {}) {
     const project = await readProject(dir);
-    const r = await publishCourse({ dir, client: clientFor(linkOf(project).baseUri), resolutions: resolutions ?? {}, onProgress, full, only });
+    const r = await publishCourse({ dir, client: clientFor(linkOf(project).baseUri), resolutions: resolutions ?? {}, onProgress, full, only, renderLogo });
     emit("course:changed", { dir, keys: [] });
     // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
     if (r.ok && r.keys?.length) {
