@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call } from "./api.js";
-import { Dialog, Ico } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Dialog, Ico } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 // a course branch: …/<route>?bid=<branchId> or the branch page …/branch?id=<branchId>
 export const URL_RE = /^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}\/(?:[^?]*\?(.*&)?bid=[0-9a-f]{24}|branch\/?\?(.*&)?id=[0-9a-f]{24})(?:[&#]|$)/i;

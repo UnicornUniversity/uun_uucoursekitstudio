@@ -3,9 +3,9 @@
 import React from "react";
 import { useState } from "uu5g05";
 import { lsiText } from "./api.js";
-import { t as tr } from "./i18n.js";
-import { Ico } from "./ui.jsx";
-import { StateDot, StateMenu } from "./states.jsx";
+import { t as tr } from "@uun/uustudio-ui/i18n.js";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import { StateDot, StateMenu } from "@uun/uustudio-ui/states.jsx";
 import { AddTestMenu } from "./TestSlots.jsx";
 import { dragProps } from "./dragItem.js";
 

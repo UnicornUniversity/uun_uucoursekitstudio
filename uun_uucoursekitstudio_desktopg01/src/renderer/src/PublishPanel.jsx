@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText, KIND_LABEL } from "./api.js";
-import { Ico, Confirm, useToast } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, Confirm, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import { HandOverCard } from "./ChangePack.jsx";
 import { logoFieldLabels } from "./LogoCard.jsx";
 

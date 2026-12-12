@@ -4,8 +4,8 @@
 import React from "react";
 import { useState } from "uu5g05";
 import { lsiText } from "./api.js";
-import { t } from "./i18n.js";
-import { HoverTip } from "./ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
+import { HoverTip } from "@uun/uustudio-ui/ui.jsx";
 
 const KIND = { checkpoint: t("Checkpoint", "Checkpoint"), finalTest: t("Závěrečný", "Final"), trialTest: t("Zkušební", "Trial"), exam: t("Zkouška", "Exam"), other: t("Test", "Test") };
 const pct = (v) => (v >= 9.95 ? Math.round(v) : v >= 0.05 ? v.toFixed(1) : "0");

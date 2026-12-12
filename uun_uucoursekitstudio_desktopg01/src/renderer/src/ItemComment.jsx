@@ -2,8 +2,8 @@
 // on the Structure tab or in the editor of a card or question; kept in structureNotes and sent to the agent with the next chat message.
 import React from "react";
 import { useState, useEffect } from "uu5g05";
-import { Ico } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import { setNote, useNotes } from "./structureNotes.js";
 
 /** Quick reasons a click adds to the comment. */

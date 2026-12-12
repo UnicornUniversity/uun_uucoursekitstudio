@@ -1,7 +1,7 @@
 // The plan of the agent in Plan mode as data (after uu5Mock Studio, planTree.js): the course structure it proposes (```course-plan)
 // and its questions to the author (```course-questions), cut out of the answer; editing the structure; and the messages that answer
 // the questions or approve the (edited) plan. Pure functions: the window and the tests use them.
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 export const ITEM_TYPES = ["card", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09"];
 export const CHANGES = ["add", "modify", "keep", "remove"];

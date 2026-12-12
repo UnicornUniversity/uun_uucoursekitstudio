@@ -14,8 +14,10 @@ diagrams), tests, translations and graphics. Courses are kept offline in version
 
 Releases (installers, self-update feed): https://github.com/UnicornUniversity/uun_uucoursekitstudio/releases
 
-Depends on the shared core `@uun/uustudio-core` from the sibling repo `../uun_uustudio`
-(local `file:` dependency during development).
+Depends on two shared packages from the sibling repo `../uun_uustudio` (local `file:` dependencies during development):
+`@uun/uustudio-core` (main process: agents, Plus4U, project data, rules, content, help) and `@uun/uustudio-ui` (the window:
+chat, plan canvas, editors, dialogs, i18n, theme and the shared look). The window bundles the ui package with Vite and configures it in
+`src/renderer/src/studioUi.jsx`.
 
 ```bash
 cd uun_uucoursekitstudio_desktopg01 && npm install && npm test

@@ -1,14 +1,14 @@
 // Form fields of the editors, in the look of uu5Mock Studio (its inputs, buttons, segmented controls).
 // LSI values are maps language → text; the editors edit one language at a time (`lang`).
-import { RichEditor } from "./RichEditor.jsx";
+import { RichEditor } from "@uun/uustudio-ui/RichEditor.jsx";
 import React from "react";
 import { useState, useMemo, Utils } from "uu5g05";
-import { Ico } from "./ui.jsx";
-import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "./BmlEditor.jsx";
-import { t } from "./i18n.js";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "@uun/uustudio-ui/BmlEditor.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import { wrap, unlayout, singleWrap } from "../../main/courseModel/layout.mjs";
 import { call } from "./api.js";
-import { useCourseDir, useShownImages, imageTag } from "./inlineImage.js";
+import { useProjectDir, useShownImages, imageTag } from "@uun/uustudio-ui/inlineImage.js";
 
 export const UU5 = "<uu5string/>";
 export const isUu5 = (s) => /^\s*<uu5string\s*\/>/.test(String(s ?? ""));
@@ -83,7 +83,7 @@ const hasBmlIn = (s) => /<UuBml\.Draw\.Diagram\b/.test(String(s ?? ""));
 
 /** "Picture": the author picks a file, it is copied into assets/ of the course; `onPicked(tag)` gets the image brick to put into the text. */
 function usePickImage(onPicked) {
-  const dir = useCourseDir();
+  const dir = useProjectDir();
   const [busy, setBusy] = useState(false);
   const pick = async () => {
     if (!dir || busy) return;

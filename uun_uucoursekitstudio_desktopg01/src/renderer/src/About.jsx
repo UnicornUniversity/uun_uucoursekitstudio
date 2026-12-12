@@ -4,8 +4,8 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call } from "./api.js";
-import { Ico, useToast } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 const PLATFORM = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const LICENSE_TEXT = () => t("Copyright © 2026 Unicorn Vysoká škola. GNU General Public License v3 s dodatečným svolením pro Claude Agent SDK (soubory LICENSE a NOTICE v prostředcích aplikace).",

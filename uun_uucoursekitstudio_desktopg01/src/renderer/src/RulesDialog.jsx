@@ -4,11 +4,11 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Ico } from "./ui.jsx";
-import { markdown } from "./markdown.js";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import { markdown } from "@uun/uustudio-ui/markdown.js";
 import { parseRules, editItem, deleteItem, countRules } from "@uun/uustudio-core/rulesDoc";
-import LinkPreview from "./LinkPreview.jsx";
-import { t } from "./i18n.js";
+import LinkPreview from "@uun/uustudio-ui/LinkPreview.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 const SCOPE_KEY = "ckstudio.rulesScope", MODE_KEY = "ckstudio.rulesMode";
 const read = (k, ok, d) => { try { const v = localStorage.getItem(k); return ok.includes(v) ? v : d; } catch { return d; } };

@@ -5,8 +5,8 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText, KIND_LABEL } from "./api.js";
-import { Ico, useToast } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 import { ChangeDiff } from "./ChangeDiff.jsx";
 import { setNote, useNotes } from "./structureNotes.js";

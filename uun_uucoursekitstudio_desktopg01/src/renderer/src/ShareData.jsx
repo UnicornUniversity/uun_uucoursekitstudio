@@ -6,8 +6,8 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call } from "./api.js";
-import { Ico, Confirm, useToast } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico, Confirm, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "");
 const kb = (n) => (n == null ? "" : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} kB`);

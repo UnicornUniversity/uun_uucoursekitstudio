@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { t } from "./i18n.js";
-import { HoverTip } from "./ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
+import { HoverTip } from "@uun/uustudio-ui/ui.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
 import QuestionBrowser from "./QuestionBrowser.jsx";
 

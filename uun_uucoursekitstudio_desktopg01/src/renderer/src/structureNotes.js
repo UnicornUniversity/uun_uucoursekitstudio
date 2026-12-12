@@ -3,7 +3,7 @@
 // cleared. Kept in the project (.studio/notes.json, main/notes.mjs): they are part of the review report and travel to the other authors
 // with the shared data of the branch. The window keeps a copy per course, so reading them is immediate.
 import { useState, useEffect } from "uu5g05";
-import { t as tr } from "./i18n.js";
+import { t as tr } from "@uun/uustudio-ui/i18n.js";
 import { call, on } from "./api.js";
 
 const nameOf = (dir) => String(dir ?? "").split(/[\\/]/).pop();

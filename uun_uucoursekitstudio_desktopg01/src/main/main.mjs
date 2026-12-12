@@ -155,7 +155,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("app:meta", () => ({ ok: true, data: {
     version: app.getVersion(), platform: process.platform,
     runtime: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
-    deps: Object.fromEntries(["@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk", "@uun/uustudio-core", "mammoth", "jszip"].map((n) => [n, depVersion(n)])),
+    deps: Object.fromEntries(["@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk", "@uun/uustudio-core", "@uun/uustudio-ui", "mammoth", "jszip"].map((n) => [n, depVersion(n)])),
   } }));
   ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; setUiLang(uiLang); await rebuildMenu(); helpSearch(); return { ok: true, data: null }; });
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });

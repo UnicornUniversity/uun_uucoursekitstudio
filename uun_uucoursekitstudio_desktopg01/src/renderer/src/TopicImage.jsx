@@ -4,9 +4,9 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { useToast } from "./ui.jsx";
-import { t } from "./i18n.js";
-import { Ico } from "./ui.jsx";
+import { useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
 import { setNote, useNotes } from "./structureNotes.js";
 
 /** The data URL of the picture of a topic: the new one first, else the one in uuCourseKit; null while loading or without a picture. */

@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText, formatTs, KIND_LABEL, useMenuAction } from "./api.js";
-import { Ico, useToast } from "./ui.jsx";
-import AccountButton from "./AccountButton.jsx";
+import { Ico, useToast } from "@uun/uustudio-ui/ui.jsx";
+import AccountButton from "@uun/uustudio-ui/AccountButton.jsx";
 import CourseTree from "./CourseTree.jsx";
 import CourseSearch from "./CourseSearch.jsx";
 import OverviewDashboard from "./OverviewDashboard.jsx";
@@ -16,8 +16,10 @@ import { ExportBackupDialog, RestoreBackupDialog } from "./BackupDialogs.jsx";
 import { LinkCourseDialog } from "./CourseLink.jsx";
 import HistoryView from "./HistoryView.jsx";
 import RulesDialog from "./RulesDialog.jsx";
-import PlanCanvas from "./PlanCanvas.jsx";
-import ChatPanel from "./ChatPanel.jsx";
+import PlanCanvas from "@uun/uustudio-ui/PlanCanvas.jsx";
+import ChatPanel from "@uun/uustudio-ui/ChatPanel.jsx";
+import { courseChatProfile } from "./chatProfile.js";
+import { coursePlanModel } from "./CoursePlanStructure.jsx";
 import SourcesPanel from "./SourcesPanel.jsx";
 import { ShareOffer } from "./ShareData.jsx";
 import { TakeOffer } from "./ChangePack.jsx";
@@ -28,14 +30,14 @@ import StatesView from "./StatesView.jsx";
 import GraphicsView from "./GraphicsView.jsx";
 import { logoFieldLabels } from "./LogoCard.jsx";
 import { iconProps } from "./logoProps.js";
-import { stateLabel } from "./states.jsx";
+import { stateLabel } from "@uun/uustudio-ui/states.jsx";
 import CoursePreview, { reviewPlaceKey } from "./CoursePreview.jsx";
 import ChangeReview from "./ChangeReview.jsx";
 import { useNotes } from "./structureNotes.js";
-import { t, plural } from "./i18n.js";
-import { useAgentAvailable } from "./agentAvailability.js";
-import UpdateStrips from "./UpdateStrips.jsx";
-import { CourseDirContext } from "./inlineImage.js";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
+import { useAgentAvailable } from "@uun/uustudio-ui/agentAvailability.js";
+import UpdateStrips from "@uun/uustudio-ui/UpdateStrips.jsx";
+import { ProjectDirContext } from "@uun/uustudio-ui/inlineImage.js";
 
 /** What the agent is asked to do with a guide the author gave for the rules. */
 const guideMessage = (id, title, scope) => t(
@@ -402,10 +404,10 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   }
 
   return (
-    <CourseDirContext.Provider value={dir}>
+    <ProjectDirContext.Provider value={dir}>
     <div id="dash" className={`cs${chatOpen && pulled && hasAgent ? " with-chat" : ""}${docked ? " with-tree" : ""}`}>
       {/* as uu5Mock Studio: the agent docked on the left, the work on the right */}
-      {chatOpen && pulled && hasAgent && <ChatPanel onRulesWritten={() => { setRulesRev((n) => n + 1); call("rules:get", dir, "course").then((x) => setRulesCount((x.match(/^\s*[-*]\s+R-\d+/gm) ?? []).length), () => {}); }} onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => { planHandle?.close(); setTab("sources"); }} onOpenHistory={(group) => { planHandle?.close(); openHistory({ group }); }} />}
+      {chatOpen && pulled && hasAgent && <ChatPanel profile={courseChatProfile} onRulesWritten={() => { setRulesRev((n) => n + 1); call("rules:get", dir, "course").then((x) => setRulesCount((x.match(/^\s*[-*]\s+R-\d+/gm) ?? []).length), () => {}); }} onPlan={setPlanHandle} onPlansChanged={refreshPlans} sendRequest={sendReq} plansRequest={plansReq} openPlanRequest={planReq} dir={dir} context={context} lang={editLang} onClose={() => setChatOpen(false)} onOpenSources={() => { planHandle?.close(); setTab("sources"); }} onOpenHistory={(group) => { planHandle?.close(); openHistory({ group }); }} />}
       <section id="dash-pane">
         <header id="dash-top" className="drag">
           <span className="grow" />
@@ -480,7 +482,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
         {/* as uu5Mock Studio: the update offers in the main window under its top bar, never in the chat */}
         <div id="updates"><UpdateStrips /></div>
         <div className="cs-body">
-        {planHandle && <PlanCanvas handle={planHandle} />}
+        {planHandle && <PlanCanvas handle={planHandle} model={coursePlanModel} />}
         {!docked && course && (
           // folded: a rail on the left edge; hovering or clicking it slides the panel out over the content
           <nav className={`cs-rail${peek ? " on" : ""}`} aria-label={t("Kurz", "Course")}>
@@ -566,7 +568,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       {syncAsk && course && <SyncDialog localCount={course.localChanges?.length ?? 0} status={remoteNews} lang={editLang} busy={Boolean(pulling)} onRun={doPull} onReviewLocal={() => reviewChanges("unpublished")} onClose={() => setSyncAsk(false)} />}
       {previewOpen && course && pulled && <CoursePreview start={previewAt} startMode={previewMode} dir={dir} course={course} lang={editLang} languages={languages} onLang={setLang} notes={notes} onClose={() => setPreviewOpen(false)} onEdit={(lessonOid, key) => { setPreviewOpen(false); openItem(lessonOid, key); }} onOpenTest={(oid) => { setPreviewOpen(false); select(`test/${oid}`); }} />}
     </div>
-    </CourseDirContext.Provider>
+    </ProjectDirContext.Provider>
   );
 }
 

@@ -4,11 +4,11 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, on, lsiText } from "./api.js";
-import { Ico, useToast, NoAgentNote } from "./ui.jsx";
-import { useAgentAvailable } from "./agentAvailability.js";
-import { t, plural } from "./i18n.js";
+import { Ico, useToast, NoAgentNote } from "@uun/uustudio-ui/ui.jsx";
+import { useAgentAvailable } from "@uun/uustudio-ui/agentAvailability.js";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import { ModelSelect } from "./AuditView.jsx";
-import { initialModel, useDefaultModel } from "./defaultModel.js";
+import { initialModel, useDefaultModel } from "@uun/uustudio-ui/defaultModel.js";
 
 const MODEL_KEY = "ckstudio.coverageModel";
 const sameDir = (a, b) => a?.split(/[\\/]/).pop() === b?.split(/[\\/]/).pop();
@@ -63,7 +63,7 @@ export function CoverageRunBar({ cov, run, start, stop, lessons, tree, lang, has
   const staleInScope = scopeOids.filter((oid) => staleSet.has(oid)).length;
   const left = scopeOids.filter((oid) => !cov?.lessons?.[oid] || staleSet.has(oid)).length;
   const [agents, setAgents] = useState(null);
-  const [model, setModel] = useState(() => initialModel(MODEL_KEY));
+  const [model, setModel] = useState(() => initialModel("coverageModel"));
   useDefaultModel(setModel);
   const avail = useAgentAvailable();
   useEffect(() => { if (avail?.any) call("agent:models").then(setAgents, () => setAgents([])); }, [avail?.any]);

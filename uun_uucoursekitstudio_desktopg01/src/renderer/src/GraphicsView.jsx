@@ -4,8 +4,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Ico, useToast, MoreMenu } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, useToast, MoreMenu } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import { TopicThumb, generateTopicPicture, PictureNote } from "./TopicImage.jsx";
 import BackgroundCard, { useCourseBackground } from "./CourseBackground.jsx";
 import LogoCard from "./LogoCard.jsx";

@@ -2,9 +2,9 @@
 // a publish), or overwrite them (they stay in the version "Before download"). Without local changes the course screen downloads at once.
 import React from "react";
 import { useState } from "uu5g05";
-import { Dialog } from "./ui.jsx";
+import { Dialog } from "@uun/uustudio-ui/ui.jsx";
 import { lsiText, KIND_LABEL } from "./api.js";
-import { t, plural } from "./i18n.js";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 
 export function SyncDialog({ localCount, status, lang, busy, onRun, onReviewLocal, onClose }) {
   const [conflicts, setConflicts] = useState(null); // [{ key, kind, name, fields }] once the download found undecided ones

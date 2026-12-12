@@ -4,7 +4,7 @@ import React from "react";
 import { useState } from "uu5g05";
 import { lsiText } from "./api.js";
 import { setNote, notesList } from "./structureNotes.js";
-import { t as tr, plural } from "./i18n.js";
+import { t as tr, plural } from "@uun/uustudio-ui/i18n.js";
 import CourseFlow from "./CourseFlow.jsx";
 
 const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? "KC" : it.qtype ?? "?");

@@ -4,7 +4,7 @@
 import React from "react";
 import { lsiText } from "./api.js";
 import { TestSlot } from "./TestSlots.jsx";
-import { t, plural } from "./i18n.js";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 
 const name = (x, lang) => lsiText(x?.name, lang) || t("(bez názvu)", "(untitled)");
 

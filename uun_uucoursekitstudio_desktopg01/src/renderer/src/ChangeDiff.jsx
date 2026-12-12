@@ -1,7 +1,7 @@
 // The change of an item as the author reads it: the fields in words, the old value struck through and the new one in green (the answers of
 // a question with what is correct). Used by a proposed fix of the check (AuditView) and by the review of changes (ChangeReview).
 import React from "react";
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import { lsiText } from "./api.js";
 import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 

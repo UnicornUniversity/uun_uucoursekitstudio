@@ -1,27 +1,14 @@
-// The welcome tour (as uu5Mock Studio, tour.js): a few cards that show what the app does, opened on the first run and from
-// Help → Welcome Tour…. Every card has a small drawing (inline SVG in the colours of the theme), a title and a few lines.
-// ← / → move, Esc closes.
+// The cards of the welcome tour of uuCourseKit Studio (the tour itself is Tour.jsx of @uun/uustudio-ui).
 import React from "react";
-import { useState, useEffect, useRef } from "uu5g05";
-import { Ico } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
+import { tourArt } from "@uun/uustudio-ui/Tour.jsx";
 
-const SEEN_KEY = "ckstudio.tourSeen";
+const { svg: S, frame, line, pill, arrow, check, tree } = tourArt;
+
 // raised when the tour gets new cards: it then opens by itself once more (2: the review report, the review of changes, sharing)
-const TOUR_VERSION = "2";
-/** Whether this version of the tour was shown on this computer (it opens by itself only once per version). */
-export const tourSeen = () => { try { return localStorage.getItem(SEEN_KEY) === TOUR_VERSION; } catch { return true; } };
-const markSeen = () => { try { localStorage.setItem(SEEN_KEY, TOUR_VERSION); } catch { /* per viewer */ } };
+export const TOUR_VERSION = "2";
 
-const S = (inner) => <svg viewBox="0 0 440 190" role="img" aria-hidden="true" className="tr-svg" dangerouslySetInnerHTML={{ __html: inner }} />;
-const frame = (x, y, w, h, cls = "t-card") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" class="${cls}"/>`;
-const line = (x, y, w, cls = "t-line") => `<rect x="${x}" y="${y}" width="${w}" height="6" rx="3" class="${cls}"/>`;
-const pill = (x, y, w, text, cls = "t-accent") => `<rect x="${x}" y="${y}" width="${w}" height="22" rx="11" class="${cls}"/><text x="${x + w / 2}" y="${y + 15}" text-anchor="middle" class="t-btn">${text}</text>`;
-const arrow = (x, y) => `<path d="M${x} ${y}h44" class="t-arrow"/><path d="M${x + 36} ${y - 9}l10 9-10 9" class="t-arrow"/>`;
-const check = (x, y) => `<path d="M${x} ${y}l5 6 9-12" class="t-check"/>`;
-const tree = (x, y) => [0, 1, 2, 3, 4, 5].map((k) => { const d = [0, 1, 2, 2, 1, 2][k]; return `<circle cx="${x + d * 14}" cy="${y + k * 22 + 3}" r="4" class="t-accent"/>${line(x + d * 14 + 10, y + k * 22, 90 - d * 14, d ? "t-line s" : "t-line")}`; }).join("");
-
-const CARDS = () => [
+export const TOUR_CARDS = () => [
   {
     title: t("Kurz z uuCourseKit na vašem počítači", "Your uuCourseKit course on your computer"),
     text: t("Přidejte kurz: vložte adresu větve kurzu z uuCourseKit. Studio kurz stáhne do složky projektů, takže s ním pracujete i offline. Na dashboardu (Soubor › Dashboard, ⇧⌘D) najdete všechny své kurzy.",
@@ -90,34 +77,3 @@ const CARDS = () => [
   },
 ];
 
-export default function Tour({ onClose }) {
-  const cards = useRef(CARDS()).current;
-  const [i, setI] = useState(0);
-  const nextRef = useRef(null), cardRef = useRef(null);
-  const last = i === cards.length - 1, c = cards[i];
-  const close = () => { markSeen(); onClose(); };
-  useEffect(() => { nextRef.current?.focus(); }, []);
-  useEffect(() => { markSeen(); }, []);
-  const onKey = (e) => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); if (last) close(); else setI(i + 1); }
-    else if (e.key === "ArrowLeft" && i > 0) { e.preventDefault(); setI(i - 1); }
-  };
-  return (
-    <div id="tour" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={onKey}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="tr-title" ref={cardRef}>
-        <button type="button" className="dlg-x icon corner" title={t("Zavřít (Esc)", "Close (Esc)")} aria-label={t("Zavřít", "Close")} onClick={close}><Ico name="cross" /></button>
-        <div className="tr-art">{c.art}</div>
-        <h2 id="tr-title">{c.title}</h2>
-        <p className="tr-text">{c.text}</p>
-        <div className="tr-dots" aria-hidden="true">{cards.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
-        <div className="row">
-          {!last && <button className="tr-skip" type="button" onClick={close}>{t("Přeskočit", "Skip")}</button>}
-          <span className="grow" />
-          {i > 0 && <button className="tr-back" type="button" onClick={() => setI(i - 1)}>{t("Zpět", "Back")}</button>}
-          <button className="tr-next" type="button" ref={nextRef} onClick={() => (last ? close() : setI(i + 1))}>{last ? t("Začít", "Get started") : t("Další", "Next")}</button>
-        </div>
-      </div>
-    </div>
-  );
-}

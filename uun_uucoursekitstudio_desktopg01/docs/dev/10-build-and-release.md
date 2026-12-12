@@ -5,7 +5,7 @@ The step-by-step release procedure (in Czech) is `docs/RELEASING.md` in the repo
 ## Prerequisites
 
 - Node 22 (`engines`), npm.
-- The core package cloned next to this repository: `../../uun_uustudio/uun_uustudio_coreg01` relative to the app folder. `npm install` links it as `node_modules/@uun/uustudio-core`; its own dependencies are installed in the core folder.
+- The shared packages cloned next to this repository: `../../uun_uustudio/uun_uustudio_coreg01` and `../../uun_uustudio/uun_uustudio_uig01` relative to the app folder. `npm install` links them as `node_modules/@uun/uustudio-core` and `node_modules/@uun/uustudio-ui`; run `npm install` in each package folder too (their own dependencies; the ui package links the core).
 - To run the agent: Claude Code (signed in) and / or Codex on the computer. The app uses their binaries and sign-in, never its own.
 
 ## Scripts
@@ -33,8 +33,8 @@ Every packaging script runs `vite build` first.
 `electron-builder.config.cjs`:
 
 - `appId` `net.uun.uucoursekitstudio` (the updater checks it), `productName` `uuCourseKit Studio`, artifacts `uuCourseKit-Studio-${version}-${arch}.${ext}`, `asar: true`, Electron locales `en` and `cs`;
-- `files`: `package.json`, the icon, `src/main/**`, the user guide `docs/user/**/*.md`, the static files of the window and `src/renderer/dist/**`, without `src/renderer/src/**` except the pure modules the main process imports (`coursePlan.js`, `rulesDoc.js`, `i18n.js`). This technical documentation is not packed;
-- excluded: the native `claude` binaries of `@anthropic-ai/claude-agent-sdk-*` (about 240 MB per platform; the app runs the user's Claude Code through `pathToClaudeCodeExecutable`), the core's own `node_modules` and tests, source maps;
+- `files`: `package.json`, the icon, `src/main/**`, the user guide `docs/user/**/*.md`, the static files of the window and `src/renderer/dist/**`, without `src/renderer/src/**` except `coursePlan.js`, which the main process imports (its `i18n.js` comes from `@uun/uustudio-ui`). This technical documentation is not packed;
+- excluded: the native `claude` binaries of `@anthropic-ai/claude-agent-sdk-*` (about 240 MB per platform; the app runs the user's Claude Code through `pathToClaudeCodeExecutable`), the own `node_modules` and tests of the core and ui packages, source maps;
 - `extraResources`: `LICENSE` and `NOTICE` from the repository root (GPL-3.0-only);
 - macOS: category education, `target: ["dmg", "zip"]` (the zip is what the self-update installs), hardened runtime with `build/entitlements.mac.plist` (JIT, unsigned executable memory, disabled library validation — needed by Electron and the Node modules), notarization when `APPLE_TEAM_ID` is set;
 - Windows: NSIS, per user, the installation folder can be changed; Linux: AppImage.

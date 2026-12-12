@@ -2,8 +2,8 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, formatTs, lsiText, KIND_LABEL } from "./api.js";
-import { Ico, Confirm, useToast } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, Confirm, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 
 const KIND_TEXT = {
   manual: t("Ruční verze", "Manual version"),

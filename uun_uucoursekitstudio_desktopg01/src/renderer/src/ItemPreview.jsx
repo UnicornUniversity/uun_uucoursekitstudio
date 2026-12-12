@@ -4,9 +4,9 @@
 import React from "react";
 import { useState, useEffect, useMemo } from "uu5g05";
 import { call } from "./api.js";
-import { Dialog, Ico } from "./ui.jsx";
+import { Dialog, Ico } from "@uun/uustudio-ui/ui.jsx";
 import { Uu5Preview, getLsi } from "./fields.jsx";
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 
 /** A stable shuffle of 0..n-1 (the same order while the dialog is open; a new one with "Again"). */

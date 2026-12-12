@@ -1,19 +1,21 @@
 import React from "react";
-import { refreshAgents } from "./agentAvailability.js";
+import { refreshAgents } from "@uun/uustudio-ui/agentAvailability.js";
 import { useState, useEffect, useCallback, useRef, BackgroundProvider, AppBackgroundProvider } from "uu5g05";
-import { announceUiLang, t } from "./i18n.js";
+import { announceUiLang, t } from "@uun/uustudio-ui/i18n.js";
 import { call, on, useMenuAction } from "./api.js";
-import { useTheme } from "./useTheme.js";
-import { ToastProvider, useToast } from "./ui.jsx";
-import { checkNow } from "./UpdateStrips.jsx";
+import { useTheme } from "@uun/uustudio-ui/useTheme.js";
+import { ToastProvider, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { checkNow } from "@uun/uustudio-ui/UpdateStrips.jsx";
 import Dashboard from "./Dashboard.jsx";
 import CourseScreen from "./CourseScreen.jsx";
-import SettingsDialog from "./SettingsDialog.jsx";
+import SettingsDialog from "@uun/uustudio-ui/SettingsDialog.jsx";
 import RulesDialog from "./RulesDialog.jsx";
-import HelpDialog from "./HelpDialog.jsx";
-import Tour, { tourSeen } from "./Tour.jsx";
+import HelpDialog from "@uun/uustudio-ui/HelpDialog.jsx";
+import Tour, { tourSeen } from "@uun/uustudio-ui/Tour.jsx";
+import { TOUR_CARDS, TOUR_VERSION } from "./tourCards.jsx";
+import { appEvent } from "@uun/uustudio-ui/config.js";
 import About from "./About.jsx";
-import SignInWait from "./SignInWait.jsx";
+import SignInWait from "@uun/uustudio-ui/SignInWait.jsx";
 import { RestoreBackupDialog, ReplacedNote } from "./BackupDialogs.jsx";
 
 /** "Check for Updates…" of the menu: asks GitHub and tells the result (inside the toast provider). */
@@ -38,11 +40,11 @@ export default function App() {
   const [replaced, setReplaced] = useState(null); // a course replaced by a backup: where its previous state was saved
   const [about, setAbout] = useState(false); // uuCourseKit Studio › About… (the dialog of uu5Mock Studio)
   const [tour, setTour] = useState(false); // the welcome tour: by itself on the first run, then from Help → Welcome Tour…
-  useEffect(() => { if (!tourSeen()) { const id = setTimeout(() => setTour(true), 600); return () => clearTimeout(id); } }, []);
+  useEffect(() => { if (!tourSeen(TOUR_VERSION)) { const id = setTimeout(() => setTour(true), 600); return () => clearTimeout(id); } }, []);
   useEffect(() => { announceUiLang(); }, []); // the menu in the language of the app
   useEffect(() => { refreshAgents(); }, []); // the menu greys the Agent items when no agent can be used
   // "Settings…" from a note that an agent is missing (NoAgentNote in ui.jsx)
-  useEffect(() => { const open = () => setSettings(true); addEventListener("ckstudio:settings", open); return () => removeEventListener("ckstudio:settings", open); }, []);
+  useEffect(() => { const open = () => setSettings(true); const ev = appEvent("settings"); addEventListener(ev, open); return () => removeEventListener(ev, open); }, []);
   useEffect(() => { call("app:menuContext", project?.dir ?? null).catch(() => {}); }, [project?.dir]);
   useMenuAction(async (id) => {
     if (id === "settings:open") setSettings(true);
@@ -85,7 +87,7 @@ export default function App() {
         {globalRules && <RulesDialog dir={null} onClose={() => setGlobalRules(false)} />}
         {settings && <SettingsDialog theme={theme} onClose={() => { setSettings(false); refreshAgents(); }} />}
         {help && <HelpDialog key={help.n ?? 0} at={help.at} search={help.search} onClose={() => setHelp(null)} />}
-        {tour && <Tour onClose={() => setTour(false)} />}
+        {tour && <Tour cards={TOUR_CARDS} version={TOUR_VERSION} onClose={() => setTour(false)} />}
         {about && <About onClose={() => setAbout(false)} />}
       </ToastProvider>
     </BackgroundProvider>

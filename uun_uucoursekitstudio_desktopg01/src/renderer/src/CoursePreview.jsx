@@ -7,7 +7,7 @@ import { TEST_KIND, testSummary } from "./TestSlots.jsx";
 import TestRun from "./TestRun.jsx";
 import { useState, useEffect, useRef, useCallback } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Ico, useToast } from "./ui.jsx";
+import { Ico, useToast } from "@uun/uustudio-ui/ui.jsx";
 import CourseLogo from "./CourseLogo.jsx";
 import { useCourseBackground, backgroundStyle } from "./CourseBackground.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
@@ -15,7 +15,7 @@ import { useTopicPicture } from "./TopicImage.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
 import { notesList } from "./structureNotes.js";
 import { CommentBox } from "./ItemComment.jsx";
-import { t as tr, plural } from "./i18n.js";
+import { t as tr, plural } from "@uun/uustudio-ui/i18n.js";
 import { plainText as uu5Plain } from "../../main/courseModel/layout.mjs";
 
 const plain = (v, lang) => uu5Plain(lsiText(v, lang));

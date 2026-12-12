@@ -1,7 +1,7 @@
 // The tile of a course as uuCourseKit draws it from Visual settings: the colour gradient, the product type, the title and the picture.
 import React from "react";
 import { lsiText } from "./api.js";
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 const DIRECTION = { bottomRight: "135deg", topRight: "45deg" };
 const SPEC = { course: t("Kurz", "Course") };

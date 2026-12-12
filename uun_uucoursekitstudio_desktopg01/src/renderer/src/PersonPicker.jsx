@@ -3,7 +3,7 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call } from "./api.js";
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 const photoCache = new Map(); // uuIdentity -> Promise<data URL | null> (for this window)
 const photoOf = (id) => { if (!photoCache.has(id)) photoCache.set(id, call("people:photo", id).catch(() => null)); return photoCache.get(id); };

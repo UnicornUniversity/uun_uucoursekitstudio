@@ -1,6 +1,6 @@
 // Words of the check (categories, severities, statuses) and the texts made from it: one finding for the agent (the chat attachment) and
 // the whole review report as Markdown (export, copy, the agent). Pure: the Node tests import it.
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import { lsiText } from "./api.js";
 
 export const CAT = {

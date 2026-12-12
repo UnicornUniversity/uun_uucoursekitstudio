@@ -25,6 +25,10 @@
 
 `api.mjs` imports nothing from Electron: everything Electron-specific (dialogs, `shell`, `safeStorage`, `nativeImage`) is injected by `main.mjs`, so the API is tested directly (`test/api.test.mjs`).
 
+## The shared window package
+
+`@uun/uustudio-ui` (`file:../../uun_uustudio/uun_uustudio_uig01`) is the shared window: chat, plan canvas, editors, dialogs, i18n, theme and the look. Vite bundles it into `dist/app.js`; the course configures it and passes its own parts as props. See [03](03-renderer.md).
+
 ## The shared core package
 
 `@uun/uustudio-core` is a local dependency (`file:../../uun_uustudio/uun_uustudio_coreg01`, symlinked into `node_modules`). It holds what uu5Mock Studio and uuCourseKit Studio share, without UI and without an Electron import:
@@ -56,7 +60,7 @@
 | Folder | Content |
 | --- | --- |
 | `src/main` | main process modules, `courseModel/` (model, schemas, edits, tests, numbers), `sync/` (pull, publish); see [02](02-main-process.md) |
-| `src/renderer` | `index.html`, `theme.js`, `styles.css`, `vendor/` (the uu5Mock Studio stylesheets), `assets/`, `src/` (JSX sources), `dist/` (the build) |
+| `src/renderer` | `index.html`, `styles.css` (the course screens), `assets/`, `src/` (JSX sources), `dist/` (the build, with `dist/ui/`: the shared look and `theme.js` of `@uun/uustudio-ui`) |
 | `test` | unit tests and `fixtures/remoteCourse.mjs` (a small course in the shape uuCourseKit returns it) |
 | `build` | `icon.svg` / `icon.png`, `adhocSign.cjs`, `entitlements.mac.plist` |
 | `scripts` | `make-icon.mjs` (renders the icon with Electron) |

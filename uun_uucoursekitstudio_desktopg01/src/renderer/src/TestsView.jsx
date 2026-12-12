@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call } from "./api.js";
-import { Ico } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import CoverageMatrix from "./CoverageMatrix.jsx";
 import { TestMap, AddTestMenu } from "./TestSlots.jsx";
 

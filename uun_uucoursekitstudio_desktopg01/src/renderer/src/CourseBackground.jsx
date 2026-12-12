@@ -5,8 +5,8 @@
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call } from "./api.js";
-import { Ico, useToast, MoreMenu } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico, useToast, MoreMenu } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 const DIR_CSS = { topRight: "to top right", bottomRight: "to bottom right" };
 

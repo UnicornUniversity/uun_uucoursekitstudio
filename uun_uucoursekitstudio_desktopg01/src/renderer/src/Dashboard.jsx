@@ -1,13 +1,13 @@
 // The start screen, built like the dashboard of uu5Mock Studio (#dash): the sidebar with the brand, the navigation and the projects
 // folder; the pane with the header (New…, account) and the grid of course projects.
 import React from "react";
-import UpdateStrips from "./UpdateStrips.jsx";
+import UpdateStrips from "@uun/uustudio-ui/UpdateStrips.jsx";
 import { useState, useEffect, useCallback, useMemo } from "uu5g05";
 import { call, lsiText, formatTs } from "./api.js";
-import { Ico, Dialog, useToast } from "./ui.jsx";
-import AccountButton from "./AccountButton.jsx";
+import { Ico, Dialog, useToast } from "@uun/uustudio-ui/ui.jsx";
+import AccountButton from "@uun/uustudio-ui/AccountButton.jsx";
 import CourseLogo from "./CourseLogo.jsx";
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import { useCourseUrl, URL_ERROR } from "./CourseLink.jsx";
 
 const FILTERS = [["all", t("Všechny", "All")], ["pulled", t("Stažené", "Downloaded")], ["new", t("Nestažené", "Not downloaded")]];

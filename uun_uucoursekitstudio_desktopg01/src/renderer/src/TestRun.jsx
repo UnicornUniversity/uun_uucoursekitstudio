@@ -4,10 +4,10 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Ico } from "./ui.jsx";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
 import { QuestionPreview } from "./ItemPreview.jsx";
 import { TEST_KIND } from "./TestSlots.jsx";
-import { t as tr, plural } from "./i18n.js";
+import { t as tr, plural } from "@uun/uustudio-ui/i18n.js";
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, s % 60)).padStart(2, "0")}`;
 

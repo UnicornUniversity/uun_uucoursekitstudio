@@ -4,9 +4,9 @@
 import React from "react";
 import { useState, useEffect, useMemo } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Ico } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
-import { STATE_LIST, StateDot, StateBar, stateLabel } from "./states.jsx";
+import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
+import { STATE_LIST, StateDot, StateBar, stateLabel } from "@uun/uustudio-ui/states.jsx";
 
 const ITEM_SHORT = (it) => (it.type === "knowledgeCard" ? "KC" : it.qtype ?? "?");
 const st = (x) => x?.state ?? "initial";

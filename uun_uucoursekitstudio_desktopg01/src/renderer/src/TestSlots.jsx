@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { lsiText } from "./api.js";
-import { Ico, Dialog } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, Dialog } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 
 export const TEST_KIND = { checkpoint: t("Checkpoint", "Checkpoint"), finalTest: t("Závěrečný test", "Final test"), trialTest: t("Zkušební test", "Trial test"), exam: t("Zkouška", "Exam"), other: t("Jiný test", "Other test") };
 

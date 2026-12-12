@@ -18,16 +18,18 @@ module.exports = {
     "src/main/**/*",
     "docs/user/**/*.md", // the user guide shown in the app (Help → User Guide…)
     // the window: the built bundle and the static files, not its sources
-    "src/renderer/index.html", "src/renderer/logo-render.html", "src/renderer/theme.js", "src/renderer/styles.css",
-    "src/renderer/vendor/**/*", "src/renderer/assets/**/*", "src/renderer/dist/**/*",
+    "src/renderer/index.html", "src/renderer/logo-render.html", "src/renderer/styles.css",
+    "src/renderer/assets/**/*", "src/renderer/dist/**/*",
     "!src/renderer/src/**",
-    "src/renderer/src/coursePlan.js", "src/renderer/src/i18n.js",
+    "src/renderer/src/coursePlan.js",
     "native/*/build/*.node", // macOS: the user guide in the search field of the Help menu (scripts/build-native.mjs)
     // The Agent SDK ships a ~240 MB native `claude` per platform. The app drives the user's own Claude Code
     // (pathToClaudeCodeExecutable), so those binaries are never used — neither from the app nor from the shared core.
     "!node_modules/@anthropic-ai/claude-agent-sdk-*/**",
     "!node_modules/@uun/uustudio-core/node_modules/**",
     "!node_modules/@uun/uustudio-core/test/**",
+    "!node_modules/@uun/uustudio-ui/node_modules/**",
+    "!node_modules/@uun/uustudio-ui/test/**",
     "!**/*.map",
   ],
 

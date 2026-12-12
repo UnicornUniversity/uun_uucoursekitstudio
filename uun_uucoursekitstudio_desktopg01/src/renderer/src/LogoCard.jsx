@@ -5,8 +5,8 @@
 import React, { useLayoutEffect } from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call, on } from "./api.js";
-import { Ico, MoreMenu, useToast } from "./ui.jsx";
-import { t } from "./i18n.js";
+import { Ico, MoreMenu, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t } from "@uun/uustudio-ui/i18n.js";
 import CourseLogo, { CourseIcon } from "./CourseLogo.jsx";
 import { backgroundCss } from "./logoProps.js";
 

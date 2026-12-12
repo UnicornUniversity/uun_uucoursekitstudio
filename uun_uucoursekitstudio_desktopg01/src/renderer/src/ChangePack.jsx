@@ -4,8 +4,8 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, lsiText, KIND_LABEL } from "./api.js";
-import { Ico, Dialog, useToast } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, Dialog, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import { ChangeDiff } from "./ChangeDiff.jsx";
 import { logoFieldLabels } from "./LogoCard.jsx";
 

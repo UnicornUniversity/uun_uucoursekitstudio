@@ -1,6 +1,6 @@
 // A part of the course (block, topic, lesson, card, question, test) dragged from the course tree into the chat: it is attached to the
 // next message like a finding of the check, with its key, so the agent knows which entity the author means.
-import { t } from "./i18n.js";
+import { t } from "@uun/uustudio-ui/i18n.js";
 
 export const ITEM_MIME = "application/x-ckstudio-item";
 

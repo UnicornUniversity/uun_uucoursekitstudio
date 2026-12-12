@@ -5,8 +5,8 @@
 import React from "react";
 import { useState, useEffect, useCallback, useMemo } from "uu5g05";
 import { call, on, lsiText, KIND_LABEL } from "./api.js";
-import { Ico, Confirm, Dialog, useToast } from "./ui.jsx";
-import { t, plural, locale } from "./i18n.js";
+import { Ico, Confirm, Dialog, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural, locale } from "@uun/uustudio-ui/i18n.js";
 import { ChangeDiff, fieldName } from "./ChangeDiff.jsx";
 import { PersonPhoto } from "./PersonPicker.jsx";
 

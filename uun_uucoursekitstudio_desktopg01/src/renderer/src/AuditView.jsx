@@ -4,15 +4,15 @@
 import React from "react";
 import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText } from "./api.js";
-import { Ico, Confirm, Dialog, useToast, NoAgentNote, MoreMenu } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Ico, Confirm, Dialog, useToast, NoAgentNote, MoreMenu } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import CoverageMatrix from "./CoverageMatrix.jsx";
 
 import { CAT, ORIGIN, SEV, STATUS, findingText, findingLabel } from "./reviewText.js";
 import ReviewReport, { Comments, ProposalEditor } from "./ReviewReport.jsx";
 import { FIELD, fieldList, plain, Answers, Diff, QTYPE } from "./ChangeDiff.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
-import { initialModel, useDefaultModel } from "./defaultModel.js";
+import { initialModel, useDefaultModel } from "@uun/uustudio-ui/defaultModel.js";
 /** What the agent is doing, in words (never the names of its tools). */
 const STEP = {
   lesson_get: t("čte lekci", "reading the lesson"), entity_get: t("čte položku", "reading an item"), course_outline: t("čte strukturu kurzu", "reading the course structure"),
@@ -434,7 +434,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const [stats, setStats] = useState(null);
   const [agents, setAgents] = useState(null);
   const [scope, setScope] = useState("course");
-  const [model, setModel] = useState(() => initialModel("ckstudio.auditModel"));
+  const [model, setModel] = useState(() => initialModel("auditModel"));
   useDefaultModel(setModel);
   const [personaModel, setPersonaModel] = useState(() => { try { return localStorage.getItem("ckstudio.personaModel") ?? "sonnet"; } catch { return "sonnet"; } });
   const [web, setWeb] = useState(true);

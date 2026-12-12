@@ -3,8 +3,8 @@
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Dialog, Ico } from "./ui.jsx";
-import { t, plural } from "./i18n.js";
+import { Dialog, Ico } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural } from "@uun/uustudio-ui/i18n.js";
 import { QuestionPreview } from "./ItemPreview.jsx";
 import { QUESTION_LABEL } from "./editors.jsx";
 

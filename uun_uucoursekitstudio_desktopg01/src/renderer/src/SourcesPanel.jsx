@@ -3,10 +3,10 @@
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
 import { call, on, lsiText } from "./api.js";
-import { markdownDoc } from "./markdown.js";
-import { Ico, Confirm, Dialog, useToast } from "./ui.jsx";
-import { t, plural, locale } from "./i18n.js";
-import LinkPreview from "./LinkPreview.jsx";
+import { markdownDoc } from "@uun/uustudio-ui/markdown.js";
+import { Ico, Confirm, Dialog, useToast } from "@uun/uustudio-ui/ui.jsx";
+import { t, plural, locale } from "@uun/uustudio-ui/i18n.js";
+import LinkPreview from "@uun/uustudio-ui/LinkPreview.jsx";
 import { useCoverage, CoverageRunBar, CoverageGaps, CoverageTable } from "./CoverageCheck.jsx";
 
 const KIND = { file: t("Soubor", "File"), bookkit: "uuBookKit", managementkit: "uuManagementKit", web: "Web" };
