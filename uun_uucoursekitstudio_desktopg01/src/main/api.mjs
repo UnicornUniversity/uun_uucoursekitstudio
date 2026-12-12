@@ -239,6 +239,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
     const project = await readProject(dir);
     const r = await publishCourse({ dir, client: clientFor(linkOf(project).baseUri), resolutions: resolutions ?? {}, onProgress, full, only, renderLogo });
     emit("course:changed", { dir, keys: [] });
+    if (r.logo) emit("course:logoChanged", { dir }); // the published edits are gone and the logo was downloaded again
     // the shared data (rules, materials, check) go to the attachments of the branch too; a failure there never fails the publication
     if (r.ok && r.keys?.length) {
       const now = entityMap(await readModel(dir));
@@ -1052,7 +1053,9 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       dir = await inRoot(dir);
       if (publishing.has(dir)) throw new Error(L("Probíhá publikace: počkejte, až skončí.", "Publishing is running: wait until it ends."));
       const project = await readProject(dir), client = clientFor(linkOf(project).baseUri), onProgress = (p) => emit("pull:progress", { dir, ...p });
-      return journaled(dir, "pull", L("Stažení z uuCourseKitu", "Download from uuCourseKit"), () => (keepLocal ? pullKeepingLocal({ dir, client, resolutions: resolutions ?? {}, onProgress }) : pull({ dir, client, onProgress })));
+      const r = await journaled(dir, "pull", L("Stažení z uuCourseKitu", "Download from uuCourseKit"), () => (keepLocal ? pullKeepingLocal({ dir, client, resolutions: resolutions ?? {}, onProgress }) : pull({ dir, client, onProgress })));
+      emit("course:logoChanged", { dir }); // the download refreshes the logo (and prunes its edits): the card and the switcher read it again
+      return r;
     },
     /** What changed in uuCourseKit since the last download (sync.mjs remoteStatus): reads the branch, writes nothing. */
     "course:remoteStatus": async (dir) => {

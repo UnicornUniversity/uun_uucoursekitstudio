@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdtemp, readdir, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createApi } from "../src/main/api.mjs";
@@ -119,4 +119,21 @@ test("logo: an edit waits, Discard takes it back", async () => {
   assert.equal((await api["course:logo"](dir)).textBackground, "light");
   l = await api["course:logoDiscard"](dir);
   assert.deepEqual(l.pending, []);
+});
+
+test("logo: a download and a publish with the logo tell the window (course:logoChanged, the real path)", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckapi-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const events = [];
+  const client = fakeClient(remoteCourse());
+  client.setLogo = async () => ({});
+  const api = createApi({ root, auth: { status: async () => ({ signedIn: true }) }, emit: (name, data) => events.push([name, data?.dir]), clientFor: () => client });
+  await api["course:pull"](p.dir);
+  const real = await realpath(p.dir);
+  assert.ok(events.some(([n, d]) => n === "course:logoChanged" && d === real), "after a download");
+  await api["course:logoSet"](p.dir, { textBackground: "light" });
+  events.length = 0;
+  const r = await api["publish:run"](p.dir, {}, { only: ["logo"] });
+  assert.equal(r.logo?.ok, true);
+  assert.ok(events.some(([n, d]) => n === "course:logoChanged" && d === real), "after a publish of the logo");
 });

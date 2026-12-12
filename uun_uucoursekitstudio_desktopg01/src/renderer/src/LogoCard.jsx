@@ -20,7 +20,9 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   const draftRef = useRef(null);
   draftRef.current = draft;
   const load = () => call("course:logo", dir).then(setLogo, () => setLogo(null));
-  useEffect(() => { load(); return on("course:logoChanged", (e) => { if (!e?.dir || e.dir === dir) load(); }); }, [dir]);
+  // the event carries the real path of the course (it may differ from `dir` through a link): the same course by the folder name, as CourseScreen
+  const sameCourse = (d) => d?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop();
+  useEffect(() => { load(); return on("course:logoChanged", (e) => { if (!e?.dir || sameCourse(e.dir)) load(); }); }, [dir]);
   useEffect(() => {
     if (!draft) return undefined;
     const sent = draft;
