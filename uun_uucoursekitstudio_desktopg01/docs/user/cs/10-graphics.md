@@ -14,13 +14,16 @@ Karta **Logo kurzu** je na záložce Grafika první. Upravuje vizuální nastave
 
 Náhled kreslí logo stejnou komponentou jako uuCourseKit (`Plus4U5Elements.Logo.View`). Přepínač **Logo · Ikona · Sdílení** ukazuje i ikonu a obrázek pro sdílení odkazu, které se z loga vygenerují. Bez připojení ukáže aplikace místo náhledu vlastní dlaždici.
 
-Úpravy zůstávají jen u vás, dokud kurz nepublikujete. Štítek na kartě ukazuje, kolik polí čeká na publikaci. Menu **⋯** nabízí:
+Úpravy zůstávají jen u vás, dokud kurz nepublikujete. Dokud nějaká čeká, ukazuje karta štítek **čeká na publikaci**; která pole se změnila, prozradí jeho popisek. Menu **⋯** nabízí:
 
-- **Zahodit úpravy** – vrátí pole podle uuCourseKit,
+- **Vrátit změny loga** – vrátí pole podle uuCourseKit (jen když nějaká úprava čeká),
 - **Obnovit obrázky loga** – znovu nakreslí a nahraje vygenerované obrázky (např. po neúspěšném nahrání),
+- **Otevřít Vizuální nastavení v uuCourseKit** – otevře vizuální nastavení kurzu v prohlížeči,
 - **Požádat agenta** – agent logo upraví v chatu (nástroje `course_logo_get` a `course_logo_set`; v režimu Plán se logo měnit nedá).
 
-Do uuCourseKit se logo nahraje při [publikaci](11-versions-and-publishing.md#logo-kurzu-při-publikaci): pošlou se jen změněná pole a pak dva vygenerované obrázky, pro sdílení (1200 × 630) a ikona (32 × 32). Obrázek, který má v uuCourseKit vlastní, se nepřepíše. Kdo nemá právo měnit vizuální nastavení, dostane při publikaci upozornění; obsah kurzu se přesto publikuje a úpravy loga zůstanou. Logo se ukazuje i v přepínači kurzů.
+Další nastavení (vlastní logo, obrázek pro sociální sítě, ikona, horní lišta) najdete v **⋯ → Otevřít Vizuální nastavení v uuCourseKit**.
+
+Do uuCourseKit se logo nahraje při [publikaci](11-versions-and-publishing.md#logo-kurzu-při-publikaci): pošlou se jen změněná pole a pak dva vygenerované obrázky, pro sdílení (1200 × 630) a ikona (32 × 32). Obrázek, který má v uuCourseKit vlastní, se nepřepíše. Kdo nemá právo měnit vizuální nastavení, dostane při publikaci upozornění; obsah kurzu se přesto publikuje a úpravy loga zůstanou. Logo se ukazuje i na nástěnce, v náhledu kurzu a (jako ikona) v přepínači kurzů.
 
 ## Generování obrázků
 

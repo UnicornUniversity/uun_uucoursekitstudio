@@ -14,13 +14,16 @@ The **Course logo** card is the first on the Graphics tab. It edits the visual s
 
 The preview is drawn by the same component as in uuCourseKit (`Plus4U5Elements.Logo.View`). The **Logo · Icon · Sharing** switch also shows the icon and the picture for sharing a link, which are generated from the logo. Offline the app shows its own tile instead of the preview.
 
-Edits stay with you until you publish the course. A badge on the card shows how many fields wait for publishing. The **⋯** menu offers:
+Edits stay with you until you publish the course. While any waits, the card shows the badge **waits for publish**; its tooltip tells which fields changed. The **⋯** menu offers:
 
-- **Discard edits** – sets the fields back to uuCourseKit,
+- **Take back the logo changes** – sets the fields back to uuCourseKit (only while an edit waits),
 - **Refresh the logo pictures** – draws and uploads the generated pictures again (e.g. after a failed upload),
+- **Open Visual settings in uuCourseKit** – opens the visual settings of the course in the browser,
 - **Ask the agent** – the agent edits the logo in the chat (the `course_logo_get` and `course_logo_set` tools; the logo cannot be changed in Plan mode).
 
-The logo goes to uuCourseKit on [publish](11-versions-and-publishing.md#course-logo-on-publish): only the changed fields are sent, then the two generated pictures, for sharing (1200 × 630) and the icon (32 × 32). A picture uuCourseKit has of its own is not overwritten. Whoever may not change the visual settings gets a warning on publish; the content of the course is published anyway and the logo edits stay. The logo is also shown in the course switcher.
+Further settings (a logo of its own, the picture for social networks, the icon, the top bar) are in **⋯ → Open Visual settings in uuCourseKit**.
+
+The logo goes to uuCourseKit on [publish](11-versions-and-publishing.md#course-logo-on-publish): only the changed fields are sent, then the two generated pictures, for sharing (1200 × 630) and the icon (32 × 32). A picture uuCourseKit has of its own is not overwritten. Whoever may not change the visual settings gets a warning on publish; the content of the course is published anyway and the logo edits stay. The logo is also shown on the dashboard, in the course preview and (as the icon) in the course switcher.
 
 ## Image generation
 
