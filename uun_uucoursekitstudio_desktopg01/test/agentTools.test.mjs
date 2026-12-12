@@ -257,3 +257,16 @@ test("course_logo_set tells the window (onLogo)", async () => {
   await tools.find((x) => x.name === "course_logo_set").handler({ textBackground: "dark" }, {});
   assert.equal(heard, 1);
 });
+
+test("course_logo_set is a writing tool (not in Plan mode); it checks colours and a downloaded logo", async () => {
+  assert.ok(WRITE_TOOLS.includes("course_logo_set"));
+  assert.ok(writeToolNames().includes("mcp__course-studio__course_logo_set"));
+  const { tools } = createCourseTools({ dir: path.join(os.tmpdir(), "no-such-course-dir") });
+  const set = tools.find((x) => x.name === "course_logo_set");
+  const r = await set.handler({ textBackground: "dark" }, {});
+  assert.match(r.content[0].text, /download the course first/);
+  const { z } = await import("zod");
+  const schema = z.object(set.inputSchema);
+  assert.equal(schema.safeParse({ background: { from: "#112233", to: "#445566" } }).success, true);
+  assert.equal(schema.safeParse({ background: { from: "red" } }).success, false);
+});

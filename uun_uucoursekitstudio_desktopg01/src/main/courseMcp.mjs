@@ -30,7 +30,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -264,9 +264,10 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
       })),
     tool("course_logo_set", "Change the logo of the course: only the given fields (title and subtitle as { cs, en, … } — give every language the logo has; textBackground; background; imageUri (null = no picture); imagePlacement; companyLogoUri). Saved here and uploaded to uuCourseKit when the author publishes, with the pictures generated from it. Read course_logo_get first and say what you change.", {
       title: z.record(z.string(), z.string()).optional(), subtitle: z.record(z.string(), z.string()).optional(), textBackground: z.enum(["dark", "light"]).optional(),
-      background: z.object({ from: z.string(), to: z.string().optional(), direction: z.enum(["bottomRight", "topRight"]).optional() }).optional(),
+      background: z.object({ from: z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb"), to: z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb").optional(), direction: z.enum(["bottomRight", "topRight"]).optional() }).optional(),
       imageUri: z.string().url().nullable().optional(), imagePlacement: z.enum(["upFront", "watermark"]).optional(), companyLogoUri: z.string().url().nullable().optional(),
     }, guard(async (patch) => {
+      if (!(await readLogo(dir))) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
       const l = await setLogoLocal(dir, patch);
       onLogo();
       return text({ ok: true, pending: l.pending });

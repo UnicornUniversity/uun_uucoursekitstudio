@@ -80,3 +80,8 @@ test("saving the chat and recording the session at the same time lose nothing", 
   assert.equal(c.sessionId, "S9");
   assert.equal(c.entries.length, 1);
 });
+
+test("the prompt allows the logo tools", () => {
+  const p = courseAgentPrompt({ courseName: "K", languages: ["cs"], editingLanguage: "cs" });
+  assert.match(p, /course_logo_get, course_logo_set/);
+});
