@@ -287,7 +287,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
   const api = {
     "app:info": async () => ({ root, ...appInfo() }),
     "account:status": () => auth.status(),
-    "account:login": () => auth.login(),
+    "account:login": async () => { await auth.login(); return auth.status(); }, // login() gives the tokens; the toast needs { name }
     "account:logout": () => auth.logout(),
     "account:cancelLogin": () => auth.cancel?.() ?? false,
     "account:reopenLogin": () => auth.reopen?.() ?? false,

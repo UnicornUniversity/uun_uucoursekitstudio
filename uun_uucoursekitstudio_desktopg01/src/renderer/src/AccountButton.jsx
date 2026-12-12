@@ -30,7 +30,7 @@ export default function AccountButton({ account, onChange }) {
 
   async function signIn() {
     setBusy(true);
-    try { const r = await call("account:login"); toast(t(`Přihlášeno do Plus4U jako ${r?.name ?? ""}.`, `Signed in to Plus4U as ${r?.name ?? ""}.`)); }
+    try { const r = await call("account:login"); toast(r?.name ? t(`Přihlášeno do Plus4U jako ${r.name}.`, `Signed in to Plus4U as ${r.name}.`) : t("Přihlášeno do Plus4U.", "Signed in to Plus4U.")); }
     catch (e) { if (!/cancel/i.test(e.message)) toast(t(`Přihlášení do Plus4U se nepodařilo: ${e.message}`, `Couldn’t sign in to Plus4U: ${e.message}`), { err: true }); }
     finally { setBusy(false); onChange(); }
   }
