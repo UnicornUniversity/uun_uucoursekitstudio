@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app: 'unsafe-inline' 'unsafe-eval' https://*.plus4u.net; style-src 'self' app: 'unsafe-inline' https://*.plus4u.net https://fonts.googleapis.com; font-src 'self' data: https://*.plus4u.net https://fonts.gstatic.com; img-src 'self' app: data: blob: https:; connect-src 'self' app: https://*.plus4u.net;" />
+<title>Logo</title>
+<!-- The page of the hidden window that draws the logo pictures (logoRender.mjs): only the uu5 loader and the bundle, none of the app's
+     stylesheets or theme, so Plus4U5Elements.Logo looks as in uuCourseKit; transparent, so the rounded corners stay transparent. -->
+<style>html,body{margin:0;padding:0;background:transparent}</style>
+<script src="https://cdn.plus4u.net/uu-uu5loaderg01/1.0.0/uu5loaderg01.min.js" crossorigin></script>
+<script src="https://cdng02.plus4u.net/b686718ad49d3ec4d88936576cd830c2/uu-uu5g05/1.x/assets/example-config.js?base=0" crossorigin></script>
+</head>
+<body>
+<div id="uu5"></div>
+<script>
+  window.addEventListener("DOMContentLoaded", () => {
+    window.Uu5Loader.import(new URL("dist/app.js", location.href).href).catch((e) => { window.__logoError = String(e && e.message || e); });
+  });
+</script>
+</body>
+</html>

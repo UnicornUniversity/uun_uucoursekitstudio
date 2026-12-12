@@ -84,7 +84,7 @@ app.whenReady().then(async () => {
   const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, auth, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   const api = createApi({
     photoDir: path.join(app.getPath("userData"), "photos"),
-    renderLogo: createLogoRenderer({ BrowserWindow, origin: ORIGIN, preload: path.join(import.meta.dirname, "preload.cjs") }),
+    renderLogo: createLogoRenderer({ BrowserWindow, origin: ORIGIN }),
     setup,
     reveal: (p) => shell.showItemInFolder(p),
     trash: (p) => shell.trashItem(p),

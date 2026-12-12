@@ -1,4 +1,4 @@
-// A page for the hidden window that draws the pictures uuCourseKit generates from the logo (logoRender.mjs): social (Plus4U5Elements.Logo
+// A page for the hidden window (logo-render.html: no app stylesheets or theme) that draws the pictures uuCourseKit generates from the logo (logoRender.mjs): social (Plus4U5Elements.Logo
 // "_center", 1200 px wide) and icon (Uu5Elements.TouchButton "s"); when drawn, their rectangles are in window.__logoRects.
 import React from "react";
 import { useEffect, useRef, useState } from "uu5g05";
@@ -9,8 +9,6 @@ export default function LogoRender({ logo, types }) {
   const [libs, setLibs] = useState(null);
   const refs = { social: useRef(null), icon: useRef(null) };
   useEffect(() => {
-    // the rounded corners show the page: transparent (inline !important beats the theme's body background in styles.css)
-    for (const el of [document.documentElement, document.body]) el.style.setProperty("background", "transparent", "important");
     Promise.all([loadPlus4U(), window.Uu5Loader.import("uu5g05-elements").then((m) => m.default ?? m)])
       .then(([P, E]) => setLibs({ P, E }), (e) => { window.__logoError = String(e?.message ?? e); });
   }, []);

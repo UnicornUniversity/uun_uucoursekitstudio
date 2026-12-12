@@ -18,7 +18,7 @@ module.exports = {
     "src/main/**/*",
     "docs/user/**/*.md", // the user guide shown in the app (Help → User Guide…)
     // the window: the built bundle and the static files, not its sources
-    "src/renderer/index.html", "src/renderer/theme.js", "src/renderer/styles.css",
+    "src/renderer/index.html", "src/renderer/logo-render.html", "src/renderer/theme.js", "src/renderer/styles.css",
     "src/renderer/vendor/**/*", "src/renderer/assets/**/*", "src/renderer/dist/**/*",
     "!src/renderer/src/**",
     // modules of the window that the main process uses too (plans, rules, the language)
