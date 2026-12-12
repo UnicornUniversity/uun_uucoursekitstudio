@@ -26,6 +26,8 @@ import { SyncDialog } from "./SyncDialog.jsx";
 import StructureView from "./StructureView.jsx";
 import StatesView from "./StatesView.jsx";
 import GraphicsView from "./GraphicsView.jsx";
+import { logoFieldLabels } from "./LogoCard.jsx";
+import { iconProps } from "./logoProps.js";
 import { stateLabel } from "./states.jsx";
 import CoursePreview, { reviewPlaceKey } from "./CoursePreview.jsx";
 import ChangeReview from "./ChangeReview.jsx";
@@ -113,6 +115,8 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const setTreeOpen = (v) => (docked ? setTreePinned(v) : setPeek(v)); // a pick in the slid-out panel folds it away
   const [pulling, setPulling] = useState(null);
   const [lastPull, setLastPull] = useState(null);
+  const [logo, setLogo] = useState(null); // the course logo: its icon in the switcher
+  useEffect(() => { const l = () => call("course:logo", dir).then(setLogo, () => setLogo(null)); l(); return on("course:logoChanged", (e) => { if (!e?.dir || e.dir === dir) l(); }); }, [dir, lastPull]);
   const toast = useToast();
   const sameCourse = (d) => d?.split(/[\\/]/).pop() === dir.split(/[\\/]/).pop();
 
@@ -148,6 +152,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       else toast(t(`Kurz stažen: ${r.counts.lesson} lekcí, ${r.counts.knowledgeCard} kartiček, ${r.counts.question} otázek, ${r.counts.test} testů.${r.localChangesKept ? ` Lokální změny (${r.localChangesKept}) jsou ve verzi „Před stažením“.` : ""}`,
         `Course downloaded: ${r.counts.lesson} lessons, ${r.counts.knowledgeCard} cards, ${r.counts.question} questions, ${r.counts.test} tests.${r.localChangesKept ? ` Local changes (${r.localChangesKept}) are kept in the version “Before download”.` : ""}`), { ms: 6000 });
       if (r.images?.failed) setTimeout(() => toast(t(`${r.images.failed === r.images.total ? "Obrázky kurzu" : `Některé obrázky kurzu (${r.images.failed})`} se nepodařilo stáhnout. Stáhnou se, až je otevřete.`, `${r.images.failed === r.images.total ? "The pictures of the course" : `Some pictures of the course (${r.images.failed})`} could not be downloaded. They are downloaded when you open them.`), { ms: 8000 }), 6200);
+      if (r.logoConflict?.length) setTimeout(() => toast(t(`Logo se mezitím změnilo i v uuCourseKit. Platí vaše úprava, při publikaci přepíše: ${logoFieldLabels(r.logoConflict)}.`, `The logo changed in uuCourseKit meanwhile too. Your edit stays and overwrites it on publish: ${logoFieldLabels(r.logoConflict)}.`), { ms: 10000 }), 6400);
       // the shared data of the branch (rules, materials, check) come with the download when nothing local is lost; otherwise the strip asks
       try {
         const sh = await call("share:auto", dir);
@@ -408,7 +413,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
             {/* the header of uu5Mock Studio: the switcher, the view switch, the course menu, the account — groups of buttons (.tbgroup) */}
             <div id="projpick" className="tbgroup" role="group" aria-label={t("Kurz", "Course")}>
               <button id="projbtn" type="button" aria-haspopup="menu" aria-expanded={Boolean(projMenu)} title={t(`Kurz: ${name}`, `Course: ${name}`)} onClick={toggleProj}>
-                <Ico name="folder" /><span id="projname">{name}</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+                {logo ? <span className="ctile-icon proj-logo" aria-hidden="true" style={{ background: iconProps(logo).cssBackground }} /> : <Ico name="folder" />}<span id="projname">{name}</span><svg className="zcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
               </button>
               {projMenu && (
                 // one menu for the course: what to do with this course, then the other courses

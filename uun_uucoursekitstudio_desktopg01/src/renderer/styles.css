@@ -150,6 +150,9 @@ body[data-glass] .ef-seg,body[data-glass] .ef-lang{background:var(--glass-thin);
 .ctile.tone-light .ctile-top{background:rgba(255,255,255,.35)}
 .ctile-img.watermark{right:-6%;bottom:-10%;width:60%;max-height:90%;opacity:.18}
 .ctile-titleimg{display:block;margin:12px 14px 0;max-width:70%;max-height:48%;object-fit:contain;object-position:left top}
+.proj-logo{display:inline-block;flex:none;width:20px;height:20px;overflow:hidden;border-radius:6px}
+.pub-logo{display:flex;align-items:flex-start;gap:10px}
+.pub-logo > .ico{width:20px;height:20px;flex:none;margin-top:1px}
 .ctile-icon{display:inline-block;width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#083da8,#0094dd)}
 #dash-grid.list .ctile-top,#dash-grid.list .ctile-title,#dash-grid.list .ctile-sub{display:none}
 #dash-grid.list .dc-pic .ctile-img{width:70%;right:15%;bottom:15%;max-height:70%}
@@ -691,7 +694,7 @@ body[data-glass] #dash-top .tbgroup{background:var(--glass-thin);border-color:va
 #dash-top .pubbtn:not(.has) .pubcount{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc)}
 #acctgrp{display:inline-flex;align-items:center}
 @container (max-width:1100px){#dash-top #projbtn{max-width:220px}}
-@container (max-width:1000px){#dash-top .tbgroup button > span:not(.rbadge):not(.pubcount):not(#projname){display:none}#dash-top #projbtn{max-width:170px}}
+@container (max-width:1000px){#dash-top .tbgroup button > span:not(.rbadge):not(.pubcount):not(#projname):not(.proj-logo){display:none}#dash-top #projbtn{max-width:170px}}
 #dash-top #projbtn .ico{width:15px;height:15px;flex:none}
 .ans-img{flex-wrap:wrap}.ans-gen{display:flex;gap:6px;flex-basis:100%;margin-top:6px}.ans-gen .field{flex:1;min-width:0}
 

@@ -6,6 +6,7 @@ import { call, on, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { HandOverCard } from "./ChangePack.jsx";
+import { logoFieldLabels } from "./LogoCard.jsx";
 
 const LIST_MAX = 8; // rows of a group shown before "Show all"
 const GROUPS = [
@@ -60,6 +61,8 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
       toast(back ? t(`uuCourseKit při publikaci odpojil obrázek témat: ${names}. Studio je obnovilo ze zálohy, nahrají se další publikací.`, `uuCourseKit dropped the picture of topics when publishing: ${names}. Studio restored them from its copy; the next publish uploads them.`)
         : t(`uuCourseKit při publikaci odpojil obrázek témat: ${names}. Některé se nepodařilo obnovit, nastavte je znovu.`, `uuCourseKit dropped the picture of topics when publishing: ${names}. Some could not be restored; set them again.`), { err: !back, ms: 12000 });
     }
+    if (r.logo && !r.logo.ok) toast(r.logo.denied ? t("Logo se nepodařilo uložit: nemáte v uuCourseKit právo měnit vizuální nastavení. Změna zůstává a čeká.", "The logo could not be saved: you may not change Visual settings in uuCourseKit. The change stays and waits.") : t(`Logo se nepodařilo uložit: ${r.logo.error}`, `The logo could not be saved: ${r.logo.error}`), { err: true, ms: 10000 });
+    else if (r.logo?.images && !r.logo.images.ok) toast(t(`Logo je uložené, ale jeho obrázky se nenahrály: ${r.logo.images.error}. V Grafice → Logo kurzu → ⋯ je zkuste obnovit.`, `The logo is saved but its pictures were not uploaded: ${r.logo.images.error}. Try again in Graphics → Course logo → ⋯.`), { err: true, ms: 10000 });
     // the shared data went to the branch attachments with it: say so only when it did not go smoothly
     if (r.ok && r.share?.error) toast(t(`Sdílená data se do větve nenahrála: ${r.share.error}`, `The shared data was not uploaded to the branch: ${r.share.error}`), { err: true, ms: 9000 });
     else if (r.ok && r.share?.conflict) toast(t("Sdílená data se nenahrála: ve větvi jsou novější od jiného autora. Viz Kontrola → Report → Sdílená data.", "The shared data was not uploaded: the branch has newer data from another author. See Check → Report → Shared data."), { err: true, ms: 9000 });
@@ -117,6 +120,7 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
       {result && !result.ok && result.failed && (
         <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div>{(result.failed.code || result.failed.errorMap) && <details className="pub-err"><summary className="mute">{t("Podrobnosti chyby z uuCourseKit", "Error details from uuCourseKit")}{result.failed.code ? `: ${result.failed.code}` : ""}</summary><pre>{JSON.stringify(result.failed.errorMap ?? { code: result.failed.code }, null, 2)}</pre></details>}<div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
       )}
+      {preview?.logo && <div className="cv-card pub-logo"><Ico name="sparkle" /><span className="grow"><b>{t("Logo kurzu", "Course logo")}</b><span className="mute"> · {logoFieldLabels(preview.logo.fields)}</span><div className="mute">{t("Uloží se do Vizuálního nastavení kurzu a vygenerují se z něj obrázky pro sdílení a ikona.", "Saved to the Visual settings of the course; the sharing picture and the icon are generated from it.")}</div></span></div>}
       {partial && preview?.tree?.length > 0 && <PickTree tree={preview.tree} pick={pick} onPick={setPicked} added={preview.added ?? []} lang={lang} disabled={loading || running} />}
       {preview && changes.length > 0 && (
         // a short summary first: a new course has hundreds of new items, the lists below show only their start
