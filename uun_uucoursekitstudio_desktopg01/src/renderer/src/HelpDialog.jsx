@@ -5,7 +5,7 @@ import React from "react";
 import { useState, useEffect, useRef, useMemo } from "uu5g05";
 import { call } from "./api.js";
 import { markdownDoc } from "./markdown.js";
-import { parseChapters, searchDocs, queryWords, headingSlug } from "./helpDocs.js";
+import { parseChapters, searchDocs, queryWords, headingSlug } from "@uun/uustudio-core/helpDocs";
 import { Ico } from "./ui.jsx";
 import { t, uiLang } from "./i18n.js";
 

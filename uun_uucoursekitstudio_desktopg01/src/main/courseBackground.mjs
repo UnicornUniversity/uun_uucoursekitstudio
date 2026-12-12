@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { backgroundPrompt } from "./imagePrompt.mjs";
 import { sniffImageType } from "./assets.mjs";
+import { parseHex, toHex, luminance } from "@uun/uustudio-core/color";
 
 export const VARIANTS = ["full", "dimmed"];
 export const SIZES = ["m", "l", "xl"];
@@ -22,20 +23,8 @@ export const SIZE_PX = { m: [992, 1764], l: [1360, 765], xl: [1920, 1080] };
 export const DEFAULT_COLOR = "#083da8";
 const DIRECTIONS = ["bottomRight", "topRight"];
 
-const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
-export function parseHex(c) {
-  const m = HEX.exec(String(c ?? "").trim());
-  if (!m) return null;
-  const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join("") : m[1];
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-}
-export const toHex = (rgb) => `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
+export { parseHex, toHex, luminance };
 export const normHex = (c) => { const p = parseHex(c); return p ? toHex(p) : null; };
-/** Relative luminance 0–1 (WCAG). */
-export function luminance(rgb) {
-  const [r, g, b] = rgb.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 /** The tone of the text on a colour: light text on a dark background. */
 export const textToneOn = (rgb) => (luminance(rgb) < 0.36 ? "light" : "dark");
 export const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);

@@ -36,7 +36,10 @@
 | MCP over HTTP | `studioMcpHttp.mjs` (`startBrowserMcpHttp`) | the course tools for Codex |
 | Plus4U | `plus4uAuth.mjs`, `plus4uOidc.mjs`, `signInRelay.mjs`, `ebcClient.mjs` (`multipart`) | tokens for uuCourseKit, uuBookKit, uuManagementKit, Plus4U People |
 | Updates | `githubUpdates.mjs` (`checkGithub`), `selfUpdate.mjs` | [Self-update](09-self-update.md) |
-| Other | `imageGen.mjs` (OpenAI images, key store), `repo.mjs` (`accessPolicy`), `cdnCache.mjs` | pictures, the agent's file access |
+| Other | `imageGen.mjs` (OpenAI images, key store), `repo.mjs` (`accessPolicy`), `cdnCache.mjs`, `uiLang.mjs` (`L(cs, en)` of the main process) | pictures, the agent's file access, texts of the main process |
+| Project data | `store.mjs` (`.studio`, `writeJson`, `hashOf`), `history.mjs` (undo / redo), `journal.mjs`, `snapshots.mjs`, `backup.mjs`, `attachments.mjs` (chat pictures) | undo, the change history, versions, backups — the course parts are in `src/main` (`journal.mjs`, `snapshots.mjs`, `backup.mjs` configure them) |
+| Rules and content | `rules.mjs`, `rulesDoc.mjs`, `rulesShare.mjs`, `sources.mjs`, `bookDownload.mjs`, `uubmlDiagram.mjs` + `vendor/uubml`, `inlineImages.mjs`, `imagePrompt.mjs`, `color.mjs` | rules, study materials, offline books and documents, uuBml diagrams, pictures in texts |
+| Help | `helpDocs.mjs`, `helpSearch.mjs` | the user guide (also in the window) and the macOS Help menu |
 
 `appConfig.mjs` configures the core once at start (`configureCore`): the plugins the agent needs (`uu5bricks` required, `uu5-development` recommended, and from the `uu-business-products-mp` marketplace `uu-uubml-diagram`, `uubookkit`, `uumanagementkit`) and the GitHub repository of the releases (`UnicornUniversity/uun_uucoursekitstudio`). A change of the core is a change of every app that uses it: run the core tests too (`npm test` in the core folder).
 

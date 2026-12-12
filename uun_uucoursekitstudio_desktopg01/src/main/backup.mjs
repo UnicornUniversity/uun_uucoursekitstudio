@@ -12,12 +12,11 @@
 // Restore: as a new course (a new folder linked to the same branch; its last-download state comes along, so unpublished changes
 // stay unpublished changes), replacing an existing course of the same branch as a whole (after a safety backup of it), or into such
 // a course as a version (kind "backup"), which the Versions tab compares and restores item by item. Nothing outside the target folder is ever written; every file is checked against the manifest.
-import JSZip from "jszip";
-import { createHash, randomBytes } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+// The zip, the checksums, the agent's conversations and the checked restore are in @uun/uustudio-core (backup.mjs); the course is here.
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { safeRel, claudeProjectKey, backupFiles, chatSessions, zipFiles, writeBackupZip, readBackupZip, extractBackup, restoreAgentSessions, autoBackupsDir, backupSummary } from "@uun/uustudio-core/backup";
 import { KINDS, ENTITY_KINDS } from "./courseModel/normalize.mjs";
 import { VARIANTS, SIZES } from "./courseBackground.mjs";
 import { readModel, readProject, readRemote, writeJson, writeModel, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
@@ -31,28 +30,12 @@ import { freeDir, slugOf } from "./projects.mjs";
 export const BACKUP_KIND = "uucoursekit-studio-backup";
 export const BACKUP_EXT = "ckbackup";
 export const BACKUP_VERSION = 1;
-const COURSE = "course/", CLAUDE = "agent-sessions/claude/", CODEX = "agent-sessions/codex/";
+const COURSE = "course/";
 const MAX_FILES = 200000;
-const DATE = new Date("2020-01-01T00:00:00Z"); // the same bytes for the same content
-const STORED = /\.(png|jpe?g|gif|webp|zip|docx|xlsx|pptx|pdf|mp4|mp3|gz)$/i; // already compressed
-const SKIP = (name) => name === ".DS_Store" || name === "Thumbs.db" || /\.tmp$/.test(name);
 const HEX = /^[0-9a-f]{24}$/i;
 const SRC = /\/(knowledgeCard|question|lesson|topic|block|test)\/ebc\/file\/get(?:Thumbnail)?DataByBidAndOid\?([^"'\s\\<>)]*)/g;
 
-const sha256 = (data) => createHash("sha256").update(data).digest("hex");
-
-/** A path inside a backup or a folder: "a/b/c", without "..", ".", empty parts, backslashes, drive letters or a leading "/". */
-export function safeRel(rel) {
-  const s = String(rel ?? "");
-  const parts = s.split("/");
-  if (!s || s.startsWith("/") || s.includes("\\") || s.includes("\0") || /^[a-z]:/i.test(s) || parts.some((p) => !p || p === "." || p === "..")) throw new Error(`Unsafe path in the backup: ${s}`);
-  return s;
-}
-const inside = (root, rel) => {
-  const file = path.resolve(root, ...safeRel(rel).split("/"));
-  if (!file.startsWith(path.resolve(root) + path.sep)) throw new Error(`Unsafe path in the backup: ${rel}`);
-  return file;
-};
+export { safeRel, claudeProjectKey, autoBackupsDir, backupSummary };
 
 // ---- pictures of uuCourseKit ----
 
@@ -89,50 +72,6 @@ export async function isCached(dir, fileOid) {
   return false;
 }
 
-// ---- the agent's conversations (kept by Claude Code / Codex outside the course folder) ----
-
-const claudeHome = (env) => env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
-const codexHome = (env) => env.CODEX_HOME || path.join(os.homedir(), ".codex");
-/** The folder Claude Code keeps the conversations of a working folder in: the path with every other character than a letter or digit as "-". */
-export const claudeProjectKey = (dir) => path.resolve(dir).replace(/[^a-zA-Z0-9]/g, "-");
-
-async function chatSessions(dir) {
-  let st = null;
-  try { st = JSON.parse(await readFile(path.join(dir, STUDIO_DIR, "state.json"), "utf8")); } catch { return { claude: [], codex: [] }; }
-  const chats = Array.isArray(st?.chats) ? st.chats : [];
-  const ids = (k) => [...new Set(chats.map((c) => c?.[k]).filter((x) => typeof x === "string" && /^[\w-]+$/.test(x)))];
-  return { claude: ids("sessionId"), codex: ids("codexSessionId") };
-}
-
-/** Every regular file under `root` (relative paths with "/"); links and junk are left out. */
-async function filesUnder(root, rel = "") {
-  const out = [];
-  let entries = [];
-  try { entries = await readdir(path.join(root, rel), { withFileTypes: true }); } catch (e) { if (e.code === "ENOENT") return out; throw e; }
-  for (const d of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (SKIP(d.name)) continue;
-    const r = rel ? `${rel}/${d.name}` : d.name;
-    if (d.isDirectory()) out.push(...(await filesUnder(root, r)));
-    else if (d.isFile()) out.push(r);
-  }
-  return out;
-}
-
-/** The conversation files of the chats of `dir`: [{ name (in the zip), file (on disk) }]. A missing one is left out. */
-async function sessionFiles(dir, env) {
-  const { claude, codex } = await chatSessions(dir), out = [];
-  const cdir = path.join(claudeHome(env), "projects", claudeProjectKey(dir));
-  for (const id of claude) {
-    if (await stat(path.join(cdir, `${id}.jsonl`)).catch(() => null)) out.push({ name: `${CLAUDE}${id}.jsonl`, file: path.join(cdir, `${id}.jsonl`) });
-    for (const r of await filesUnder(cdir, id)) out.push({ name: `${CLAUDE}${r}`, file: path.join(cdir, ...r.split("/")) }); // its subagents
-  }
-  if (codex.length) {
-    const sroot = path.join(codexHome(env), "sessions");
-    for (const r of await filesUnder(sroot)) if (codex.some((id) => r.endsWith(`${id}.jsonl`))) out.push({ name: `${CODEX}${r}`, file: path.join(sroot, ...r.split("/")) });
-  }
-  return out;
-}
-
 // ---- export ----
 
 /**
@@ -143,19 +82,11 @@ export async function exportBackup(dir, dest, { appVersion = "", missingImages =
   const project = await readProject(dir);
   if (!project) throw new Error("This folder is not a course project.");
   const remote = await readRemote(dir).catch(() => null), model = await readModel(dir);
-  const list = [...(await filesUnder(dir)).map((r) => ({ name: `${COURSE}${r}`, file: path.join(dir, ...r.split("/")) })), ...(await sessionFiles(dir, env))];
+  const list = await backupFiles(dir, COURSE, { env });
   if (list.length > MAX_FILES) throw new Error(`The course has ${list.length} files, more than ${MAX_FILES}.`);
-  const zip = new JSZip(), files = {};
-  let done = 0;
-  for (const it of list) {
-    const data = await readFile(it.file);
-    files[it.name] = { size: data.length, sha256: sha256(data) };
-    zip.file(it.name, data, { date: DATE, binary: true, createFolders: false, compression: STORED.test(it.name) ? "STORE" : "DEFLATE" });
-    if (++done % 50 === 0) onProgress({ step: "read", done, total: list.length });
-  }
+  const { zip, files } = await zipFiles(list, { onProgress });
   const snapshots = new Set(Object.keys(files).map((n) => /^course\/\.studio\/snapshots\/([^/]+)\//.exec(n)?.[1]).filter(Boolean)).size;
-  let chats = 0;
-  try { chats = (JSON.parse(await readFile(path.join(dir, STUDIO_DIR, "state.json"), "utf8")).chats ?? []).length; } catch { /* no chats */ }
+  const { chats } = await chatSessions(dir);
   const manifest = {
     kind: BACKUP_KIND, version: BACKUP_VERSION, appVersion, createdAt: now.toISOString(),
     // a course not linked (yet) has no course: `origin` says which branch its content came from
@@ -165,69 +96,22 @@ export async function exportBackup(dir, dest, { appVersion = "", missingImages =
     missingImages: missingImages.map(({ fileOid, kind = null, oid = null, error = null }) => ({ fileOid, kind, oid, error })),
     files,
   };
-  zip.file("manifest.json", JSON.stringify(manifest, null, 2), { date: DATE, createFolders: false });
-  onProgress({ step: "write", done: 0, total: 100 });
-  const tmp = `${dest}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
-  try {
-    await new Promise((resolve, reject) => {
-      const out = createWriteStream(tmp);
-      zip.generateNodeStream({ type: "nodebuffer", streamFiles: true, compression: "DEFLATE", compressionOptions: { level: 6 } }, (m) => onProgress({ step: "write", done: Math.round(m.percent), total: 100 }))
-        .on("error", reject).pipe(out).on("error", reject).on("finish", resolve);
-    });
-    await rename(tmp, dest);
-  } catch (e) { await rm(tmp, { force: true }).catch(() => {}); throw e; }
+  const size = await writeBackupZip(zip, manifest, dest, { onProgress });
   const { files: _f, ...summary } = manifest;
-  return { ...summary, files: list.length, size: (await stat(dest)).size };
+  return { ...summary, files: list.length, size };
 }
 
 // ---- reading and restore ----
 
 /** A backup read back: { manifest, zip, size }. Refuses what is not a backup, a newer format and unsafe paths. */
 export async function readBackup(file) {
-  const buf = await readFile(file);
-  let zip;
-  try { zip = await JSZip.loadAsync(buf); } catch { throw new Error("The file is not a backup of a course (it is not a ZIP)."); }
-  let manifest = null;
-  try { manifest = JSON.parse(await zip.file("manifest.json")?.async("string") ?? "null"); } catch { /* below */ }
-  if (manifest?.kind !== BACKUP_KIND || !manifest.files || typeof manifest.files !== "object") throw new Error("The file is not a backup of a course.");
-  if (!(manifest.version >= 1) || manifest.version > BACKUP_VERSION) throw new Error("The backup was made by a newer version of the app: update the app first.");
+  const backup = await readBackupZip(file, { kind: BACKUP_KIND, version: BACKUP_VERSION, what: "a course" });
+  const { manifest } = backup;
   if (!manifest.course?.bid && !manifest.origin?.bid && manifest.course !== null) throw new Error("The backup does not say which course it belongs to.");
-  for (const name of Object.keys(manifest.files)) safeRel(name);
-  return { manifest, zip, size: buf.length };
+  return backup;
 }
 
-/** What the window shows about a backup (the manifest without the file list). */
-export const backupSummary = ({ manifest, size }) => {
-  const { files, ...m } = manifest;
-  return { ...m, size, files: Object.keys(files).length };
-};
-
-/**
- * Writes the files of the backup under `prefix` into `target`, each checked against its size and hash first. filter(rel) picks the
- * files; overwrite false keeps a file that is already there. → the number of files written.
- */
-async function extract({ manifest, zip }, prefix, target, { filter = () => true, overwrite = true } = {}) {
-  const todo = [];
-  for (const [name, info] of Object.entries(manifest.files)) {
-    if (!name.startsWith(prefix)) continue;
-    const rel = safeRel(name.slice(prefix.length));
-    if (!filter(rel)) continue;
-    const f = zip.file(name);
-    if (!f) throw new Error(`The backup is damaged: ${name} is missing.`);
-    todo.push({ name, rel, info, f });
-  }
-  let n = 0;
-  for (const { name, rel, info, f } of todo) {
-    const file = inside(target, rel);
-    if (!overwrite && (await lstat(file).catch(() => null))) continue;
-    const data = await f.async("nodebuffer");
-    if (data.length !== info.size || sha256(data) !== info.sha256) throw new Error(`The backup is damaged: ${name} does not match its checksum.`);
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, data);
-    n++;
-  }
-  return n;
-}
+const extract = extractBackup;
 
 /**
  * Restores the backup as a new course project in `root` (a new folder from `name` or the name in the backup), with its chats; the
@@ -250,18 +134,10 @@ export async function restoreAsProject({ root, file, name = "", linked = true, n
     if (await stat(dir).catch(() => null)) throw new Error(`The folder already exists: ${dir}`);
     await rename(tmp, dir);
   } catch (e) { await rm(tmp, { recursive: true, force: true }).catch(() => {}); throw e; }
-  const warnings = [];
-  let chatsRestored = 0;
-  try {
-    chatsRestored += await extract(backup, CLAUDE, path.join(claudeHome(env), "projects", claudeProjectKey(dir)), { overwrite: false });
-    chatsRestored += await extract(backup, CODEX, path.join(codexHome(env), "sessions"), { overwrite: false });
-  } catch (e) { warnings.push(`The agent's conversations were not restored (${e.message}); the chats are kept, the agent starts them afresh.`); }
+  const { restored: chatsRestored, warnings } = await restoreAgentSessions(backup, dir, { env, overwrite: false });
   const project = await readProject(dir);
   return { dir, name: project.name, course: project.course, chatsRestored, warnings };
 }
-
-/** Where the backups the app makes by itself (before a course is replaced) are kept: <projects root>/.backups (not a course). */
-export const autoBackupsDir = (root) => path.join(root, ".backups");
 
 /**
  * Replaces the course `dir` (the same branch) by the backup: the whole folder — content, rules, sources, pictures, versions, history,
@@ -289,13 +165,8 @@ export async function replaceProject({ root, dir, file, appVersion = "", now = n
   await rename(dir, old);
   try { await rename(tmp, dir); } catch (e) { await rename(old, dir).catch(() => {}); await rm(tmp, { recursive: true, force: true }).catch(() => {}); throw e; }
   await rm(old, { recursive: true, force: true }).catch(() => {});
-  const warnings = [];
-  let chatsRestored = 0;
-  try {
-    // overwritten: the chats are now those of the backup (the conversations as they were are in the safety backup)
-    chatsRestored += await extract(backup, CLAUDE, path.join(claudeHome(env), "projects", claudeProjectKey(dir)));
-    chatsRestored += await extract(backup, CODEX, path.join(codexHome(env), "sessions"));
-  } catch (e) { warnings.push(`The agent's conversations were not restored (${e.message}); the chats are kept, the agent starts them afresh.`); }
+  // overwritten: the chats are now those of the backup (the conversations as they were are in the safety backup)
+  const { restored: chatsRestored, warnings } = await restoreAgentSessions(backup, dir, { env });
   return { dir, name: (await readProject(dir)).name, safety, chatsRestored, warnings };
 }
 

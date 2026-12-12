@@ -1,7 +1,7 @@
 // Remote uuCourseKit objects (dtoOut) → the local course model and back to the identity the app needs for publishing.
 // The local model keeps business attributes only; technical ones go to `meta` (stored in .studio/remote.json).
 // Read/write differences: see docs/phase0-findings.md.
-import { createHash } from "node:crypto";
+import { stableStringify, hashOf } from "@uun/uustudio-core/store";
 
 /** Kinds of the local model: folder on disk and uuCmd entity name. `course` is a single file. */
 export const KINDS = {
@@ -32,13 +32,8 @@ function split(obj) {
   return { data, meta };
 }
 
-/** Stable JSON (sorted keys) — for hashes and diffs. */
-export function stableStringify(v) {
-  if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
-  if (v && typeof v === "object") return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(",")}}`;
-  return JSON.stringify(v ?? null);
-}
-export const hashOf = (v) => createHash("sha1").update(stableStringify(v)).digest("hex");
+/** Stable JSON (sorted keys) — for hashes and diffs (in the core). */
+export { stableStringify, hashOf };
 
 /**
  * Normalizes what pull loaded into { model, meta, issues }:

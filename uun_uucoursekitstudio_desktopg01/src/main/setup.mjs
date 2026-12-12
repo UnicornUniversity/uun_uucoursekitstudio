@@ -1,6 +1,6 @@
 // What Settings… sets up once for the whole app (as in uu5Mock Studio): Claude Code and its plugins, Codex and its plugins, and picture
 // generation (OpenAI key kept encrypted by the system, on / off, model). The logic is in the shared core; this wires it to the window.
-import { L } from "./uiLang.mjs";
+import { L } from "@uun/uustudio-core/uiLang";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";

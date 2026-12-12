@@ -1,7 +1,7 @@
 // What the window may ask the main process for (exposed through preload.cjs as window.studio). Kept free of Electron so it can be tested.
 // Every project path the window sends is checked to lie inside the projects folder.
 import { randomUUID } from "node:crypto";
-import { L } from "./uiLang.mjs";
+import { L } from "@uun/uustudio-core/uiLang";
 import { reviewState, setReviewed, readMarks, fpMatches } from "./review.mjs";
 import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
 import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey, packCount } from "./changePack.mjs";
@@ -38,17 +38,17 @@ import { remoteStatus, pullKeepingLocal } from "./sync/sync.mjs";
 import { previewPublish, publishCourse } from "./sync/publish.mjs";
 import { createCourseKitClient } from "./courseKitClient.mjs";
 import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
-import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "./bookDownload.mjs";
+import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "@uun/uustudio-core/bookDownload";
 import { createAgentSessions } from "./agentSession.mjs";
-import { createHistory } from "./history.mjs";
+import { createHistory } from "@uun/uustudio-core/history";
 import { recordChange, recordPublish, readJournal, journalEntry, objectOf, pruneJournal, MERGE_WITHIN } from "./journal.mjs";
 import { topicPrompt, styleRules, backgroundRules, backgroundPrompt, logoRules } from "./imagePrompt.mjs";
 import { generateLogoPicture, logoPictureMessage, LOGO_WISH_MAX } from "./logoPicture.mjs";
 import { VARIANTS as BG_VARIANTS, imageOf, backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground, patternColors, configsFor, sameDimmed, copyBackground } from "./courseBackground.mjs";
-import { saveChatImages, readChatImage } from "./attachments.mjs";
+import { saveChatImages, readChatImage } from "@uun/uustudio-core/attachments";
 import { packRules, readRulesPackage, mergeRules, renumber } from "./rulesShare.mjs";
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule, TEMPLATE as RULES_TEMPLATE, GLOBAL_TEMPLATE } from "./rules.mjs";
-import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
+import { parseRules, editItem } from "@uun/uustudio-core/rulesDoc";
 import { listAgents, readLimits } from "@uun/uustudio-core";
 
 /**

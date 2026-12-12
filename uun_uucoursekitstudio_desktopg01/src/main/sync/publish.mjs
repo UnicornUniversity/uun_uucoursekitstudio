@@ -5,7 +5,7 @@
 //                order them), with local ids (local:…) replaced by the oids uuCourseKit gives.
 //  3. execute  — one call after another; a failure stops the rest and keeps what was done.
 // See docs/coursekit-model.md for the commands and their dtoIn.
-import { L as tr } from "../uiLang.mjs";
+import { L as tr } from "@uun/uustudio-core/uiLang";
 import { gapSigns } from "../courseModel/layout.mjs";
 import { entityMap, hashOf, ENTITY_KINDS } from "../courseModel/normalize.mjs";
 import { fieldChanges } from "../snapshots.mjs";

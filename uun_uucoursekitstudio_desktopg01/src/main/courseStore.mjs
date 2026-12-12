@@ -5,33 +5,15 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promise
 import path from "node:path";
 import { KINDS, ENTITY_KINDS } from "./courseModel/normalize.mjs";
 
-export const STUDIO_DIR = ".studio";
-export const RULES_FILE = "rules.md";
+import { STUDIO_DIR, RULES_FILE, writeJson } from "@uun/uustudio-core/store";
+
+export { STUDIO_DIR, RULES_FILE, writeJson };
 
 /** File name of an entity: oid, a local id `local:x` becomes `local-x` (":" is not allowed on Windows). */
 export const fileNameOf = (oid) => `${String(oid).replace(/^local:/, "local-").replace(/[^\w.-]/g, "_")}.json`;
 
 async function readJson(file, fallback = null) {
   try { return JSON.parse(await readFile(file, "utf8")); } catch (e) { if (e.code === "ENOENT") return fallback; throw new Error(`${file}: ${e.message}`); }
-}
-/**
- * Write through a temporary file, so a crash never leaves half a file. Writes of one file go one after another (the chat saves while the
- * agent records its session), each with its own temporary file.
- */
-const queues = new Map();
-let seq = 0;
-export function writeJson(file, value) {
-  const text = `${JSON.stringify(value, null, 2)}\n`;
-  const run = async () => {
-    await mkdir(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.${++seq}.tmp`;
-    await writeFile(tmp, text, "utf8");
-    await rename(tmp, file);
-  };
-  const next = (queues.get(file) ?? Promise.resolve()).then(run, run);
-  const done = next.finally(() => { if (queues.get(file) === done) queues.delete(file); });
-  queues.set(file, done);
-  return next;
 }
 
 export const emptyModel = () => ({ course: null, block: {}, topic: {}, lesson: {}, knowledgeCard: {}, question: {}, test: {} });

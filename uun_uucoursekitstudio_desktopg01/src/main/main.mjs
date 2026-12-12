@@ -1,5 +1,5 @@
 // uuCourseKit Studio — Electron main process.
-import { L, setUiLang } from "./uiLang.mjs";
+import { L, setUiLang } from "@uun/uustudio-core/uiLang";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, nativeImage, net, protocol, safeStorage, session, shell } from "electron";
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { createApi } from "./api.mjs";
 import { listProjects, projectsRoot } from "./projects.mjs";
 import { buildMenuTemplate } from "./menu.mjs";
 import { createAppUpdater } from "./appUpdate.mjs";
-import { installHelpSearch } from "./helpSearch.mjs";
+import { installHelpSearch } from "@uun/uustudio-core/helpSearch";
 import { createSetup } from "./setup.mjs";
 import { createLogoRenderer } from "./logoRender.mjs";
 

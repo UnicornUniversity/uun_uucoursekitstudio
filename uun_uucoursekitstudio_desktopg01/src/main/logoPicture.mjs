@@ -5,7 +5,7 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { readModel } from "./courseStore.mjs";
-import { L } from "./uiLang.mjs";
+import { L } from "@uun/uustudio-core/uiLang";
 import { readServerLogo, readLogo, setLogoLocal } from "./courseLogo.mjs";
 import { logoPicturePrompt } from "./imagePrompt.mjs";
 import { sniffImageType } from "./assets.mjs";

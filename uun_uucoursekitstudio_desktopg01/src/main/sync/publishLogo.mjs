@@ -3,7 +3,7 @@
 // the same Plus4U components in a hidden window (logoRender.mjs) and uploaded, unless the course has its own picture of that type.
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { L } from "../uiLang.mjs";
+import { L } from "@uun/uustudio-core/uiLang";
 import { logoChanges, readServerLogo, mergeLogo, pruneLogoLocal, writeServerLogo, saveLogo } from "../courseLogo.mjs";
 
 export const LOGO_TYPES = ["social", "icon"];

@@ -1,5 +1,5 @@
 // The agent of a course: one Claude or Codex conversation at a time per project, the course tools, the chats in .studio/state.json.
-import { L } from "./uiLang.mjs";
+import { L } from "@uun/uustudio-core/uiLang";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { plansFromHistory } from "../renderer/src/coursePlan.js";

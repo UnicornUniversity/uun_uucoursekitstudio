@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { Ico } from "./ui.jsx";
 import { markdown } from "./markdown.js";
-import { parseRules, editItem, deleteItem, countRules } from "./rulesDoc.js";
+import { parseRules, editItem, deleteItem, countRules } from "@uun/uustudio-core/rulesDoc";
 import LinkPreview from "./LinkPreview.jsx";
 import { t } from "./i18n.js";
 

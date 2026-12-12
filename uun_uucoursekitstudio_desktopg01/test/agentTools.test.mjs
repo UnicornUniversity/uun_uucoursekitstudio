@@ -192,7 +192,7 @@ test("the agent lists findings and closes many at once as not a problem, with a 
 
 test("image_view shows the agent a topic's new picture and a picture sent in the chat", async () => {
   const { mkdir } = await import("node:fs/promises");
-  const { saveChatImages } = await import("../src/main/attachments.mjs");
+  const { saveChatImages } = await import("@uun/uustudio-core/attachments");
   const root = await mkdtemp(path.join(os.tmpdir(), "cktools-"));
   const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
   await pull({ dir: p.dir, client: fakeClient() });

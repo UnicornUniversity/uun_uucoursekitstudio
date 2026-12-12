@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, access } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { generateLogoPicture, LOGO_PICTURE, LOGO_WISH_MAX, shortImageUri, logoPictureMessage } from "../src/main/logoPicture.mjs";
-import { setUiLang } from "../src/main/uiLang.mjs";
+import { setUiLang } from "@uun/uustudio-core/uiLang";
 import { readLogo, logoChanges, discardLogoLocal, saveLogo, pruneLogoLocal, logoConflict, readServerLogo } from "../src/main/courseLogo.mjs";
 import { logoPicturePrompt, logoContrast } from "../src/main/imagePrompt.mjs";
 import { createProject } from "../src/main/projects.mjs";

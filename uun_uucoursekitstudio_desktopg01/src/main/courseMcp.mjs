@@ -17,11 +17,11 @@ import { topicPrompt, styleRules, backgroundRules, logoRules } from "./imageProm
 import { generateLogoPicture, shortImageUri, LOGO_WISH_MAX } from "./logoPicture.mjs";
 import { readLogo, setLogoLocal, EDITABLE } from "./courseLogo.mjs";
 import { readAsset, cachedImage } from "./assets.mjs";
-import { sniff } from "./attachments.mjs";
+import { sniff } from "@uun/uustudio-core/attachments";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 import { readPersonas, writePersonas, BLOOM, readAudit, setFindingStatus } from "./audit.mjs";
-import { diagramFromMermaid, withDiagram, withDiagramsSimpleMode, readDiagrams } from "./uubmlDiagram.mjs";
+import { diagramFromMermaid, withDiagram, withDiagramsSimpleMode, readDiagrams } from "@uun/uustudio-core/uubmlDiagram";
 
 export const SERVER = "course-studio";
 const text = (t) => ({ content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t, null, 2) }] });
@@ -29,7 +29,7 @@ const fail = (t) => ({ content: [{ type: "text", text: t }], isError: true });
 const lsi = (v, lang) => (v && typeof v === "object" ? v[lang] ?? Object.values(v).find(Boolean) ?? "" : v ?? "");
 
 import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, appendGlobalRule } from "./rules.mjs";
-import { parseRules, editItem } from "../renderer/src/rulesDoc.js";
+import { parseRules, editItem } from "@uun/uustudio-core/rulesDoc";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
 export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set", "course_logo_picture_generate"];

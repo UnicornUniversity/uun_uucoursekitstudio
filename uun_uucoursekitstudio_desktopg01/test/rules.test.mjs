@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addRule, nextRuleId, TEMPLATE } from "../src/main/rules.mjs";
-import { parseRules, editItem, countRules } from "../src/renderer/src/rulesDoc.js";
+import { parseRules, editItem, countRules } from "@uun/uustudio-core/rulesDoc";
 
 test("rules get ids and go to their section", () => {
   let { out, id } = addRule(TEMPLATE, "Cílová skupina: žáci 10–11 let", null, "R");
