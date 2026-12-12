@@ -146,6 +146,11 @@ body[data-glass] .ef-seg,body[data-glass] .ef-lang{background:var(--glass-thin);
 .ctile-title{padding:12px 14px 0;font-size:20px;font-weight:700;line-height:1.2;max-width:70%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .ctile-sub{padding:4px 14px 0;font-size:12.5px;opacity:.85;max-width:70%}
 .dc-pic .ctile-img,.ctile-img{position:absolute;right:12px;bottom:10px;width:30%;height:auto;max-height:48%;object-fit:contain;object-position:right bottom}
+.ctile.tone-light{color:#111827}
+.ctile.tone-light .ctile-top{background:rgba(255,255,255,.35)}
+.ctile-img.watermark{right:-6%;bottom:-10%;width:60%;max-height:90%;opacity:.18}
+.ctile-titleimg{display:block;margin:12px 14px 0;max-width:70%;max-height:48%;object-fit:contain;object-position:left top}
+.ctile-icon{display:inline-block;width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#083da8,#0094dd)}
 #dash-grid.list .ctile-top,#dash-grid.list .ctile-title,#dash-grid.list .ctile-sub{display:none}
 #dash-grid.list .dc-pic .ctile-img{width:70%;right:15%;bottom:15%;max-height:70%}
 
