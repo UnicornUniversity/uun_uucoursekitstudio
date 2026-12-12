@@ -8,7 +8,7 @@ import TestRun from "./TestRun.jsx";
 import { useState, useEffect, useRef, useCallback } from "uu5g05";
 import { call, lsiText } from "./api.js";
 import { Ico, useToast } from "./ui.jsx";
-import CourseTile from "./CourseTile.jsx";
+import CourseLogo from "./CourseLogo.jsx";
 import { useCourseBackground, backgroundStyle } from "./CourseBackground.jsx";
 import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 import { useTopicPicture } from "./TopicImage.jsx";
@@ -173,7 +173,7 @@ export default function CoursePreview({ start, startMode = null, dir, course, la
         {at.view === "home" && (
           <div className="cp-home">
             <div className="cp-hero" style={heroStyle}>
-              {logo ? <div className="cp-logo"><CourseTile logo={logo} fallbackTitle={courseName} lang={lang} /></div> : null}
+              {logo ? <div className="cp-logo"><CourseLogo logo={logo} type="16x9" className="plogo" fallbackTitle={courseName} lang={lang} /></div> : null}
               <div className="cp-hero-t"><span>{tr("Kurz", "Course")}</span><h1>{courseName}</h1>{plain(course.course?.desc, lang) && <p>{plain(course.course?.desc, lang)}</p>}</div>
             </div>
             {tree.blocks.map((b) => (

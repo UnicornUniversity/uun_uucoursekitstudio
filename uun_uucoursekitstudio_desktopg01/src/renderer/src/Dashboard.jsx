@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useMemo } from "uu5g05";
 import { call, lsiText, formatTs } from "./api.js";
 import { Ico, Dialog, useToast } from "./ui.jsx";
 import AccountButton from "./AccountButton.jsx";
-import CourseTile from "./CourseTile.jsx";
+import CourseLogo from "./CourseLogo.jsx";
 import { t } from "./i18n.js";
 import { useCourseUrl, URL_ERROR } from "./CourseLink.jsx";
 
@@ -98,7 +98,7 @@ export default function Dashboard({ account, onAccountChange, onOpen, onRestore,
                 <div key={p.dir} className={`dcw${drag?.dir === p.dir ? " dragging" : ""}${drag?.over === p.dir ? (drag.after ? " drop-after" : " drop-before") : ""}`} {...dragProps(p)}>
                   <button type="button" className="dc" onClick={() => open(p)} title={t(`${p.dir}\nPořadí změníte přetažením (nebo ⌥ + šipka).`, `${p.dir}\nDrag to change the order (or ⌥ + arrow).`)}
                     onKeyDown={(e) => { if (!e.altKey) return; const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); step(p, d); } }}>
-                    <div className="dc-pic">{p.logo ? <CourseTile logo={p.logo} fallbackTitle={lsiText(p.courseName) || p.name} /> : <span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span>}</div>
+                    <div className="dc-pic">{p.logo ? <CourseLogo logo={p.logo} type="16x9" className="plogo" fallbackTitle={lsiText(p.courseName) || p.name} /> : <span className="dc-initial">{(p.name || "?").trim()[0]?.toUpperCase()}</span>}</div>
                     <div className="dc-meta">
                       <b>{p.name}</b>
                       <span className="mute">{lsiText(p.courseName) || (p.course?.bid ? t(`větev ${p.course.bid}`, `branch ${p.course.bid}`) : "")}</span>
