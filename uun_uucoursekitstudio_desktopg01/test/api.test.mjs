@@ -111,3 +111,12 @@ test("the journal: a download, edits (merged while typing), undo, and putting a 
   assert.ok(one.entries.every((e) => e.items.every((i) => i.key === key)));
   assert.deepEqual(one.snapshots, []);
 });
+
+test("logo: an edit waits, Discard takes it back", async () => {
+  const { api, dir } = await setup();
+  let l = await api["course:logoSet"](dir, { textBackground: "light" });
+  assert.deepEqual(l.pending, ["textBackground"]);
+  assert.equal((await api["course:logo"](dir)).textBackground, "light");
+  l = await api["course:logoDiscard"](dir);
+  assert.deepEqual(l.pending, []);
+});

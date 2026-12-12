@@ -4,7 +4,8 @@ import { L } from "./uiLang.mjs";
 import { reviewState, setReviewed, readMarks, fpMatches } from "./review.mjs";
 import { changesFor, INCOMING_FILE, markIncomingSeen } from "./changes.mjs";
 import { packChanges, readPack, planTake, applyPack, readPacks, writePacks, markPublished, packKey } from "./changePack.mjs";
-import { readLogo } from "./courseLogo.mjs";
+import { readLogo, setLogoLocal, discardLogoLocal, readServerLogo } from "./courseLogo.mjs";
+import { uploadLogoImages } from "./sync/publishLogo.mjs";
 import { realpath } from "node:fs/promises";
 import { listProjects, createProject, projectsRoot, setProjectOrder, removeProject, linkedCourse } from "./projects.mjs";
 import { parseCourseUri } from "./courseUri.mjs";
@@ -385,6 +386,16 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       return reviewState(dir, entityMap(await readModel(dir)));
     },
     "course:logo": async (dir) => readLogo(await inRoot(dir)).catch(() => null),
+    /** An edit of the logo (the editable fields of Visual settings), uploaded on publish. */
+    "course:logoSet": async (dir, patch) => { dir = await inRoot(dir); const l = await setLogoLocal(dir, patch ?? {}); emit("course:logoChanged", { dir }); return l; },
+    "course:logoDiscard": async (dir) => { dir = await inRoot(dir); await discardLogoLocal(dir); emit("course:logoChanged", { dir }); return readLogo(dir); },
+    /** Draws and uploads the generated pictures of the logo as uuCourseKit has it (e.g. after a failed upload). */
+    "course:logoRefreshImages": async (dir) => {
+      dir = await inRoot(dir);
+      const project = await readProject(dir), logo = await readServerLogo(dir);
+      if (!logo) throw new Error(L("Logo kurzu ještě není stažené.", "The course logo is not downloaded yet."));
+      return uploadLogoImages({ client: clientFor(linkOf(project).baseUri), renderLogo, logo });
+    },
     "course:entity": async (dir, key) => {
       dir = await inRoot(dir);
       const model = await readModel(dir);
