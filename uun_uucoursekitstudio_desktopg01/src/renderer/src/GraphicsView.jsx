@@ -8,8 +8,9 @@ import { Ico, useToast } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { TopicThumb, generateTopicPicture, PictureNote } from "./TopicImage.jsx";
 import BackgroundCard from "./CourseBackground.jsx";
+import LogoCard from "./LogoCard.jsx";
 
-export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, onChanged, onRules }) {
+export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, onChanged, onRules, kit, courseName }) {
   const toast = useToast();
   const [style, setStyle] = useState(null); // the rules about pictures
   const [busy, setBusy] = useState(null); // { done, total } of generating
@@ -62,6 +63,7 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
   const qMissing = (questions ?? []).filter((q) => q.missing > 0);
   return (
     <div className="graphics-view">
+      <LogoCard dir={dir} lang={lang} kit={kit} courseName={courseName} onAsk={onAsk} />
       <BackgroundCard dir={dir} lang={lang} revision={revision} onChanged={onChanged} onRules={onRules} onAsk={onAsk} />
       <div className="cv-card gv-style">
         <div className="gv-head"><b>{t("Styl obrázků kurzu", "Picture style of the course")}</b><button type="button" onClick={onRules}>{t("Upravit v pravidlech", "Edit in the rules")}</button></div>

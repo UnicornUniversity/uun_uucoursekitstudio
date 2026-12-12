@@ -125,3 +125,28 @@ export function NoAgentNote({ what }) {
     </div>
   );
 }
+
+/** "⋯" with the less frequent actions of a row: [{ label, hint, onClick }] (falsy items are left out). */
+export function MoreMenu({ items, disabled }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const list = items.filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <span className="addmenu au-more" ref={box}>
+      <button type="button" className="icon" disabled={disabled} aria-haspopup="menu" aria-expanded={open} title={t("Další akce", "More actions")} aria-label={t("Další akce", "More actions")} onClick={() => setOpen(!open)}><Ico name="more" /></button>
+      {open && (
+        <div className="addmenu-list au-more-list" role="menu">
+          {list.map((it) => <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}><span><b>{it.label}</b>{it.hint && <span className="mute">{it.hint}</span>}</span></button>)}
+        </div>
+      )}
+    </span>
+  );
+}
