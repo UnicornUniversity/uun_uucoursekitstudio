@@ -66,19 +66,30 @@ async function writeLocal(dir, server, local) {
   else await rm(localFile(dir), { force: true });
 }
 
+// The writers of logo.local.json read, change and write it: one at a time per course, so a debounced edit of the card and a picture
+// generated meanwhile (or a prune after publish) never overwrite each other.
+const queues = new Map();
+function serial(dir, fn) {
+  const key = path.resolve(String(dir));
+  const next = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
+  const done = next.catch(() => {}).finally(() => { if (queues.get(key) === done) queues.delete(key); });
+  queues.set(key, done);
+  return next;
+}
+
 /** Saves an edit of the author (only the editable fields); a field set back to the value of uuCourseKit stops being an edit. */
-export async function setLogoLocal(dir, patch) {
+export const setLogoLocal = (dir, patch) => serial(dir, async () => {
   const server = await readServerLogo(dir), local = { ...((await readLocalLogo(dir)) ?? {}) };
   for (const k of EDITABLE) if (patch && k in patch) local[k] = patch[k] ?? null;
   await writeLocal(dir, server, local);
   return readLogo(dir);
-}
+});
 /** After a download: the edits that uuCourseKit has now too stop being edits. */
-export async function pruneLogoLocal(dir) {
+export const pruneLogoLocal = (dir) => serial(dir, async () => {
   const local = await readLocalLogo(dir);
   if (local) await writeLocal(dir, await readServerLogo(dir), local);
-}
-export const discardLogoLocal = (dir) => rm(localFile(dir), { force: true });
+});
+export const discardLogoLocal = (dir) => serial(dir, () => rm(localFile(dir), { force: true }));
 
 /** What publishing sends: { fields, dtoIn } (a removed field as null), or null when nothing waits. */
 export async function logoChanges(dir) {

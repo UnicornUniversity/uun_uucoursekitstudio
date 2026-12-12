@@ -7,7 +7,7 @@ import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { publishCourse, previewPublish } from "../src/main/sync/publish.mjs";
 import { publishLogo, typesToRender } from "../src/main/sync/publishLogo.mjs";
-import { setLogoLocal, readLogo, readServerLogo } from "../src/main/courseLogo.mjs";
+import { setLogoLocal, readLogo, readServerLogo, discardLogoLocal } from "../src/main/courseLogo.mjs";
 import { remoteCourse, fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
 
 async function downloaded() {
@@ -140,4 +140,49 @@ test("publishLogo: the refresh after setLogo fails → logo.json has what was se
   assert.equal(s.imageUri, "https://x/new.png");
   assert.equal(s.image, null, "the downloaded copy belonged to the old picture");
   assert.deepEqual((await readLogo(dir)).pending, []);
+});
+
+test("publishLogo: setLogo refuses a data: picture → sent again once without it; the rest is published, the picture stays an edit", async () => {
+  const { dir, c } = await downloaded();
+  const real = c.setLogo;
+  c.setLogo = async (dto) => { if (/^data:/.test(dto.imageUri ?? "")) { c.sent.push(["refused", Object.keys(dto)]); throw new Error("invalid dtoIn: imageUri"); } return real(dto); };
+  await setLogoLocal(dir, { textBackground: "light", imageUri: "data:image/png;base64,AAAA" });
+  const r = await publishLogo({ dir, client: c, renderLogo: render });
+  assert.equal(r.ok, true);
+  assert.equal(r.imageRefused, true);
+  assert.deepEqual(r.fields, ["textBackground"], "only what was sent");
+  assert.match(r.imageError, /invalid dtoIn/);
+  assert.match(r.message, /obrázek|picture/i);
+  assert.deepEqual(c.sent.slice(0, 2), [["refused", ["textBackground", "imageUri"]], ["setLogo", { textBackground: "light" }]]);
+  const l = await readLogo(dir);
+  assert.equal(l.textBackground, "light");
+  assert.deepEqual(l.pending, ["imageUri"], "the picture waits, the published field does not");
+  assert.match(l.imageUri, /^data:/);
+});
+
+test("publishLogo: the retry without the picture fails too → the original error, all edits stay", async () => {
+  const { dir, c } = await downloaded();
+  let n = 0;
+  c.setLogo = async (dto) => { n++; throw new Error(dto.imageUri ? "first: picture too large" : "second: something else"); };
+  await setLogoLocal(dir, { textBackground: "light", imageUri: "data:image/png;base64,AAAA" });
+  const r = await publishLogo({ dir, client: c, renderLogo: render });
+  assert.equal(n, 2);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /first: picture too large/);
+  assert.deepEqual((await readLogo(dir)).pending.sort(), ["imageUri", "textBackground"]);
+});
+
+test("publishLogo: no retry when the picture is an address or the only change is the data: picture", async () => {
+  const { dir, c } = await downloaded();
+  let n = 0;
+  c.setLogo = async () => { n++; throw new Error("refused"); };
+  await setLogoLocal(dir, { imageUri: "https://x/a.png", textBackground: "light" });
+  assert.equal((await publishLogo({ dir, client: c, renderLogo: render })).ok, false);
+  assert.equal(n, 1);
+  await discardLogoLocal(dir);
+  await setLogoLocal(dir, { imageUri: "data:image/png;base64,AAAA" });
+  n = 0;
+  const r = await publishLogo({ dir, client: c, renderLogo: render });
+  assert.equal(r.ok, false);
+  assert.equal(n, 1, "nothing else to send");
 });

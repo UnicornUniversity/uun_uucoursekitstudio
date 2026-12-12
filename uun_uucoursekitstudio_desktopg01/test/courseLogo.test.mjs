@@ -125,3 +125,18 @@ test("pruneLogoLocal drops only the edits uuCourseKit has now; writeServerLogo r
   assert.deepEqual((await readLogo(dir)).pending, ["subtitle"]);
   assert.equal((await readServerLogo(dir)).textBackground, "light");
 });
+
+test("setLogoLocal / pruneLogoLocal / discardLogoLocal are serialized per course: interleaved edits are not lost", async () => {
+  const dir = await course();
+  // not awaited one by one: a debounced logoSet of the card and a generated picture arriving at the same time
+  await Promise.all([
+    setLogoLocal(dir, { textBackground: "light" }),
+    setLogoLocal(dir, { imageUri: "data:image/png;base64,AAAA" }),
+    setLogoLocal(dir, { subtitle: { cs: "Podnadpis" } }),
+    pruneLogoLocal(dir),
+  ]);
+  assert.deepEqual((await readLogo(dir)).pending.sort(), ["imageUri", "subtitle", "textBackground"]);
+  // a discard queued after an edit runs after it
+  await Promise.all([setLogoLocal(dir, { title: { cs: "Jiný" } }), discardLogoLocal(dir)]);
+  assert.deepEqual((await readLogo(dir)).pending, []);
+});

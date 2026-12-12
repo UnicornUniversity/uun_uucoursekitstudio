@@ -1,6 +1,7 @@
 // Publishing the logo of the course: its own step next to the content (a refusal — the author may not change Visual settings — never
 // stops the rest). The changed fields go by setLogo, then the pictures uuCourseKit generates from the logo (social, icon) are drawn by
 // the same Plus4U components in a hidden window (logoRender.mjs) and uploaded, unless the course has its own picture of that type.
+import { L } from "../uiLang.mjs";
 import { logoChanges, readServerLogo, mergeLogo, pruneLogoLocal, writeServerLogo, saveLogo } from "../courseLogo.mjs";
 
 export const LOGO_TYPES = ["social", "icon"];
@@ -19,7 +20,7 @@ export async function uploadLogoImages({ client, renderLogo, logo }) {
   } catch (e) { return { ok: false, error: String(e?.message ?? e) }; }
 }
 
-/** null when nothing waits; else { ok, fields, error?, denied?, images? }. Never throws: the logo is independent of the content. */
+/** null when nothing waits; else { ok, fields, error?, denied?, images?, imageRefused?, imageError?, message? }. Never throws: the logo is independent of the content. */
 export async function publishLogo({ dir, client, renderLogo = null }) {
   let fields = [];
   try {
@@ -27,16 +28,25 @@ export async function publishLogo({ dir, client, renderLogo = null }) {
     if (!ch) return null;
     fields = ch.fields;
     const server = await readServerLogo(dir);
-    try { await client.setLogo(ch.dtoIn); }
-    catch (e) { return { ok: false, fields, error: String(e?.message ?? e), denied: isDenied(e) }; }
+    let sent = ch.dtoIn, refused = null;
+    try { await client.setLogo(sent); }
+    catch (e) {
+      // a picture generated here goes as a data: URL (tens of kB) that uuCourseKit may not take: the rest is sent once more without it,
+      // the picture stays an edit here. When that fails too, the first error is the one told.
+      const rest = Object.fromEntries(Object.entries(sent).filter(([k]) => k !== "imageUri"));
+      if (isDenied(e) || !/^data:/i.test(String(sent.imageUri ?? "").trim()) || !Object.keys(rest).length) return { ok: false, fields, error: String(e?.message ?? e), denied: isDenied(e) };
+      try { await client.setLogo(rest); } catch { return { ok: false, fields, error: String(e?.message ?? e), denied: false }; }
+      sent = rest; refused = String(e?.message ?? e); fields = fields.filter((k) => k !== "imageUri");
+    }
     // uuCourseKit has now what was sent: the copy says so (even when the download below fails) and only those edits stop being edits;
     // an edit made meanwhile (the agent, a card closing) stays for the next publish
-    const logo = mergeLogo(server, ch.dtoIn);
+    const logo = mergeLogo(server, sent);
     if (logo.imageUri !== server?.imageUri) logo.image = null; // the downloaded picture was the old one
     await writeServerLogo(dir, logo);
     await pruneLogoLocal(dir);
     const images = await uploadLogoImages({ client, renderLogo, logo });
     await saveLogo(dir, client).catch(() => null);
-    return { ok: true, fields, images };
+    const notice = refused ? { imageRefused: true, imageError: refused, message: L("Obrázek loga uuCourseKit nepřijal, ostatní změny loga jsou publikované; obrázek zůstal jen v aplikaci.", "uuCourseKit did not accept the logo picture; the other logo changes are published, the picture stays only in the app.") } : {};
+    return { ok: true, fields, images, ...notice };
   } catch (e) { return { ok: false, fields, error: String(e?.message ?? e) }; }
 }
