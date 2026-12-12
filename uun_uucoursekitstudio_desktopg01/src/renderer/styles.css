@@ -1086,8 +1086,6 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .tp-gen textarea{font-size:13px;line-height:1.45}
 .tp-gen .tp-tools .mute{font-size:12px}
 .graphics-view{display:flex;flex-direction:column;gap:14px}
-.gv-style ul{margin:6px 0 0;padding-left:18px;font-size:13px}
-.gv-style li{margin:2px 0}
 .gv-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lg-body{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:20px;margin-top:12px}
 .lg-preview{display:flex;flex-direction:column;gap:8px}
@@ -1102,9 +1100,11 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .seg button.on{background:color-mix(in srgb,var(--acc) 18%,transparent);font-weight:600}
 @media (max-width:1100px){.lg-body{grid-template-columns:1fr}}
 .lg-card .au-more-list{left:auto;right:0}
-.gv-nostyle{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.gv-nostyle p{margin:6px 0 0;font-size:13px}
 .gv-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px}
+.gv-rules{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.gv-rules .grow{flex:1}
+.gv-rules-list{flex-basis:100%;margin:4px 0 0;padding-left:18px;font-size:13px}
+.gv-rules-list li{margin:2px 0}
 .gv-bar .mute{font-size:13px}
 .gv-prog{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .gv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
@@ -1888,6 +1888,16 @@ button.cc-note:hover,button.cc-note.on{color:var(--acc);background:color-mix(in 
 .bg-intro{margin:0;font-size:13px}
 .bg-vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .bg-var{display:flex;flex-direction:column;gap:8px}
+.bg-var{position:relative}
+/* the preview is the button that opens the popover of the variant (colours, text, gradient, own picture) */
+button.bg-shot{width:100%;cursor:pointer;font:inherit;color:inherit}
+button.bg-shot:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+button.bg-shot:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bg-pop{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px}
+body[data-glass] .bg-pop{background:var(--g-menu,var(--panel));-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.bg-pop small{font-size:12px}
+.bg-pop .bg-pick{align-self:flex-start;margin-left:0}
+.bg-acts .au-more-list,.gv-bar .au-more-list{left:auto;right:0}
 .bg-shot{position:relative;height:170px;border-radius:12px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:14px 0 0;gap:8px}
 .bg-shot-title{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .bg-shot-title.tone-light{color:#fff}
@@ -1904,9 +1914,6 @@ button.cc-note:hover,button.cc-note.on{color:var(--acc);background:color-mix(in 
 .bg-colors label{display:inline-flex;align-items:center;gap:6px}
 .bg-colors input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
 .bg-colors select{height:26px;padding:0 6px;font-size:12.5px;width:auto}
-.bg-rules{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px}
-.bg-rules ul{flex-basis:100%;margin:2px 0;padding-left:18px}
-.bg-rules button{margin-left:auto}
 .bg-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bg-prompt{margin:0;white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
 /* the preview with the background of the course, as in uuStudyEngine: the content right on the background (the cards keep their own
@@ -2350,6 +2357,9 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 /* a finding: the less frequent actions under "⋯" */
 .au-more{display:inline-flex}
 .au-more-list{left:0;right:auto;width:280px}
+/* the items of the ⋯ menu: left aligned, the hint may wrap (an item without a class would get the centred one-line pill button) */
+.au-more-list button{justify-content:flex-start;white-space:normal;line-height:1.3}
+.au-more-list button.sep{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
 .od-u{font-size:13px;font-weight:500;color:var(--mute);line-height:0}
 .au-upkeep{align-items:flex-start}
 .au-upkeep > .primary{margin-top:2px}

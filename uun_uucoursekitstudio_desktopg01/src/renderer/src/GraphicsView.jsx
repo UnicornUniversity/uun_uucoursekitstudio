@@ -1,18 +1,37 @@
 // The tab Graphics: the background of the course (CourseBackground.jsx) and what pictures the course has and needs — the pictures of the topics (generate the missing ones in the style of the
-// course, one by one or all at once, or ask the agent), the style the pictures follow (rules about pictures), and the questions with
+// course, one by one or all at once, or ask the agent), one bar with the rules about pictures and the background, and the questions with
 // pictures as answers (T04 / T05) that miss some.
 import React from "react";
 import { useState, useEffect } from "uu5g05";
 import { call, lsiText } from "./api.js";
-import { Ico, useToast } from "./ui.jsx";
+import { Ico, useToast, MoreMenu } from "./ui.jsx";
 import { t, plural } from "./i18n.js";
 import { TopicThumb, generateTopicPicture, PictureNote } from "./TopicImage.jsx";
-import BackgroundCard from "./CourseBackground.jsx";
+import BackgroundCard, { useCourseBackground } from "./CourseBackground.jsx";
 import LogoCard from "./LogoCard.jsx";
+
+/** One bar of the rules for the whole tab: the rules about pictures (section "Grafika") and about the background ("Pozadí kurzu"). */
+function RulesBar({ dir, revision, onRules, onAsk, bgRules }) {
+  const [style, setStyle] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { call("assets:styleRules", dir).then(setStyle, () => setStyle([])); }, [dir, revision]);
+  const all = [...(style ?? []), ...(bgRules ?? [])];
+  return (
+    <div className="gv-rules">
+      <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)} disabled={!all.length}>
+        {t("Pravidla grafiky", "Graphics rules")}: <b>{style == null ? "…" : all.length}</b>
+      </button>
+      <span className="grow" />
+      {!all.length && style != null && onAsk && <button type="button" onClick={() => onAsk(t("Navrhni jednotný styl obrázků témat a pozadí pro tento kurz (cílová skupina, obsah) v několika krátkých pravidlech. Po mém souhlasu je zapiš do pravidel kurzu do oddílů Grafika a Pozadí kurzu.", "Propose a consistent picture style for the topics and the background of this course (audience, content) as a few short rules. Once I agree, record them in the course rules in the sections Grafika and Pozadí kurzu."))}>{t("Navrhnout s agentem", "Propose with the agent")}</button>}
+      <button type="button" onClick={onRules}>{t("Upravit", "Edit")}</button>
+      {open && <ul className="gv-rules-list">{all.map((s, i) => <li key={i}>{s}</li>)}</ul>}
+    </div>
+  );
+}
 
 export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, onChanged, onRules, kit, courseName }) {
   const toast = useToast();
-  const [style, setStyle] = useState(null); // the rules about pictures
+  const bg = useCourseBackground(dir, revision); // the background of the course, with its rules
   const [busy, setBusy] = useState(null); // { done, total } of generating
   const [wish, setWish] = useState(null); // { oid, text }: what the author wants in the picture of one topic, before generating
   const [questions, setQuestions] = useState(null); // T04 / T05 with answers without a picture: [{ key, lessonOid, name, missing, total }]
@@ -27,7 +46,6 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
     finally { setBusy(null); onChanged?.(); }
   }
 
-  useEffect(() => { call("assets:styleRules", dir).then(setStyle, () => setStyle([])); }, [dir, revision]);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -63,34 +81,26 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
   const qMissing = (questions ?? []).filter((q) => q.missing > 0);
   return (
     <div className="graphics-view">
+      <RulesBar dir={dir} revision={revision} onRules={onRules} onAsk={onAsk} bgRules={bg?.rules} />
       <LogoCard dir={dir} lang={lang} kit={kit} courseName={courseName} onAsk={onAsk} />
-      <BackgroundCard dir={dir} lang={lang} revision={revision} onChanged={onChanged} onRules={onRules} onAsk={onAsk} />
-      <div className="cv-card gv-style">
-        <div className="gv-head"><b>{t("Styl obrázků kurzu", "Picture style of the course")}</b><button type="button" onClick={onRules}>{t("Upravit v pravidlech", "Edit in the rules")}</button></div>
-        {style == null ? <p className="mute">{t("Načítám…", "Loading…")}</p>
-          : style.length ? <ul>{style.map((s, i) => <li key={i}>{s}</li>)}</ul>
-          : (
-            <div className="gv-nostyle">
-              <p className="mute">{t("Kurz nemá pravidlo o stylu obrázků, generuje se ve výchozím stylu (čistá plochá ilustrace, jemné barvy, světlé pozadí, bez textu). Pro jednotný vzhled doplňte pravidla do oddílu „Grafika“, nebo nechte styl navrhnout agenta.", "The course has no rule about the picture style; pictures use the default style (clean flat illustration, soft colours, light background, no text). For a consistent look add rules to the section “Grafika”, or let the agent propose a style.")}</p>
-              {onAsk && <button type="button" onClick={() => onAsk(t("Navrhni jednotný styl obrázků témat pro tento kurz (cílová skupina, obsah) v několika krátkých pravidlech. Po mém souhlasu je zapiš do pravidel kurzu do oddílu Grafika.", "Propose a consistent picture style for the topics of this course (audience, content) as a few short rules. Once I agree, record them in the course rules in the section Grafika."))}>{t("Navrhnout styl s agentem", "Propose a style with the agent")}</button>}
-            </div>
-          )}
-      </div>
+      <BackgroundCard dir={dir} lang={lang} bg={bg} onChanged={onChanged} onAsk={onAsk} />
 
       <div className="gv-bar">
         <b>{t("Obrázky témat", "Topic pictures")}</b>
         <span className="mute">{t(`${topics.length - missing.length} z ${topics.length} má obrázek`, `${topics.length - missing.length} of ${topics.length} have a picture`)}</span>
         <span className="grow" />
         {busy?.total ? <span className="gv-prog"><span className="st run" />{t(`Pracuji ${Math.min(busy.done + 1, busy.total)}/${busy.total}…`, `Working ${Math.min(busy.done + 1, busy.total)}/${busy.total}…`)}</span> : null}
-        {untidy.length > 0 && <button type="button" disabled={Boolean(busy)} onClick={tidy} title={t("Bílé pozadí zprůhlední a obrázky ořízne na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje", "Makes the white background transparent and cuts the pictures to the drawing in the tile shape (176 × 96); nothing is generated again")}>{t(`Průhledné pozadí a tvar dlaždice (${untidy.length})`, `Transparent and tile-shaped (${untidy.length})`)}</button>}
-        {onAsk && <button type="button" disabled={Boolean(busy) || !missing.length} onClick={() => onAsk(t("Vygeneruj obrázky všem tématům, která obrázek nemají (topic_image_generate), ve stylu kurzu.", "Generate pictures for all topics without one (topic_image_generate), in the course style."))}>{t("Požádat agenta", "Ask the agent")}</button>}
         <button type="button" className="primary" disabled={Boolean(busy) || !missing.length} onClick={() => generate(missing)} title={t("Každé téma jeden obrázek přes OpenAI (zapíná se v Nastavení)", "One picture per topic with OpenAI (turned on in Settings)")}><Ico name="sparkle" />{t(`Vygenerovat chybějící (${missing.length})`, `Generate missing (${missing.length})`)}</button>
+        <MoreMenu disabled={Boolean(busy)} items={[
+          untidy.length > 0 && { label: t(`Průhledné pozadí a tvar dlaždice (${untidy.length})`, `Transparent and tile-shaped (${untidy.length})`), hint: t("Bílé pozadí zprůhlední a obrázky ořízne na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje", "Makes the white background transparent and cuts the pictures to the drawing in the tile shape (176 × 96); nothing is generated again"), onClick: tidy },
+          onAsk && missing.length > 0 && { label: t("Požádat agenta", "Ask the agent"), hint: t("Vygeneruje obrázky témat bez obrázku", "Generates the pictures of topics without one"), onClick: () => onAsk(t("Vygeneruj obrázky všem tématům, která obrázek nemají (topic_image_generate), ve stylu kurzu.", "Generate pictures for all topics without one (topic_image_generate), in the course style.")) },
+        ]} />
       </div>
 
       <div className="gv-grid">
         {topics.map((tp) => (
           <div key={tp.oid} className={`gv-tile${!tp.image && !tp.imageOid ? " missing" : ""}`}>
-            <button type="button" className="gv-pic" onClick={() => onOpen(`topic/${tp.oid}`)} title={t("Otevřít téma", "Open the topic")}>
+            <button type="button" className="gv-pic" onClick={() => onOpen(`topic/${tp.oid}`)} title={t("Otevřít téma (zadání a obrázek v editoru tématu)", "Open the topic (the prompt and picture in the topic editor)")}>
               <TopicThumb dir={dir} topic={tp} lang={lang} />
               {tp.image && <span className="ans-badge">{t("nový", "new")}</span>}
             </button>
@@ -108,7 +118,6 @@ export default function GraphicsView({ dir, tree, lang, revision, onOpen, onOpen
             ) : (
               <div className="gv-acts">
                 <button type="button" disabled={Boolean(busy)} onClick={() => setWish({ oid: tp.oid, text: "" })}><Ico name="sparkle" />{tp.image || tp.imageOid ? t("Přegenerovat", "Regenerate") : t("Vygenerovat", "Generate")}</button>
-                <button type="button" className="icon" title={t("Upravit zadání a obrázek v editoru tématu", "Edit the prompt and picture in the topic editor")} aria-label={t("Otevřít téma", "Open the topic")} onClick={() => onOpen(`topic/${tp.oid}`)}><Ico name="open" /></button>
               </div>
             )}
             <PictureNote dir={dir} oid={tp.oid} name={lsiText(tp.name, lang)} />

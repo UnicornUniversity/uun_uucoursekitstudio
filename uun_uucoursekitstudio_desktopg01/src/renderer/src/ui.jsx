@@ -144,7 +144,7 @@ export function MoreMenu({ items, disabled }) {
       <button type="button" className="icon" disabled={disabled} aria-haspopup="menu" aria-expanded={open} title={t("Další akce", "More actions")} aria-label={t("Další akce", "More actions")} onClick={() => setOpen(!open)}><Ico name="more" /></button>
       {open && (
         <div className="addmenu-list au-more-list" role="menu">
-          {list.map((it) => <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setOpen(false); it.onClick(); }}><span><b>{it.label}</b>{it.hint && <span className="mute">{it.hint}</span>}</span></button>)}
+          {list.map((it) => <button key={it.label} type="button" role="menuitem" className={it.sep ? "sep" : undefined} disabled={it.disabled} onClick={() => { setOpen(false); it.onClick(); }}><span><b>{it.label}</b>{it.hint && <span className="mute">{it.hint}</span>}</span></button>)}
         </div>
       )}
     </span>
