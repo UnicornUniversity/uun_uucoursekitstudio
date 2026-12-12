@@ -237,3 +237,23 @@ test("the changes of one request to the agent are one entry of the journal", asy
   assert.ok(entries[0].items.some((i) => i.key.startsWith("lesson/") && i.change === "added"));
   assert.equal(heard, 2);
 });
+
+test("course_logo_set saves an edit of the logo; course_logo_get shows it as pending, without the image data", async () => {
+  const { call } = await setup();
+  const set = (await call("course_logo_set", { subtitle: { cs: "Praktický kurz" }, textBackground: "light" })).json;
+  assert.deepEqual(set.pending.sort(), ["subtitle", "textBackground"]);
+  const got = (await call("course_logo_get", {})).json;
+  assert.equal(got.logo.subtitle.cs, "Praktický kurz");
+  assert.equal("imageUrl" in got.logo, false);
+  assert.deepEqual(got.editable, ["title", "subtitle", "textBackground", "background", "imageUri", "imagePlacement", "companyLogoUri"]);
+});
+
+test("course_logo_set tells the window (onLogo)", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cktools-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  await pull({ dir: p.dir, client: fakeClient() });
+  let heard = 0;
+  const { tools } = createCourseTools({ dir: p.dir, onLogo: () => heard++ });
+  await tools.find((x) => x.name === "course_logo_set").handler({ textBackground: "dark" }, {});
+  assert.equal(heard, 1);
+});

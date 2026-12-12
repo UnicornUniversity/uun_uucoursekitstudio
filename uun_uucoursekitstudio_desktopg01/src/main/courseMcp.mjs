@@ -13,7 +13,7 @@ import * as Edit from "./courseModel/edit.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
 import { topicPrompt, styleRules, backgroundRules } from "./imagePrompt.mjs";
-import { readLogo } from "./courseLogo.mjs";
+import { readLogo, setLogoLocal, EDITABLE } from "./courseLogo.mjs";
 import { readAsset, cachedImage } from "./assets.mjs";
 import { sniff } from "./attachments.mjs";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
@@ -76,7 +76,7 @@ function testCheckOf(model, oid) {
 /**
  * The tools for one course folder. `onChange(keys)` tells the window what changed.
  */
-export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onLogo = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const prev = journal ? structuredClone(entityMap(model)) : {}; // the entities as they were (the model is changed in place)
@@ -255,6 +255,22 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
     tool("course_background_remove", "Remove the background picture of a variant ('full', 'dimmed' or 'both') from the course on publish (uuStudyEngine then shows the gradient or the main colour). undo: true takes back a new picture or a removal that was not published yet.", {
       variant: z.enum(["full", "dimmed", "both"]), undo: z.boolean().optional(),
     }, guard(async ({ variant, undo }) => report(await change("updateEntity", "course", withoutBackground((await readModel(dir)).course, variant, { undo: Boolean(undo) })), {}))),
+    tool("course_logo_get", "The logo of the course (Visual settings in uuCourseKit: the tile in Plus4U, the picture for sharing and the icon are made from it): title and subtitle (per language), textBackground ('dark' = light text on a dark background, 'light' = dark text), background { from, to, direction bottomRight|topRight }, imageUri (the picture; the uuCourseKit default is <course address>/public/assets/default-logo.svg), imagePlacement upFront|watermark, companyLogoUri (footer). `pending` = fields changed here and not published yet. Also the rules of the section 'Grafika'.", {},
+      guard(async () => {
+        const logo = await readLogo(dir);
+        if (!logo) return text({ ok: false, message: "The logo is not downloaded yet: download the course first." });
+        const { imageUrl, pending, ...fields } = logo; // eslint-disable-line no-unused-vars
+        return text({ logo: fields, pending, editable: EDITABLE, rules: await backgroundRules(dir) });
+      })),
+    tool("course_logo_set", "Change the logo of the course: only the given fields (title and subtitle as { cs, en, … } — give every language the logo has; textBackground; background; imageUri (null = no picture); imagePlacement; companyLogoUri). Saved here and uploaded to uuCourseKit when the author publishes, with the pictures generated from it. Read course_logo_get first and say what you change.", {
+      title: z.record(z.string(), z.string()).optional(), subtitle: z.record(z.string(), z.string()).optional(), textBackground: z.enum(["dark", "light"]).optional(),
+      background: z.object({ from: z.string(), to: z.string().optional(), direction: z.enum(["bottomRight", "topRight"]).optional() }).optional(),
+      imageUri: z.string().url().nullable().optional(), imagePlacement: z.enum(["upFront", "watermark"]).optional(), companyLogoUri: z.string().url().nullable().optional(),
+    }, guard(async (patch) => {
+      const l = await setLogoLocal(dir, patch);
+      onLogo();
+      return text({ ok: true, pending: l.pending });
+    })),
     // the personas of the persona test (Check › Persona test): model students the course is tested with. Not the target group
     // of the rules – the test reads only these. Allowed in Plan mode too: like rules, they describe the students, not the content.
     tool("persona_list", "The personas of the persona test (Check › Persona test): model students who answer the questions of the course before and after studying. Each: id, name, background (what the student knows and does not know), goal, targetBloom, targetSuccess [from, to] (0–1). They are separate from the target group in the rules: the test reads only these.", {},
