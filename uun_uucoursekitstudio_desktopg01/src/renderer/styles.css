@@ -141,7 +141,8 @@ body[data-glass] .ef-seg,body[data-glass] .ef-lang{background:var(--glass-thin);
 /* the tile of a course, as uuCourseKit draws it from Visual settings (gradient, product type, title, picture) */
 .dc-pic:has(.ctile){display:block;place-items:initial}
 /* the logo by Plus4U5Elements.Logo (CourseLogo.jsx) in a box of the dashboard or the preview, centred */
-.dc-pic:has(.plogo){display:flex;align-items:center;justify-content:center}
+.dc-pic:has(.plogo){display:block;aspect-ratio:auto;line-height:0} /* the tile as high as the 16x9 logo: no gap above and below it */
+.dc-pic .plogo img{object-fit:contain;object-position:center} /* not the cover / top left of the tile pictures (mockstudio-app.css): it cut the logo picture */
 .plogo{width:100%;line-height:0}
 .cp-logo:has(.plogo){width:256px;aspect-ratio:auto;line-height:0} /* Logo 16x9 is at most 256 × 144 (it only scales down) */
 .ctile{position:relative;width:100%;height:100%;overflow:hidden;color:#fff;text-align:left;background:linear-gradient(135deg,#083da8,#0094dd);font-family:-apple-system,system-ui,sans-serif}
