@@ -1174,7 +1174,11 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
         return { ...c, lessons, reviewed, ...(reviewed ? { reviewedAt: m.at ?? null, reviewedBy: m.by ?? null, reviewedByMe: mine(m.by) } : {}), sort: [order.get(lessons[0]) ?? 1e6, RANK[c.kind] ?? 5, pos] };
       }).sort((a, b) => a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1] || a.sort[2] - b.sort[2]).map(({ sort, ...c }) => c);
       const count = (ch) => changes.filter((c) => c.change === ch).length;
-      return { ...r, changes, counts: { total: changes.length, added: count("added"), removed: count("removed"), changed: count("changed"), reviewed: changes.filter((c) => c.reviewed).length, reviewedByMe: changes.filter((c) => c.reviewed && c.reviewedByMe).length, reviewedByOthers: changes.filter((c) => c.reviewed && !c.reviewedByMe).length } };
+      // the logo of the course is no entity: its unpublished edit goes apart, uuCourseKit's logo before, the edited one after
+      const lc = scope === "unpublished" ? await logoChanges(dir).catch(() => null) : null;
+      const server = lc ? await readServerLogo(dir) : null;
+      const logo = lc ? { fields: lc.fields, before: { ...server, imageUrl: server?.imageUri ?? null }, after: await readLogo(dir) } : null;
+      return { ...r, changes, logo, counts: { total: changes.length, added: count("added"), removed: count("removed"), changed: count("changed"), reviewed: changes.filter((c) => c.reviewed).length, reviewedByMe: changes.filter((c) => c.reviewed && c.reviewedByMe).length, reviewedByOthers: changes.filter((c) => c.reviewed && !c.reviewedByMe).length } };
     },
     /** What the last download brought is gone through: no longer offered in the branch line and the Report. */
     "changes:incomingSeen": async (dir) => { dir = await inRoot(dir); const r = await markIncomingSeen(dir); emit("course:changed", { dir, keys: [] }); return { seenAt: r?.seenAt ?? null }; },

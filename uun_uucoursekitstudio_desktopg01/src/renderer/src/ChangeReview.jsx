@@ -11,6 +11,22 @@ import { QuestionPreview, StudentCard } from "./ItemPreview.jsx";
 import { ChangeDiff } from "./ChangeDiff.jsx";
 import { setNote, useNotes } from "./structureNotes.js";
 import { FindingCard } from "./AuditView.jsx";
+import CourseLogo from "./CourseLogo.jsx";
+import { logoFieldLabels } from "./LogoCard.jsx";
+
+/** The unpublished edit of the course logo (not an entity of the course): uuCourseKit's logo and the edited one side by side. */
+function LogoChange({ logo, lang, courseName }) {
+  return (
+    <div className="cv-card crv-logo">
+      <div className="cv-row"><b className="grow">{t("Logo kurzu", "Course logo")}</b><span className="mute">{t("změněno", "changed")}: {logoFieldLabels(logo.fields)}</span></div>
+      <div className="crv-logo-pair">
+        <figure><figcaption className="mute">{t("V uuCourseKit", "In uuCourseKit")}</figcaption><CourseLogo logo={logo.before} lang={lang} type="16x9" className="plogo" fallbackTitle={courseName} /></figure>
+        <span className="crv-logo-arrow" aria-hidden="true">→</span>
+        <figure><figcaption className="mute">{t("Po publikaci", "After publishing")}</figcaption><CourseLogo logo={logo.after} lang={lang} type="16x9" className="plogo" fallbackTitle={courseName} /></figure>
+      </div>
+    </div>
+  );
+}
 
 export const SCOPES = {
   unpublished: t("Nepublikované změny", "Unpublished changes"),
@@ -94,14 +110,15 @@ export default function ChangeReview({ dir, course, lang, scope: scope0 = "unpub
           {data?.from?.at && <span className="mute">{scope === "taken" && data.from.by?.name ? t(`od ${data.from.by.name}, `, `from ${data.from.by.name}, `) : ""}{t("proti stavu z", "against the state of")} {new Date(data.from.at).toLocaleString()}</span>}
         </div>
         <span className="grow" />
-        {c && <span className="mute">{t(`${plural(c.total, ["změna", "změny", "změn"], [])} · nové ${c.added} · změněné ${c.changed} · odebrané ${c.removed}`, `${c.total} changes · new ${c.added} · changed ${c.changed} · removed ${c.removed}`)}</span>}
+        {c && <span className="mute">{t(`${plural(c.total + (data.logo ? 1 : 0), ["změna", "změny", "změn"], [])} · nové ${c.added} · změněné ${c.changed + (data.logo ? 1 : 0)} · odebrané ${c.removed}`, `${c.total + (data.logo ? 1 : 0)} changes · new ${c.added} · changed ${c.changed + (data.logo ? 1 : 0)} · removed ${c.removed}`)}</span>}
         {scope === "incoming" && c?.total > 0 && (data.seenAt
           ? <span className="mute crv-seen"><Ico name="check" />{t("Vzato na vědomí", "Acknowledged")}</span>
           : <button type="button" className="primary" title={t("Změny ze serveru už máte v kurzu: přestanou se nabízet v řádku s větví a v Reportu. Seznam zůstane tady.", "The changes from the server are already in the course: they are no longer offered in the branch line and the Report. The list stays here.")} onClick={() => call("changes:incomingSeen", dir).then(() => { load(); onChanged?.(); }, (e) => setErr(e.message))}><Ico name="check" />{t("Beru na vědomí", "Acknowledge")}</button>)}
         <button type="button" onClick={onClose} title={t("Zavřít (Esc)", "Close (Esc)")}><Ico name="cross" />{t("Zavřít", "Close")}</button>
       </div>
       {data?.from?.note && <div className="cv-card crv-note">💬 {data.from.note}</div>}
-      {err ? <div className="cv-card cv-warn">{err}</div> : !data ? <p className="mute">{t("Načítám změny…", "Loading the changes…")}</p> : !data.changes.length ? (
+      {data?.logo && <LogoChange logo={data.logo} lang={lang} courseName={lsiText(course?.name, lang)} />}
+      {err ? <div className="cv-card cv-warn">{err}</div> : !data ? <p className="mute">{t("Načítám změny…", "Loading the changes…")}</p> : !data.changes.length ? (data.logo ? null :
         <div className="cv-card crv-empty"><Ico name="check" />{scope === "incoming" ? t("Poslední stažení nepřineslo žádné změny (nebo kurz zatím stažený jen jednou).", "The last download brought no changes (or the course was downloaded only once).") : t("Žádné změny.", "No changes.")}</div>
       ) : (
         <div className="crv-body">
