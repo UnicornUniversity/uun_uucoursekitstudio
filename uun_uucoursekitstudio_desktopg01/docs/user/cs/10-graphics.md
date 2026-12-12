@@ -2,6 +2,26 @@
 
 Kurz potřebuje obrázky témat (dlaždice v menu kurzu) a obrázky odpovědí u otázek T04 a T05. Přehled toho, co je a co chybí, je na záložce **Grafika**.
 
+## Logo kurzu
+
+Karta **Logo kurzu** je na záložce Grafika první. Upravuje vizuální nastavení kurzu v uuCourseKit:
+
+- **Název** a **Podnadpis** (zvlášť pro každý jazyk kurzu),
+- **Text** – barva textu pro **Světlé** a **Tmavé** zobrazení,
+- **Pozadí** – dvě barvy a směr přechodu,
+- **Obrázek**: **výchozí**, **odkaz** nebo **žádný**, s umístěním **V popředí** / **Vodoznak**,
+- **Patička** – grafika patičky.
+
+Náhled kreslí logo stejnou komponentou jako uuCourseKit (`Plus4U5Elements.Logo.View`). Přepínač **Logo · Ikona · Sdílení** ukazuje i ikonu a obrázek pro sdílení odkazu, které se z loga vygenerují. Bez připojení ukáže aplikace místo náhledu vlastní dlaždici.
+
+Úpravy zůstávají jen u vás, dokud kurz nepublikujete. Štítek na kartě ukazuje, kolik polí čeká na publikaci. Menu **⋯** nabízí:
+
+- **Zahodit úpravy** – vrátí pole podle uuCourseKit,
+- **Obnovit obrázky loga** – znovu nakreslí a nahraje vygenerované obrázky (např. po neúspěšném nahrání),
+- **Požádat agenta** – agent logo upraví v chatu (nástroje `course_logo_get` a `course_logo_set`; v režimu Plán se logo měnit nedá).
+
+Do uuCourseKit se logo nahraje při [publikaci](11-versions-and-publishing.md#logo-kurzu-při-publikaci): pošlou se jen změněná pole a pak dva vygenerované obrázky, pro sdílení (1200 × 630) a ikona (32 × 32). Obrázek, který má v uuCourseKit vlastní, se nepřepíše. Kdo nemá právo měnit vizuální nastavení, dostane při publikaci upozornění; obsah kurzu se přesto publikuje a úpravy loga zůstanou. Logo se ukazuje i v přepínači kurzů.
+
 ## Generování obrázků
 
 Obrázky může vytvořit obrázkový model OpenAI. Nejdřív ho zapněte: **Nastavení… → Integrace → Generování obrázků (OpenAI) → Nastavit…**
@@ -18,32 +38,32 @@ Vygenerovaný obrázek se uloží do složky `assets` kurzu a do uuCourseKit se 
 
 uuStudyEngine ukazuje kolem bílého obsahu kurzu pozadí z nastavení kurzu v uuCourseKit. **Plné** pozadí je na stránkách kurzu (přehled, témata), **ztlumené** při studiu lekcí a testů. Obrázek se vybírá podle velikosti obrazovky (m, l, xl) a má přednost před přechodem a barvou. Bez nastavených barev se použijí barvy loga kurzu.
 
-Karta **Pozadí kurzu** na záložce Grafika ukazuje obě varianty, jejich stav (*obrázek v uuCourseKit*, *nový · nahraje se při publikaci*, *odebere se při publikaci*) a barvy: hlavní barvu, tón textu (světlý text na tmavém pozadí) a přechod. Nové pozadí vznikne vždy v obou variantách a všech velikostech:
+Karta **Pozadí kurzu** na záložce Grafika ukazuje obě varianty, jejich stav (*obrázek v uuCourseKit*, *nový · nahraje se při publikaci*, *odebere se při publikaci*) a barvy. Hlavní akce je jedna, **Vygenerovat…**, a ostatní jsou v menu **⋯**. **Kliknutím na náhled varianty** se otevře popover s jejími barvami (hlavní barva, tón textu, přechod) a nahráním vlastního obrázku. Nové pozadí vznikne vždy v obou variantách a všech velikostech:
 
-- **Vygenerovat podle pravidel** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
-- **Nakreslit z barev** – klidný přechod barev kurzu s jemnými tvary, bez modelu.
-- **Vybrat obrázek** – vlastní obrázek (PNG, JPEG, WebP), ořízne se od středu na tvar každé velikosti (m na výšku pro telefony, l a xl 16 : 9).
-- **Převzít z kurzu** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.
-- **Nahrát** u plné nebo ztlumené varianty – vlastní obrázek jen pro tu variantu, použije se tak, jak je.
-- **Ztlumené při studiu** – buď klidnější vlastní obrázek (rozmazaný a tmavší), nebo **stejný obrázek jako plné** (hodí se pro světlé klidné pozadí, např. šedé s kresbou v rohu). Platí pro nově vytvořené pozadí.
-- **Odebrat obrázky** – při publikaci se obrázky odeberou a uuStudyEngine ukáže přechod nebo barvu; **Vrátit změnu** vezme nepublikovanou změnu zpět.
+- **Vygenerovat…** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
+- **⋯ → Nakreslit z barev** – klidný přechod barev kurzu s jemnými tvary, bez modelu.
+- **⋯ → Vybrat obrázek…** – vlastní obrázek (PNG, JPEG, WebP), ořízne se od středu na tvar každé velikosti (m na výšku pro telefony, l a xl 16 : 9).
+- **⋯ → Převzít z kurzu…** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.
+- **Nahrát** v popoveru plné nebo ztlumené varianty – vlastní obrázek jen pro tu variantu, použije se tak, jak je.
+- **Ztlumené při studiu** (v panelu **Vygenerovat…**) – buď klidnější vlastní obrázek (rozmazaný a tmavší), nebo **stejný obrázek jako plné** (hodí se pro světlé klidné pozadí, např. šedé s kresbou v rohu). Platí pro nově vytvořené pozadí.
+- **⋯ → Odebrat obrázky** – při publikaci se obrázky odeberou a uuStudyEngine ukáže přechod nebo barvu; **Vrátit změnu** vezme nepublikovanou změnu zpět.
 
-Totéž umí agent (nástroje `course_background_*`), např. „navrhni pravidla pro pozadí a vygeneruj ho“. Náhled a revize kurzu ukazují pozadí tak, jak ho uvidí student: obsah leží přímo na pozadí, texty mimo karty mají barvu podle tónu textu. Do uuCourseKit se pozadí nahraje při **publikaci**.
+**⋯ → Požádat agenta** předá totéž agentovi v chatu. Agent umí to samé (nástroje `course_background_*`), např. „navrhni pravidla pro pozadí a vygeneruj ho“. Náhled a revize kurzu ukazují pozadí tak, jak ho uvidí student: obsah leží přímo na pozadí, texty mimo karty mají barvu podle tónu textu. Do uuCourseKit se pozadí nahraje při **publikaci**.
 
-## Styl obrázků kurzu
+## Pravidla grafiky
 
-Karta **Styl obrázků kurzu** ukazuje pravidla o obrázcích (oddíl **Grafika** v pravidlech kurzu). Bez nich se použije výchozí styl: čistá plochá ilustrace, jemné barvy, světlé pozadí, bez textu. Pro jednotný vzhled:
+Nad kartami je jedna lišta **Pravidla grafiky**. Ukazuje počet pravidel o obrázcích (oddíl **Grafika** v pravidlech kurzu). Bez nich se použije výchozí styl: čistá plochá ilustrace, jemné barvy, světlé pozadí, bez textu. Pro jednotný vzhled:
 
-- **Navrhnout styl s agentem**: agent navrhne několik krátkých pravidel podle cílové skupiny a obsahu a po vašem souhlasu je zapíše,
-- **Upravit v pravidlech**: otevře pravidla kurzu.
+- **Navrhnout s agentem**: když pravidla nejsou, agent navrhne několik krátkých pravidel podle cílové skupiny a obsahu a po vašem souhlasu je zapíše,
+- **Upravit**: otevře pravidla kurzu.
 
 ## Obrázky témat
 
-Karta **Obrázky témat** ukazuje, kolik témat má obrázek, a mřížku témat:
+Karta **Obrázky témat** ukazuje, kolik témat má obrázek, a mřížku témat. Hlavní akce je jedna, ostatní jsou v menu **⋯**:
 
 - **Vygenerovat chybějící (N)**: vytvoří obrázek každému tématu bez obrázku, jeden po druhém, ve stylu kurzu,
-- **Požádat agenta**: totéž udělá agent v chatu,
-- **Průhledné pozadí a tvar dlaždice (N)**: u nových obrázků udělá bílé pozadí průhledné a ořízne obrázek na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje,
+- **⋯ → Požádat agenta**: totéž udělá agent v chatu,
+- **⋯ → Průhledné pozadí a tvar dlaždice (N)**: u nových obrázků udělá bílé pozadí průhledné a ořízne obrázek na kresbu ve tvaru dlaždice (176 × 96); nic se znovu negeneruje,
 - u tématu **Vygenerovat** nebo **Přegenerovat**: napíšete, co má být na obrázku jinak (nepovinné), a zvolíte **Vygenerovat** nebo **Agentovi**,
 - **Otevřít téma** a odkaz na úpravu zadání a obrázku v editoru tématu.
 

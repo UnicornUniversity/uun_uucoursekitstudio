@@ -50,8 +50,10 @@ A range of a test (`priorityRanges`, 1–10) covers the lessons from `startPoint
 - `get` sends the dtoIn as query parameters (as the uuCourseKit UI does), `post` as JSON, `postFile` as multipart (`ebcClient.multipart` of the core); an error of the `uuAppErrorMap` or a non-2xx status becomes `CourseKitError` with `cmd`, `status`, `code`, `errorMap`;
 - `listAll` pages through a list command;
 - `getBinary(url)` sends the token only to the same uuApp;
-- named calls: `loadBranch`, `loadStructure`, `loadLessonContent`, `listTests`, `getLogo`, `getEntityFile` (pictures of answers and topics, cached in `.studio/images`), `addQuestionImage`.
+- named calls: `loadBranch`, `loadStructure`, `loadLessonContent`, `listTests`, `getLogo`, `setLogo`, `setProductLogo`, `getEntityFile` (pictures of answers and topics, cached in `.studio/images`), `addQuestionImage`.
 
-Write commands used by publish: `<kind>/createToBid`, `<kind>/updateByBidAndOid`, `<kind>/setStateByBidAndOid`, `<kind>/setStateClosedByBidAndOid`, `<kind>/deleteByBidAndOid`, `question/addImageByBidAndOid`, `test/createToBid`, `test/updateByBidAndOid`, `branch/updateConfig`.
+`setLogo` is `sys/uuAppWorkspace/productInfo/setLogo` (the changed fields of the logo, a removed field as `null`). `setProductLogo(type, png)` is `sys/uuAppWorkspace/productLogo/set`: a multipart upload (`type` = `social` | `icon`, `language` = `en`, the PNG in the field `logo`). The two pictures are drawn by `logoRender.mjs` in a hidden window (`renderer/logo-render.html`, the same `Plus4U5Elements.Logo.View` as uuCourseKit; social 1200 × 630, icon 32 × 32) and uploaded by `sync/publishLogo.mjs` unless `typeMap[type].logoUri` says uuCourseKit has a picture of its own.
+
+Write commands used by publish: `<kind>/createToBid`, `<kind>/updateByBidAndOid`, `<kind>/setStateByBidAndOid`, `<kind>/setStateClosedByBidAndOid`, `<kind>/deleteByBidAndOid`, `question/addImageByBidAndOid`, `test/createToBid`, `test/updateByBidAndOid`, `branch/updateConfig`, `productInfo/setLogo`, `productLogo/set`.
 
 The app also calls other uuApps with the user's token through `uuAppGetter` in `api.mjs`: uuBookKit (`getBookStructure`, `loadPage`), uuManagementKit documents and Plus4U People (`people/findPerson`).

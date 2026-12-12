@@ -24,7 +24,8 @@ A course project is a folder in the projects root (`STUDIO_PROJECTS_DIR` or `~/D
       state.json                  the chats with the agent (entries, session ids of Claude / Codex)
       review.json                 entities marked as reviewed, with fingerprints
       audit.json, personas.json   the check of the course (runs, findings, answers) and its personas
-      logo.json, logo.<ext>       the course logo for the tile (with primaryColor, textBackground: the fallback colours of the background)
+      logo.json, logo.<ext>       the server copy of the course logo: the whole dtoOut of `getLogo` (FIELDS of `courseLogo.mjs`; primaryColor, textBackground also feed the fallback colours of the background) + `image` (the file name of the downloaded picture `imageUri`, or null)
+      logo.local.json             the author's edits of the logo, not published yet: only the changed editable fields (EDITABLE), `null` = remove the field; a field equal to the server copy is dropped
       images/<fileOid>.<ext>      cache of pictures already in uuCourseKit
       attachments/                screenshots pasted into the chat
       snapshots/<id>/             versions (same layout as the course + manifest.json)

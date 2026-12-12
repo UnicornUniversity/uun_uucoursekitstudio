@@ -58,7 +58,8 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `course:testInfo` | `dir, oid, draft?` → kind, block, lesson order, pools, ranges, issues, hidden shortfall (of the draft when given) |
 | `course:stats` | `dir` → the overview numbers (`courseStats`) and the persona used |
 | `course:questions` | `dir, { type, hidden, state }` → questions in course order with lesson and topic names |
-| `course:logo` | `dir` → the logo for the tile |
+| `course:logo` | `dir` → the logo for the window (server copy merged with the local edits): the fields, `imageUrl`, `pending` (the fields edited and not published) |
+| `course:logoSet`, `course:logoDiscard`, `course:logoRefreshImages` | `course:logoSet(dir, patch)` saves local edits of the editable fields (`logo.local.json`) and returns the logo; `course:logoDiscard(dir)` drops them; `course:logoRefreshImages(dir)` draws and uploads the generated pictures (social, icon) as uuCourseKit has the logo (`{ ok, types }`, `{ ok: false, error }`). `logoSet` and `logoDiscard` emit the event `course:logoChanged { dir }` |
 | `course:background`, `course:backgroundImage` | `dir` → both variants of the background as uuStudyEngine resolves them (`{ full, dimmed: { image, config, look, url, download? }, pending, rules }`); `course:backgroundImage(dir, variant)` downloads a picture of uuCourseKit not in the cache |
 | `course:backgroundColors(dir, variant, config)`, `course:backgroundGenerate(dir, { mode, extra, colors, lang, dimmed })`, `course:backgroundPrompt(dir, extra, lang)`, `course:backgroundPick(dir, { dimmed, variant })`, `course:backgroundCopy(dir, courseUrl)`, `course:backgroundRemove(dir, variant, undo)` | change the background (undoable changes of the course settings; the pictures wait in `course.backgroundFile` until publish) |
 | `course:pull` | `dir` → `{ pulledAt, counts, logo, issues, localChangesKept, beforeSnapshot, snapshot }`; progress `pull:progress` |
@@ -146,6 +147,7 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | --- | --- | --- |
 | `menu:action` | action id (`settings:open`, `project:new`, `project:open:<dir>`, `project:close`, `rules:global`, `edit:undo`, `edit:redo`, `course:*`, `chat:*`, `agent:plans`, `update:check`, `app:help`, `app:tour`) | the menu |
 | `course:changed` | `{ dir, keys }` | edits by the agent, undo / redo, publish, accepted findings, sources |
+| `course:logoChanged` | `{ dir }` | `course:logoSet`, `course:logoDiscard`; the logo card and the course switcher reload |
 | `rules:changed` | `{ dir }` | the agent's rules tools, rules import |
 | `agent:event` | `{ dir, chatId, ev }` (event shape of the core) | `agentSession.mjs` |
 | `audit:progress` | `{ dir, runId, … }` | `auditRunner.mjs` |

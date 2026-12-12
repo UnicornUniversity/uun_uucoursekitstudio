@@ -128,6 +128,12 @@ Zapnutím **I nezměněné (poslat znovu)** se do uuCourseKit znovu pošlou vše
 
 Když některé kartičky nebo otázky jednotný vzhled nemají (vznikly dřív nebo přišly z uuCourseKit), ukáže se nahoře v **Kontrole › Report** karta **Údržba kurzu** s jejich počtem. Tlačítko **Sjednotit vzhled** obalí texty celého kurzu do `Uu5Bricks.Section` s `Uu5RichTextBricks.Block`: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou beze změny. Nové a upravené kartičky a otázky dostávají tento vzhled automaticky. Změnu vrátí **Zpět**.
 
+### Logo kurzu při publikaci
+
+Nepublikované úpravy [loga kurzu](10-graphics.md#logo-kurzu) se v náhledu publikace ukážou jako řádek **Logo kurzu**. Při výběru **Vybrat…** ho zaškrtnete jako ostatní položky. Publikace pošle jen změněná pole a pak vygeneruje a nahraje obrázek pro sdílení a ikonu (obrázek, který má v uuCourseKit vlastní, nechá být). Nakonec logo znovu stáhne. Když nemáte právo měnit vizuální nastavení, aplikace to ohlásí zvlášť, obsah kurzu se přesto publikuje a úpravy loga zůstanou k dalšímu pokusu.
+
+Při **Stažení** se nastavení loga stáhne znovu a vaše lokální úpravy zůstanou. Pole, které jste změnili tady i v uuCourseKit, aplikace oznámí hláškou o konfliktu; platí vaše úprava, dokud ji nezahodíte.
+
 ### Konflikty
 
 Konflikt je položka změněná u vás i v uuCourseKit od posledního stažení. U každé zvolte **Co platí**: **Moje**, nebo **Z uuCourseKit** (u položky smazané v uuCourseKit také **Obnovit moji** nebo **Smazat**). Tlačítka v hlavičce skupiny rozhodnou všechny najednou: **Vše moje** / **Vše z uuCourseKit**, **Obnovit všechny moje** / **Smazat všechny**. Bez rozhodnutí konfliktů publikovat nejde. Vaše verze zůstane i ve verzi **Před publikací**.

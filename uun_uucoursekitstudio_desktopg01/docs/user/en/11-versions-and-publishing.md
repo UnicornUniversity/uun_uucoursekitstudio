@@ -128,6 +128,12 @@ With **Unchanged too (send again)** on, every block, lesson, card, question and 
 
 When some cards or questions do not have the unified look (made earlier or downloaded from uuCourseKit), a **Course upkeep** card with their number appears at the top of **Check › Report**. Its **Unify the look** button wraps the texts of the whole course in `Uu5Bricks.Section` with `Uu5RichTextBricks.Block`: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay as they are. New and edited cards and questions get this look automatically. **Undo** takes it back.
 
+### Course logo on publish
+
+Unpublished edits of the [course logo](10-graphics.md#course-logo) show up in the publish preview as a **Course logo** row. With **Pick…** you tick it like the other items. Publishing sends only the changed fields and then generates and uploads the picture for sharing and the icon (a picture uuCourseKit has of its own is left alone). At the end it downloads the logo again. If you may not change the visual settings, the app reports it separately, the content of the course is published anyway and the logo edits stay for the next try.
+
+On **Download** the logo settings are fetched again and your local edits stay. A field you changed both here and in uuCourseKit is reported with a conflict message; your edit applies until you discard it.
+
 ### Conflicts
 
 A conflict is an item changed both here and in uuCourseKit since the last download. For each, choose **What applies**: **Mine** or **From uuCourseKit** (for an item deleted in uuCourseKit also **Restore mine** or **Delete**). The buttons in the head of the group decide all of them at once: **All mine** / **All from uuCourseKit**, **Restore all mine** / **Delete all**. You cannot publish until the conflicts are resolved. Your version is also kept in the **Before publishing** version.

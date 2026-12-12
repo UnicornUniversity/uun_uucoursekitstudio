@@ -2,6 +2,26 @@
 
 A course needs topic pictures (the tiles in the course menu) and pictures as answers of T04 and T05 questions. What exists and what is missing is on the **Graphics** tab.
 
+## Course logo
+
+The **Course logo** card is the first on the Graphics tab. It edits the visual settings of the course in uuCourseKit:
+
+- **Title** and **Subtitle** (separately for each language of the course),
+- **Text** – the text colour for the **Light** and **Dark** display,
+- **Background** – two colours and the direction of the gradient,
+- **Picture**: **default**, **link** or **none**, placed **In front** / as a **Watermark**,
+- **Footer** – the footer graphic.
+
+The preview is drawn by the same component as in uuCourseKit (`Plus4U5Elements.Logo.View`). The **Logo · Icon · Sharing** switch also shows the icon and the picture for sharing a link, which are generated from the logo. Offline the app shows its own tile instead of the preview.
+
+Edits stay with you until you publish the course. A badge on the card shows how many fields wait for publishing. The **⋯** menu offers:
+
+- **Discard edits** – sets the fields back to uuCourseKit,
+- **Refresh the logo pictures** – draws and uploads the generated pictures again (e.g. after a failed upload),
+- **Ask the agent** – the agent edits the logo in the chat (the `course_logo_get` and `course_logo_set` tools; the logo cannot be changed in Plan mode).
+
+The logo goes to uuCourseKit on [publish](11-versions-and-publishing.md#course-logo-on-publish): only the changed fields are sent, then the two generated pictures, for sharing (1200 × 630) and the icon (32 × 32). A picture uuCourseKit has of its own is not overwritten. Whoever may not change the visual settings gets a warning on publish; the content of the course is published anyway and the logo edits stay. The logo is also shown in the course switcher.
+
 ## Image generation
 
 Pictures can be created by an OpenAI image model. Turn it on first: **Settings… → Integrations → Picture generation (OpenAI) → Set up…**
@@ -18,32 +38,32 @@ A generated picture is saved to the `assets` folder of the course and uploaded t
 
 uuStudyEngine shows the background from the course settings in uuCourseKit around the white content of the course. The **full** background is on the course pages (overview, topics), the **dimmed** one while studying lessons and tests. The picture is picked by the screen size (m, l, xl) and is shown over the gradient and the colour. Without colour settings the colours of the course logo are used.
 
-The **Course background** card on the Graphics tab shows both variants, their state (*picture in uuCourseKit*, *new · uploaded on publish*, *removed on publish*) and colours: the main colour, the text tone (light text on a dark background) and the gradient. A new background is always made in both variants and all sizes:
+The **Course background** card on the Graphics tab shows both variants, their state (*picture in uuCourseKit*, *new · uploaded on publish*, *removed on publish*) and colours. There is one main action, **Generate…**, and the others are in the **⋯** menu. **A click on the preview of a variant** opens a popover with its colours (the main colour, the text tone, the gradient) and the upload of your own picture. A new background is always made in both variants and all sizes:
 
-- **Generate by the rules** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. Two pictures are generated: a wide one for large screens and a tall one for phones. The dimmed variant is made from the picture (blurred and darker).
-- **Draw from the colours** – a calm gradient of the course colours with soft shapes, no model.
-- **Choose a picture** – your own picture (PNG, JPEG, WebP), cut from its centre to the shape of each size (m portrait for phones, l and xl 16 : 9).
-- **Take over from a course** – paste the address of another course in uuCourseKit (with `?bid=`); the app downloads its background pictures and colours and sets them on the open course.
-- **Upload** at the full or dimmed variant – your own picture for that variant only, used as it is.
-- **Dimmed while studying** – either a quieter picture of its own (blurred and darker) or **the same picture as the full one** (fits a light, calm background, e.g. grey with a drawing in a corner). Applies to a new background.
-- **Remove pictures** – the pictures are removed on publish and uuStudyEngine shows the gradient or the colour; **Take back** undoes a change not published yet.
+- **Generate…** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. Two pictures are generated: a wide one for large screens and a tall one for phones. The dimmed variant is made from the picture (blurred and darker).
+- **⋯ → Draw from the colours** – a calm gradient of the course colours with soft shapes, no model.
+- **⋯ → Choose a picture…** – your own picture (PNG, JPEG, WebP), cut from its centre to the shape of each size (m portrait for phones, l and xl 16 : 9).
+- **⋯ → Take over from a course…** – paste the address of another course in uuCourseKit (with `?bid=`); the app downloads its background pictures and colours and sets them on the open course.
+- **Upload** in the popover of the full or dimmed variant – your own picture for that variant only, used as it is.
+- **Dimmed while studying** (in the **Generate…** panel) – either a quieter picture of its own (blurred and darker) or **the same picture as the full one** (fits a light, calm background, e.g. grey with a drawing in a corner). Applies to a new background.
+- **⋯ → Remove pictures** – the pictures are removed on publish and uuStudyEngine shows the gradient or the colour; **Take back** undoes a change not published yet.
 
-The agent can do the same (the `course_background_*` tools), e.g. “propose rules for the background and generate it”. The preview and review of the course show the background as the student will see it: the content lies right on it, the texts outside the cards take the text tone. The background goes to uuCourseKit on **publish**.
+**⋯ → Ask the agent** hands the same to the agent in the chat. The agent can do the same (the `course_background_*` tools), e.g. “propose rules for the background and generate it”. The preview and review of the course show the background as the student will see it: the content lies right on it, the texts outside the cards take the text tone. The background goes to uuCourseKit on **publish**.
 
-## Picture style of the course
+## Graphics rules
 
-The **Picture style of the course** card shows the rules about pictures (the **Grafika** section of the course rules). Without them the default style is used: clean flat illustration, soft colours, light background, no text. For a consistent look:
+Above the cards there is one **Graphics rules** bar. It shows the number of rules about pictures (the **Grafika** section of the course rules). Without them the default style is used: clean flat illustration, soft colours, light background, no text. For a consistent look:
 
-- **Propose a style with the agent**: the agent proposes a few short rules for the audience and content and records them once you agree,
-- **Edit in the rules**: opens the course rules.
+- **Propose with the agent**: when there are no rules, the agent proposes a few short rules for the audience and content and records them once you agree,
+- **Edit**: opens the course rules.
 
 ## Topic pictures
 
-The **Topic pictures** card tells how many topics have a picture and shows a grid of topics:
+The **Topic pictures** card tells how many topics have a picture and shows a grid of topics. There is one main action, the others are in the **⋯** menu:
 
 - **Generate missing (N)**: creates a picture for each topic without one, one by one, in the course style,
-- **Ask the agent**: the agent does the same in the chat,
-- **Transparent and tile-shaped (N)**: for new pictures makes the white background transparent and cuts the picture to the drawing in the tile shape (176 × 96); nothing is generated again,
+- **⋯ → Ask the agent**: the agent does the same in the chat,
+- **⋯ → Transparent and tile-shaped (N)**: for new pictures makes the white background transparent and cuts the picture to the drawing in the tile shape (176 × 96); nothing is generated again,
 - on a topic **Generate** or **Regenerate**: write what the picture should show differently (optional) and choose **Generate** or **To the agent**,
 - **Open the topic** and a link to editing the prompt and picture in the topic editor.
 
