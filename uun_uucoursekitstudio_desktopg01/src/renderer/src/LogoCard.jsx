@@ -1,22 +1,83 @@
 // The card Course logo on the Graphics tab: the logo as uuCourseKit draws it (logo, icon, sharing) and the fields of the tab Basic of
-// its Visual settings. Edits are saved a moment after typing (course:logoSet) and uploaded with the next publish.
-import React from "react";
+// its Visual settings. Edits are saved a moment after typing (course:logoSet) and uploaded with the next publish; the picture of the
+// logo can be generated (course:logoGenerate). Layout: the switch of the views in the header, a preview stage of one fixed size for
+// all views (the logo scaled to fit), the settings as a form in groups.
+import React, { useLayoutEffect } from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call, on } from "./api.js";
-import { MoreMenu, useToast } from "./ui.jsx";
+import { Ico, MoreMenu, useToast } from "./ui.jsx";
 import { t } from "./i18n.js";
 import CourseLogo, { CourseIcon } from "./CourseLogo.jsx";
+import { backgroundCss } from "./logoProps.js";
 
 const FIELD_LABEL = { title: () => t("název", "title"), subtitle: () => t("podnadpis", "subtitle"), textBackground: () => t("barva textu", "text colour"), background: () => t("pozadí", "background"), imageUri: () => t("obrázek", "picture"), imagePlacement: () => t("umístění obrázku", "picture placement"), companyLogoUri: () => t("patička", "footer") };
 export const logoFieldLabels = (fields) => (fields ?? []).map((f) => FIELD_LABEL[f]?.() ?? f).join(", ");
+
+/** The natural width of what is drawn in each view (the Logo lays itself out by its width): scaled to the stage. */
+const NATURAL = { hero: 440, social: 1200 };
+
+/** Draws `children` at their own size and scales them to fit the box (contain, centred); the layout never depends on them. */
+function Fit({ children, width, className = "" }) {
+  const outer = useRef(null), inner = useRef(null);
+  const [k, setK] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const o = outer.current, i = inner.current;
+      if (!o || !i || !i.offsetWidth || !i.offsetHeight) return;
+      setK(Math.min(o.clientWidth / i.offsetWidth, o.clientHeight / i.offsetHeight));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(outer.current); ro.observe(inner.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className={`lg-fit ${className}`} ref={outer}>
+      <div className="lg-fit-in" ref={inner} style={{ width, transform: `translate(-50%, -50%) scale(${k || 1})`, visibility: k ? "visible" : "hidden" }}>{children}</div>
+    </div>
+  );
+}
+
+/** A segmented switch: [value, label, title?] options. */
+function Seg({ value, options, onChange, label }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([k, l, title]) => <button key={k} type="button" aria-pressed={value === k} className={value === k ? "on" : ""} title={title} onClick={() => onChange(k)}>{l}</button>)}
+    </div>
+  );
+}
+
+/** A button with a small menu of choices ("Vybrat…"). */
+function PickMenu({ label, items, disabled }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <span className="addmenu lg-pick" ref={box}>
+      <button type="button" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>
+      {open && (
+        <div className="addmenu-list lg-pick-list" role="menu">
+          {items.filter(Boolean).map((it) => <button key={it.label} type="button" role="menuitem" aria-checked={it.on} onClick={() => { setOpen(false); it.onClick(); }}><span><b>{it.on ? "✓ " : ""}{it.label}</b>{it.hint && <span className="mute">{it.hint}</span>}</span></button>)}
+        </div>
+      )}
+    </span>
+  );
+}
 
 export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   const toast = useToast();
   const [logo, setLogo] = useState(null);
   const [draft, setDraft] = useState(null); // the fields being typed, saved after a pause
   const [view, setView] = useState("hero");
-  const [linkOpen, setLinkOpen] = useState(false); // the "link…" mode of the picture while its address is being typed
-  const [busy, setBusy] = useState(false); // refreshing the pictures
+  const [linkOpen, setLinkOpen] = useState(false); // the "own link" mode of the picture while its address is being typed
+  const [busy, setBusy] = useState(null); // "images" (refreshing the pictures) | "generate" (generating the picture of the logo)
+  const [wish, setWish] = useState(null); // the panel Generate: the wish for the model
   const draftRef = useRef(null);
   draftRef.current = draft;
   const load = () => call("course:logo", dir).then(setLogo, () => setLogo(null));
@@ -32,12 +93,25 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   }, [draft]);
   useEffect(() => () => { if (draftRef.current) call("course:logoSet", dir, draftRef.current).catch(() => {}); }, [dir]); // a draft not saved yet goes on leaving
   const refreshImages = () => {
-    setBusy(true);
+    setBusy("images");
     call("course:logoRefreshImages", dir).then((r) => {
       if (!r?.ok) toast(r?.error ?? t("Obrázky loga se nepodařilo nahrát.", "The logo pictures could not be uploaded."), { err: true });
       else if (r.types?.length) toast(t(`Nahráno: ${r.types.join(", ")}.`, `Uploaded: ${r.types.join(", ")}.`));
       else toast(t("Nebylo co nahrát: obrázky loga jsou aktuální nebo je nelze vykreslit.", "Nothing to upload: the logo pictures are up to date or cannot be drawn."));
-    }, (e) => toast(e.message, { err: true })).finally(() => setBusy(false));
+    }, (e) => toast(e.message, { err: true })).finally(() => setBusy(null));
+  };
+  const generate = async (extra) => {
+    setWish(null); setBusy("generate");
+    try {
+      // what was typed goes first, so the generated picture is not overwritten by a draft saved after it
+      if (draftRef.current) { const d = draftRef.current; setDraft(null); await call("course:logoSet", dir, d); }
+      setLinkOpen(false);
+      const r = await call("course:logoGenerate", dir, { extra, lang });
+      if (r?.logo) setLogo(r.logo);
+      if (!r?.ok) toast(r?.message ?? t("Obrázek se nepodařilo vygenerovat.", "The picture could not be generated."), { err: true, ms: 9000 });
+      else toast(t("Obrázek loga vygenerován; do uuCourseKit se nahraje při publikaci.", "Logo picture generated; uploaded to uuCourseKit when you publish."));
+    } catch (e) { toast(e.message, { err: true, ms: 9000 }); }
+    finally { setBusy(null); }
   };
   if (!logo) return <div className="cv-card lg-card"><b>{t("Logo kurzu", "Course logo")}</b><p className="mute">{t("Logo se stáhne s kurzem.", "The logo comes with the course download.")}</p></div>;
 
@@ -48,52 +122,139 @@ export default function LogoCard({ dir, lang, kit, courseName, onAsk }) {
   const own = (key) => shown[key]?.[lang] ?? "";
   const bg = shown.background ?? { from: "#083da8", to: "#0094dd", direction: "bottomRight" };
   const defaultImage = kit?.baseUri ? `${kit.baseUri}/public/assets/default-logo.svg` : null;
-  const imageMode = linkOpen ? "link" : !shown.imageUri ? "none" : shown.imageUri === defaultImage ? "default" : "link";
+  const generated = /^data:/.test(shown.imageUri ?? "");
+  const imageMode = linkOpen ? "link" : !shown.imageUri ? "none" : shown.imageUri === defaultImage ? "default" : generated ? "generated" : "link";
+  const IMAGE_NAME = { none: t("bez obrázku", "no picture"), default: t("výchozí uuCourseKit", "uuCourseKit default"), generated: t("vygenerovaný", "generated"), link: t("vlastní odkaz", "own link") };
   const pending = logo.pending ?? [];
   const settingsUrl = kit?.baseUri && kit?.bid ? `${kit.baseUri}/visualSettings?bid=${kit.bid}` : null;
+  const textTone = shown.textBackground ?? "dark";
+  // where each view is used (all three listed, the one shown stressed: the same height in every view)
+  const USES = [
+    ["hero", t("Logo", "Logo"), t("dlaždice kurzu v Plus4U a v uuCourseKit", "the course tile in Plus4U and uuCourseKit")],
+    ["icon", t("Ikona", "Icon"), t("záložka prohlížeče a seznamy; vytvoří se z loga při publikaci", "browser tab and lists; made from the logo on publish")],
+    ["social", t("Sdílení", "Sharing"), t("náhled odkazu na sociálních sítích (anglicky, 1200 px); vytvoří se z loga při publikaci", "link preview on social networks (English, 1200 px); made from the logo on publish")],
+  ];
 
   return (
     <div className="cv-card lg-card">
-      <div className="gv-head">
+      <div className="gv-head lg-head">
         <b>{t("Logo kurzu", "Course logo")}</b>
-        <span className="grow" />
         {pending.length > 0 && <span className="bg-state new" title={logoFieldLabels(pending)}>{t("čeká na publikaci", "waits for publish")}</span>}
+        {busy === "generate" && <span className="gv-prog"><span className="st run" />{t("Generuji obrázek…", "Generating the picture…")}</span>}
+        <span className="grow" />
+        <Seg label={t("Náhled", "Preview")} value={view} onChange={setView} options={[["hero", t("Logo", "Logo")], ["icon", t("Ikona", "Icon")], ["social", t("Sdílení", "Sharing")]]} />
         <MoreMenu items={[
           pending.length > 0 && { label: t("Vrátit změny loga", "Take back the logo changes"), hint: logoFieldLabels(pending), onClick: () => { setDraft(null); setLinkOpen(false); call("course:logoDiscard", dir).then(setLogo, (e) => toast(e.message, { err: true })); } },
-          { label: t("Obnovit obrázky loga", "Refresh the logo pictures"), hint: t("Znovu vykreslí a nahraje obrázek pro sdílení a ikonu", "Draws and uploads the sharing picture and the icon again"), disabled: busy, onClick: refreshImages },
+          { label: t("Obnovit obrázky loga", "Refresh the logo pictures"), hint: t("Znovu vykreslí a nahraje obrázek pro sdílení a ikonu", "Draws and uploads the sharing picture and the icon again"), disabled: Boolean(busy), onClick: refreshImages },
           settingsUrl && { label: t("Otevřít Vizuální nastavení v uuCourseKit", "Open Visual settings in uuCourseKit"), hint: t("Další nastavení: logo, sociální sítě, ikona, horní lišta", "More settings: logo, social, icon, top bar"), onClick: () => window.open(settingsUrl, "_blank") },
-          onAsk && { label: t("Požádat agenta", "Ask the agent"), onClick: () => onAsk(t("Navrhni logo kurzu (course_logo_get) podle pravidel v oddílu Grafika: název, podnadpis, barvy pozadí a textu. Po mém souhlasu ho nastav (course_logo_set).", "Propose the course logo (course_logo_get) by the rules in the section Grafika: title, subtitle, background and text colours. Once I agree, set it (course_logo_set).")) },
+          onAsk && { label: t("Požádat agenta", "Ask the agent"), hint: t("Navrhne celé logo: texty, barvy i obrázek", "Proposes the whole logo: texts, colours and the picture"), onClick: () => onAsk(t("Navrhni celé logo kurzu (course_logo_get) podle pravidel v oddílu Grafika: název, podnadpis, barvy pozadí a textu a obrázek loga (jednoduchý symbol tématu kurzu). Po mém souhlasu ho nastav (course_logo_set) a obrázek vygeneruj (course_logo_picture_generate).", "Propose the whole course logo (course_logo_get) by the rules in the section Grafika: title, subtitle, background and text colours, and the logo picture (a simple symbol of the subject). Once I agree, set it (course_logo_set) and generate the picture (course_logo_picture_generate).")) },
         ]} />
       </div>
       <div className="lg-body">
-        <div className="lg-preview">
-          {view === "icon" ? <CourseIcon logo={shown} size="xl" /> : <CourseLogo logo={shown} lang={view === "social" ? "en" : lang} type={view === "social" ? "_center" : "hero"} fallbackTitle={courseName} />}
-          <div className="seg">
-            {[["hero", t("Logo", "Logo")], ["icon", t("Ikona", "Icon")], ["social", t("Sdílení", "Sharing")]].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>)}
+        <div className="lg-side">
+          <div className={`lg-stage view-${view}`} aria-label={t("Náhled loga", "Logo preview")}>
+            {view === "icon" ? (
+              <div className="lg-icons">
+                <Fit className="lg-icon-big"><CourseIcon logo={shown} size="s" /></Fit>
+                <figure className="lg-icon-real">
+                  <Fit className="lg-icon-32"><CourseIcon logo={shown} size="s" /></Fit>
+                  <figcaption>32 px</figcaption>
+                </figure>
+              </div>
+            ) : (
+              <Fit key={view} className="lg-fit-logo" width={NATURAL[view]}>
+                <CourseLogo logo={shown} lang={view === "social" ? "en" : lang} type={view === "social" ? "_center" : "hero"} fallbackTitle={courseName} />
+              </Fit>
+            )}
           </div>
+          <ul className="lg-uses">
+            {USES.map(([k, name, where]) => <li key={k} className={view === k ? "on" : ""}><b>{name}</b><span>{where}</span></li>)}
+          </ul>
         </div>
         <div className="lg-form">
-          <label>{t("Název", "Title")}<input className="field" value={own("title")} onChange={(e) => setLsi("title", e.target.value)} /></label>
-          {courseName && own("title") !== courseName && <button type="button" className="link lg-use" onClick={() => setLsi("title", courseName)}>{t("Použít název kurzu", "Use the course name")}</button>}
-          <label>{t("Podnadpis", "Subtitle")}<input className="field" value={own("subtitle")} placeholder={t("nepovinné", "optional")} onChange={(e) => setLsi("subtitle", e.target.value)} /></label>
-          <div className="lg-row"><span>{t("Text", "Text")}</span>
-            <div className="seg">{[["dark", t("Světlé", "Light")], ["light", t("Tmavé", "Dark")]].map(([k, l]) => <button key={k} type="button" aria-pressed={(shown.textBackground ?? "dark") === k} className={(shown.textBackground ?? "dark") === k ? "on" : ""} title={k === "dark" ? t("Světlý text na tmavém pozadí", "Light text on a dark background") : t("Tmavý text na světlém pozadí", "Dark text on a light background")} onClick={() => set({ textBackground: k })}>{l}</button>)}</div>
-          </div>
-          <div className="lg-row"><span>{t("Pozadí", "Background")}</span>
-            <input type="color" aria-label={t("První barva", "First colour")} value={bg.from} onChange={(e) => set({ background: { ...bg, from: e.target.value } })} />
-            <input type="color" aria-label={t("Druhá barva", "Second colour")} value={bg.to ?? bg.from} onChange={(e) => set({ background: { ...bg, to: e.target.value } })} />
-            <select className="field" aria-label={t("Směr přechodu", "Gradient direction")} value={bg.direction ?? "bottomRight"} onChange={(e) => set({ background: { ...bg, direction: e.target.value } })}><option value="bottomRight">↘</option><option value="topRight">↗</option></select>
-          </div>
-          <div className="lg-row"><span>{t("Obrázek", "Picture")}</span>
-            <select className="field" aria-label={t("Obrázek", "Picture")} value={imageMode} onChange={(e) => { const v = e.target.value; setLinkOpen(v === "link"); if (v === "none") set({ imageUri: null }); else if (v === "default") set({ imageUri: defaultImage }); else if (shown.imageUri === defaultImage) set({ imageUri: null }); }}>
-              {defaultImage && <option value="default">{t("výchozí uuCourseKit", "uuCourseKit default")}</option>}
-              <option value="link">{t("odkaz…", "link…")}</option>
-              <option value="none">{t("žádný", "none")}</option>
-            </select>
-            {imageMode !== "none" && <div className="seg">{[["upFront", t("V popředí", "Up front")], ["watermark", t("Vodoznak", "Watermark")]].map(([k, l]) => <button key={k} type="button" aria-pressed={(shown.imagePlacement ?? "upFront") === k} className={(shown.imagePlacement ?? "upFront") === k ? "on" : ""} onClick={() => set({ imagePlacement: k })}>{l}</button>)}</div>}
-          </div>
-          {imageMode === "link" && <input className="field" aria-label={t("Odkaz na obrázek", "Picture address")} value={shown.imageUri === defaultImage ? "" : shown.imageUri ?? ""} placeholder="https://…" onChange={(e) => { const v = e.target.value.trim(); if (v === "" || v === "https://" || v === "http://") { if (shown.imageUri) set({ imageUri: null }); } else set({ imageUri: v }); }} />}
-          <label>{t("Patička", "Footer")}<input className="field" value={shown.companyLogoUri ?? ""} placeholder={t("odkaz na obrázek (nepovinné)", "picture address (optional)")} onChange={(e) => set({ companyLogoUri: e.target.value.trim() || null })} /></label>
+          <section className="lg-group">
+            <h4>{t("Text", "Text")}</h4>
+            <div className="lg-field">
+              <label htmlFor="lg-title">{t("Název", "Title")}</label>
+              <div className="lg-ctl">
+                <input id="lg-title" className="field" value={own("title")} onChange={(e) => setLsi("title", e.target.value)} />
+                {courseName && own("title") !== courseName && <button type="button" className="link lg-use" onClick={() => setLsi("title", courseName)}>{t("Použít název kurzu", "Use the course name")}</button>}
+              </div>
+            </div>
+            <div className="lg-field">
+              <label htmlFor="lg-sub">{t("Podnadpis", "Subtitle")}</label>
+              <input id="lg-sub" className="field" value={own("subtitle")} placeholder={t("nepovinné", "optional")} onChange={(e) => setLsi("subtitle", e.target.value)} />
+            </div>
+            <div className="lg-field">
+              <label>{t("Barva textu", "Text colour")}</label>
+              <div className="lg-ctl lg-inline">
+                <Seg label={t("Barva textu", "Text colour")} value={textTone} onChange={(k) => set({ textBackground: k })} options={[["dark", t("Světlé", "Light"), t("Světlý text na tmavém pozadí", "Light text on a dark background")], ["light", t("Tmavé", "Dark"), t("Tmavý text na světlém pozadí", "Dark text on a light background")]]} />
+              </div>
+            </div>
+          </section>
+          <section className="lg-group">
+            <h4>{t("Pozadí", "Background")}</h4>
+            <div className="lg-field">
+              <label>{t("Přechod", "Gradient")}</label>
+              <div className="lg-ctl lg-inline">
+                <span className="lg-chip" style={{ background: backgroundCss({ ...bg, to: bg.to ?? bg.from }) }} aria-hidden="true" />
+                <input type="color" className="lg-color" aria-label={t("První barva", "First colour")} title={t("První barva", "First colour")} value={bg.from} onChange={(e) => set({ background: { ...bg, from: e.target.value } })} />
+                <input type="color" className="lg-color" aria-label={t("Druhá barva", "Second colour")} title={t("Druhá barva", "Second colour")} value={bg.to ?? bg.from} onChange={(e) => set({ background: { ...bg, to: e.target.value } })} />
+                <select className="field lg-dir" aria-label={t("Směr přechodu", "Gradient direction")} value={bg.direction ?? "bottomRight"} onChange={(e) => set({ background: { ...bg, direction: e.target.value } })}>
+                  <option value="bottomRight">↘ {t("dolů vpravo", "down right")}</option><option value="topRight">↗ {t("nahoru vpravo", "up right")}</option>
+                </select>
+              </div>
+            </div>
+          </section>
+          <section className="lg-group">
+            <h4>{t("Obrázek", "Picture")}</h4>
+            <div className="lg-field">
+              <label>{t("Obrázek", "Picture")}</label>
+              <div className="lg-ctl lg-inline">
+                <span className={`lg-thumb${shown.imageUrl ? "" : " empty"}`} style={shown.imageUrl ? { background: backgroundCss({ ...bg, to: bg.to ?? bg.from }) } : undefined} title={IMAGE_NAME[imageMode]}>
+                  {shown.imageUrl ? <img src={shown.imageUrl} alt="" /> : "—"}
+                </span>
+                <button type="button" className={wish != null ? "on" : ""} disabled={Boolean(busy)} aria-expanded={wish != null} onClick={() => setWish(wish == null ? "" : null)} title={t("Obrázek loga přes OpenAI podle pravidel grafiky a obsahu kurzu (zapíná se v Nastavení)", "The logo picture with OpenAI by the graphics rules and the content of the course (turned on in Settings)")}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
+                <PickMenu label={t("Vybrat…", "Choose…")} disabled={Boolean(busy)} items={[
+                  defaultImage && { label: t("výchozí uuCourseKit", "uuCourseKit default"), on: imageMode === "default", onClick: () => { setLinkOpen(false); set({ imageUri: defaultImage }); } },
+                  { label: t("vlastní odkaz", "own link"), hint: t("adresa obrázku https://…", "a picture address https://…"), on: imageMode === "link", onClick: () => { setLinkOpen(true); if (shown.imageUri === defaultImage || generated) set({ imageUri: null }); } },
+                  { label: t("žádný", "none"), on: imageMode === "none", onClick: () => { setLinkOpen(false); set({ imageUri: null }); } },
+                ]} />
+                <button type="button" disabled={Boolean(busy) || (!shown.imageUri && !linkOpen)} onClick={() => { setLinkOpen(false); set({ imageUri: null }); }}>{t("Odebrat", "Remove")}</button>
+                <span className="lg-kind mute">{IMAGE_NAME[imageMode]}</span>
+              </div>
+            </div>
+            {wish != null && (
+              <div className="lg-field">
+                <span />
+                <div className="lg-gen" role="group" aria-label={t("Vygenerovat obrázek loga", "Generate the logo picture")}>
+                  <input className="field" autoFocus value={wish} placeholder={t("např. anténa LoRa, IoT uzly", "e.g. a LoRa antenna, IoT nodes")} aria-label={t("Co má obrázek ukazovat (nepovinné)", "What the picture should show (optional)")}
+                    onChange={(e) => setWish(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setWish(null); if (e.key === "Enter") generate(wish); }} />
+                  <button type="button" onClick={() => setWish(null)}>{t("Zrušit", "Cancel")}</button>
+                  <button type="button" className="primary" onClick={() => generate(wish)}><Ico name="sparkle" />{t("Vygenerovat", "Generate")}</button>
+                </div>
+              </div>
+            )}
+            {imageMode === "link" && (
+              <div className="lg-field">
+                <label htmlFor="lg-link">{t("Odkaz", "Address")}</label>
+                <input id="lg-link" className="field" value={shown.imageUri === defaultImage || generated ? "" : shown.imageUri ?? ""} placeholder="https://…" onChange={(e) => { const v = e.target.value.trim(); if (v === "" || v === "https://" || v === "http://") { if (shown.imageUri) set({ imageUri: null }); } else set({ imageUri: v }); }} />
+              </div>
+            )}
+            <div className="lg-field">
+              <label>{t("Umístění", "Placement")}</label>
+              <div className="lg-ctl lg-inline">
+                <Seg label={t("Umístění obrázku", "Picture placement")} value={shown.imagePlacement ?? "upFront"} onChange={(k) => set({ imagePlacement: k })} options={[["upFront", t("V popředí", "Up front")], ["watermark", t("Vodoznak", "Watermark")]]} />
+              </div>
+            </div>
+          </section>
+          <details className="lg-more">
+            <summary>{t("Další", "More")}</summary>
+            <div className="lg-field">
+              <label htmlFor="lg-foot">{t("Patička", "Footer")}</label>
+              <input id="lg-foot" className="field" value={shown.companyLogoUri ?? ""} placeholder={t("odkaz na logo firmy (nepovinné)", "company logo address (optional)")} onChange={(e) => set({ companyLogoUri: e.target.value.trim() || null })} />
+            </div>
+          </details>
         </div>
       </div>
     </div>

@@ -1094,18 +1094,64 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .tp-gen .tp-tools .mute{font-size:12px}
 .graphics-view{display:flex;flex-direction:column;gap:14px}
 .gv-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.lg-body{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:20px;margin-top:12px}
-.lg-preview{display:flex;flex-direction:column;gap:8px}
-.lg-preview .ctile{aspect-ratio:3/2;border-radius:12px}
-.lg-form{display:flex;flex-direction:column;gap:10px;min-width:0}
-.lg-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}
-.lg-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
-.lg-row > span:first-child{width:64px;color:var(--mute)}
-.lg-use{align-self:flex-start;font-size:12px;margin-top:-6px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{border:0;border-radius:0;height:28px;padding:0 10px;background:none}
+/* the course logo (Graphics tab, LogoCard.jsx): the switch of the views in the header, a 16:9 stage of one size for all views (the
+   logo scaled into it), the settings as a form in groups; one column when the card is narrow */
+.lg-card{container-type:inline-size}
+.lg-head{justify-content:flex-start}
+.lg-head .grow{flex:1}
+.lg-body{display:grid;grid-template-columns:minmax(320px,2fr) 3fr;gap:24px;margin-top:14px;align-items:start}
+@container (max-width:900px){.lg-body{grid-template-columns:1fr}.lg-side{max-width:560px}}
+.lg-side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lg-stage{position:relative;aspect-ratio:16/9;border-radius:12px;border:1px solid var(--line);overflow:hidden;
+  background-color:color-mix(in srgb,var(--fg) 3%,var(--panel));
+  background-image:linear-gradient(45deg,color-mix(in srgb,var(--fg) 5%,transparent) 25%,transparent 25%,transparent 75%,color-mix(in srgb,var(--fg) 5%,transparent) 75%),linear-gradient(45deg,color-mix(in srgb,var(--fg) 5%,transparent) 25%,transparent 25%,transparent 75%,color-mix(in srgb,var(--fg) 5%,transparent) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px}
+.lg-fit{position:absolute;inset:16px}
+.lg-fit-in{position:absolute;left:50%;top:50%;transform-origin:center center}
+.lg-fit-in .ctile{aspect-ratio:3/2;border-radius:12px}
+.lg-icons{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:36px}
+.lg-icons .lg-fit{position:relative;inset:auto}
+.lg-icon-big{width:96px;height:96px}
+.lg-icon-real{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.lg-icon-32{width:32px;height:32px}
+.lg-icon-real figcaption{font-size:11px;color:var(--mute)}
+.lg-uses{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.35;color:var(--mute)}
+.lg-uses li{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:5px 8px;border-radius:8px}
+.lg-uses li.on{background:color-mix(in srgb,var(--acc) 10%,transparent);color:var(--fg)}
+.lg-uses b{font-weight:600}
+.lg-form{display:flex;flex-direction:column;gap:14px;min-width:0}
+.lg-group{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.lg-group:first-child{padding-top:0;border-top:0}
+.lg-group h4{margin:0 0 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.lg-field{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:6px 12px;font-size:13px}
+.lg-field > label{color:var(--mute)}
+.lg-field .field{width:100%;min-width:0}
+.lg-ctl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lg-inline{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+.lg-form button.lg-use{align-self:flex-start;font-size:12px;color:var(--acc)}
+.lg-form button.lg-use:hover{text-decoration:underline}
+.lg-chip{width:44px;height:28px;border-radius:8px;border:1px solid var(--line);flex:none}
+.lg-color{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;flex:none}
+.lg-form select.lg-dir{width:auto;min-width:150px;flex:none}
+.lg-thumb{width:48px;height:48px;border-radius:10px;border:1px solid var(--line);flex:none;display:grid;place-items:center;overflow:hidden;color:var(--mute)}
+.lg-thumb img{width:84%;height:84%;object-fit:contain}
+.lg-thumb.empty{border-style:dashed}
+.lg-inline > button,.lg-pick > button{white-space:nowrap;display:inline-flex;align-items:center}
+.lg-inline > button .ico{width:15px;height:15px;margin-right:4px}
+.lg-inline > button.on{border-color:var(--acc)}
+.lg-kind{font-size:12px}
+.lg-pick-list{width:240px;left:0;right:auto}
+.lg-gen{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--fg) 3%,transparent)}
+.lg-gen .field{flex:1;min-width:0}
+.lg-gen button{flex:none;white-space:nowrap}
+.lg-gen button .ico{width:15px;height:15px;margin-right:4px}
+.lg-more{border-top:1px solid var(--line);padding-top:10px}
+.lg-more > summary{cursor:pointer;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);user-select:none}
+.lg-more[open] > summary{margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.seg button{border:0;border-radius:0;height:28px;padding:0 12px;background:none}
+.seg button + button{border-left:1px solid var(--line)}
 .seg button.on{background:color-mix(in srgb,var(--acc) 18%,transparent);font-weight:600}
-@media (max-width:1100px){.lg-body{grid-template-columns:1fr}}
 .lg-card .au-more-list{left:auto;right:0}
 .gv-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px}
 .gv-rules{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
