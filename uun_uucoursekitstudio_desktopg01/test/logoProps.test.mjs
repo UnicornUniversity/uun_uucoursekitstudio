@@ -24,7 +24,15 @@ test("logoProps: the text in the language, the copy of the picture, empty subtit
   assert.equal(logoProps({ ...LOGO, title: { cs: "Jen česky" } }, "en").title, "Jen česky", "another language when this one is missing");
 });
 
-test("iconProps: the colour of the text as uuCourseKit draws the icon", () => {
-  assert.deepEqual(iconProps(LOGO), { cssBackground: "linear-gradient(135deg, #083da8 0%, #0094dd 100%)", cssColor: "#ffffff" });
+test("iconProps: as uuCourseKit's IconLogo — the picture over the background (contain), the colour of the text", () => {
+  const G = "linear-gradient(135deg, #083da8 0%, #0094dd 100%)";
+  assert.deepEqual(iconProps(LOGO), { cssBackground: `url(${LOGO.imageUrl}) center / contain,${G}`, cssColor: "#ffffff" });
   assert.equal(iconProps({ ...LOGO, textBackground: "light" }).cssColor, "#000000");
+  assert.equal(iconProps({ ...LOGO, textBackground: undefined }).cssColor, "#000000", "IconLogo defaults to light");
+  assert.equal(iconProps({ ...LOGO, imageUri: null, imageUrl: null }).cssBackground, G, "no picture: only the background");
+  assert.equal(iconProps({ background: null, primaryColor: "#123456" }).cssBackground, "#123456", "the primary colour without a background");
+  // the icon's own settings (typeMap.icon) win; an icon or a text drops the picture
+  const own = iconProps({ ...LOGO, typeMap: { icon: { text: "M6", textBackground: "light", backgroundUri: "https://x/b.png", backgroundAlignment: "center / cover" } } });
+  assert.deepEqual(own, { text: "M6", cssBackground: `url(https://x/b.png) center / cover,${G}`, cssColor: "#000000" });
+  assert.equal(iconProps({ ...LOGO, typeMap: { icon: { imageUri: "https://x/i.png" } } }).cssBackground, `url(https://x/i.png) center / contain,${G}`);
 });
