@@ -111,7 +111,13 @@ export function logoContrast(background = null, textBackground = null) {
 
 export function logoPicturePrompt(model, { rules = [], extra = "", lang, background = null, textBackground = null, variation = null } = {}) {
   const l = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
-  const topics = Object.values(model.topic ?? {}).map((t) => plain(t.name, l)).filter(Boolean).slice(0, 8);
+  // only the gist of the subject: a long description and a list of topics make the model draw a busy collage
+  let gist = (plain(model.course?.desc, l).match(/^[^.!?]+/)?.[0] ?? "").trim(); // the first sentence
+  if (gist.length > 160) gist = gist.slice(0, 160).replace(/[,;:]?\s+\S*$/, "") + "…"; // at most ~160 characters, at a word
+  // the rules about the logo and the colours of the course; those about pictures of topics (thin lines, two symbols…), questions,
+  // charts or videos are not for the logo and make the model draw a busy line drawing
+  const logoRulesOnly = rules.filter((r) => /logo|barv|colou?r|palet/i.test(String(r)) && !/obrázk\S* témat|topic pictures?|otázk|question|graf|chart|video/i.test(String(r)));
+  const wish = String(extra ?? "").trim();
   const c = logoContrast(background, textBackground);
   const over = background?.from ? `a ${c.dark ? "dark" : "light"} ${c.hue && c.hue !== "grey" ? `${c.hue} ` : ""}gradient from ${background.from} to ${background.to ?? background.from}` : `a ${c.dark ? "dark" : "light"} background`;
   const tones = c.dark
@@ -120,15 +126,13 @@ export function logoPicturePrompt(model, { rules = [], extra = "", lang, backgro
   const avoid = c.hue && c.hue !== "grey" ? ` Do not use ${c.hue} or tones close to it in the drawing: it would melt into the background.` : "";
   const keyName = c.dark ? "black" : "white";
   return [
-    `Square emblem illustration for the logo of the online course "${plain(model.course?.name, l)}".`,
-    plain(model.course?.desc, l) && `The course is about: ${plain(model.course?.desc, l).replace(/[.!?]+$/, "")}.`,
-    topics.length && `Its topics include: ${topics.join("; ")}.`,
-    extra && `Author's wish: ${extra}.`,
-    variation && `Variant ${variation}: a fresh take on the subject, different from earlier versions.`,
-    "One clear, simple object or symbol of the subject (not a scene), bold flat shapes with even outlines, a few colours, no fine details: it must read well at 32 × 32 pixels (the app icon is made from it) and in the corner of a course tile.",
-    rules.length && `Course rules for graphics (they may be in another language; follow their style): ${rules.join(" ")}`,
-    `Contrast (this takes precedence, even over the colour rules above): the picture is shown over ${over}, so draw it in ${tones}, with strong contrast against that background.${avoid}`,
-    `Plain pure ${keyName} background (${c.key}) with nothing else on it — no frame, no badge, no circle behind the object, no shadow, no ground (it is made transparent afterwards); the drawing itself must not use ${keyName}. The object centred, filling most of the square. No text, letters, numbers or logos of companies.`,
+    wish && `The author's wish takes precedence over everything below: ${wish}.`,
+    `Square logo symbol for the online course "${plain(model.course?.name, l)}"${gist ? ` (${gist})` : ""}.`,
+    variation && `Variant ${variation}: a fresh take, different from earlier versions.`,
+    "Draw ONE single bold glyph, like an app icon or a Material / SF Symbols pictogram: at most 2–3 simple geometric shapes, thick strokes (about a tenth of the width), solid fills, at most two colours, generous empty space inside. No networks of many nodes, no circuits, no several objects around a centre, no small parts or thin lines: it must stay clear at 32 × 32 pixels (the app icon is made from it).",
+    logoRulesOnly.length && `Course rules for the logo and its colours (they may be in another language): ${logoRulesOnly.join(" ")}`,
+    `Contrast (this takes precedence over any colour rule): the picture is shown over ${over}, so draw it in ${tones}, with strong contrast against that background.${avoid}`,
+    `Plain pure ${keyName} background (${c.key}) with nothing else on it — no frame, no badge, no circle behind the symbol, no shadow, no ground (it is made transparent afterwards); the drawing itself must not use ${keyName}. The symbol centred, filling most of the square. No text, letters, numbers or logos of companies.`,
   ].filter(Boolean).join(" ");
 }
 

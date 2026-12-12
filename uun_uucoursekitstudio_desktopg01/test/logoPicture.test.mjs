@@ -97,7 +97,7 @@ test("a data: picture survives a download: the same in uuCourseKit ends the edit
 test("logoPicturePrompt: a square emblem on a plain background (black: uuCourseKit's default logo is dark), readable small, no text", () => {
   const p = logoPicturePrompt({ course: { name: { cs: "Bezdrátové IoT sítě" } }, topic: { a: { name: { cs: "LoRaWAN" } } } }, { lang: "cs", rules: [] });
   assert.match(p, /Bezdrátové IoT sítě/);
-  assert.match(p, /LoRaWAN/);
+  assert.doesNotMatch(p, /LoRaWAN/, "no list of topics: it makes busy pictures");
   assert.match(p, /32 × 32/);
   assert.match(p, /black background \(#000000\)/);
   assert.match(p, /No text/);
@@ -181,5 +181,20 @@ test("logoPicturePrompt: on a dark blue logo it asks for light tones, no blue, a
   assert.match(p, /black background \(#000000\)/);
   assert.doesNotMatch(p, /white background/);
   assert.ok(p.indexOf("Používej modrou") < p.indexOf("#000000"), "the contrast and key come after the rules");
-  assert.match(p, /even over the colour rules|take precedence/i);
+  assert.match(p, /takes precedence over any colour rule/i);
+});
+
+test("logoPicturePrompt: one bold glyph; the wish first and decisive; a long description cut; only rules about the logo", () => {
+  const desc = "Kurz poskytuje praktický úvod do bezdrátových sítí. " + "Další věta o podrobnostech. ".repeat(20);
+  const p = logoPicturePrompt({ course: { name: { cs: "IoT" }, desc: { cs: desc } } }, {
+    lang: "cs", extra: "jednoduchá anténa",
+    rules: ["Obrázky témat jsou tenké liniové ikony, 1–2 symboly.", "Logo kurzu má být výrazné a jednoduché."],
+  });
+  assert.ok(p.indexOf("jednoduchá anténa") < p.indexOf("Square") || /wish.*precedence/i.test(p));
+  assert.match(p, /takes precedence/i);
+  assert.match(p, /single/i);
+  assert.match(p, /thick/i);
+  assert.ok(!p.includes("Další věta o podrobnostech. Další věta"), "the description is cut to its first sentence");
+  assert.doesNotMatch(p, /liniové/, "rules for topic pictures are not for the logo");
+  assert.match(p, /Logo kurzu má být výrazné/);
 });
