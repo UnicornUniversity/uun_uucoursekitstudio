@@ -7,7 +7,7 @@ import { validateEntity } from "../courseModel/schemas.mjs";
 import { readModel, writeModel, readProject, readRemote, writeRemote } from "../courseStore.mjs";
 import { createSnapshot } from "../snapshots.mjs";
 import { baseSnapshotId, recordIncoming } from "../changes.mjs";
-import { saveLogo } from "../courseLogo.mjs";
+import { saveLogo, readServerLogo, readLocalLogo, pruneLogoLocal, logoConflict } from "../courseLogo.mjs";
 import { cachedImage } from "../assets.mjs";
 import { remoteImages, isCached } from "../backup.mjs";
 import { loadSources } from "../courseSources.mjs";
@@ -100,7 +100,11 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   }
 
   onProgress({ step: "logo" });
-  const logo = client.getLogo ? await saveLogo(dir, client).catch(() => null) : null; // the look of the course tile; a failure does not stop the pull
+  // the look of the course tile; the edits of the author stay (a field changed in uuCourseKit meanwhile is reported, the edit wins); a failure does not stop the pull
+  const logoBefore = await readServerLogo(dir);
+  const logo = client.getLogo ? await saveLogo(dir, client).catch(() => null) : null;
+  const logoConflicts = logo ? logoConflict(logoBefore, logo, await readLocalLogo(dir)) : [];
+  if (logo) await pruneLogoLocal(dir).catch(() => {});
 
   // the pictures in uuCourseKit the course uses (background, topic tiles, answers, pictures in texts), kept for the preview offline and for
   // the agent; only the missing ones are downloaded, a failure does not stop the pull (the window downloads a picture again when it shows it)
@@ -121,5 +125,5 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   if (merged) await writeModel(dir, merged.model);
   const counts = Object.fromEntries(Object.entries(model).filter(([k]) => k !== "course").map(([k, v]) => [k, Object.keys(v).length]));
   onProgress({ step: "done" });
-  return { ok: true, pulledAt, counts, logo: Boolean(logo), images, issues, localChangesKept: changed.length, merged: Boolean(merged), keptLocal: merged ? localChanges(merged.model, { entities }).length : 0, beforeSnapshot, snapshot: snapshot.id, incoming: incoming?.keys.length ?? 0 };
+  return { ok: true, pulledAt, counts, logo: Boolean(logo), logoConflict: logoConflicts, images, issues, localChangesKept: changed.length, merged: Boolean(merged), keptLocal: merged ? localChanges(merged.model, { entities }).length : 0, beforeSnapshot, snapshot: snapshot.id, incoming: incoming?.keys.length ?? 0 };
 }

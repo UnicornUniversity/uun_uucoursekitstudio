@@ -4,6 +4,9 @@ import { mkdtemp, mkdir, readFile, access } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { saveLogo, readLogo, setLogoLocal, logoChanges, discardLogoLocal, logoConflict, sameValue, mergeLogo, readServerLogo } from "../src/main/courseLogo.mjs";
+import { createProject } from "../src/main/projects.mjs";
+import { pull } from "../src/main/sync/pull.mjs";
+import { remoteCourse, fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
 
 const SERVER = { title: { cs: "Kurz", en: "Course" }, subtitle: { cs: "" }, spec: "course", background: { from: "#083da8", to: "#0094dd", direction: "bottomRight" },
   imageUri: "https://x/public/assets/default-logo.svg", textBackground: "dark", typeMap: { social: { logoUri: "https://x/s.png" } } };
@@ -72,4 +75,23 @@ test("mergeLogo: null in the edit removes the field", () => {
   const m = mergeLogo(SERVER, { imageUri: null, textBackground: "light" });
   assert.equal("imageUri" in m, false);
   assert.equal(m.textBackground, "light");
+});
+
+test("pull keeps the edits of the logo and reports a field changed on both sides", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cklogopull-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const c = fakeClient(remoteCourse());
+  await pull({ dir: p.dir, client: c });
+  await setLogoLocal(p.dir, { title: { cs: "Moje" }, textBackground: "light" });
+  const base = await c.getLogo();
+  c.getLogo = async () => ({ ...base, title: { cs: "Jejich" } });
+  const r = await pull({ dir: p.dir, client: c });
+  assert.deepEqual(r.logoConflict, ["title"]);
+  const l = await readLogo(p.dir);
+  assert.equal(l.title.cs, "Moje", "the edit wins");
+  assert.deepEqual(l.pending.sort(), ["textBackground", "title"]);
+  c.getLogo = async () => ({ ...base, title: { cs: "Moje" } });
+  const r2 = await pull({ dir: p.dir, client: c });
+  assert.deepEqual(r2.logoConflict, []);
+  assert.deepEqual((await readLogo(p.dir)).pending, ["textBackground"], "uuCourseKit has the title now: no longer an edit");
 });
