@@ -426,13 +426,12 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const changes = compare({ base: remoteState.entities, local, remote: remote.model, created, sent });
   if (full) changes.push(...everythingElse(changes, local, remote.model));
   // a part of the changes (only: the picked keys): what they need is added, references to new entities left for later wait too;
-  // every conflict must be decided all the same (the download after the publish keeps the rest on top of the branch)
+  // only the conflicts in the part must be decided: an undecided one outside it stays a conflict after the download (publishCourse)
   const selection = Array.isArray(only) ? selectChanges(changes, only, local, remote.model) : null;
   const sending = selection ? changes.filter((c) => selection.keys.has(c.key)) : changes;
   const view = selection ? withoutPending(local, pendingOf(changes, selection.keys), { kept: keptOf(changes, selection.keys), remote: remote.model }) : local;
   const configOid = local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid;
-  const { ops, blocked: blockedSent } = planOps({ changes: sending, local: view, bid, configOid, resolutions });
-  const blocked = selection ? changes.filter((c) => c.status === "conflict" && !resolutions[c.key]).map((c) => c.key) : blockedSent;
+  const { ops, blocked } = planOps({ changes: sending, local: view, bid, configOid, resolutions });
   const warnings = [];
   for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
     const q = local.question[c.oid];
@@ -512,6 +511,9 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
   // published as it is here; a parent sent without the new items that wait (its list shortened) stays a local change for them
   const V = entityMap(pre.view ?? pre.local), L0 = entityMap(pre.local);
   const published = new Set(pre.plan.map((o) => o.key).filter((k) => V[k] === L0[k] || JSON.stringify(V[k]) === JSON.stringify(L0[k])).map((k) => swapIdsIn(k, result.idMap)));
+  // sent, but not as it is here: a parent sent without the items that wait. uuCourseKit has what was just sent, so the version here
+  // stays a local change on top of it (the item that waits still has to go), never a conflict with the shorter list
+  const sentShort = new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)).filter((k) => !published.has(k)));
   let merge = null;
   if (pre.selected) {
     // a part was published: the rest of the local changes stays on top of the branch (with the new oids of what was created now);
@@ -520,10 +522,16 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
     merge = async (remoteModel, working, remoteBefore) => {
       const [created, sent] = [await readCreated(dir, working, remoteBefore), await readSent(dir)];
       const changes = compare({ base: remoteBefore.entities, local: working, remote: remoteModel, created, sent }).filter((c) => !published.has(c.key));
-      return mergeModels({ changes, local: working, remote: remoteModel, resolutions });
+      // a conflict left undecided (outside the part) keeps the version here and its old base: the next publish shows it as a conflict again
+      const undecided = changes.filter((c) => c.status === "conflict" && !resolutions[c.key] && !sentShort.has(c.key)).map((c) => c.key);
+      const mine = Object.fromEntries([...undecided, ...sentShort].map((k) => [k, "mine"]));
+      const merged = mergeModels({ changes, local: working, remote: remoteModel, resolutions: { ...resolutions, ...mine } });
+      return { ...merged, keepBase: undecided };
     };
   }
   const pulled = await pull({ dir, client, onProgress, now, trackIncoming: false, merge });
+  // published, but not downloaded again: the comparison would show what went as changes (or conflicts) until the next download
+  if (!pulled.ok) return { ok: true, done: result.done.length, total: pre.plan.length, keys: [...new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)))].sort(), snapshot: snapshot.id, idMap: result.idMap, notDownloaded: pulled.blocked ?? true, logo: await sendLogo() };
   const lostPictures = await restoreLostTopicPictures(dir, pre.local);
   await carryStudioData(dir, result.idMap, pre.local, await readModel(dir)); // what was reviewed before the publish stays reviewed
   const keys = [...new Set(pre.plan.map((o) => swapIdsIn(o.key, result.idMap)))].sort(); // what went to uuCourseKit (the journal records it)

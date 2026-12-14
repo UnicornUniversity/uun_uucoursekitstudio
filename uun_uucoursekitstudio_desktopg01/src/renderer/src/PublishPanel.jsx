@@ -56,6 +56,7 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
       if (r.logo.ok) { toast(t("Logo kurzu je uložené v uuCourseKit.", "The course logo is saved in uuCourseKit."), { ms: 6000 }); setPick((k) => k.filter((x) => x !== "logo")); onDone?.(); }
       await check(resolutions, full, only());
     }
+    else if (r.ok && r.notDownloaded) { toast(t(`Publikováno: ${r.done} operací. Kurz se ale nepodařilo znovu stáhnout: stáhněte ho (Stáhnout), než budete publikovat dál.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course could not be downloaded again: download it (Download) before publishing more.`), { err: true, ms: 12000 }); setResolutions({}); setFull(false); setPartial(false); setPick([]); onDone?.(); await check({}, false, null); }
     else if (r.ok) { toast(t(`Publikováno: ${r.done} operací. Kurz je znovu stažený z uuCourseKit.`, `Published: ${plural(r.done, [], ["operation", "operations"])}. The course is downloaded again from uuCourseKit.`), { ms: 6000 }); setResolutions({}); setFull(false); setPartial(false); setPick([]); onDone?.(); await check({}, false, null); }
     else if (r.blocked) toast(t("Nejdřív rozhodněte konflikty.", "Resolve the conflicts first."), { err: true });
     else { toast(t(`Publikace se zastavila u „${r.failed.op.label}“: ${r.failed.error}`, `Publishing stopped at “${r.failed.op.label}”: ${r.failed.error}`), { err: true, ms: 9000 }); await check(resolutions); setResult(r); }
@@ -99,13 +100,23 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
   const toSend = preview?.ops?.length ?? 0;
   const logoPicked = pick.includes("logo");
   const nothing = Boolean(preview && !loading && !running && changes.length === 0 && !toSend); // the course is the same as in uuCourseKit
+  const nBlocked = preview?.blocked?.length ?? 0;
+  // why Publish cannot be clicked now: said next to it, a disabled button tells nothing by itself
+  const why = !preview || nothing || running ? null
+    : loading ? t("Čekejte, porovnávám s uuCourseKit…", "Wait, comparing with uuCourseKit…")
+    : nBlocked ? (partial ? t(`Ve vybraném je ${nBlocked} nerozhodnutých konfliktů: u každého zvolte Moje, nebo Z uuCourseKit.`, `The picked part has ${plural(nBlocked, [], ["undecided conflict", "undecided conflicts"])}: choose Mine or From uuCourseKit for each.`)
+      : t(`Nejdřív rozhodněte ${nBlocked} konfliktů: u každého zvolte Moje, nebo Z uuCourseKit.`, `First resolve ${plural(nBlocked, [], ["conflict", "conflicts"])}: choose Mine or From uuCourseKit for each.`))
+    : !toSend ? (partial ? (pick.length ? t("Vybrané nemá co odeslat.", "The picked part has nothing to send.") : t("Zaškrtněte ve stromu, co publikovat.", "Tick in the tree what to publish.")) : null)
+    : null;
+  const toConflicts = () => document.getElementById("pub-conflict")?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <>
       <div className="ed-head">
         <h2 className="cv-h2">{t("Publikace do uuCourseKit", "Publish to uuCourseKit")}</h2><span className="grow" />
         <button type="button" disabled={loading || running} onClick={() => check()}><Ico name="sync" />{t("Zkontrolovat znovu", "Check again")}</button>
-        {!nothing && <button type="button" className="primary" disabled={loading || running || !toSend || preview?.blocked?.length > 0} onClick={() => setConfirm(true)}>{running ? t("Publikuji…", "Publishing…") : `${t("Publikovat", "Publish")}${toSend ? ` (${toSend})` : ""}`}</button>}
+        {!nothing && <button type="button" className="primary" disabled={loading || running || !toSend || nBlocked > 0} title={why ?? undefined} onClick={() => setConfirm(true)}>{running ? t("Publikuji…", "Publishing…") : `${t("Publikovat", "Publish")}${toSend ? ` (${toSend})` : ""}`}</button>}
       </div>
+      {why && <div className={`pub-why${nBlocked && !loading ? " warn" : ""}`} role="status"><Ico name={nBlocked && !loading ? "alert" : "clock"} /><span className="grow">{why}</span>{nBlocked > 0 && !loading && <button type="button" className="link" onClick={toConflicts}>{t("Ukázat konflikty", "Show the conflicts")}</button>}</div>}
       {preview?.target && <p className="mute" style={{ margin: 0, fontSize: 12 }} title={t(`Větev ${preview.target.bid} kurzu ${preview.target.awid}`, `Branch ${preview.target.bid} of course ${preview.target.awid}`)}>{branchName ? t(`Do větve „${branchName}“ v uuCourseKit.`, `To the branch “${branchName}” in uuCourseKit.`) : t("Do propojené větve v uuCourseKit.", "To the linked branch in uuCourseKit.")}</p>}
       {preview && (
         // what goes: the changes or everything again, all of it or a picked part. One row at the top: switching it changes only what is below
@@ -127,6 +138,7 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
         <div className="cv-card cv-warn"><b>{t("Publikace se zastavila", "Publishing stopped")}</b><div>{t(`Provedeno ${result.done} z ${result.total} operací. Chyba u „${result.failed.op.label}“: ${result.failed.error}`, `Completed ${result.done} of ${result.total} operations. Error at “${result.failed.op.label}”: ${result.failed.error}`)}</div>{(result.failed.code || result.failed.errorMap) && <details className="pub-err"><summary className="mute">{t("Podrobnosti chyby z uuCourseKit", "Error details from uuCourseKit")}{result.failed.code ? `: ${result.failed.code}` : ""}</summary><pre>{JSON.stringify(result.failed.errorMap ?? { code: result.failed.code }, null, 2)}</pre></details>}<div className="mute">{t("Vytvořené položky už mají id z uuCourseKit, takže opakovaná publikace naváže. Stav před publikací je ve verzích.", "Created items already have their uuCourseKit ids, so publishing again picks up where it stopped. The state before publishing is in Versions.")}</div></div>
       )}
       {preview?.logo && <div className="cv-card pub-logo"><Ico name="sparkle" /><span className="grow"><b>{t("Logo kurzu", "Course logo")}</b><span className="mute"> · {logoFieldLabels(preview.logo.fields)}</span><div className="mute">{partial && !logoPicked ? t("Není vybráno: při této publikaci se neodešle.", "Not picked: it is not sent with this publish.") : t("Uloží se do Vizuálního nastavení kurzu a vygenerují se z něj obrázky pro sdílení a ikona.", "Saved to the Visual settings of the course; the sharing picture and the icon are generated from it.")}</div></span>{partial && <label className="pub-logo-pick"><input type="checkbox" checked={logoPicked} disabled={loading || running} onChange={(e) => setPicked(e.target.checked ? [...pick, "logo"] : pick.filter((k) => k !== "logo"))} /> {t("Publikovat", "Publish")}</label>}</div>}
+      {nBlocked > 0 && <div className="cv-card cv-warn"><b>{t(`Rozhodněte ${nBlocked} konfliktů`, `Resolve ${plural(nBlocked, [], ["conflict", "conflicts"])}`)}</b><div className="mute">{t("Změněno tady i v uuCourseKit. U každého zvolte, jestli platí vaše verze, nebo verze z uuCourseKit. Vaše verze zůstane i ve verzi „Před publikací“.", "Changed here and in uuCourseKit. For each, choose whether your version or the uuCourseKit version applies. Your version is also kept in the “Before publishing” version.")}{partial ? t(" Konflikty mimo vybrané publikaci nebrání a počkají.", " Conflicts outside the picked part do not stop the publish and wait.") : ""}</div><button type="button" className="link" onClick={toConflicts}>{t("Ukázat konflikty", "Show the conflicts")}</button></div>}
       {partial && preview?.tree?.length > 0 && <PickTree tree={preview.tree} pick={pick} onPick={setPicked} added={preview.added ?? []} lang={lang} disabled={loading || running} />}
       {preview && changes.length > 0 && (
         // a short summary first: a new course has hundreds of new items, the lists below show only their start
@@ -165,7 +177,6 @@ export default function PublishPanel({ dir, lang, account, branchName, onAccount
         );
       })}
       {preview?.warnings?.length > 0 && <div className="cv-card cv-warn"><b>{t("Upozornění", "Warnings")}</b>{preview.warnings.map((w, i) => <div key={i} className="mute">{w.message}</div>)}</div>}
-      {preview?.blocked?.length > 0 && <div className="cv-card cv-warn"><b>{t(`Rozhodněte ${preview.blocked.length} konfliktů`, `Resolve ${plural(preview.blocked.length, [], ["conflict", "conflicts"])}`)}</b><div className="mute">{t("U každého zvolte, jestli platí vaše verze, nebo verze z uuCourseKit. Vaše verze zůstane i ve verzi „Před publikací“.", "For each, choose whether your version or the uuCourseKit version applies. Your version is also kept in the “Before publishing” version.")}</div></div>}
       {toSend > 0 && (
         <details className="cv-card pub-adv">
           <summary><Ico name="list" /><span className="pub-adv-t">{t("Operace v uuCourseKit", "Operations in uuCourseKit")}</span><span className="mute pub-adv-h">{t(`${toSend} volání v pořadí, v jakém proběhnou`, `${toSend} calls in the order they run`)}</span><span className="pub-adv-chev"><Ico name="chevD" /></span></summary>

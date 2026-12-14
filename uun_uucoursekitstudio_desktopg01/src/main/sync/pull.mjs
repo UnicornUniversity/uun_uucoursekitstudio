@@ -73,7 +73,8 @@ export async function downloadImages(dir, client, bid, model, onProgress = () =>
 /**
  * Downloads the branch into the working state. Without `merge` the working state becomes the branch (local changes go to the snapshot
  * "before-pull"). With `merge(remoteModel, working, remoteBefore)` → { model } | { blocked } the working state becomes `model` (the branch
- * with the local changes kept, sync.mjs); `blocked` stops the pull before anything is written.
+ * with the local changes kept, sync.mjs); `blocked` stops the pull before anything is written; `keepBase` (keys) keeps their base of
+ * before, for conflicts left undecided.
  */
 const namedOr = (v) => (v && (typeof v !== "object" || Object.values(v).some(Boolean)) ? v : null);
 
@@ -114,6 +115,8 @@ export async function pull({ dir, client, onProgress = () => {}, now = () => new
   await writeModel(dir, model);
   const pulledAt = now().toISOString();
   const entities = Object.fromEntries(Object.entries(entityMap(model)).map(([k, e]) => [k, { ...(meta[k] ?? {}), hash: hashOf(e) }]));
+  // a conflict the merge left undecided keeps its old base, so it is still a conflict (changed here and there) after this pull
+  for (const k of merged?.keepBase ?? []) { if (remoteBefore?.entities?.[k]) entities[k] = remoteBefore.entities[k]; else delete entities[k]; }
   // a branch whose config has no name: the name of the course is the title of its logo, never the name of the branch ("Master")
   const courseName = namedOr(model.course?.name) ?? namedOr(logo?.title) ?? meta.course?.branch?.name ?? null;
   // the snapshot of what was pulled is the base of the local changes (their content before), remote.json points to it

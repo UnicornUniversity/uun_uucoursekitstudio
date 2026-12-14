@@ -345,6 +345,72 @@ test("publishing a part: the picked changes and what they need go; the rest stay
   assert.deepEqual(next.changes.filter((c) => c.status !== "incoming").map((c) => c.key).sort(), [`lesson/${OID.lesson3}`, `question/${OID.q1}`, `question/${nq}`].sort());
 });
 
+test("a partial publish is not blocked by a conflict outside the part: it stays a conflict, the version here kept", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const remote = remoteCourse();
+  const client = { ...fakeClient(remote), post: async () => ({ data: {} }) };
+  await pull({ dir: p.dir, client });
+  const m = await readModel(p.dir);
+  m.knowledgeCard[OID.card1].name = { cs: "Nový název" };     // the part
+  m.question[OID.q3].task = { cs: "<uu5string/>Moje" };        // a conflict outside it
+  await writeModel(p.dir, m);
+  remote.lessonContents[OID.lesson3].lessonContentList[0].task = { cs: "<uu5string/>Jejich" };
+  const q3 = `question/${OID.q3}`, card = `knowledgeCard/${OID.card1}`;
+
+  assert.deepEqual((await previewPublish({ dir: p.dir, client })).blocked, [q3], "everything: the conflict blocks");
+  const pre = await previewPublish({ dir: p.dir, client, only: [card] });
+  assert.deepEqual(pre.blocked, [], "the part: it does not");
+  assert.equal(pre.changes.find((c) => c.key === q3).status, "conflict", "it is still listed");
+  assert.deepEqual((await previewPublish({ dir: p.dir, client, only: [q3] })).blocked, [q3], "picked: it must be decided");
+
+  const r = await publishCourse({ dir: p.dir, client, only: [card] });
+  assert.equal(r.ok, true);
+  assert.deepEqual((await readModel(p.dir)).question[OID.q3].task, { cs: "<uu5string/>Moje" }, "the version here is kept");
+  const next = await previewPublish({ dir: p.dir, client });
+  assert.equal(next.changes.find((c) => c.key === q3)?.status, "conflict", "and it is a conflict again, not an update over theirs");
+  assert.deepEqual(next.blocked, [q3]);
+});
+
+test("publishing one new topic of two, then the other: the block sent with the shorter list is no conflict after the download", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const remote = remoteCourse();
+  let n = 0;
+  // a server that does what is sent: a new topic goes to its block, the block takes the order of its topics
+  const post = async (cmd, dto) => {
+    const block = remote.structure.blockList[0];
+    if (cmd === "topic/createToBid") {
+      const oid = (900 + ++n).toString(16).padStart(24, "0"), like = block.topicList[0];
+      block.topicList.push({ ...structuredClone(like), oid, id: oid, name: dto.name, desc: null, imageOid: null, lessonList: [] });
+      return { data: { oid } };
+    }
+    if (cmd === "block/updateByBidAndOid" && dto.topicOidList) block.topicList = dto.topicOidList.map((o) => block.topicList.find((t) => t.oid === o)).filter(Boolean);
+    if (cmd === "topic/setStateByBidAndOid") { const t = block.topicList.find((x) => x.oid === dto.oid); if (t) t.state = dto.state; }
+    return { data: {} };
+  };
+  const client = { ...fakeClient(remote), post };
+  await pull({ dir: p.dir, client });
+  const m = await readModel(p.dir);
+  const t1 = E.addTopic(m, OID.block, { name: "První" }), t2 = E.addTopic(m, OID.block, { name: "Druhé" });
+  await writeModel(p.dir, m);
+
+  const r1 = await publishCourse({ dir: p.dir, client, only: [`topic/${t1}`] });
+  assert.equal(r1.ok, true);
+  const mid = await previewPublish({ dir: p.dir, client });
+  assert.deepEqual(mid.blocked, [], "the block is not a conflict");
+  assert.equal(mid.changes.find((c) => c.key === `block/${OID.block}`)?.status, "update", "it waits for the second topic");
+  assert.deepEqual(mid.changes.filter((c) => c.status !== "incoming").map((c) => c.key).sort(), [`block/${OID.block}`, `topic/${t2}`].sort(), "the first topic is published");
+
+  const pre2 = await previewPublish({ dir: p.dir, client, only: [`topic/${t2}`] });
+  assert.deepEqual(pre2.blocked, []);
+  assert.ok(pre2.ops.length > 0, "the second topic can be published");
+  const r2 = await publishCourse({ dir: p.dir, client, only: [`topic/${t2}`] });
+  assert.equal(r2.ok, true);
+  const end = await previewPublish({ dir: p.dir, client });
+  assert.deepEqual(end.changes.filter((c) => c.status !== "incoming"), [], "everything is published");
+});
+
 test("a partial publish keeps a deleted item whose deletion waits in the list of a parent it sends", async () => {
   const { selectChanges, withoutPending, pendingOf, keptOf } = await import("../src/main/sync/selection.mjs");
   const base = model(), local = structuredClone(base);
