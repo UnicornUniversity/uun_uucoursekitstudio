@@ -1905,9 +1905,14 @@ button.ip-slot:disabled{opacity:1;cursor:default}
 .cs-spin{width:28px;height:28px;border-radius:50%;border:3px solid color-mix(in srgb,var(--acc) 20%,transparent);border-top-color:var(--acc);animation:au-spin .8s linear infinite}
 @keyframes cs-appear{to{opacity:1}}
 /* the steps of a request to the agent that changed the course: links to its entry of the change history */
-.steps-wrap{display:flex;flex-direction:column;gap:2px}
-.steps-hist{display:flex;gap:12px;padding:0 12px;font-size:12px}
-.steps-hist .link{font-size:12px}
+/* "Změny" and "Vrátit" sit in the card itself, at the right of its "N kroků" line, as two quiet small buttons */
+.steps-wrap{position:relative}
+.steps-wrap > details.steps > summary{padding-right:136px}
+.steps-hist{position:absolute;top:4px;right:6px;display:flex;gap:2px}
+.steps-hist button.link{font-size:11.5px;line-height:18px;padding:1px 8px;border-radius:6px;color:var(--mute);transition:background .15s,color .15s}
+.steps-hist button.link:hover:not(:disabled){background:color-mix(in srgb, var(--acc) 10%, transparent);color:var(--acc)}
+.steps-hist button.link:last-child:hover:not(:disabled){background:color-mix(in srgb, #d93025 10%, transparent);color:#d93025}
+.steps-hist button.link:disabled{opacity:.45;cursor:default}
 .hj-chip{border-radius:999px;padding:4px 10px;font-size:12px;border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
 
 /* the offline backup of a course (BackupDialogs.jsx) */
