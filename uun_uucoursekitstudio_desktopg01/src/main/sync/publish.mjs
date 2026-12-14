@@ -167,6 +167,8 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
   const add = (op) => ops.push({ id: ops.length + 1, ...op });
   const label = (verb, c) => `${verb} ${c.kind}${c.name ? ` „${Object.values(c.name).find(Boolean) ?? ""}“` : ""}`;
 
+  // the states go after every change of the content: uuCourseKit edits nothing passive (an update, a picture in the text, an answer's picture)
+  const stateOps = [];
   // 1–2. new entities, parents first; lists left out
   const creates = push.filter((c) => c.action === "create" || c.action === "recreate");
   const needsListUpdate = creates.filter((c) => LISTS[c.kind] && (L[c.key][LISTS[c.kind][0]] ?? []).length).map((c) => c.key);
@@ -175,7 +177,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
     // a new topic with lessons is updated right after (its lessons): its picture goes with that update, not twice
     const file = kind === "topic" && data.image && !needsListUpdate.includes(c.key) ? data.image : null;
     add({ label: label(tr("Vytvořit", "Create"), c), kind, key: c.key, cmd: `${CMD[kind]}/createToBid`, creates: c.oid, ...(file ? { file } : {}), dto: (idMap) => toDtoIn(kind, data, { bid, create: true, idMap }) });
-    if (data.state && data.state !== "initial") add({ label: label(tr("Nastavit stav", "Set state"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateByBidAndOid`, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), state: data.state }) });
+    if (data.state && data.state !== "initial") stateOps.push({ label: label(tr("Nastavit stav", "Set state"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateByBidAndOid`, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap), state: data.state }) });
   }
   // 3. updates (with the lists): new parents get their ordered children here, changed entities their content
   const updatedKeys = new Set(push.filter((c) => c.action === "update").map((c) => c.key));
@@ -194,12 +196,12 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       add({ label: `${label(updatedKeys.has(key) ? tr("Upravit", "Update") : tr("Seřadit obsah", "Reorder content"), c)}${pic}`, kind, key, cmd: `${CMD[kind]}/updateByBidAndOid`, ...(file ? { file } : {}), ...(keepImage ? { keepImage } : {}), dto: (idMap) => toDtoIn(kind, { ...data, oid: resolveRefs(data.oid, idMap) }, { bid, idMap }) });
     }
   }
-  // states of the entities that were there before (a new one got its state right after it was created)
+  // states of the entities that were there before (after the pictures below, with the states of the new ones)
   for (const c of push.filter((x) => (x.action === "update") && x.fields?.includes("state"))) {
     const state = L[c.key]?.state;
     if (!state || state === "initial") continue;
-    if (state === "closed") add({ label: label(tr("Uzavřít", "Close"), c), kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
-    else add({ label: `${label(tr("Nastavit stav", "Set state"), c)} → ${state}`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/setStateByBidAndOid`, dto: () => ({ bid, oid: c.oid, state }) });
+    if (state === "closed") stateOps.push({ label: label(tr("Uzavřít", "Close"), c), kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }) });
+    else stateOps.push({ label: `${label(tr("Nastavit stav", "Set state"), c)} → ${state}`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/setStateByBidAndOid`, dto: () => ({ bid, oid: c.oid, state }) });
   }
   // pictures of answers of T04 / T05: the question exists now (created or updated above)
   for (const c of push.filter((x) => x.kind === "question" && x.action !== "delete")) {
@@ -213,6 +215,20 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       }
     });
   }
+  // pictures inside the texts (Uu5ImagingBricks.Image with src="assets/…"): into the attachments of the entity, then its texts point to
+  // them. Before the states (a passive question takes no picture); those of tests after the tests are created.
+  const inlineOps = (c) => {
+    const data = L[c.key], files = localImagesOf(inlineFieldsOf(c.kind, data));
+    if (!files.length) return;
+    // the whole entity goes with the texts (uuCourseKit validates the update as a whole: a question without its answerList is invalid);
+    // a topic only its texts: a whole update without its picture would unlink it
+    const full = c.kind === "topic" ? null : (idMap, fields) => toDtoIn(c.kind, { ...data, ...fields, oid: resolveRefs(data.oid, idMap) }, { bid, idMap });
+    add({ label: `${label(tr("Nahrát obrázky v textu", "Upload pictures in the text"), c)} (${files.length})`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/ebc/collection/createFileToBid`,
+      inline: { kind: c.kind, files, data, full }, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap) }) });
+  };
+  const withPictures = push.filter((x) => IMAGE_KINDS.includes(x.kind) && x.action !== "delete");
+  for (const c of withPictures.filter((x) => x.kind !== "test")) inlineOps(c);
+  for (const op of stateOps) add(op);
   // tests reference lessons and questions: after them
   for (const c of push.filter((x) => x.kind === "test" && (x.action === "create" || x.action === "update"))) {
     // a checkpoint needs its block (uuCourseKit checkpointIsNotValid); a downloaded test has no blockOid, the block holds testOid
@@ -247,13 +263,7 @@ export function planOps({ changes, local, bid, configOid, resolutions = {} }) {
       bgOps.push({ label: `${b.remove ? tr("Odebrat pozadí", "Remove background") : tr("Nahrát pozadí", "Upload background")} (${VAR[b.variant]}, ${b.size})`, kind: "course", key: "course", cmd: b.cmd, ...(b.file ? { file: b.file, field: b.field } : {}), dto: () => b.dto });
     }
   }
-  // pictures inside the texts (Uu5ImagingBricks.Image with src="assets/…"): into the attachments of the entity, then its texts point to them
-  for (const c of push.filter((x) => IMAGE_KINDS.includes(x.kind) && x.action !== "delete")) {
-    const data = L[c.key], files = localImagesOf(inlineFieldsOf(c.kind, data));
-    if (!files.length) continue;
-    add({ label: `${label(tr("Nahrát obrázky v textu", "Upload pictures in the text"), c)} (${files.length})`, kind: c.kind, key: c.key, cmd: `${CMD[c.kind]}/ebc/collection/createFileToBid`,
-      inline: { kind: c.kind, files, data }, dto: (idMap) => ({ bid, oid: resolveRefs(c.oid, idMap) }) });
-  }
+  for (const c of withPictures.filter((x) => x.kind === "test")) inlineOps(c);
   // 4. deletes: uuCourseKit deletes only closed entities — close, then delete; children first
   for (const kind of DELETE_ORDER) for (const c of push.filter((x) => x.action === "delete" && x.kind === kind)) {
     add({ label: label(tr("Uzavřít", "Close"), c), kind, key: c.key, cmd: `${CMD[kind]}/setStateClosedByBidAndOid`, dto: () => ({ bid, oid: c.oid }), deletes: c.key });
@@ -274,7 +284,7 @@ function inlineFieldsOf(kind, data) {
 }
 
 /** Uploads the pictures of the texts of an entity and updates the texts with their addresses in uuCourseKit. */
-async function uploadInline(client, { kind, files, data }, { bid, oid }, readImage, keepImage) {
+async function uploadInline(client, { kind, files, data, full }, { bid, oid }, readImage, keepImage, idMap) {
   const collectionOid = await client.attachmentsOf(kind, bid, oid), urls = {};
   for (const rel of files) {
     const img = await readImage(rel), fileOid = await client.uploadEntityFile(kind, bid, oid, collectionOid, img);
@@ -282,6 +292,7 @@ async function uploadInline(client, { kind, files, data }, { bid, oid }, readIma
     urls[rel] = entityFileUrl(client.baseUri, kind, { bid, oid, fileOid });
   }
   const fields = withImageUrls(inlineFieldsOf(kind, data), urls);
+  if (full) return client.post(`${kind}/updateByBidAndOid`, { ...full(idMap, fields), bid, oid });
   if (Array.isArray(fields.answerList)) fields.answerList = fields.answerList.map((a) => (a && typeof a === "object" && !Array.isArray(a) && "imageFile" in a ? (({ imageFile, ...rest }) => rest)(a) : a)); // eslint-disable-line no-unused-vars
   return client.post(`${kind}/updateByBidAndOid`, { bid, oid, ...clean(fields) });
 }
@@ -303,13 +314,14 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
     onProgress({ step: "publish", done: i, total: ops.length, label: op.label });
     try {
       const dto = op.dto(idMap);
-      const r = op.sources ? await writeSources(client, dto.bid, op.sources.text)
-        : op.inline ? await uploadInline(client, op.inline, dto, readImage, keepImage)
+      const run = async () => op.sources ? await writeSources(client, dto.bid, op.sources.text)
+        : op.inline ? await uploadInline(client, op.inline, dto, readImage, keepImage, idMap)
         : op.upload
         ? await client.addQuestionImage(dto.bid, dto.oid, { language: op.upload.language, index: op.upload.index, desc: op.upload.desc ?? undefined, image: await readImage(op.upload.file) })
         : op.file ? await client.postFile(op.cmd, dto, { ...(await readImage(op.file)), field: op.field ?? "image" })
         : op.keepImage ? await client.postFile(op.cmd, dto, { ...(await keptImage(dto, op.keepImage, readKept)), field: "image" })
         : await client.post(op.cmd, dto);
+      const r = await inEditableState(client, op, dto, run);
       if (op.creates) {
         const oid = r?.data?.oid ?? r?.oid;
         if (!oid) throw new Error(`${op.cmd} did not return the oid of the new entity.`);
@@ -323,6 +335,23 @@ export async function execute(ops, client, { onProgress = () => {}, readImage = 
   }
   onProgress({ step: "publish", done: ops.length, total: ops.length });
   return { done, idMap, failed: null };
+}
+
+/**
+ * Runs `run`; when uuCourseKit refuses it for the state of the entity (a passive question takes no picture in its text, no answer
+ * picture, no update: uuBusinessBrickObjectIsNotInCorrectState with paramMap { state, allowedStateList }), the entity goes to
+ * underConstruction for the call and back to its state after it (also when the call fails again).
+ */
+export async function inEditableState(client, op, dto, run) {
+  try { return await run(); } catch (e) {
+    const [code, entry] = Object.entries(e?.errorMap ?? {}).find(([k]) => /ObjectIsNotInCorrectState$/.test(k)) ?? [];
+    const state = entry?.paramMap?.state, allowed = entry?.paramMap?.allowedStateList ?? [];
+    if (!code || !state || state === "closed" || !CMD[op.kind] || !dto?.oid || !allowed.includes("underConstruction")) throw e;
+    await client.post(`${CMD[op.kind]}/setStateByBidAndOid`, { bid: dto.bid, oid: dto.oid, state: "underConstruction" });
+    try { return await run(); } finally {
+      await client.post(`${CMD[op.kind]}/setStateByBidAndOid`, { bid: dto.bid, oid: dto.oid, state });
+    }
+  }
 }
 
 /** The picture a topic has in uuCourseKit, sent with its update (without it the update unlinks the picture). */

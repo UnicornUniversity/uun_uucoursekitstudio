@@ -14,7 +14,8 @@ import { validateEntity } from "./courseModel/schemas.mjs";
 import { lessonOrder } from "./courseModel/testCheck.mjs";
 import { createCourseTools } from "./courseMcp.mjs";
 import { providerOfModel } from "./agentSession.mjs";
-import { factReviewPrompt, personaPrompt, naivePrompt, evaluatorPrompt, coveragePrompt } from "./auditPrompt.mjs";
+import { factReviewPrompt, personaPrompt, naivePrompt, evaluatorPrompt, coveragePrompt, translationReviewPrompt } from "./auditPrompt.mjs";
+import { lessonPairs, setTranslation } from "./courseModel/translation.mjs";
 import { listSources, readSource, setCoverage } from "./sources.mjs";
 import { materialSections, sectionKey, sectionList, staleCoverage } from "./coverage.mjs";
 import { readAudit, updateAudit, makeFinding, newId, readPersonas, blindQuestion, scoreAnswer, correctLetters, personaFindings, beforeAnswer, afterCredit, guessChance, KNOWS, plainText, lsiOf, lessonFps, clearUnrepeated, BLOOM, CATEGORIES, CLUES } from "./audit.mjs";
@@ -124,6 +125,44 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     return { findings: findings.length, done, usage };
   }
 
+  // ---- review of the translation of one lesson: the source and the target text side by side, fixes as texts by path ----
+  async function translationLesson(dir, ctx, { model, from, to, lessonOid, rules, courseName }) {
+    const m = await readModel(dir), pairs = lessonPairs(m, lessonOid, { from, to });
+    if (!pairs.length) return { findings: 0, done: true };
+    let done = false, found = 0;
+    const tools = [
+      tool("translation_finding_add", "Record one problem of the translation of an entity of the lesson, with the corrected translation of the wrong texts by path.", {
+        key: z.string().describe("an entity of the lesson: lesson/<oid>, knowledgeCard/<oid> or question/<oid>"), category: z.enum(["translation", "language"]), severity: z.enum(["error", "warning", "info"]),
+        claim: z.string(), explanation: z.string(), texts: z.record(z.string(), z.string()).optional().describe(`the corrected ${to} texts by path, e.g. { "task": "<uu5string/>…" }`),
+      }, async (a) => {
+        if (!pairs.some((p) => p.key === a.key)) return fail(`${a.key} is not an entity of this lesson.`);
+        const now = await readModel(dir), e = entityMap(now)[a.key];
+        if (!e) return fail(`Not found: ${a.key}`);
+        let proposal = null;
+        if (a.texts && Object.keys(a.texts).length) {
+          const { entity, fields, unknown } = setTranslation(a.key.split("/")[0], e, to, a.texts);
+          if (unknown.length) return fail(`Not texts of ${a.key}: ${unknown.join(", ")}. Use the paths given in the lesson.`);
+          const v = validateEntity(a.key.split("/")[0], entity);
+          if (!v.ok) return fail(`The corrected texts break the data model; fix them and call again: ${JSON.stringify(v.issues).slice(0, 1500)}`);
+          proposal = Object.fromEntries(fields.map((f) => [f, entity[f]]));
+        }
+        const f = makeFinding(e, { ...a, proposal, runId: ctx.runId, origin: "translation", data: { lessonOid, from, to } });
+        await updateAudit(dir, (x) => { x.findings.push(f); });
+        ctx.created.push(f.id); ctx.progress.found++; found++;
+        emit("audit:progress", { dir, runId: ctx.runId, finding: { key: f.key, category: f.category, severity: f.severity } });
+        return text({ ok: true, id: f.id });
+      }),
+      tool("audit_lesson_done", "The lesson is reviewed (call once at the end, also when nothing was found).", { summary: z.string() }, async ({ summary }) => { done = true; ctx.summary = String(summary ?? "").slice(0, 1500); return text({ ok: true }); }),
+    ];
+    const disallowed = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "Task", "Agent", "WebSearch", "WebFetch"];
+    ctx.agent = null;
+    const body = pairs.map((p) => `### ${p.key}${p.type ? ` (${p.type})` : ""}\n${p.texts.map((t) => `[${t.path}]\n${from}: ${t.from ?? "(none)"}\n${to}: ${t.to ?? "(MISSING)"}`).join("\n")}`).join("\n\n");
+    // the older open findings of this review for the entities of the lesson are settled: this run reports again what is still wrong
+    await updateAudit(dir, (x) => { const keys = new Set(pairs.map((p) => p.key)); for (const f of x.findings) if (f.origin === "translation" && f.status === "open" && keys.has(f.key) && f.data?.to === to) Object.assign(f, { status: "cleared", clearedBy: ctx.runId, clearedAt: new Date().toISOString() }); });
+    await ask(dir, ctx, { model, instructions: translationReviewPrompt({ courseName, from, to, rules }), tools, disallowed, prompt: `THE LESSON ${lessonOid}, source ${from} → translation ${to}:\n\n${body}\n\nRecord the problems with translation_finding_add, then call audit_lesson_done.` });
+    return { findings: found, done };
+  }
+
   // ---- coverage of one lesson by the study materials ----
   async function coverageLesson(dir, ctx, { model, lang, lessonOid, courseName, materials }) {
     const m = await readModel(dir), lesson = m.lesson[lessonOid];
@@ -213,7 +252,7 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
   }
 
   /** Starts a run in the background; returns { runId, total } at once. Progress: audit:progress, end: audit:progress { end }. */
-  async function start(dir, { kind = "fact", scope = "course", model = "", personaModel = "", personaId = null, web = true, lang: wanted = null, focus = "", fromFinding = null, onlyNew = false } = {}) {
+  async function start(dir, { kind = "fact", scope = "course", model = "", personaModel = "", personaId = null, web = true, lang: wanted = null, sourceLang = null, focus = "", fromFinding = null, onlyNew = false } = {}) {
     if (running.has(dir)) throw new Error("The check of this course is already running.");
     const m = await readModel(dir);
     let lessons = lessonsOfScope(m, scope);
@@ -226,6 +265,9 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     }
     if (!lessons.length) throw new Error(onlyNew ? "Every lesson of this scope is checked already." : "There are no lessons to check.");
     const lang = wanted || m.course?.primaryLanguage || m.course?.languages?.[0] || "cs";
+    // the review of a translation: `lang` is the translation, `sourceLang` the source (the primary language by default)
+    const source = kind === "translation" ? sourceLang || m.course?.primaryLanguage || m.course?.languages?.[0] || "cs" : null;
+    if (kind === "translation" && (!wanted || wanted === source)) throw new Error("Choose the language of the translation (other than the source language).");
     // the coverage check: the materials with a text (an offline copy of a link counts), with their numbered sections
     const materials = kind === "coverage" ? (await Promise.all((await listSources(dir)).filter((s) => s.text).map(async (s) => ({ id: s.id, title: s.title, sections: materialSections((await readSource(dir, s.id, { limit: 5_000_000 })).text) })))).filter((x) => x.sections.length) : null;
     if (kind === "coverage" && !materials.length) throw new Error("No material has a text with headings to compare the lessons with (download the offline copy of a link first).");
@@ -233,7 +275,7 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
     // Claude Code is found when the app lists the models; a run started before that finds it here
     if ([model, personaModel].some((x) => providerOfModel(x) === "claude")) await findClaude().catch(() => null);
     const runId = newId();
-    await updateAudit(dir, (a) => { a.runs.push({ id: runId, kind, scope, model, personaModel: personaModel || null, personaId: persona?.id ?? null, web: kind === "fact" ? Boolean(web) : false, lang, at: new Date().toISOString(), status: "running", total: lessons.length, done: [] }); });
+    await updateAudit(dir, (a) => { a.runs.push({ id: runId, kind, scope, model, personaModel: personaModel || null, personaId: persona?.id ?? null, web: kind === "fact" ? Boolean(web) : false, lang, ...(source ? { sourceLang: source } : {}), at: new Date().toISOString(), status: "running", total: lessons.length, done: [] }); });
     const ctx = { runId, agent: null, stopped: false, http: null, created: [], progress: { index: 0, total: lessons.length, lessonOid: lessons[0], found: 0, kind, scope } };
     running.set(dir, ctx);
     (async () => {
@@ -256,6 +298,7 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
               await updateAudit(dir, (a) => { a.reviewed = { ...(a.reviewed ?? {}), [lessonOid]: { runId, at: new Date().toISOString(), fps } }; clearUnrepeated(a.findings, { runId, keys: Object.keys(fps), entities }); });
             }
           }
+          else if (kind === "translation") await translationLesson(dir, ctx, { model, from: source, to: lang, lessonOid, rules, courseName });
           else if (kind === "coverage") await coverageLesson(dir, ctx, { model, lang, lessonOid, courseName, materials });
           else await personaLesson(dir, ctx, { model, personaModel, lang, lessonOid, persona, answers });
           await updateAudit(dir, (a) => { const r = a.runs.find((x) => x.id === runId); if (r) r.done.push(lessonOid); });

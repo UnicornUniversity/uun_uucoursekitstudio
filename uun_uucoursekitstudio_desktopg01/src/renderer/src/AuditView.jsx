@@ -427,7 +427,10 @@ function UpkeepCard({ dir, revision, lang, lessonName, onOpenItem, onOpen }) {
   );
 }
 
-export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenItem, onAsk, hasAgent = true, agentsKnown = true, onReviewChanges }) {
+/** A finding about the translation: of the translation review, or the automatic check of a missing translation. */
+const isTranslation = (f) => f.origin === "translation" || (f.origin === "auto" && f.category === "translation");
+
+export default function AuditView({ dir, tree, lang, languages = [], primaryLanguage = null, revision, onOpen, onOpenItem, onAsk, hasAgent = true, agentsKnown = true, onReviewChanges }) {
   const toast = useToast();
   const [mode, setMode] = useState("report");
   const [data, setData] = useState(null);
@@ -438,6 +441,11 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   useDefaultModel(setModel);
   const [personaModel, setPersonaModel] = useState(() => { try { return localStorage.getItem("ckstudio.personaModel") ?? "sonnet"; } catch { return "sonnet"; } });
   const [web, setWeb] = useState(true);
+  // the review of a translation: from the primary language into another language of the course
+  const source = primaryLanguage ?? languages[0] ?? "cs";
+  const targets = languages.filter((l) => l !== source);
+  const [toLang, setToLang] = useState(null);
+  const target = targets.includes(toLang) ? toLang : targets.includes(lang) ? lang : targets[0] ?? null;
   const [progress, setProgress] = useState(null);
   const [filter, setFilter] = useState({ status: "open", origin: "", severity: "" });
   const [query, setQuery] = useState(""); // a text search in the findings: the item, the lesson, the claim and its explanation
@@ -484,7 +492,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const start = async (kind) => {
     if (kind === "persona" && personasDirty && !(await savePersonas(personas))) return;
     try {
-      const r = await call("audit:run", dir, { kind, scope, model, personaModel: kind === "persona" ? personaModel : "", personaId, web, lang });
+      const r = await call("audit:run", dir, { kind, scope, model, personaModel: kind === "persona" ? personaModel : "", personaId, web, ...(kind === "translation" ? { lang: target, sourceLang: source } : { lang }) });
       setProgress({ index: 0, total: r.total, found: 0, starting: true });
     } catch (e) { toast(e.message, { err: true }); }
   };
@@ -511,7 +519,8 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
     try { for (const lo of lessons) await call("course:mutate", dir, "unlinkItem", lo, oid); toast(t("Otázka odebrána. Vrátit lze ⌘Z.", "Question removed. Undo with ⌘Z.")); reload().then(go); } catch (e) { toast(e.message, { err: true }); }
   };
   const suggest = async (f) => {
-    try { const r = await call("audit:run", dir, { kind: "fact", scope: `item/${f.key}`, focus: [f.claim, f.explanation].filter(Boolean).join(" "), model, web, lang, fromFinding: f.id }); setProgress({ index: 0, total: r.total, found: 0 }); setFixing(f.id); }
+    const tr = isTranslation(f);
+    try { const r = await call("audit:run", dir, tr ? { kind: "translation", scope: `item/${f.key}`, model, lang: f.data?.to ?? target, sourceLang: f.data?.from ?? source, fromFinding: f.id } : { kind: "fact", scope: `item/${f.key}`, focus: [f.claim, f.explanation].filter(Boolean).join(" "), model, web, lang, fromFinding: f.id }); setProgress({ index: 0, total: r.total, found: 0 }); setFixing(f.id); }
     catch (e) { toast(e.message, { err: true }); }
   };
   const stop = () => { setProgress((p) => ({ ...(p ?? {}), stopping: true })); call("audit:stop", dir).then((was) => { if (!was) { setProgress(null); reload(); } }, (e) => toast(e.message, { err: true })); };
@@ -541,7 +550,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const showFinding = (x) => {
     const open = x.status === "open" || x.status === "stale";
     setFilter({ status: open ? "open" : "", origin: "", severity: "" }); setQuery("");
-    if (mode === "persona" ? x.origin !== "persona" && !(fromOf[x.id] ?? []).some((y) => y.origin === "persona") : x.origin === "persona") setMode(x.origin === "persona" ? "persona" : "fact");
+    if (!inMode(x)) setMode(x.origin === "persona" ? "persona" : isTranslation(x) ? "translation" : "fact");
     setNext((cur) => ({ id: x.id, n: (cur?.n ?? 0) + 1 }));
   };
   // the proposals asked for from a finding replace it and are review findings (origin fact) of any kind: link both ways, and show such
@@ -549,7 +558,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
   const byId = Object.fromEntries(data.findings.map((f) => [f.id, f]));
   const fromOf = {};
   for (const f of data.findings) for (const id of f.replacedBy ?? []) (fromOf[id] ??= []).push(f);
-  const inMode = (f) => (mode === "persona" ? f.origin === "persona" || (fromOf[f.id] ?? []).some((x) => x.origin === "persona") : f.origin !== "persona");
+  const inMode = (f) => (mode === "persona" ? f.origin === "persona" || (fromOf[f.id] ?? []).some((x) => x.origin === "persona") : mode === "translation" ? isTranslation(f) : f.origin !== "persona" && !isTranslation(f));
   const findings = data.findings.filter(inMode)
     .filter((f) => (!filter.status || (filter.status === "open" ? f.status === "open" || f.status === "stale" : filter.status === "resolved" ? ["accepted", "rejected", "replaced", "gone", "cleared", "retired"].includes(f.status) : f.status === filter.status)) && (!filter.origin || f.origin === filter.origin) && (!filter.severity || f.severity === filter.severity));
   const fold = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -574,7 +583,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
       {delPersona && <Confirm danger title={t(`Smazat personu „${delPersona.name}“?`, `Delete the persona “${delPersona.name}”?`)} detail={t("Persona zmizí z výběru i z grafu úspěšnosti. Její dřívější nálezy v seznamu zůstanou. Smazání nejde vrátit.", "The persona disappears from the list and from the success chart. Its earlier findings stay in the list. This cannot be undone.")} okText={t("Smazat", "Delete")} onCancel={() => setDelPersona(null)} onOk={() => deletePersona(delPersona)} />}
       {removing && <Confirm danger title={t(`Odebrat otázku „${lsiText(data.names[removing.key]?.name, lang)}“?`, `Remove the question “${lsiText(data.names[removing.key]?.name, lang)}”?`)} detail={t("Otázka se odebere z lekce; když ji nepoužívá jiná lekce, smaže se. Vrátit lze ⌘Z, do uuCourseKit se změna dostane publikací.", "The question is removed from its lesson and deleted when no other lesson uses it. Undo with ⌘Z; it reaches uuCourseKit when you publish.")} okText={t("Odebrat", "Remove")} onCancel={() => setRemoving(null)} onOk={() => doRemove(removing)} />}
       <div className="sw au-tabs" role="tablist">
-        {[["report", t("Report", "Report")], ["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
+        {[["report", t("Report", "Report")], ["fact", t("Věcná revize", "Fact review")], ["persona", t("Test personou", "Persona test")], ["translation", t("Revize překladu", "Translation review")], ["coverage", t("Pokrytí testy", "Test coverage")]].map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{l}</button>)}
       </div>
 
       {mode === "report" && <UpkeepCard dir={dir} revision={revision} lang={lang} lessonName={lessonName} onOpenItem={onOpenItem} onOpen={onOpen} />}
@@ -589,7 +598,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
           <div className="cv-card au-live" aria-live="polite">
             <div className="au-lmain">
               <div className="au-lhead">
-                <b>{runKind === "persona" ? t("Test personou", "Persona test") : runKind === "coverage" ? t("Pokrytí materiály", "Coverage by materials") : t("Věcná revize", "Fact review")}</b>
+                <b>{runKind === "persona" ? t("Test personou", "Persona test") : runKind === "coverage" ? t("Pokrytí materiály", "Coverage by materials") : runKind === "translation" ? t("Revize překladu", "Translation review") : t("Věcná revize", "Fact review")}</b>
                 <span className="mute au-ell">{scopeName}</span>
                 <span className="grow" />
                 <span className="au-lcount">{total ? t(`lekce ${Math.min(done + 1, total)} z ${total}`, `lesson ${Math.min(done + 1, total)} of ${total}`) : ""}{progress.found ? ` · ${plural(progress.found, ["nález", "nálezy", "nálezů"], ["finding", "findings"])}` : ""}</span>
@@ -604,12 +613,18 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
         );
       })()}
 
-      {(mode === "fact" || mode === "persona") && !busy && agentsKnown && !hasAgent && <NoAgentNote what={mode === "persona" ? t("Test personou potřebuje Claude Code nebo Codex.", "The persona test needs Claude Code or Codex.") : t("Věcná revize agentem potřebuje Claude Code nebo Codex; automatické kontroly níže fungují i bez něj.", "The fact review by the agent needs Claude Code or Codex; the automatic checks below work without it.")} />}
-      {(mode === "fact" || mode === "persona") && !busy && hasAgent && (
+      {mode === "translation" && !targets.length && <div className="cv-card au-run"><p className="mute au-hint">{t("Kurz má zatím jen jeden jazyk. Nechte ho nejdřív přeložit agentem (např. „Přelož kurz do angličtiny“) – pak tady porovnáte překlad se zdrojem. Chybějící překlady hlásí i automatická kontrola.", "The course has one language so far. Have the agent translate it first (e.g. “Translate the course into English”) – then compare the translation with the source here. The automatic check reports missing translations too.")}</p></div>}
+      {(mode === "fact" || mode === "persona" || (mode === "translation" && targets.length > 0)) && !busy && agentsKnown && !hasAgent && <NoAgentNote what={mode === "translation" ? t("Revize překladu potřebuje Claude Code nebo Codex; chybějící překlady hlásí automatická kontrola i bez něj.", "The translation review needs Claude Code or Codex; the automatic check reports missing translations without it.") : mode === "persona" ? t("Test personou potřebuje Claude Code nebo Codex.", "The persona test needs Claude Code or Codex.") : t("Věcná revize agentem potřebuje Claude Code nebo Codex; automatické kontroly níže fungují i bez něj.", "The fact review by the agent needs Claude Code or Codex; the automatic checks below work without it.")} />}
+      {(mode === "fact" || mode === "persona" || (mode === "translation" && targets.length > 0)) && !busy && hasAgent && (
         <div className="cv-card au-run">
           <div className="au-fields">
             <label className="ef"><span className="ef-label">{t("Rozsah", "Scope")}</span><select className="field" value={scope} onChange={(e) => setScope(e.target.value)}>{scopes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <ModelSelect value={model} onChange={setModel} agents={agents} label={mode === "persona" ? t("Model hodnotitele", "Evaluator model") : t("Model", "Model")} />
+            {mode === "translation" && (
+              <label className="ef"><span className="ef-label">{t("Překlad", "Translation")}</span>
+                <select className="field" value={target ?? ""} onChange={(e) => setToLang(e.target.value)} aria-label={t("Jazyk překladu", "Language of the translation")}>{targets.map((l) => <option key={l} value={l}>{`${source} → ${l}`}</option>)}</select>
+              </label>
+            )}
             {mode === "persona" && <ModelSelect value={personaModel} onChange={setPersonaModel} agents={agents} label={t("Model persony", "Persona model")} />}
             {mode === "persona" && (
               <label className="ef"><span className="ef-label">{t("Persona", "Persona")}</span>
@@ -617,13 +632,15 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
               </label>
             )}
           </div>
-          <p className="mute au-hint">{mode === "persona"
+          <p className="mute au-hint">{mode === "translation"
+            ? t(`Agent projde každou lekci a porovná texty v jazyce ${source} s překladem do ${target}: posun významu, vynechané nebo přidané tvrzení, odpověď, která překladem zešpatněla, nepřeložený text, terminologii a gramatiku. Nic nemění – opravy navrhne jako přeložené texty, které přijmete nebo zamítnete. Na lekci 1 požadavek na agenta.`, `The agent goes through each lesson and compares the ${source} texts with the ${target} translation: a shifted meaning, a statement left out or added, an answer the translation made wrong, an untranslated text, terms and grammar. It changes nothing – it proposes corrected texts you accept or reject. 1 agent request per lesson.`)
+            : mode === "persona"
             ? t("Nejdřív kontrolní běh bez znalostí tématu (co prozradí formulace otázek), pak persona naslepo (bez klíče) před studiem, bez názvu lekce – u každé otázky přizná, zda to student zná; co nezná, počítá se jako tip z kontrolního běhu – a po prostudování kartiček lekce, kdy odhadne, s jakou pravděpodobností to student za pár dní zodpoví; správnost se vyhodnotí podle klíče. Hodnotitel určí úroveň a obtížnost. Na lekci 4 požadavky na agenta.", "First a control run without knowledge of the subject (what the wording of the questions gives away), then the persona blind (without the key) before studying, without the lesson's name – for each question it states whether the student knows it; what they do not know counts as the guess of the control run – and after studying the lesson's cards, with the chance the student still answers it right a few days later; correctness is computed from the key. An evaluator rates level and difficulty. 4 agent requests per lesson.")
             : t("Agent projde každou lekci (kartičky a otázky), ověří fakta proti materiálům kurzu a u sporných tvrzení na webu. Nic nemění – navrhne opravy, které přijmete nebo zamítnete. Na lekci 1 požadavek na agenta.", "The agent goes through each lesson (cards and questions), checks the facts against the course materials and, for disputable claims, the web. It changes nothing – it proposes fixes you accept or reject. 1 agent request per lesson.")}</p>
           <div className="au-go">
-            {mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <button type="button" onClick={() => setEditPersona(true)}><Ico name="user" />{t("Spravovat persony", "Manage personas")}</button>}
+            {mode === "translation" ? null : mode === "fact" ? <label className="tr-inl"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t("Sporná tvrzení ověřit na webu (se zdroji)", "Verify disputable claims on the web (with sources)")}</label> : <button type="button" onClick={() => setEditPersona(true)}><Ico name="user" />{t("Spravovat persony", "Manage personas")}</button>}
             <span className="grow" />
-            <button type="button" className="primary" onClick={() => start(mode)}><Ico name={mode === "persona" ? "user" : "shield"} />{mode === "persona" ? t(`Spustit test personou · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run persona test · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`) : t(`Spustit věcnou revizi · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run fact review · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`)}</button>
+            <button type="button" className="primary" onClick={() => start(mode)}><Ico name={mode === "persona" ? "user" : "shield"} />{mode === "translation" ? t(`Spustit revizi překladu · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run translation review · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`) : mode === "persona" ? t(`Spustit test personou · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run persona test · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`) : t(`Spustit věcnou revizi · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`, `Run fact review · ${plural(scopeLessons, ["lekce", "lekce", "lekcí"], ["lesson", "lessons"])}`)}</button>
           </div>
         </div>
       )}
@@ -646,7 +663,7 @@ export default function AuditView({ dir, tree, lang, revision, onOpen, onOpenIte
         </section>
       )}
 
-      {(mode === "fact" || mode === "persona") && (
+      {(mode === "fact" || mode === "persona" || mode === "translation") && (
         <section className="cv-card">
           {(() => {
             // filters as chips (as the project filters of uu5Mock Studio): the state, the severity, the origin

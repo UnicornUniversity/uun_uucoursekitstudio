@@ -397,3 +397,46 @@ test("persona after studying counts by the likelihood the student gets it right,
   assert.equal(afterCredit({ naive, before: { answer: "B", correct: true, knows: "yes" }, after: { answer: "B", correct: true, likelihood: 0.6 } }, 0.25), 1, "never below before studying");
   assert.equal(afterCredit({ after: { answer: "B", correct: true } }, 0.25), 1, "older answers without likelihood count as answered");
 });
+
+test("translation review with a fake agent: the pairs of the lesson go to the agent, a fix by path changes only the translation and is accepted", async () => {
+  const { api, dir, setScript, call, until } = await setup();
+  await assert.rejects(api["audit:run"](dir, { kind: "translation", scope: `lesson/${OID.lesson1}`, model: "codex:x", lang: "cs" }), /language of the translation/);
+  const prompts = [];
+  setScript(async (prompt) => {
+    prompts.push(prompt);
+    const unknown = await call("translation_finding_add", { key: `question/${OID.q1}`, category: "translation", severity: "warning", claim: "x", explanation: "y", texts: { nope: "x" } });
+    assert.equal(unknown.isError, true);
+    const outside = await call("translation_finding_add", { key: "question/000000000000000000000000", category: "translation", severity: "warning", claim: "x", explanation: "y" });
+    assert.equal(outside.isError, true, "only the entities of the lesson");
+    await call("translation_finding_add", { key: `question/${OID.q1}`, category: "translation", severity: "warning", claim: "Chybí překlad názvu.", explanation: "Název není přeložený.", texts: { name: "Adding halves" } });
+    await call("audit_lesson_done", { summary: "1 nález" });
+  });
+  await api["audit:run"](dir, { kind: "translation", scope: `lesson/${OID.lesson1}`, model: "codex:x", lang: "en" });
+  await until();
+  assert.match(prompts[0], /source cs → translation en/);
+  assert.match(prompts[0], new RegExp(`question/${OID.q1}`));
+  assert.match(prompts[0], /\(MISSING\)/);
+  const a = await api["audit:get"](dir);
+  const f = a.findings.find((x) => x.origin === "translation");
+  assert.equal(f.category, "translation");
+  assert.deepEqual(f.data, { lessonOid: OID.lesson1, from: "cs", to: "en" });
+  assert.deepEqual(Object.keys(f.proposal), ["name"]);
+  assert.equal(a.runs.at(-1).sourceLang, "cs");
+  const csName = (await api["course:entity"](dir, `question/${OID.q1}`)).data.name.cs;
+  await api["audit:accept"](dir, f.id);
+  const q = (await api["course:entity"](dir, `question/${OID.q1}`)).data;
+  assert.deepEqual(q.name, { cs: csName, en: "Adding halves" });
+});
+
+test("automatic check: a text missing in another language of the course; a warning only when students see that language", () => {
+  const m = { course: { languages: ["cs", "en"], publishedLanguages: ["cs"] }, question: {}, knowledgeCard: {
+    c1: { oid: "c1", name: { cs: "Karta", en: "Card" }, task: { cs: "<uu5string/>Líc", en: "<uu5string/>Front" }, solution: { cs: "<uu5string/>Dost dlouhý rub kartičky s vysvětlením." } },
+  } };
+  const f = heuristicFindings(m, "cs").filter((x) => x.category === "translation");
+  assert.equal(f.length, 1);
+  assert.equal(f[0].id, "auto:missingTranslation-en:knowledgeCard/c1");
+  assert.equal(f[0].severity, "info");
+  assert.deepEqual(f[0].data.paths, ["solution"]);
+  m.course.publishedLanguages = ["cs", "en"];
+  assert.equal(heuristicFindings(m, "cs").find((x) => x.category === "translation").severity, "warning");
+});

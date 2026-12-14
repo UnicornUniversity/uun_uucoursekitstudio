@@ -227,7 +227,8 @@ export async function importAsSnapshot(dir, file, { now = new Date() } = {}) {
 /**
  * Puts the content of a backup of ANY course into the course `dir` (its link, name and branch settings stay): the blocks, topics,
  * lessons, cards, questions and tests of the backup become new entities of this course (local ids), the ones it has now go, so the
- * next publish creates the content in the linked branch and deletes what was there. The rules and the study materials come with it;
+ * next publish creates the content in the linked branch and deletes what was there. Those the course already has (the same name and
+ * type in the same place, e.g. published from the other course before) keep their oids: the publish updates them, nothing is doubled. The rules and the study materials come with it;
  * the versions, history and chats of the backup do not (they belong to the other course). The current state is first exported into
  * <root>/.backups (…-before-import.ckbackup) and kept as a version "before restore". A backup of the same branch keeps its oids (only
  * the name, logo and backgrounds of the course stay), so the publish sends just what differs. → { dir, name, same, safety, counts,
@@ -257,7 +258,7 @@ export async function importContent({ root, dir, file, appVersion = "", now = ne
     };
     // a backup of the same branch keeps its oids: the publish then sends only what differs from the branch, nothing is created anew
     const same = Boolean(project.course?.bid) && project.course.bid === manifest.course?.bid;
-    const { model, pictures } = same ? { model: { ...src, course: keepOfTarget(src.course, current.course) }, pictures: { converted: 0, missing: 0 } } : await transplant(src, current, { imageFor });
+    const { model, pictures } = same ? { model: { ...src, course: keepOfTarget(src.course, current.course) }, pictures: { converted: 0, missing: 0 } } : await transplant(src, current, { imageFor, pair: true });
     await createSnapshot(dir, { label: "before restore", kind: "before-restore", now });
     for (const kind of ENTITY_KINDS) for (const [oid, e] of Object.entries(model[kind])) model[kind][oid] = applyLayout(kind, e);
     await writeModel(dir, model);

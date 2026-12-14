@@ -1,5 +1,6 @@
 // Calls of uuCourseKit g02 commands (see docs/coursekit-model.md). Reading is GET with query parameters, as the uuCourseKit UI does.
 import { ebcClient } from "@uun/uustudio-core";
+import { L as tr } from "@uun/uustudio-core/uiLang";
 
 // `token()` gives a Plus4U access token for the course's baseUri (plus4uAuth.tokenFor of the core).
 
@@ -24,18 +25,43 @@ export function firstError(errorMap, { ok = false } = {}) {
   return msg ? { code: msg[0], message: msg[1].message } : null;
 }
 
-export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch, timeout = 60000 }) {
+/** A failure of the connection itself (no answer of uuCourseKit at all): undici's "fetch failed" with its cause, a timeout. */
+export function isNetworkError(e) {
+  if (!e || e instanceof CourseKitError) return false;
+  return e.name === "TimeoutError" || e.name === "AbortError" || (e instanceof TypeError && /fetch failed|network|socket/i.test(String(e.message))) || /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|UND_ERR_\w+)$/.test(String(e.code ?? e.cause?.code ?? ""));
+}
+
+/**
+ * A command that may be sent again when the connection broke before an answer: not a create (it could make the entity twice) nor a
+ * delete (the second one would not find it). An upload sent twice leaves one more file in the attachments, nothing worse.
+ */
+const resendable = (method, cmd) => method === "GET" || !/(createToBid|deleteByBidAndOid)$/.test(cmd);
+
+export function createCourseKitClient({ baseUri, token, fetch: rawFetch = globalThis.fetch, timeout = 60000, retryDelays = [1000, 4000, 10000] }) {
   if (!/^https:\/\/[^/]+\/uu-coursekit-maing02\/(?:\d+-)?[0-9a-f]{32}$/i.test(baseUri)) throw new Error(`Not a uuCourseKit g02 base URI: ${baseUri}`);
 
+  /** fetch that tries again after a broken connection (a long publish meets one now and then); `init()` builds the request each time (a fresh token, signal). */
+  async function fetch(url, init, { method = "GET", cmd = "" } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      try { return await rawFetch(url, await init()); } catch (e) {
+        if (!isNetworkError(e)) throw e;
+        if (attempt >= retryDelays.length || !resendable(method, cmd)) {
+          const why = e.cause?.code ?? e.cause?.message ?? e.name ?? "";
+          throw new CourseKitError(`${cmd || url}: ${tr(`spojení s uuCourseKit se přerušilo${why ? ` (${why})` : ""}. Zkuste publikovat znovu, naváže se.`, `the connection to uuCourseKit broke${why ? ` (${why})` : ""}. Publish again, it continues.`)}`, { cmd, code: "network" });
+        }
+        await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+      }
+    }
+  }
+
   async function call(method, cmd, dtoIn = {}) {
-    const access = await token();
     const qs = method === "GET" ? `?${new URLSearchParams(Object.entries(dtoIn).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))}` : "";
-    const res = await fetch(`${baseUri}/${cmd}${qs}`, {
+    const res = await fetch(`${baseUri}/${cmd}${qs}`, async () => ({
       method,
-      headers: { Authorization: `Bearer ${access}`, Accept: "application/json", ...(method === "GET" ? {} : { "Content-Type": "application/json" }) },
+      headers: { Authorization: `Bearer ${await token()}`, Accept: "application/json", ...(method === "GET" ? {} : { "Content-Type": "application/json" }) },
       ...(method === "GET" ? {} : { body: JSON.stringify(dtoIn) }),
       signal: AbortSignal.timeout(timeout),
-    });
+    }), { method, cmd });
     let body = {};
     try { body = await res.json(); } catch { /* no JSON */ }
     const err = firstError(body.uuAppErrorMap, { ok: res.ok });
@@ -63,7 +89,7 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
   /** A binary (image) of the course: same host as the course → with the token, else public. Returns { type, data: Buffer }. */
   async function getBinary(url) {
     const sameApp = String(url).startsWith(`${baseUri}/`);
-    const res = await fetch(url, { headers: sameApp ? { Authorization: `Bearer ${await token()}` } : {}, signal: AbortSignal.timeout(timeout) });
+    const res = await fetch(url, async () => ({ headers: sameApp ? { Authorization: `Bearer ${await token()}` } : {}, signal: AbortSignal.timeout(timeout) }));
     if (!res.ok) throw new CourseKitError(`HTTP ${res.status} for ${url}`, { status: res.status });
     return { type: (res.headers.get("content-type") || "").split(";")[0], data: Buffer.from(await res.arrayBuffer()) };
   }
@@ -71,7 +97,7 @@ export function createCourseKitClient({ baseUri, token, fetch = globalThis.fetch
   /** A command with a file (multipart, as uu_appg01 AppClient sends it): binary = { name, type, data: Buffer, field }. */
   async function postFile(cmd, dtoIn, binary) {
     const { body, contentType } = ebcClient.multipart(dtoIn, binary);
-    const res = await fetch(`${baseUri}/${cmd}`, { method: "POST", headers: { Authorization: `Bearer ${await token()}`, Accept: "application/json", "Content-Type": contentType }, body, signal: AbortSignal.timeout(timeout * 2) });
+    const res = await fetch(`${baseUri}/${cmd}`, async () => ({ method: "POST", headers: { Authorization: `Bearer ${await token()}`, Accept: "application/json", "Content-Type": contentType }, body, signal: AbortSignal.timeout(timeout * 2) }), { method: "POST", cmd });
     let out = {};
     try { out = await res.json(); } catch { /* no JSON */ }
     const err = firstError(out.uuAppErrorMap, { ok: res.ok });

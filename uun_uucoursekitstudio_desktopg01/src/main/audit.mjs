@@ -12,7 +12,7 @@ const FILE = "audit.json", PERSONAS = "personas.json";
 const fileOf = (dir, f) => path.join(dir, STUDIO_DIR, f);
 export const newId = () => randomBytes(5).toString("hex");
 
-export const CATEGORIES = ["factual", "outdated", "wrongAnswer", "ambiguous", "weakDistractor", "notCovered", "language", "duplicate", "tooEasy", "guessable", "tooHard", "bloom", "time", "other"];
+export const CATEGORIES = ["factual", "outdated", "wrongAnswer", "ambiguous", "weakDistractor", "notCovered", "language", "duplicate", "tooEasy", "guessable", "tooHard", "bloom", "time", "other", "translation"];
 export const SEVERITIES = ["error", "warning", "info"];
 
 // ---- store -------------------------------------------------------------------------------------------------------

@@ -415,3 +415,28 @@ test("a course not linked linked with another branch: its logo and name come fro
   // nothing left beside the courses
   assert.deepEqual((await readdir(s.root)).filter((n) => n.startsWith(".link")), []);
 });
+
+test("the content of a backup of another course that the branch already has (published from it before) keeps the oids of the branch: publish updates, creates no second block or topic", async () => {
+  const s = await setup();
+  const dest = path.join(s.tmp, "stejny-obsah.ckbackup");
+  s.setDest(dest);
+  await s.api["backup:export"](s.dir);
+  // the same content in a backup of another branch (another course, published into this one before)
+  const zip = await JSZip.loadAsync(await readFile(dest));
+  const m = JSON.parse(await zip.file("manifest.json").async("string"));
+  m.course.bid = "0".repeat(24);
+  zip.file("manifest.json", JSON.stringify(m));
+  await writeFile(dest, await zip.generateAsync({ type: "nodebuffer" }));
+  const before = await readModel(s.dir);
+  const r = await s.api["backup:restore"](dest, { mode: "content", dir: s.dir });
+  assert.equal(r.mode, "content");
+  const model = await readModel(s.dir);
+  for (const kind of ["block", "topic", "lesson", "knowledgeCard", "question"]) {
+    assert.deepEqual(Object.keys(model[kind]).sort(), Object.keys(before[kind]).sort(), `${kind}: the oids of the branch`);
+  }
+  assert.deepEqual(model.course.blockOidList, before.course.blockOidList);
+  const pre = await s.api["publish:preview"](s.dir, {});
+  const st = (x) => pre.changes.filter((c) => c.status === x && ["block", "topic", "lesson", "knowledgeCard", "question"].includes(c.kind));
+  assert.deepEqual(st("create"), [], "nothing created twice");
+  assert.deepEqual(st("delete"), [], "nothing deleted");
+});

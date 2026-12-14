@@ -324,3 +324,22 @@ test("course_logo_picture_generate: a writing tool that sets the logo picture an
   const bare = createCourseTools({ dir: p.dir }).tools.find((x) => x.name === "course_logo_picture_generate");
   assert.match(JSON.parse((await bare.handler({}, {})).content[0].text).message, /not available/);
 });
+
+test("the agent translates by paths: only the target language is written, the language is added to the course, the status counts down", async () => {
+  const { call, dir } = await setup();
+  const before = (await call("translation_status", { to: "de" })).json;
+  assert.ok(before.missingTexts > 0 && before.lessons.length && !before.done);
+  const lesson = (await call("translation_status", { to: "de", lessonOid: OID.lesson1 })).json;
+  const q = lesson.items.find((x) => x.key === `question/${OID.q1}`);
+  assert.ok(q && q.paths.includes("task"));
+  const cs = (await readModel(dir)).question[OID.q1];
+  const r = (await call("entity_translate", { key: `question/${OID.q1}`, lang: "de", texts: Object.fromEntries(q.paths.map((p) => [p, `<uu5string/>DE ${p}`])) })).json;
+  assert.deepEqual(r.stillMissing, []);
+  assert.equal(r.languageAdded, "de");
+  const m = await readModel(dir);
+  assert.deepEqual(m.course.languages, ["cs", "en", "de"]);
+  assert.equal(unwrap(m.question[OID.q1].task.cs) ?? m.question[OID.q1].task.cs, unwrap(cs.task.cs) ?? cs.task.cs, "the source language stays");
+  assert.equal(unwrap(m.question[OID.q1].task.de), "<uu5string/>DE task");
+  assert.equal((await call("translation_status", { to: "de" })).json.missingTexts, before.missingTexts - q.paths.length);
+  assert.equal((await call("entity_translate", { key: `question/${OID.q1}`, lang: "de", texts: { "answerList.99": "x" } })).isError, true);
+});

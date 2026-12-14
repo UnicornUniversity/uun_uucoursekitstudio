@@ -21,6 +21,7 @@ import { sniff } from "@uun/uustudio-core/attachments";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
 import { readPersonas, writePersonas, BLOOM, readAudit, setFindingStatus } from "./audit.mjs";
+import { textSlots, missingIn, setTranslation, missingTranslations } from "./courseModel/translation.mjs";
 import { diagramFromMermaid, withDiagram, withDiagramsSimpleMode, readDiagrams } from "@uun/uustudio-core/uubmlDiagram";
 
 export const SERVER = "course-studio";
@@ -32,7 +33,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "@uun/uustudio-core/rulesDoc";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set", "course_logo_picture_generate"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "entity_translate", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set", "course_logo_picture_generate"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -354,6 +355,36 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
       const cur = entityMap(await readModel(dir))[key];
       if (!cur) return fail(`Not found: ${key}`);
       return report(await change("updateEntity", key, { ...cur, ...patch }), { key });
+    })),
+    tool("translation_status", "What a language of the course still lacks: the texts the source language has and the target has not, for the course, blocks, topics and tests (structure) and per lesson (the lesson with its cards and questions). `to` the language to translate into, `from` the source (default: the primary language). With lessonOid: the paths of the missing texts of that lesson's entities. Use it before and after translating.", {
+      to: z.string().describe("e.g. 'en'"), from: z.string().optional(), lessonOid: ref.optional(),
+    }, guard(async ({ to, from, lessonOid }) => {
+      const model = await readModel(dir), src = from || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
+      if (src === to) return fail("The source and the target language are the same.");
+      const r = missingTranslations(model, { from: src, to });
+      if (lessonOid) {
+        const l = model.lesson[lessonOid];
+        if (!l) return fail(`Lesson ${lessonOid} does not exist.`);
+        const keys = new Set([`lesson/${lessonOid}`, ...(l.itemList ?? []).map((it) => `${it.type}/${it.oid}`)]);
+        return text({ from: src, to, items: r.items.filter((x) => keys.has(x.key)) });
+      }
+      return text({ from: src, to, courseLanguages: model.course?.languages ?? [], missingTexts: r.total, structure: r.structure, lessons: r.lessons, done: r.total === 0 });
+    })),
+    tool("entity_translate", "Write the texts of ONE language of an entity by path, the other languages stay: texts = { 'name': '…', 'task': '<uu5string/>…', 'answerList.0': '…', 'answerList.1.0': '…' (T06 / T09 rows), 'answerList.0.desc': '…' (T04 / T05) }. The paths are those of translation_status (or the LSI attributes of the entity). Keep the uu5string markup, the components, pictures and diagrams of the source text, translate only the words; the answers keep their order (the correct one stays where it is). Adds the language to the course when it is not there yet. Returns the paths of the entity still missing in that language.", {
+      key: z.string().describe("'course' or '<kind>/<oid>'"), lang: z.string(), texts: z.record(z.string(), z.string()), from: z.string().optional(),
+    }, guard(async ({ key, lang, texts, from }) => {
+      const model = await readModel(dir), cur = entityMap(model)[key];
+      if (!cur) return fail(`Not found: ${key}`);
+      const kind = key === "course" ? "course" : key.split("/")[0];
+      const { entity, fields, unknown } = setTranslation(kind, cur, lang, texts);
+      if (unknown.length) return fail(`Not texts of ${key}: ${unknown.join(", ")}. Its texts: ${textSlots(kind, cur).map((s) => s.path).join(", ")}.`);
+      if (!fields.length) return fail("No texts given.");
+      const r = await change("updateEntity", key, entity);
+      const langs = (await readModel(dir)).course?.languages ?? [];
+      let added = null;
+      if (!langs.includes(lang)) { const c = (await readModel(dir)).course; await change("updateEntity", "course", { ...c, languages: [...langs, lang] }); added = lang; }
+      const src = from || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
+      return report(r, { key, fields, ...(added ? { languageAdded: added } : {}), stillMissing: missingIn(kind, entity, src, lang) });
     })),
     tool("state_set", "Set the state of many entities at once (the author's workflow: underConstruction = in preparation → onReview = in review → published; passive = hidden). keys: 'course' (everything in it) or '<kind>/<oid>' of blocks, topics, lessons, cards, questions, tests. withContent: also everything under each key (block → topics → lessons → their cards and questions). kinds: change only these kinds (e.g. ['lesson'] = only the lessons of a block). from: change only entities now in one of these states (e.g. from ['onReview'] to published = publish what passed the review). Returns the keys that changed. The states go to uuCourseKit when the author publishes.", {
       keys: z.array(z.string()).min(1), state: z.enum(Edit.SETTABLE_STATES), withContent: z.boolean().optional(),

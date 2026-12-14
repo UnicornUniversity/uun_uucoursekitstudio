@@ -6,9 +6,9 @@ import { lsiText } from "./api.js";
 export const CAT = {
   factual: t("Nepravdivé tvrzení", "Not true"), outdated: t("Zastaralé", "Outdated"), wrongAnswer: t("Špatný klíč odpovědí", "Wrong answer key"), ambiguous: t("Nejednoznačné", "Ambiguous"),
   weakDistractor: t("Slabý distraktor", "Weak distractor"), notCovered: t("Lekce to neučí", "Not taught in the lesson"), language: t("Jazyk a terminologie", "Language and terms"), duplicate: t("Duplicita", "Duplicate"),
-  tooEasy: t("Příliš snadné", "Too easy"), guessable: t("Uhodnutelné z formulace", "Guessable from wording"), tooHard: t("Příliš těžké", "Too hard"), bloom: t("Úroveň mimo cíl", "Level off target"), time: t("Čas", "Time"), other: t("Ostatní", "Other"),
+  tooEasy: t("Příliš snadné", "Too easy"), guessable: t("Uhodnutelné z formulace", "Guessable from wording"), tooHard: t("Příliš těžké", "Too hard"), bloom: t("Úroveň mimo cíl", "Level off target"), time: t("Čas", "Time"), other: t("Ostatní", "Other"), translation: t("Překlad", "Translation"),
 };
-export const ORIGIN = { fact: t("Věcná revize", "Fact review"), persona: t("Persona", "Persona"), auto: t("Automatická kontrola", "Automatic check") };
+export const ORIGIN = { fact: t("Věcná revize", "Fact review"), persona: t("Persona", "Persona"), auto: t("Automatická kontrola", "Automatic check"), translation: t("Revize překladu", "Translation review") };
 export const SEV = { error: t("Chyba", "Error"), warning: t("Varování", "Warning"), info: t("Informace", "Info") };
 export const STATUS = { gone: t("Položka odebrána", "Item removed"), replaced: t("Nahrazeno návrhem opravy", "Replaced by a proposed fix"), cleared: t("Při nové revizi nenalezeno", "Not found again"), retired: t("Zastaralá kontrola", "Outdated check"), open: t("Otevřené", "Open"), stale: t("Položka změněna", "Item changed"), accepted: t("Přijato", "Accepted"), rejected: t("Zamítnuto", "Rejected"), running: t("běží", "running"), done: t("dokončeno", "done"), stopped: t("zastaveno", "stopped"), failed: t("chyba", "failed"), interrupted: t("přerušeno (aplikace byla zavřena)", "interrupted (the app was closed)") };
 export const AGENT_STATE = { checked: t("Zkontrolováno", "Checked"), changed: t("Změněno po kontrole", "Changed since the check"), unchecked: t("Nezkontrolováno", "Not checked") };

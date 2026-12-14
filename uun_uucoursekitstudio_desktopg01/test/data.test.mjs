@@ -226,3 +226,18 @@ test("pull: a branch whose config has no name keeps the title of the logo as the
   assert.equal(r.courseName.cs, "Matematika 6");
   assert.notEqual(r.courseName, r.branch?.name);
 });
+
+test("a broken connection is tried again for an update, never for a create; the error then says what happened", async () => {
+  const { createCourseKitClient } = await import("../src/main/courseKitClient.mjs");
+  const BASE2 = "https://h/uu-coursekit-maing02/" + "a".repeat(32);
+  const broken = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+  let n = 0;
+  const flaky = async () => { if (n++ < 2) throw broken(); return new Response(JSON.stringify({ data: {} }), { status: 200 }); };
+  const c = createCourseKitClient({ baseUri: BASE2, token: async () => "T", fetch: flaky, retryDelays: [0, 0, 0] });
+  await c.post("question/updateByBidAndOid", { bid: "b", oid: "o" });
+  assert.equal(n, 3);
+  let m = 0;
+  const c2 = createCourseKitClient({ baseUri: BASE2, token: async () => "T", fetch: async () => { m++; throw broken(); }, retryDelays: [0, 0, 0] });
+  await assert.rejects(c2.post("question/createToBid", { bid: "b" }), (e) => e.code === "network" && /ECONNRESET/.test(e.message));
+  assert.equal(m, 1, "a create is sent once");
+});

@@ -1,6 +1,7 @@
 // Checks of questions and cards that need no model: they run every time the check is opened and cost nothing.
 // Each returns findings in the shape of audit.mjs (origin "auto", no proposal); the id is stable (code + key), so the author can dismiss one.
 import { plainText, lsiOf } from "./audit.mjs";
+import { missingIn } from "./courseModel/translation.mjs";
 
 /** Text for comparing tasks: letters and digits only (wording, not punctuation). */
 const norm = (s) => plainText(s).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -51,6 +52,16 @@ export function heuristicFindings(model, lang = "cs") {
     const key = `knowledgeCard/${c.oid}`;
     if (!plainText(lsiOf(c.solution, lang))) add("emptyBack", key, "other", "error", "Kartička nemá rub (vysvětlení).");
     else if (plainText(lsiOf(c.solution, lang)).length < 25) add("shortBack", key, "other", "info", "Rub kartičky je velmi krátký.");
+  }
+  // the other languages of the course: a text the checked language has and another one lacks (a warning when students see that
+  // language, a note while it is not published yet)
+  const others = (model.course?.languages ?? []).filter((l) => l !== lang), published = model.course?.publishedLanguages ?? [];
+  for (const [kind, list] of [["knowledgeCard", model.knowledgeCard], ["question", model.question]]) for (const e of Object.values(list ?? {})) {
+    if (e.state === "closed") continue;
+    for (const to of others) {
+      const paths = missingIn(kind, e, lang, to);
+      if (paths.length) add(`missingTranslation-${to}`, `${kind}/${e.oid}`, "translation", published.includes(to) ? "warning" : "info", `Chybí překlad do jazyka ${to}: ${paths.length === 1 ? "1 text" : paths.length < 5 ? `${paths.length} texty` : `${paths.length} textů`} (${paths.slice(0, 4).join(", ")}${paths.length > 4 ? ", …" : ""}).`, { to, paths });
+    }
   }
   return out;
 }

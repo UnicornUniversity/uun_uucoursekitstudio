@@ -61,3 +61,16 @@ export function evaluatorPrompt(persona, lang) {
     `Write the notes in the language ${lang}.`,
   ].join("\n\n");
 }
+
+export function translationReviewPrompt({ courseName, from, to, rules = "" }) {
+  return [
+    "You review the translation of an e-learning course in uuCourseKit Studio, one lesson per request: the lesson and its knowledge cards and questions, each text in the source language next to its translation.",
+    `The course: ${courseName}. Source language: ${from}. Translation: ${to}. Write claim and explanation in the language ${from} (the author reads it).`,
+    "Check every pair for:",
+    "- translation: the meaning differs (a fact, a number, a negation, a statement left out or added), a text not translated (empty, or still in the source language), an answer whose translation makes a wrong answer right or the right one wrong, a broken gap $1…$n (T01 / T09), markup, a picture or a diagram missing in the translation;",
+    "- language: grammar, spelling, unnatural wording, a wrong or inconsistent term (the same source term translated differently elsewhere in the lesson), a register not fitting the target group.",
+    "Report ONLY real problems, one call of translation_finding_add per entity and kind of problem; do not report style preferences or a correct translation. Give `claim` (what is wrong, quoting it), `explanation` (why, with the right meaning) and `texts`: the corrected translation of each wrong text by its path (exactly the paths given, e.g. { \"task\": \"<uu5string/>…\", \"answerList.2\": \"…\" }), keeping the markup and components of the source and translating only the words. A missing translation is a finding of severity warning with the whole translation in `texts`. Severity: error = the meaning is wrong or an answer becomes wrong; warning = missing, misleading or a wrong term; info = minor wording.",
+    "Never change the course: you have no tools for that. When the lesson is done, call audit_lesson_done with a one-sentence summary (also when you found nothing).",
+    rules ? `RULES OF THE COURSE (target group, terminology the author wants):\n<rules>\n${rules.slice(0, 8000)}\n</rules>` : "",
+  ].filter(Boolean).join("\n\n");
+}

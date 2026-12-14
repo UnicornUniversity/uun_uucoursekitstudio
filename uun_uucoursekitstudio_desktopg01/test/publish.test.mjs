@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { compare, planOps, toDtoIn, clean, execute, applyIdMap, previewPublish, publishCourse, everythingElse } from "../src/main/sync/publish.mjs";
+import { inEditableState, compare, planOps, toDtoIn, clean, execute, applyIdMap, previewPublish, publishCourse, everythingElse } from "../src/main/sync/publish.mjs";
 import { normalizeCourse, entityMap, hashOf } from "../src/main/courseModel/normalize.mjs";
 import * as E from "../src/main/courseModel/edit.mjs";
 import { createProject } from "../src/main/projects.mjs";
@@ -203,7 +203,8 @@ test("pictures inside texts go into the attachments of the entity and the texts 
     { kind: "question", oid: NEW, col: `col-${NEW}`, name: "bb-flow.png" },
   ]);
   const cardUpd = calls.filter(([c]) => c === "knowledgeCard/updateByBidAndOid").at(-1)[1];
-  assert.deepEqual(Object.keys(cardUpd).sort(), ["bid", "oid", "solution"]);
+  // the whole card goes with its texts (uuCourseKit validates an update as a whole)
+  assert.deepEqual(Object.keys(cardUpd).sort(), ["bid", "lessonOidList", "name", "oid", "solution", "task"]);
   const url = `${client.baseUri}/knowledgeCard/ebc/file/getDataByBidAndOid?bid=${BID}&oid=${OID.card1}&uuEbcData.fileOid=${"f".repeat(24)}`;
   assert.ok(cardUpd.solution.cs.includes(`src="${url}"`));
   assert.ok(cardUpd.solution.en.includes(`src=\\"${url}\\"`));
@@ -326,7 +327,7 @@ test("publishing a part: the picked changes and what they need go; the rest stay
   // a new question pulls its lesson (the list that links it); nothing else goes
   const pre = await previewPublish({ dir: p.dir, client, only: [`question/${nq}`] });
   assert.deepEqual(pre.added, [`lesson/${OID.lesson3}`]);
-  assert.deepEqual(pre.ops.map((o) => o.cmd), ["question/createToBid", "question/setStateByBidAndOid", "lesson/updateByBidAndOid"].filter((c) => pre.ops.some((o) => o.cmd === c)));
+  assert.deepEqual(pre.ops.map((o) => o.cmd), ["question/createToBid", "lesson/updateByBidAndOid", "question/setStateByBidAndOid"].filter((c) => pre.ops.some((o) => o.cmd === c)));
   assert.ok(!pre.ops.some((o) => o.key === `question/${OID.q1}` || o.key === `knowledgeCard/${OID.card1}`));
 
   // an existing card alone: the new question waits, its lesson is not touched
@@ -424,4 +425,42 @@ test("a partial publish keeps a deleted item whose deletion waits in the list of
   const ids = view.lesson[OID.lesson1].itemList.map((i) => i.oid);
   assert.equal(ids[0], OID.card1, "the card stays first, where it was");
   assert.ok(ids.includes(nq));
+});
+
+test("a passive question takes its pictures and its whole content before its state; the update with the pictures has its answers", async () => {
+  const base = model(), local = structuredClone(base);
+  const q = E.addQuestion(local, OID.lesson1, "T02");
+  local.question[q].task = { cs: `<uu5string/>Co je na obrázku? <Uu5ImagingBricks.Image src="assets/bb-flow.png" fileName="x.png"/>` };
+  local.question[q].state = "passive";
+  const { ops } = planOps({ changes: compare({ base: baseOf(base), local, remote: model() }), local, bid: BID });
+  const at = (pred) => ops.findIndex(pred);
+  const pic = at((o) => o.inline && o.kind === "question"), state = at((o) => o.cmd === "question/setStateByBidAndOid");
+  assert.ok(pic >= 0 && state > pic, "the state after the picture");
+  assert.ok(state > at((o) => o.cmd === "lesson/updateByBidAndOid"), "the state after the update of the lesson too");
+  const calls = [], NEW = "c".repeat(24);
+  const client = {
+    baseUri: "https://h/uu-coursekit-maing02/" + "a".repeat(32),
+    post: async (cmd, dto) => { calls.push([cmd, dto]); return cmd.endsWith("createToBid") ? { data: { oid: NEW } } : { data: {} }; },
+    attachmentsOf: async () => "col", uploadEntityFile: async () => "f".repeat(24),
+  };
+  const r = await execute(ops, client, { readImage: async () => ({ name: "x.png", type: "image/png", data: Buffer.from("x") }) });
+  assert.equal(r.failed, null);
+  const upd = calls.filter(([c]) => c === "question/updateByBidAndOid").at(-1)[1];
+  assert.ok(Array.isArray(upd.answerList) && upd.answerList.length, "the answers go with the texts");
+  assert.equal(upd.oid, NEW);
+  assert.ok(upd.task.cs.includes("/question/ebc/file/getDataByBidAndOid?"));
+});
+
+test("a question passive in uuCourseKit goes to underConstruction for the picture and back to passive after", async () => {
+  const calls = [];
+  let passive = true;
+  const notInState = Object.assign(new Error("question/ebc/collection/createFileToBid: Object of type question is not in correct state."), {
+    errorMap: { "uu-coursekit-maing02/question/ebc/collection/createFileToBid/uuBusinessBrickObjectIsNotInCorrectState": { type: "error", paramMap: { state: "passive", allowedStateList: ["underConstruction", "onReview", "published"] } } },
+  });
+  const client = { post: async (cmd, dto) => { calls.push([cmd, dto.state]); if (cmd.endsWith("setStateByBidAndOid")) passive = dto.state === "passive"; return {}; } };
+  const run = async () => { if (passive) throw notInState; calls.push(["upload"]); return "ok"; };
+  assert.equal(await inEditableState(client, { kind: "question" }, { bid: "b", oid: "o" }, run), "ok");
+  assert.deepEqual(calls, [["question/setStateByBidAndOid", "underConstruction"], ["upload"], ["question/setStateByBidAndOid", "passive"]]);
+  // another error is not touched
+  await assert.rejects(inEditableState(client, { kind: "question" }, { bid: "b", oid: "o" }, async () => { throw new Error("other"); }), /other/);
 });
