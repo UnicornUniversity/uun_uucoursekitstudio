@@ -6,6 +6,25 @@ import { extractPlan, isPlanAnswer, approvalMessage, answerMessage, revisionMess
 import { planCounts } from "./CoursePlanStructure.jsx";
 import { useNotes, notesList, notesMessage, clearNotes } from "./structureNotes.js";
 import { isItemDrag, itemAttachment } from "./dragItem.js";
+import { call, lsiText } from "./api.js";
+
+const PART_KIND = () => ({ block: t("Blok", "Block"), topic: t("Téma", "Topic"), lesson: t("Lekce", "Lesson"), test: "Test" });
+
+/**
+ * What "@" in the chat offers: the parts of the course (blocks, topics, lessons, tests). A picked one is attached like a part dragged
+ * from the course tree (dragItem.js) and linked in the text as [#n] (the shared chat numbers them, as uu5Mock Studio).
+ */
+export async function courseMentions(dir) {
+  const parts = await call("course:parts", dir).catch(() => []), K = PART_KIND(), name = (v) => lsiText(v, "cs") || lsiText(v, "en") || "";
+  return parts.map((p) => {
+    const n = name(p.name) || p.key, kind = K[p.kind] ?? p.kind;
+    const where = p.where ? [p.where.block && t(`blok ${name(p.where.block)}`, `block ${name(p.where.block)}`), p.where.topic && t(`téma ${name(p.where.topic)}`, `topic ${name(p.where.topic)}`)].filter(Boolean).join(" › ") : "";
+    return {
+      key: p.key, kind: p.kind, kindLabel: kind, label: n, hint: where || undefined,
+      attachment: { item: true, label: `${kind} „${n}“${where ? ` · ${where}` : ""}`, text: t(`Část kurzu: ${kind} „${n}“ [${p.key}]${where ? `, ${where}` : ""} (klíč v hranatých závorkách najdeš nástroji course_outline / entity_get / lesson_get)`, `Part of the course: ${kind} “${n}” [${p.key}]${where ? `, ${where}` : ""} (find the key in square brackets with the tools course_outline / entity_get / lesson_get)`) },
+    };
+  });
+}
 
 const toolLabels = () => ({
   course_outline: t("Čtu strukturu kurzu", "Reading the course structure"), rules_get: t("Čtu pravidla kurzu", "Reading the course rules"), entity_get: t("Čtu položku kurzu", "Reading a course item"), lesson_get: t("Čtu lekci", "Reading a lesson"),
@@ -27,4 +46,5 @@ export const courseChatProfile = {
   },
   notes: { use: useNotes, list: notesList, message: notesMessage, clear: clearNotes },
   itemDrag: { is: isItemDrag, attachment: itemAttachment },
+  mentions: courseMentions, // "@" in a message: a block, topic, lesson or test, linked in the text as [#n]
 };

@@ -741,6 +741,9 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 #linkprev .lp-row:hover{background:var(--panel)}
 #linkprev .lp-row:not(.on) .lp-t{color:var(--mute)}
 #linkprev .lp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#linkprev .lp-only{height:auto;min-height:0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--mute);font-size:11px;line-height:16px;opacity:0;transition:opacity .12s}
+#linkprev .lp-row:hover .lp-only,#linkprev .lp-only:focus-visible{opacity:1}
+#linkprev .lp-only:hover{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
 #linkprev .lp-acts{display:flex;gap:8px;align-items:center}
 #linkprev{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:46}
 #linkprev .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}

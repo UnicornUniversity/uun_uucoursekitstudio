@@ -676,6 +676,19 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       return out;
     },
     /** A text search across the whole course (names and texts of all entities); see courseModel/search.mjs. */
+    /** The parts of the course for "@" in the chat: blocks, topics, lessons and tests in the order of the course, with where they are. */
+    "course:parts": async (dir) => {
+      const model = await readModel(await inRoot(dir)), out = [];
+      for (const b of courseTree(model).blocks) {
+        out.push({ key: `block/${b.oid}`, kind: "block", name: b.name ?? null });
+        for (const t of b.topics) {
+          out.push({ key: `topic/${t.oid}`, kind: "topic", name: t.name ?? null, where: { block: b.name ?? null } });
+          for (const l of t.lessons) out.push({ key: `lesson/${l.oid}`, kind: "lesson", name: l.name ?? null, where: { block: b.name ?? null, topic: t.name ?? null } });
+        }
+      }
+      for (const te of Object.values(model.test)) { const bo = blockOfTest(model, te.oid); out.push({ key: `test/${te.oid}`, kind: "test", name: te.name ?? null, where: bo ? { block: model.block[bo]?.name ?? null } : null }); }
+      return out;
+    },
     "course:search": async (dir, query, lang) => searchCourse(await readModel(await inRoot(dir)), String(query ?? "").slice(0, 200), { lang: lang || "cs" }),
     "course:undo": (dir) => travel(dir, "undo"),
     "course:redo": (dir) => travel(dir, "redo"),
