@@ -62,7 +62,7 @@ export function createAuditRunner({ emit = () => {}, makeClaude = (o) => new Cla
       if (provider === "codex") {
         await ctx.http?.close().catch(() => {});
         ctx.http = await startHttp(tools);
-        return { instructions, httpServers: { [AUDIT_SERVER]: ctx.http.url } };
+        return { instructions, httpServers: { [AUDIT_SERVER]: ctx.http.url }, webSearch: !(disallowed ?? []).includes("WebSearch") };
       }
       return { instructions, mcpServers: { [AUDIT_SERVER]: createSdkMcpServer({ name: AUDIT_SERVER, version: "0.1.0", tools }) }, disallowed, verdict: () => ({ behavior: "allow" }) };
     };

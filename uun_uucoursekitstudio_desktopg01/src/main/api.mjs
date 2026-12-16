@@ -40,6 +40,7 @@ import { createCourseKitClient } from "./courseKitClient.mjs";
 import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "@uun/uustudio-core/bookDownload";
 import { createAgentSessions } from "./agentSession.mjs";
+import { createPictureFetcher } from "@uun/uustudio-core/webPictures";
 import { createHistory } from "@uun/uustudio-core/history";
 import { recordChange, recordPublish, readJournal, journalEntry, objectOf, pruneJournal, MERGE_WITHIN } from "./journal.mjs";
 import { topicPrompt, styleRules, backgroundRules, backgroundPrompt, logoRules } from "./imagePrompt.mjs";
@@ -89,6 +90,29 @@ function changeLabel(op, args) {
 /** GET of a uuCmd of any Plus4U application with the user's token. */
 /** Set by createApi: the agent adds a link (uuBookKit, uuManagementKit, web) and the app downloads it with the author's sign-in. */
 let linkFetcher = null;
+// pictures the agent takes from the web, from a page of a uuBookKit book or from a uuManagementKit document (as uuBookKit Studio):
+// the addresses of Plus4U with the author's sign-in
+let pictureTokenOf = null, pictureGet = null;
+const absPictures = (list, base) => (list ?? []).filter((f) => f.kind === "image").map((f) => {
+  let src = f.src;
+  try { src = new URL(/^[\w.-]+$/.test(src) ? `getBinaryData?code=${src}` : src, `${base}/`).toString(); } catch { /* keep it */ }
+  return { src, alt: f.alt ?? "", ...(f.page ? { page: f.page } : {}) };
+});
+const pictureFetcher = createPictureFetcher({
+  tokenOf: async (base) => { if (!pictureTokenOf) throw new Error("Not signed in."); return pictureTokenOf(base); },
+  bookPictures: async (url) => {
+    const base = bookBase(url), code = new URL(url).searchParams.get("code");
+    if (!base || !code) throw new Error("Give a link to a page of the book (…/book/page?code=…).");
+    const r = await downloadBook(pictureGet(base), { only: [code] });
+    return { title: r.title, pictures: absPictures(r.figures, base) };
+  },
+  mkPictures: async (url) => {
+    const t = mkTarget(url);
+    if (!t?.oid) throw new Error("Not an address of a uuManagementKit document (…?oid=…).");
+    const r = await downloadMkDocument(pictureGet(t.base), { oid: t.oid, only: t.pageOid ? [t.pageOid] : null });
+    return { title: r.title, pictures: absPictures(r.figures, t.base) };
+  },
+});
 let remoteImageReader = null; // (dir, kind, oid, fileOid) → a picture of a text in uuCourseKit
 let backgroundCopier = null; // the agent takes over the background of another course through the same channel as the window
 
@@ -111,8 +135,10 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a), pictures: pictureFetcher }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
+  pictureGet = uuAppGet;
+  pictureTokenOf = async (base) => { const t = await auth.tokenFor(base, { interactive: true }); return typeof t === "string" ? t : t.access; };
   /** The branch the course is linked to; a course not linked yet (restored from a backup without its link) has none. */
   const linkOf = (project) => {
     if (!project?.course?.bid) throw new Error(L("Kurz zatím není propojený s uuCourseKit. Propojte ho s adresou kurzu (Propojit s uuCourseKit).", "The course is not linked to uuCourseKit yet. Link it with the address of a course (Link with uuCourseKit)."));

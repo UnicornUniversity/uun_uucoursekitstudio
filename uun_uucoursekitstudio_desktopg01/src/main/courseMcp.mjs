@@ -16,7 +16,7 @@ import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseMode
 import { topicPrompt, styleRules, backgroundRules, logoRules } from "./imagePrompt.mjs";
 import { generateLogoPicture, shortImageUri, LOGO_WISH_MAX } from "./logoPicture.mjs";
 import { readLogo, setLogoLocal, EDITABLE } from "./courseLogo.mjs";
-import { readAsset, cachedImage } from "./assets.mjs";
+import { readAsset, cachedImage, saveAsset } from "./assets.mjs";
 import { sniff } from "@uun/uustudio-core/attachments";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
@@ -91,7 +91,7 @@ export function mergeLogoPatch(logo, patch) {
   return out;
 }
 
-export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onLogo = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onLogo = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, pictures = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const prev = journal ? structuredClone(entityMap(model)) : {}; // the entities as they were (the model is changed in place)
@@ -205,6 +205,12 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
       await change("updateEntity", `topic/${topicOid}`, { ...cur, image: r.file });
       return text({ ok: true, topicOid, path: r.file, reused: Boolean(r.reused) });
     })),
+    ...(pictures ? [
+      tool("pictures_find", "The pictures of a page elsewhere, to take one into the course: a web page (e.g. the product page of a device, documentation), a page of a uuBookKit book (…/book/page?code=…) or a uuManagementKit document (…?oid=…, its page with pageOid), read with the author's sign-in. → the addresses of its pictures (src) with their alt texts (and width/height when the page gives them), in the order of the page; the first ones of a web page are often its main picture (meta). Then picture_download the one you want.", { url: z.string().describe("the address of the page") },
+        async ({ url }) => { try { return text(await pictures.find(url)); } catch (e) { return fail(String(e?.message ?? e)); } }),
+      tool("picture_download", "Download a picture by its address (a picture on the web, …/getBinaryData?code=… of a uuBookKit book or a picture of a uuManagementKit document, with the author's sign-in) into assets/ of the course. Returns its path (\"assets/…\"): look at it with image_view (is it the right thing, sharp enough?), then put it into a uu5string text as <Uu5ImagingBricks.Image src=\"assets/…\" …/> with entity_update, or into an answer of a T04 / T05 question as imageFile (uploaded on publish). Write where it comes from next to it (\"Zdroj: …\").", { url: z.string().describe("the address of the picture (from pictures_find, or one you know)"), name: z.string().optional().describe("a short name of the file (e.g. chester-push)") },
+        async ({ url, name }) => { try { const p = await pictures.picture(url); const file = await saveAsset(dir, { type: p.type, data: p.data }, name || "picture"); return text({ ok: true, file, type: p.type, bytes: p.bytes, url: p.url }); } catch (e) { return fail(String(e?.message ?? e)); } }),
+    ] : []),
     tool("image_view", "Look at a picture: the picture of a topic (topicOid: its new one in assets/, else the one in uuCourseKit), or a file of the course by path — a picture in assets/ (\"assets/…\"), a picture of a text already published to uuCourseKit (path = its src, \"…/ebc/file/getDataByBidAndOid?…\") or one the author sent in the chat (\".studio/attachments/…\"). Use it before regenerating pictures to keep their motifs, and to see a sample the author sent.", {
       topicOid: ref.optional(), path: z.string().optional(),
     }, guard(async ({ topicOid, path: rel }) => {
