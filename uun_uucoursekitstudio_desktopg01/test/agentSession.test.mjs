@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createAgentSessions, readState, providerOfModel } from "../src/main/agentSession.mjs";
-import { courseAgentPrompt } from "../src/main/agentPrompt.mjs";
+import { courseAgentPrompt, courseAgentBrief } from "../src/main/agentPrompt.mjs";
 import { createProject } from "../src/main/projects.mjs";
 import { pull } from "../src/main/sync/pull.mjs";
 import { fakeClient, URL_WITH_BID } from "./fixtures/remoteCourse.mjs";
@@ -51,6 +51,12 @@ test("a Codex model runs Codex with the tools over HTTP; chats are kept per proj
   assert.equal(seen[0].model, "gpt-5");
   assert.deepEqual(seen[0].images, [path.join(dir, ".studio/attachments/1-ab.png")]); // pasted pictures go to Codex attached; nothing outside
   assert.deepEqual(seen[0].t.httpServers, { "course-studio": "http://127.0.0.1:1/mcp/t" });
+  // a resumed conversation gets the brief (uustudio-core codexRequest): much shorter, the same key while the stable part is the same
+  assert.ok(seen[0].t.brief.length * 3 < seen[0].t.instructions.length);
+  assert.match(seen[0].t.key, /^[0-9a-f]{40}$/);
+  await sessions.send(dir, { prompt: "y", model: "codex:gpt-5", context: "lekce 3" });
+  assert.equal(seen[1].t.key, seen[0].t.key);
+  assert.match(seen[1].t.brief, /lekce 3/);
   assert.equal(providerOfModel("opus"), "claude");
   const first = (await sessions.chats(dir)).current;
   await sessions.saveEntries(dir, first.id, [{ kind: "user", text: "Navrhni strukturu kurzu" }]);
@@ -65,6 +71,14 @@ test("the prompt says what to do without rules and in economy mode", () => {
   assert.match(p, /no rules/);
   assert.match(p, /Economy mode is ON/);
   assert.match(p, /T09 several gaps/);
+});
+
+test("the brief for a resumed Codex conversation keeps the rules, the mode and what is open", () => {
+  const a = { courseName: "K", rules: "## Obecné\n\n- R-001 Pravidlo kurzu.", globalRules: "- G-001 Pravidlo všech kurzů.", context: "lekce 3" };
+  const full = courseAgentPrompt(a), brief = courseAgentBrief(a);
+  for (const x of ["R-001 Pravidlo kurzu", "G-001 Pravidlo všech kurzů", "lekce 3", "MODE NOW: Agent", "RECORDING RULES"]) { assert.ok(full.includes(x), x); assert.ok(brief.includes(x), x); }
+  assert.ok(brief.length * 3 < full.length);
+  assert.match(courseAgentBrief({ ...a, plan: true }), /MODE NOW: Plan/);
 });
 
 test("saving the chat and recording the session at the same time lose nothing", async () => {

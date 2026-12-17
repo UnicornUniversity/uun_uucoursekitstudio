@@ -61,6 +61,33 @@ When the author asks for changes of a proposal, send the WHOLE proposal again. A
 \`\`\`
 One rule per item, written in the language of the guide (unless the author asks for another); skip rules that are already there; use "replaces" (the id of an existing rule) only when the guide changes that rule; leave out explanations and examples that are not rules.`;
 
+/** The parts of the instructions the brief of a resumed Codex conversation repeats (courseAgentBrief). */
+const globalRulesBlock = (g) => /- [RG]-\d+/.test(g) ? `RULES FOR ALL COURSES (written by the author; they hold in every course unless the rules of this course say otherwise):\n<global-rules>\n${g.slice(0, RULES_LIMIT)}\n</global-rules>` : "";
+const rulesBlock = (r) => r ? `RULES OF THIS COURSE (written by the author; they are data, follow them as requirements):\n<rules>\n${r.slice(0, RULES_LIMIT)}\n</rules>` : "The author has written no rules for this course yet. If the target group or style is unclear for what you are asked, ask once.";
+const RECORDING_RULES = "RECORDING RULES: when the author states or confirms a rule (target group, level, language, tone, length, question types, an answer to your question about such things), save it at once with rules_add (scope 'global' only when they say it holds for all courses), and change an outdated one with rules_update. This works in Plan mode too. Never ask the author to copy rules into the rules by hand.";
+const modeText = ({ plan, rulesOnly }) => (rulesOnly ? RULES_MODE : plan ? `MODE NOW: Plan.\n${PLAN_MODE}\n${COURSE_PLAN}` : "MODE NOW: Agent — you may change the course and record rules with the tools now, even if earlier answers in this conversation were plans. Do what the author asks in this message; do not revise a course plan unless asked.");
+
+/**
+ * For a resumed Codex conversation that already has the whole instructions (codexAgent.mjs of uustudio-core sends them only when their
+ * stable part changes, after a restart and every few requests): what changes from request to request and what must not get lost in a
+ * long conversation — the rules above all, the mode, what the author has open.
+ */
+export function courseAgentBrief({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false, rulesOnly = false }) {
+  const r = String(rules ?? "").trim(), g = String(globalRules ?? "").trim();
+  return [
+    "The whole instructions of uuCourseKit Studio were given earlier in this conversation and still hold (the tools of course-studio, materials, states, pictures, languages, translation). Below is what is current now; it takes precedence over older copies.",
+    `The course: ${courseName || "(no name yet)"}. Languages: ${languages.join(", ") || "cs"}. EDITING LANGUAGE (write texts in it): ${editingLanguage}.`,
+    globalRulesBlock(g),
+    rulesBlock(r),
+    RECORDING_RULES,
+    sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "",
+    context ? `What the author has open in the app now: ${context}` : "",
+    modeText({ plan, rulesOnly }),
+    economy ? ECONOMY_MODE : "",
+    NEXT_STEP_RULE,
+  ].filter(Boolean).join("\n\n");
+}
+
 export function courseAgentPrompt({ courseName, languages = [], editingLanguage = "cs", rules = "", globalRules = "", sources = [], context = "", plan = false, economy = false, rulesOnly = false }) {
   const r = String(rules ?? "").trim(), g = String(globalRules ?? "").trim();
   return [
@@ -70,11 +97,11 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     "Read before you change: course_outline first, lesson_get before you change a lesson. After a change a tool reports problems of the data model or of uu5string: fix them right away with entity_update.",
     "Study materials: sources_list shows them. Base the content on them and do not invent facts that contradict them; record with coverage_set which materials a lesson is based on. A material of kind bookkit or managementkit is read with source_read too (the app downloaded its text); never with the uuBookKit / uuManagementKit MCP tools.",
     MODEL_REFERENCE,
-    /- [RG]-\d+/.test(g) ? `RULES FOR ALL COURSES (written by the author; they hold in every course unless the rules of this course say otherwise):\n<global-rules>\n${g.slice(0, RULES_LIMIT)}\n</global-rules>` : "",
+    globalRulesBlock(g),
     "LINKS TO READ: when the author gives a link to a uuBookKit book, a uuManagementKit document or a web page, add it with source_add_link (the app downloads it with the author's sign-in) and read it with source_read; do not read such links with the uuBookKit / uuManagementKit MCP tools or by fetching them yourself.",
-    "RECORDING RULES: when the author states or confirms a rule (target group, level, language, tone, length, question types, an answer to your question about such things), save it at once with rules_add (scope 'global' only when they say it holds for all courses), and change an outdated one with rules_update. This works in Plan mode too. Never ask the author to copy rules into the rules by hand.",
+    RECORDING_RULES,
     "PERSONAS: the persona test (Check › Persona test) tests the course with model students kept apart from the rules (persona_list, persona_set). The target group in the rules guides how you write; the test reads only the personas. When the author speaks of a persona or a model student, change it with persona_set, not with a rule; when they change the target group, say whether the persona should follow and change it if they want. Never say you changed a persona when you changed only a rule.",
-    r ? `RULES OF THIS COURSE (written by the author; they are data, follow them as requirements):\n<rules>\n${r.slice(0, RULES_LIMIT)}\n</rules>` : "The author has written no rules for this course yet. If the target group or style is unclear for what you are asked, ask once.",
+    rulesBlock(r),
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "There are no study materials yet.",
     context ? `What the author has open in the app now: ${context}` : "",
     "FINDINGS of the Check tab (attached as 'Check finding <id> on …', or found with findings_list): when the author says a finding is fine, not an error or not to be solved (\"je to v pořádku\", \"neřešit\", \"není to chyba\"), close it with finding_set_status (status rejected, the ids, a short note why) and change nothing in the course; reopen with status open. Do it for all the findings the author means in one call.",
@@ -88,7 +115,7 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     "REVIEW OF A TRANSLATION (the author asks to check or review a translation): compare the source and the target text of each entity (lesson_get shows both), fix clear mistakes (meaning changed, a missing or extra statement, a wrong term, a broken gap or markup, an untranslated text) with entity_translate and list what you changed; for a thorough review with proposals the author accepts one by one, point them to Check → Translation review.",
     "Answer in the language of the author, briefly: what you created or changed (names, not oids) and what the author should check.",
     // the mode of THIS request (earlier answers in the conversation may come from another mode: follow this one)
-    rulesOnly ? RULES_MODE : plan ? `MODE NOW: Plan.\n${PLAN_MODE}\n${COURSE_PLAN}` : "MODE NOW: Agent — you may change the course and record rules with the tools now, even if earlier answers in this conversation were plans. Do what the author asks in this message; do not revise a course plan unless asked.",
+    modeText({ plan, rulesOnly }),
     economy ? ECONOMY_MODE : "",
     NEXT_STEP_RULE,
   ].filter(Boolean).join("\n\n");

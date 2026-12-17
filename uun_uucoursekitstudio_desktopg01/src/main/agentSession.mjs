@@ -1,13 +1,14 @@
 // The agent of a course: one Claude or Codex conversation at a time per project, the course tools, the chats in .studio/state.json.
 import { L } from "@uun/uustudio-core/uiLang";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { plansFromHistory } from "../renderer/src/coursePlan.js";
 import { ClaudeAgent, CodexAgent, chats as Chats, studioMcpHttp, accessPolicy } from "@uun/uustudio-core";
 import { readModel, readProject, writeJson, STUDIO_DIR, RULES_FILE } from "./courseStore.mjs";
 import { listSources } from "./sources.mjs";
 import { createCourseTools, writeToolNames, SERVER } from "./courseMcp.mjs";
-import { courseAgentPrompt } from "./agentPrompt.mjs";
+import { courseAgentPrompt, courseAgentBrief } from "./agentPrompt.mjs";
 
 const stateFile = (dir) => path.join(dir, STUDIO_DIR, "state.json");
 export const writeState = (dir, s) => writeJson(stateFile(dir), s);
@@ -46,14 +47,17 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       const [model, rules, globalRules, sources, project] = await Promise.all([readModel(dir), readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), readFile(path.join(path.dirname(dir), "GLOBAL_RULES.md"), "utf8").catch(() => ""), listSources(dir), readProject(dir)]);
       const editingLanguage = lang || model.course?.primaryLanguage || model.course?.languages?.[0] || "cs";
       const names = model.course?.name ?? {};
-      const instructions = courseAgentPrompt({ courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan: plan && !rulesOnly, economy, rulesOnly });
+      const args = { courseName: names[editingLanguage] || Object.values(names).find(Boolean) || project?.name, languages: model.course?.languages ?? [], editingLanguage, rules, globalRules, sources, context, plan: plan && !rulesOnly, economy, rulesOnly };
+      const instructions = courseAgentPrompt(args);
       const tools = createCourseTools({ dir, images, fetchLink: fetchLink ? (url, title) => fetchLink(dir, url, title) : null, copyBackground: copyBackground ? (url) => copyBackground(dir, url) : null, remoteImage: remoteImage ? (kind, oid, fileOid) => remoteImage(dir, kind, oid, fileOid) : null, pictures, lang: () => editingLanguage, journal, onChange: (keys) => emit("course:changed", { dir, keys }), onRules: () => emit("rules:changed", { dir }), onPersonas: () => emit("personas:changed", { dir }), onLogo: () => emit("course:logoChanged", { dir }), onAudit: () => emit("audit:changed", { dir }) });
       if (provider === "codex") {
         const s = sessions.get(dir);
         await s?.http?.close().catch(() => {});
         const http = await startHttp(tools.tools);
         if (s) s.http = http;
-        return { instructions, httpServers: { [SERVER]: http.url } };
+        // a resumed conversation gets the brief while the stable part of the instructions (all but the mode and what is open) is the same
+        const key = createHash("sha1").update(courseAgentPrompt({ ...args, context: "", plan: false, economy: false, rulesOnly: false })).digest("hex");
+        return { instructions, brief: courseAgentBrief(args), key, httpServers: { [SERVER]: http.url } };
       }
       return {
         instructions,
