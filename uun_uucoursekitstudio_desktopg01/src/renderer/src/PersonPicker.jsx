@@ -27,8 +27,8 @@ export default function PersonPicker({ value, onPick, placeholder = t("Hledat v 
   const box = useRef(null), seq = useRef(0);
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { setRes(null); return; }
-    const n = ++seq.current;
+    const n = ++seq.current; // a late answer to an older term (or to a cancelled search) is dropped
+    if (term.length < 2) { setRes(null); setBusy(false); return; }
     const timer = setTimeout(async () => {
       setBusy(true);
       try { const r = await call("people:find", term); if (n === seq.current) { setRes(r); setHi(0); } } catch (e) { if (n === seq.current) setRes({ error: e.message }); } finally { if (n === seq.current) setBusy(false); }
@@ -37,11 +37,14 @@ export default function PersonPicker({ value, onPick, placeholder = t("Hledat v 
   }, [q]);
   useEffect(() => {
     if (!open) return;
-    const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const away = (e) => { if (!box.current?.contains(e.target)) cancel(); };
     document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
+    window.addEventListener("blur", cancel);
+    return () => { document.removeEventListener("mousedown", away); window.removeEventListener("blur", cancel); };
   }, [open]);
-  const pick = (p) => { onPick({ name: p.name, uuIdentity: p.uuIdentity }); setQ(""); setRes(null); setOpen(false); };
+  // Cancelling (Escape, clicking or tabbing away, leaving the window) closes the list and forgets the search; a chosen person shows again.
+  const cancel = () => { seq.current++; setOpen(false); setQ(""); setRes(null); setBusy(false); };
+  const pick = (p) => { onPick({ name: p.name, uuIdentity: p.uuIdentity }); cancel(); };
 
   if (value?.uuIdentity && !open) {
     return (
@@ -55,15 +58,15 @@ export default function PersonPicker({ value, onPick, placeholder = t("Hledat v 
   const items = res?.items ?? [];
   return (
     <div className="pp" ref={box}>
-      <input className="field" autoFocus={open} value={q} placeholder={placeholder} onFocus={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+      <input className="field" autoFocus={open} value={q} placeholder={placeholder} onFocus={() => setOpen(true)} onBlur={(e) => { if (!box.current?.contains(e.relatedTarget)) cancel(); }} onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, items.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
           else if (e.key === "Enter" && items[hi]) { e.preventDefault(); pick(items[hi]); }
-          else if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }
+          else if (e.key === "Escape") { e.stopPropagation(); cancel(); }
         }} aria-label={t("Hledat osobu v Plus4U People", "Search for a person in Plus4U People")} />
       {open && q.trim().length >= 2 && (
-        <div className="pp-menu" role="listbox">
+        <div className="pp-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>
           {busy && !items.length && <div className="pp-note mute">{t("Hledám…", "Searching…")}</div>}
           {res?.error && <div className="pp-note err">{/sign|token|401|403/i.test(res.error) ? t("Pro hledání se přihlaste do Plus4U.", "Sign in to Plus4U to search.") : res.error}</div>}
           {res && !res.error && !items.length && !busy && <div className="pp-note mute">{t("Nikoho jsme nenašli.", "No one found.")}</div>}
