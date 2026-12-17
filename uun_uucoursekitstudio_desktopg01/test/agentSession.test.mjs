@@ -81,6 +81,20 @@ test("the brief for a resumed Codex conversation keeps the rules, the mode and w
   assert.match(courseAgentBrief({ ...a, plan: true }), /MODE NOW: Plan/);
 });
 
+test("events of the stream, each with the session id and not awaited (as ClaudeAgent sends them): all in order, one result, the session saved when send ends", async () => {
+  const dir = await project();
+  const events = [];
+  const sessions = createAgentSessions({
+    emit: (ch, p) => ch === "agent:event" && events.push(p.ev),
+    makeClaude: (o) => ({ async send() { for (let i = 0; i < 200; i++) o.onEvent({ type: "text_delta", text: "x", sessionId: "S2" }); o.onEvent({ type: "result", isError: false, text: "", sessionId: "S2" }); }, stop() {} }),
+  });
+  const { chatId } = await sessions.send(dir, { prompt: "Odpověz", plan: true });
+  assert.equal(events.filter((e) => e.type === "text_delta").length, 200);
+  assert.deepEqual(events.filter((e) => e.type === "result").length, 1);
+  assert.equal(events.at(-1).type, "result");
+  assert.equal((await readState(dir)).chats.find((c) => c.id === chatId).sessionId, "S2"); // no waiting: on disk when send ends
+});
+
 test("saving the chat and recording the session at the same time lose nothing", async () => {
   const { updateState } = await import("../src/main/agentSession.mjs");
   const { chats } = await import("@uun/uustudio-core");

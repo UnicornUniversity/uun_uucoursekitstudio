@@ -93,15 +93,17 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     // only after that (one "result" at the very end, the usage of both)
     const checking = !plan && !rulesOnly;
     let held = null, carry = null, ended = false, fixing = false;
-    const onEvent = async (ev) => {
-      if (ev.type === "result" && checking) {
-        held = carry ? { ...ev, usage: addUsage(carry, ev.usage) } : ev;
-        if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
-        return;
+    // the session id is saved once when it changes, not for every event of the stream (each piece of text carries it, and each write was
+    // the whole state.json); the events and the result are handled at once, in order (as uuBookKit Studio)
+    let savedSession = sessionId ?? null, saving = Promise.resolve();
+    const onEvent = (ev) => {
+      if (ev.sessionId && ev.sessionId !== savedSession) {
+        const id = (savedSession = ev.sessionId);
+        saving = saving.then(() => updateState(dir, (st) => { Chats.setSession(st, chat.id, id, provider); })).catch(() => {});
       }
+      if (ev.type === "result" && checking) { held = carry ? { ...ev, usage: addUsage(carry, ev.usage) } : ev; return; }
       if (ev.type === "stopped" || ev.type === "app_error") ended = true;
       emit("agent:event", { dir, chatId: chat.id, ev });
-      if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
     };
     // the changes of this request are one entry of the journal of the course, named by the request
     const ask = String(prompt ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
@@ -134,6 +136,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
         }
       }
     } finally {
+      await saving; // the session id is on disk before the next request resumes it
       s.busy = false;
       // the end of the request for the chat: the result held back, or (the fix ended without one) a plain one with the first usage
       if (held) emit("agent:event", { dir, chatId: chat.id, ev: held });
