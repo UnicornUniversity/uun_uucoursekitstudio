@@ -9,6 +9,8 @@ import { readModel, readProject, writeJson, STUDIO_DIR, RULES_FILE } from "./cou
 import { listSources } from "./sources.mjs";
 import { createCourseTools, writeToolNames, SERVER } from "./courseMcp.mjs";
 import { courseAgentPrompt, courseAgentBrief } from "./agentPrompt.mjs";
+import { readAudit } from "./audit.mjs";
+import { turnFindings, changedEntities, rulesReviewPrompt, findingsPrompt, findingsNote, addUsage } from "./turnCheck.mjs";
 
 const stateFile = (dir) => path.join(dir, STUDIO_DIR, "state.json");
 export const writeState = (dir, s) => writeJson(stateFile(dir), s);
@@ -86,7 +88,18 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
       s = { provider, chatId: chat.id, busy: false, http: s?.http ?? null };
       sessions.set(dir, s);
     }
+    // In Agent mode the end of the request waits for the check of what it changed (turnCheck.mjs, as in uuBookKit Studio): the findings
+    // of the checks without a model and a review of the rules go back to the agent once, in the same conversation, and the chat ends
+    // only after that (one "result" at the very end, the usage of both)
+    const checking = !plan && !rulesOnly;
+    let held = null, carry = null, ended = false, fixing = false;
     const onEvent = async (ev) => {
+      if (ev.type === "result" && checking) {
+        held = carry ? { ...ev, usage: addUsage(carry, ev.usage) } : ev;
+        if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
+        return;
+      }
+      if (ev.type === "stopped" || ev.type === "app_error") ended = true;
       emit("agent:event", { dir, chatId: chat.id, ev });
       if (ev.sessionId) await updateState(dir, (st) => { Chats.setSession(st, chat.id, ev.sessionId, provider); });
     };
@@ -96,23 +109,55 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     const turn = await turnFor(dir, { context, lang, rulesOnly, journal }, provider);
     const opts = { cwd: dir, onEvent, sessionId: sessionId ?? undefined, turn };
     s.agent = provider === "codex" ? makeCodex(opts) : makeClaude(opts);
-    s.busy = true;
+    s.busy = true; s.stopped = false;
     // the mode stands at the head of the message itself: in a long conversation of plans the instructions alone did not stop the agent
     // from answering "in this mode I cannot change the course" when the author approved a plan
     const tagged = rulesOnly ? `[Mode: Rules — only read the guide and propose rules; change nothing.]\n\n${prompt}`
       : plan ? `[Mode: Plan — do not change the course now; answer with a plan.]\n\n${prompt}`
-      : `[Mode: Agent — change the course now with the course-studio tools (find them with ToolSearch if needed); they are available for this message, whatever earlier messages said.]\n\n${prompt}`;
+      : `[Mode: Agent — change the course now with the course-studio tools (find them with ToolSearch if needed); they are available for this message, whatever earlier messages said. Everything you change keeps ALL the rules of the course (APPLYING THE RULES); if this message corrects what you did, record the rule behind it (RECORDING RULES).]\n\n${prompt}`;
     prompt = tagged;
     // pictures pasted into the chat: Claude opens them with its Read tool (named in the prompt), Codex gets them attached to the prompt
     const attached = provider === "codex" ? chatPictures(dir, pictures) : [];
-    try { await s.agent.send(prompt, provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined, { plan: plan || rulesOnly, economy, images: attached }); }
-    finally { s.busy = false; }
+    const modelArg = provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined;
+    const before = checking ? await readModel(dir).catch(() => null) : null;
+    try {
+      await s.agent.send(prompt, modelArg, { plan: plan || rulesOnly, economy, images: attached });
+      if (held && !held.isError && before && !s.stopped) {
+        const check = await checkTurn(dir, before, lang).catch(() => null);
+        // the review of the rules: not in Economy, unless the checks without a model found something anyway (then both in one round)
+        if (check && (check.found.length || (check.review && !economy)) && !s.stopped) {
+          emit("agent:event", { dir, chatId: chat.id, ev: { type: "note", text: findingsNote(check.found, { fixing: true }) } });
+          carry = held.usage ?? null; held = null; fixing = true;
+          await s.agent.send(`[Mode: Agent — change the course now with the course-studio tools.]\n\n${[findingsPrompt(check.found), check.review].filter(Boolean).join("\n\n")}`, modelArg, { plan: false, economy, images: [] });
+          const left = await checkTurn(dir, before, lang).catch(() => null);
+          if (left?.found.length) emit("agent:event", { dir, chatId: chat.id, ev: { type: "note", text: findingsNote(left.found, { fixing: false }) } });
+        }
+      }
+    } finally {
+      s.busy = false;
+      // the end of the request for the chat: the result held back, or (the fix ended without one) a plain one with the first usage
+      if (held) emit("agent:event", { dir, chatId: chat.id, ev: held });
+      else if (fixing && !ended) emit("agent:event", { dir, chatId: chat.id, ev: { type: "result", isError: false, text: "", usage: carry } });
+    }
     return { chatId: chat.id };
+  }
+
+  /**
+   * What the request left against the rules: { found: the new findings of the checks without a model on what it changed, review: the
+   * request to go through the changes rule by rule ("" when nothing of the content changed or the course has no rules) }.
+   */
+  async function checkTurn(dir, before, lang) {
+    const [after, audit, rules, globalRules] = await Promise.all([readModel(dir), readAudit(dir).catch(() => ({ dismissed: {} })),
+      readFile(path.join(dir, RULES_FILE), "utf8").catch(() => ""), readFile(path.join(path.dirname(dir), "GLOBAL_RULES.md"), "utf8").catch(() => "")]);
+    const editing = lang || after.course?.primaryLanguage || after.course?.languages?.[0] || "cs";
+    const found = turnFindings({ before, after, lang: editing, dismissed: audit?.dismissed ?? {} });
+    const review = /- [RG]-\d+/.test(`${rules}\n${globalRules}`) ? rulesReviewPrompt(changedEntities(before, after, editing)) : "";
+    return { found, review };
   }
 
   return {
     send,
-    stop: (dir) => { sessions.get(dir)?.agent?.stop?.(); return true; },
+    stop: (dir) => { const s = sessions.get(dir); if (s) s.stopped = true; s?.agent?.stop?.(); return true; },
     busy: (dir) => Boolean(sessions.get(dir)?.busy),
     async chats(dir) { const st = await readState(dir); return { list: Chats.list(st), current: Chats.current(st) }; },
     newChat: (dir) => updateState(dir, (st) => Chats.newChat(st).chat),

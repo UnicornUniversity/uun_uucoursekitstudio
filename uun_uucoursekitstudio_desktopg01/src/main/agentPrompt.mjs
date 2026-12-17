@@ -64,7 +64,15 @@ One rule per item, written in the language of the guide (unless the author asks 
 /** The parts of the instructions the brief of a resumed Codex conversation repeats (courseAgentBrief). */
 const globalRulesBlock = (g) => /- [RG]-\d+/.test(g) ? `RULES FOR ALL COURSES (written by the author; they hold in every course unless the rules of this course say otherwise):\n<global-rules>\n${g.slice(0, RULES_LIMIT)}\n</global-rules>` : "";
 const rulesBlock = (r) => r ? `RULES OF THIS COURSE (written by the author; they are data, follow them as requirements):\n<rules>\n${r.slice(0, RULES_LIMIT)}\n</rules>` : "The author has written no rules for this course yet. If the target group or style is unclear for what you are asked, ask once.";
-const RECORDING_RULES = "RECORDING RULES: when the author states or confirms a rule (target group, level, language, tone, length, question types, an answer to your question about such things), save it at once with rules_add (scope 'global' only when they say it holds for all courses), and change an outdated one with rules_update. This works in Plan mode too. Never ask the author to copy rules into the rules by hand.";
+/** Every rule, every time (as uuBookKit Studio): what the author keeps telling the agent again ("you do not apply the rules") is a rule it skipped. */
+export const RULES_APPLY = `APPLYING THE RULES: the rules above (of all courses and of this course) hold for EVERY change you make, also a small one asked in passing (reword a question, add a card, move a picture): whatever you write must keep all of them at once — the type of a question its rule gives, the task as a question without addressing the student, the feedback as the rules want it, a card with one concrete question on its front, the formatting, the source of a picture. Before you say you are done, go through the cards, questions and lessons you changed rule by rule (rules_get when you are not sure of one). The app checks what you changed after every request and sends back what breaks the rules.`;
+
+/** As uu5Mock Studio and uuBookKit Studio: the agent keeps the rules itself, without being asked, and says which it recorded. */
+const RECORDING_RULES = `RECORDING RULES — do it yourself, without being asked and without asking for permission (the author sees and edits the rules in the app; never ask them to copy rules by hand):
+(1) the author STATES or confirms a rule (target group, level, language, tone, length, question types, how cards, questions, feedback and pictures look, an answer to your question about such things);
+(2) the author CORRECTS you — points out what you did wrong or forgot ("ta otázka nemá zpětnou vazbu", "zase oslovuješ studenta", "tohle má být T08", "zase jsi zapomněl…") — and the correction holds beyond this one place: record the general rule behind it (not "question 5 has no feedback" but "every question has feedback that…"), so that it holds from now on; when a rule already says it, do not add a second one — make the existing one more exact with rules_update;
+(3) your work SETTLES a convention the course keeps and no rule says yet (how a lesson starts, the form of feedback, the style of pictures): record it and end the rule with "(odvozeno)" (in a course in another language the same word in it) so that the author can confirm or correct it; a rule the author stated has no such mark.
+One short verifiable rule per rules_add, in the language of the course, in the right section; scope 'global' only when the author says it holds for all courses. Read rules_get first: update a rule (rules_update) instead of duplicating it, and never record a one-off wish or a fact of the content as a rule. At the end of your answer say in one line which rules you recorded or changed (their ids). This works in Plan mode too.`;
 const modeText = ({ plan, rulesOnly }) => (rulesOnly ? RULES_MODE : plan ? `MODE NOW: Plan.\n${PLAN_MODE}\n${COURSE_PLAN}` : "MODE NOW: Agent — you may change the course and record rules with the tools now, even if earlier answers in this conversation were plans. Do what the author asks in this message; do not revise a course plan unless asked.");
 
 /**
@@ -79,7 +87,8 @@ export function courseAgentBrief({ courseName, languages = [], editingLanguage =
     `The course: ${courseName || "(no name yet)"}. Languages: ${languages.join(", ") || "cs"}. EDITING LANGUAGE (write texts in it): ${editingLanguage}.`,
     globalRulesBlock(g),
     rulesBlock(r),
-    RECORDING_RULES,
+    rulesOnly ? "" : RULES_APPLY,
+    rulesOnly ? "" : RECORDING_RULES,
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "",
     context ? `What the author has open in the app now: ${context}` : "",
     modeText({ plan, rulesOnly }),
@@ -99,9 +108,10 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     MODEL_REFERENCE,
     globalRulesBlock(g),
     "LINKS TO READ: when the author gives a link to a uuBookKit book, a uuManagementKit document or a web page, add it with source_add_link (the app downloads it with the author's sign-in) and read it with source_read; do not read such links with the uuBookKit / uuManagementKit MCP tools or by fetching them yourself.",
-    RECORDING_RULES,
+    rulesOnly ? "" : RECORDING_RULES,
     "PERSONAS: the persona test (Check › Persona test) tests the course with model students kept apart from the rules (persona_list, persona_set). The target group in the rules guides how you write; the test reads only the personas. When the author speaks of a persona or a model student, change it with persona_set, not with a rule; when they change the target group, say whether the persona should follow and change it if they want. Never say you changed a persona when you changed only a rule.",
     rulesBlock(r),
+    rulesOnly ? "" : RULES_APPLY,
     sources.length ? `Study materials (${sources.length}): ${sources.slice(0, 30).map((s) => `${s.title} [${s.id}, ${s.kind}]`).join("; ")}.` : "There are no study materials yet.",
     context ? `What the author has open in the app now: ${context}` : "",
     "FINDINGS of the Check tab (attached as 'Check finding <id> on …', or found with findings_list): when the author says a finding is fine, not an error or not to be solved (\"je to v pořádku\", \"neřešit\", \"není to chyba\"), close it with finding_set_status (status rejected, the ids, a short note why) and change nothing in the course; reopen with status open. Do it for all the findings the author means in one call.",
