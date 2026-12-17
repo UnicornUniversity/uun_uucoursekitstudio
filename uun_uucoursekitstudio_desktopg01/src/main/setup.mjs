@@ -59,12 +59,13 @@ export function createSetup({ userDataDir, safeStorage, auth = null, nativeImage
   const imageModel = async () => (await readSettings()).imageGen?.model || process.env.STUDIO_IMAGE_MODEL || imageGen.DEFAULT_MODEL;
   const images = imageGen.createImageGenerator({
     keyStore, save: saveCourseImage, getModel: imageModel,
+    getQuality: async () => (await readSettings()).imageGen?.quality || "",
     isEnabled: async () => Boolean((await readSettings()).imageGen?.enabled),
     get settingsHint() { return L("uuCourseKit Studio > Nastavení… > Generování obrázků", "uuCourseKit Studio > Settings… > Picture generation"); },
   });
   const imageStatus = async () => {
     const s = (await readSettings()).imageGen ?? {};
-    return { enabled: Boolean(s.enabled), model: s.model || "", defaultModel: imageGen.DEFAULT_MODEL, models: imageGen.MODELS, ...(await keyStore.status()) };
+    return { enabled: Boolean(s.enabled), model: s.model || "", quality: s.quality || "", qualities: imageGen.QUALITIES, defaultQuality: imageGen.DEFAULT_QUALITY, defaultModel: imageGen.DEFAULT_MODEL, models: imageGen.MODELS, ...(await keyStore.status()) };
   };
   const progress = (kind) => (s) => emit("setup:progress", { kind, ...s });
 
@@ -131,11 +132,12 @@ export function createSetup({ userDataDir, safeStorage, auth = null, nativeImage
       },
       // picture generation
       "imagegen:status": imageStatus,
-      "imagegen:save": async ({ enabled, key, model } = {}) => {
+      "imagegen:save": async ({ enabled, key, model, quality } = {}) => {
         if (String(key ?? "").trim()) await keyStore.set(key);
         const m = String(model ?? "").trim();
         if (m && !imageGen.MODEL_RE.test(m)) throw new Error(L("Neplatný název modelu.", "Invalid model name."));
-        await writeSettings({ imageGen: { enabled: Boolean(enabled), model: m } });
+        const q = imageGen.QUALITIES.includes(quality) ? quality : "";
+        await writeSettings({ imageGen: { enabled: Boolean(enabled), model: m, quality: q } });
         return imageStatus();
       },
       "imagegen:clearKey": async () => { await keyStore.clear(); return imageStatus(); },
