@@ -50,7 +50,7 @@ In **Plan** mode the agent answers with a plan: the proposed structure (blocks �
 
 - **Read**: the structure as a grid of lesson cards. Drag lessons, cards, questions, topics and blocks with the mouse; the bubble adds a comment for the agent.
 - **Edit**: an outline with fields: names, lesson goals, item types, what the plan does with each part of the course (keep, new, modify, delete), adding and removing.
-- **Summary and questions**: the agent's summary and its questions with options (**Other…** for your own answer). **Update plan from answers** sends the answers and the agent revises the plan.
+- **Summary and questions** are at the top of the plan, above its structure: first the agent's summary (**Edit text**), under it its questions with options (**Other…** for your own answer). **Update plan from answers** sends the answers and the agent revises the plan. The contents on the left jump to both; unanswered questions also show on the **Questions** button in the header.
 
 At the bottom are **Revise** (sends the plan back with your comments and a general note: **Send for revision**), **Discard plan**, **Agent's proposal** (drops your edits) and **Carry out plan**, after edits **Carry out edited plan**. The agent then carries the plan out in Agent mode. Esc or the cross closes the plan.
 

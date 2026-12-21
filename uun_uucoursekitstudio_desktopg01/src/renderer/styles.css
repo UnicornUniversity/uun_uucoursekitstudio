@@ -406,7 +406,6 @@ select.ip-gap:disabled{color:var(--fg);opacity:1;background-image:none;cursor:de
 .pv-in{min-width:0}.pv-in small{display:block;color:var(--mute);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv-lesson footer{margin-top:auto;padding-top:6px;border-top:1px solid var(--line);font-size:11.5px}
 .pv-lesson.c-add{border-left:3px solid #2fa36b}.pv-lesson.c-modify{border-left:3px solid #e0a030}.pv-lesson.c-remove{opacity:.6}
-@container (max-width:900px){.pcv-side{position:absolute;right:16px;top:90px;bottom:70px;z-index:3;box-shadow:0 16px 50px rgba(0,0,0,.45);width:min(380px,90%)}#plancanvas{position:relative}.pcv-sidebtn{font-size:12px}}
 #chat .plan-actions button{display:inline-flex;align-items:center;gap:6px}
 #chat .plan-actions .ico{width:15px;height:15px}
 .pl-tree{display:flex;flex-direction:column;gap:12px}
@@ -763,11 +762,9 @@ body[data-glass] #rules.embedded .card{background:var(--panel)}
 .rulescard.superseded .rc-list,.rulescard.discarded .rc-list{max-height:120px}
 .pcv-rev-hint{display:block;margin-top:-4px;font-size:11px}
 .pcv-busy{display:inline-flex;align-items:center;gap:8px}
-/* the summary panel of a plan: a clean side card; Markdown tables of the agent drawn as tables (borders, header, compact) */
-.pcv-side{padding:16px 18px;gap:12px}
+/* the summary of a plan (.pcv-intro of studio.css); Markdown tables of the agent drawn as tables (borders, header, compact) */
 .pcv-sec-h h3{margin:0;font-size:14px;font-weight:600;flex:1}
 .pcv-sec-h .dlg-x{padding:5px;margin:0}
-.pcv-side .pcv-text{font-size:13px}
 .pcv-text table,.plan-peek table{width:100%;border-collapse:separate;border-spacing:0;margin:10px 0;font-size:12.5px;line-height:1.4;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .pcv-text th,.pcv-text td,.plan-peek th,.plan-peek td{padding:7px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
 .pcv-text th,.plan-peek th{background:var(--bg);font-weight:600;font-size:11.5px;color:var(--mute);text-transform:none}

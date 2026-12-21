@@ -50,7 +50,7 @@ V režimu **Plán** agent odpoví plánem: navrženou strukturou (bloky → tém
 
 - **Číst**: struktura jako mřížka karet lekcí. Lekce, kartičky, otázky, témata i bloky přetahujete myší; bublinou napíšete komentář pro agenta.
 - **Upravit**: osnova s poli: názvy, cíle lekcí, typy položek, co plán s částí kurzu udělá (ponechat, nové, upravit, smazat), přidávání a odebírání.
-- **Shrnutí a otázky**: shrnutí agenta a jeho otázky s možnostmi (**Jiné…** pro vlastní odpověď). **Upravit plán podle odpovědí** pošle odpovědi a agent plán přepracuje.
+- **Shrnutí a otázky** jsou na začátku plánu, nad jeho strukturou: nejdřív shrnutí agenta (**Upravit text**), pod ním jeho otázky s možnostmi (**Jiné…** pro vlastní odpověď). **Upravit plán podle odpovědí** pošle odpovědi a agent plán přepracuje. Na obě části skočíte z obsahu vlevo; nezodpovězené otázky ukazuje i tlačítko **Otázky** v záhlaví.
 
 Dole jsou akce **Revize** (pošle plán zpět s komentáři a obecnou poznámkou: **Poslat k přepracování**), **Zahodit plán**, **Návrh agenta** (zahodí vaše úpravy) a **Provést plán**, po úpravách **Provést upravený plán**. Agent pak plán provede v režimu Agent. Esc nebo křížek plán zavře.
 
