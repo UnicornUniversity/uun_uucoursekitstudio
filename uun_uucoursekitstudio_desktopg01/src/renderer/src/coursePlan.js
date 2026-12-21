@@ -2,6 +2,7 @@
 // and its questions to the author (```course-questions), cut out of the answer; editing the structure; and the messages that answer
 // the questions or approve the (edited) plan. Pure functions: the window and the tests use them.
 import { t } from "@uun/uustudio-ui/i18n.js";
+import { settlePlans } from "@uun/uustudio-core/planState";
 
 export const ITEM_TYPES = ["card", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09"];
 export const CHANGES = ["add", "modify", "keep", "remove"];
@@ -161,16 +162,7 @@ export function approvalMessage(entry) {
 }
 
 /** Plans in older chats were plain answers: an answer to a Plan-mode message that looks like a plan becomes a plan entry. */
-/** A proposed plan the author then had carried out by a message in Agent mode (the agent worked after it) is approved, not waiting. */
-function settlePlans(list) {
-  let out = list;
-  list.forEach((e, i) => {
-    if (e.kind !== "plan" || e.state !== "proposed") return;
-    const after = list.slice(i + 1), u = after.findIndex((x) => x.kind === "user" && !x.plan && !x.rulesOnly);
-    if (u >= 0 && after.slice(u + 1).some((x) => x.kind === "steps")) { if (out === list) out = [...list]; out[i] = { ...e, state: "approved" }; }
-  });
-  return out;
-}
+// a plan carried out is approved, then done or unfinished: settlePlans of @uun/uustudio-core (the same in every studio)
 
 export function plansFromHistory(entries) {
   return settlePlans(plansFromRaw(entries));

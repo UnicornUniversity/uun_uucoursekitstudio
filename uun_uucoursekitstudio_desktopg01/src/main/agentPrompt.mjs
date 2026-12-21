@@ -1,6 +1,6 @@
 // What the agent is told besides the user's message: its role in uuCourseKit Studio, how to work with the course tools, the data model of
 // uuCourseKit g02 in short, uu5string conventions, the rules of the course and the current context.
-import { NEXT_STEP_RULE, ECONOMY_MODE, PLAN_MODE } from "@uun/uustudio-core";
+import { NEXT_STEP_RULE, PLAN_OFFER_RULE, ECONOMY_MODE, PLAN_MODE } from "@uun/uustudio-core";
 
 const RULES_LIMIT = 12000;
 
@@ -93,6 +93,7 @@ export function courseAgentBrief({ courseName, languages = [], editingLanguage =
     context ? `What the author has open in the app now: ${context}` : "",
     modeText({ plan, rulesOnly }),
     economy ? ECONOMY_MODE : "",
+    plan || rulesOnly ? "" : PLAN_OFFER_RULE,
     NEXT_STEP_RULE,
   ].filter(Boolean).join("\n\n");
 }
@@ -127,6 +128,7 @@ export function courseAgentPrompt({ courseName, languages = [], editingLanguage 
     // the mode of THIS request (earlier answers in the conversation may come from another mode: follow this one)
     modeText({ plan, rulesOnly }),
     economy ? ECONOMY_MODE : "",
+    plan || rulesOnly ? "" : PLAN_OFFER_RULE,
     NEXT_STEP_RULE,
   ].filter(Boolean).join("\n\n");
 }

@@ -401,10 +401,15 @@ function UpkeepCard({ dir, revision, lang, lessonName, onOpenItem, onOpen }) {
   }
   return (
     <div className="cv-card au-upkeep" role="status">
-      <Ico name="layers" />
-      <div className="grow">
-        <b>{t("Údržba kurzu", "Course upkeep")}</b>
-        <div className="mute">{t(`${what} ${cards && questions ? "nemají" : [2, 3, 4].includes(cards + questions) ? "nemají" : "nemá"} jednotný vzhled kurzů uuCourseKit (velikost a zarovnání textu). Nové a upravené ho dostávají samy.`, `${what} do not have the unified look of uuCourseKit courses (text size and alignment). New and edited ones get it by themselves.`)} <button type="button" className="link" aria-expanded={list} onClick={() => setList(!list)}>{list ? t("Skrýt seznam", "Hide the list") : t("Zobrazit které", "Show which")}</button></div>
+      <div className="au-upkeep-head">
+        <Ico name="layers" />
+        <div className="grow">
+          <b>{t("Údržba kurzu", "Course upkeep")}</b>
+          <div className="mute">{t(`${what} ${cards && questions ? "nemají" : [2, 3, 4].includes(cards + questions) ? "nemají" : "nemá"} jednotný vzhled kurzů uuCourseKit (velikost a zarovnání textu). Nové a upravené ho dostávají samy.`, `${what} do not have the unified look of uuCourseKit courses (text size and alignment). New and edited ones get it by themselves.`)}</div>
+          <div className="au-upkeep-btns"><button type="button" className="secondary sm" aria-expanded={list} onClick={() => setList(!list)}><Ico name={list ? "chevU" : "chevD"} />{list ? t("Skrýt seznam", "Hide the list") : t("Zobrazit které", "Show which")}</button></div>
+        </div>
+        <button type="button" className="primary" disabled={busy} onClick={() => setAsk(true)} title={t("Kartička: zadání 28 px tučně na střed, řešení 15 px. Otázka: zadání 18–24 px podle délky na střed, odpovědi 15 px.", "Card: task 28 px bold centred, solution 15 px. Question: task 18–24 px by its length centred, answers 15 px.")}>{busy ? t("Sjednocuji…", "Unifying…") : t("Sjednotit vzhled", "Unify the look")}</button>
+      </div>
         {list && (
           <ul className="au-upkeep-list">
             {(up.layout.items ?? []).map((it) => (
@@ -419,8 +424,6 @@ function UpkeepCard({ dir, revision, lang, lessonName, onOpenItem, onOpen }) {
             ))}
           </ul>
         )}
-      </div>
-      <button type="button" className="primary" disabled={busy} onClick={() => setAsk(true)} title={t("Kartička: zadání 28 px tučně na střed, řešení 15 px. Otázka: zadání 18–24 px podle délky na střed, odpovědi 15 px.", "Card: task 28 px bold centred, solution 15 px. Question: task 18–24 px by its length centred, answers 15 px.")}>{busy ? t("Sjednocuji…", "Unifying…") : t("Sjednotit vzhled", "Unify the look")}</button>
       {ask && <Confirm title={t("Sjednotit vzhled kartiček a otázek?", "Unify the look of cards and questions?")} okText={t("Sjednotit", "Unify")} onCancel={() => setAsk(false)} onOk={unify}
         detail={t("Texty kartiček a otázek se obalí do Uu5Bricks.Section a Uu5RichTextBricks.Block: zadání kartičky 28 px tučně na střed, řešení 15 px; zadání otázky 18–24 px podle délky na střed, odpovědi 15 px. Otázky s mezerami (T01, T09) a texty s vlastní sekcí zůstanou. Změny se pak publikují; Zpět je vrátí.", "The texts of the cards and questions are wrapped in Uu5Bricks.Section and Uu5RichTextBricks.Block: card task 28 px bold centred, solution 15 px; question task 18–24 px by its length centred, answers 15 px. Gap questions (T01, T09) and texts with their own section stay. The changes are then published; Undo takes them back.")} />}
     </div>
