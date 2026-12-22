@@ -81,6 +81,11 @@ export function wrap(text, layout) {
   const s = String(text ?? "");
   if (isEmpty(s)) return s;
   const plain = unlayout(s); // a text already in the wrapper (its Blocks and the pictures between them) gets the current layout
+  // Blocks and other bricks with no Section around them (written in the section editor): the author's own content, in the Section of the layout
+  if (plain === s && BARE.test(s)) {
+    const l = typeof layout === "function" ? layout(s) : layout;
+    return `${UU5}<Uu5Bricks.Section style=${style(l.section)}>${s.replace(PREFIX, "").trim()}</Uu5Bricks.Section>`;
+  }
   const inner = plain !== s ? plain : unwrap(s) ?? (/^[\s\u200b\ufeff]*(<uu5string\s*\/>)?[\s\u200b\ufeff]*<Uu5Bricks\.Section\b/.test(s) ? null : PREFIX.test(s) ? s : UU5 + s);
   if (inner == null) return s;
   const l = typeof layout === "function" ? layout(inner) : layout;
@@ -90,16 +95,20 @@ export function wrap(text, layout) {
 
 // the style in double quotes (as Studio writes it) or in single quotes (as uuCourseKit's editor may)
 const SECTION = /^[\s\u200b\ufeff]*<uu5string\s*\/>[\s\u200b\ufeff]*<Uu5Bricks\.Section\s+style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*>([\s\S]*)<\/Uu5Bricks\.Section>\s*$/;
-const BLOCK = /<Uu5RichTextBricks\.Block\s+style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s+uu5String="((?:[^"\\]|\\.)*)"\s*\/>/g;
+const BLOCK = /<Uu5RichTextBricks\.Block\s+(?:style=(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s+)?uu5String="((?:[^"\\]|\\.)*)"\s*\/>/g;
+// a text that starts with a Block and has no Section around it
+const BARE = /^[\s\u200b\ufeff]*(<uu5string\s*\/>)?[\s\u200b\ufeff]*<Uu5RichTextBricks\.Block\b/;
 /**
  * The text without the look: the Blocks of a wrapped text (and the pictures between them) joined back into one uu5string, so that
  * wrapping a text (or changing its font size) is not a change of what it says. A text that is not wrapped comes back as it is.
  */
 export function unlayout(text) {
-  const m = typeof text === "string" ? SECTION.exec(text) : null;
-  if (!m) return text;
+  if (typeof text !== "string") return text;
+  // in a Section, or Blocks with no Section around them (what the section editor of uuEcc writes into an empty text)
+  const body = SECTION.exec(text)?.[1] ?? (BARE.test(text) ? text.replace(PREFIX, "") : null);
+  if (body == null) return text;
   const parts = [];
-  for (const c of cutMedia(m[1])) {
+  for (const c of cutMedia(body)) {
     if (c.media) { parts.push(c.s); continue; }
     const rest = c.s.replace(BLOCK, "");
     if (rest.trim()) return text; // a Section of the author's own (other bricks in it)

@@ -98,3 +98,24 @@ test("singleWrap shows a text wrapped twice as its inner wrapper and leaves the 
   assert.equal(singleWrap(once), once);
   assert.equal(singleWrap("plain"), "plain");
 });
+
+test("Blocks the section editor (uuEcc) writes into an empty text get the wrapper; with other bricks they stay the author's own", async () => {
+  const { wrap, unlayout, CARD_TASK, CARD_SOLUTION } = await import("../src/main/courseModel/layout.mjs");
+  // an empty card task written in the section editor: a Block with no Section, its uu5String without the mark, no style
+  const bare = `<uu5string/><Uu5RichTextBricks.Block uu5String="Co je <strong>PC</strong>?"/>`;
+  assert.equal(unlayout(bare), "<uu5string/>Co je <strong>PC</strong>?");
+  assert.equal(wrap(bare, CARD_TASK), wrap("<uu5string/>Co je <strong>PC</strong>?", CARD_TASK));
+  // a Block and a code brick: kept as written, inside the Section of the layout
+  const own = `<uu5string/><Uu5RichTextBricks.Block uu5String="Kód:"/><Uu5CodeKitBricks.Code value="x = 1"/>`;
+  const w = wrap(own, CARD_SOLUTION);
+  assert.ok(w.startsWith('<uu5string/><Uu5Bricks.Section style="<uu5json/>'), w);
+  assert.ok(w.includes(`<Uu5RichTextBricks.Block uu5String="Kód:"/><Uu5CodeKitBricks.Code value="x = 1"/></Uu5Bricks.Section>`), w);
+  assert.equal(wrap(w, CARD_SOLUTION), w);
+});
+
+test("a wrapped text the section editor (uuEcc) gave back in its own way is wrapped as Studio writes it", async () => {
+  const { wrap, CARD_TASK } = await import("../src/main/courseModel/layout.mjs");
+  const stored = wrap("<uu5string/>Co tvoří stav stroje MINI8?", CARD_TASK);
+  const ecc = `<uu5string/><Uu5Bricks.Section style="<uu5json/>{\n  \\"textAlign\\": \\"center\\",\n  \\"fontSize\\": \\"28px\\"\n}"><Uu5RichTextBricks.Block style="<uu5json/>{}" uu5String="Co tvoří stav stroje MINI8?"/></Uu5Bricks.Section>`;
+  assert.equal(wrap(ecc, CARD_TASK), stored);
+});

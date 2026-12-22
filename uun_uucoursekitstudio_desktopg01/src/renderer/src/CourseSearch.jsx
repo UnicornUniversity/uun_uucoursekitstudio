@@ -1,12 +1,13 @@
 // The search across the whole course above the tree in the sidebar (⌘F): while something is typed, the results stand in for the
 // tree – the name of the block, topic, lesson, card, question or test, where it is and a piece of the text with the words marked.
-// A click opens the item like a click in the tree. The search runs in the main process (course:search) on the saved model.
+// A click opens the item like a click in the tree; a hit is dragged into the chat like a row of the tree (dragItem.js). The search runs in the main process (course:search) on the saved model.
 import React from "react";
 import { useState, useEffect, useRef } from "uu5g05";
 import { call } from "./api.js";
 import { t } from "@uun/uustudio-ui/i18n.js";
 import { esc } from "@uun/uustudio-ui/markdown.js";
 import { Ico } from "@uun/uustudio-ui/ui.jsx";
+import { dragProps } from "./dragItem.js";
 
 const KIND = { course: t("Kurz", "Course"), block: t("Blok", "Block"), topic: t("Téma", "Topic"), lesson: t("Lekce", "Lesson"), test: t("Test", "Test") };
 const FIELD = { sources: t("zdroje", "sources"), desc: t("popis", "description"), startDesc: t("úvod", "intro"), endDesc: t("závěr", "ending"), task: t("zadání", "task"), solution: t("řešení", "solution"), instruction: t("pokyn", "instruction"), answerList: t("odpovědi", "answers"), successFeedback: t("zpětná vazba", "feedback"), errorFeedback: t("zpětná vazba", "feedback"), resultFeedback: t("zpětná vazba", "feedback"), title: t("titulek", "title"), intro: t("úvod", "intro") };
@@ -61,8 +62,10 @@ export default function CourseSearch({ dir, lang, revision, lessonName, onPick, 
           {hits.map((h, i) => {
             const kind = h.kind === "knowledgeCard" ? <span className="ct-kind knowledgeCard">{"KC"}</span> : h.kind === "question" ? <span className="ct-kind question">{h.type}</span> : <span className="cs-hk">{KIND[h.kind] ?? h.kind}</span>;
             const where = [h.lessonOid ? lessonName(h.lessonOid) : "", h.snippet ? FIELD[h.field] ?? h.field : ""].filter(Boolean).join(" · ");
+            const dragKind = h.kind === "knowledgeCard" ? t("Kartička", "Card") : h.kind === "question" ? t(`Otázka ${h.type ?? ""}`.trim(), `Question ${h.type ?? ""}`.trim()) : KIND[h.kind] ?? h.kind;
+            const drag = dragProps({ key: h.key, kind: dragKind, name: h.name || t("(bez názvu)", "(untitled)"), ...(h.lessonOid ? { where: t(`lekce ${lessonName(h.lessonOid)}`, `lesson ${lessonName(h.lessonOid)}`) } : {}) });
             return (
-              <button key={h.key + i} type="button" role="option" aria-selected={i === cur} className={`cs-hit${i === cur ? " on" : ""}`} onMouseEnter={() => setCur(i)} onClick={() => pick(h)}>
+              <button key={h.key + i} type="button" role="option" aria-selected={i === cur} className={`cs-hit${i === cur ? " on" : ""}`} onMouseEnter={() => setCur(i)} onClick={() => pick(h)} {...drag}>
                 <span className="cs-hn">{kind}{h.hidden && <Ico name="hidden" />}<span className="cs-hname" dangerouslySetInnerHTML={{ __html: markWords(h.name || t("(bez názvu)", "(untitled)"), q) }} /></span>
                 {where && <span className="cs-hw mute">{where}</span>}
                 {h.snippet && <span className="cs-hs" dangerouslySetInnerHTML={{ __html: markWords(h.snippet, q) }} />}

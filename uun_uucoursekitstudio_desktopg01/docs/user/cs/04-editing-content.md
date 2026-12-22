@@ -14,11 +14,11 @@ Všechno, co agent umí vytvořit, můžete upravit i sami. Editor otevřete kli
 
 Delší texty (zadání, řešení, popisy) jsou uu5string, formát obsahu uuCourseKit. Pole má tři pohledy:
 
-- **Vizuálně**: běžný editor formátovaného textu (tučné písmo, seznamy, odkazy, kód, ikony),
+- **Vizuálně**: editor sekce stejný jako v uuCourseKit. Ukáže celý text i s komponentami (sekce, diagram uuBml, ukázka kódu, obrázek). Kliknutím na blok textu ho upravujete na místě s lištou formátování (velikost písma, tučné písmo, seznamy, odkazy, kód),
 - **Zdroj**: zdrojový uu5string vedle živého náhledu,
 - **Náhled**: text tak, jak ho ukáže uuCourseKit.
 
-Text s obrázkem nebo komponentou, kterou vizuální editor neumí (např. diagram uuBml), se otevře v náhledu; uu5string zobrazíte tlačítkem **</>** v rohu náhledu (objeví se po najetí myší). Agent kreslí diagramy uuBml sám: napíše je jako Mermaid a Studio je rozvrhne a vloží do textu. Tlačítkem na liště vložíte **prázdný diagram uuBml** a **Upravit diagram** otevře editor diagramu přes celé okno. Krátké texty (odpovědi) mají vložený editor s přepínačem **Upravit zdroj** / **Upravit vizuálně**.
+Editor sekce předá úpravu bloku, až z něj kliknete jinam. Uložení (⌘S), přepnutí pohledu i přechod na jinou položku nebo záložku úpravy nejdřív dokončí, takže se nic neztratí. Výběr nové komponenty (**Vyberte komponentu**) potřebuje přihlášení k uuCourseKit a ve Studiu zatím nefunguje: obrázek a diagram vložíte tlačítky na liště pole, ostatní komponenty v pohledu **Zdroj**. Zadání otázek s mezerami (T01, T09) a zdroje kurzu mají jednodušší editor textu; uu5string v náhledu zobrazíte tlačítkem **</>** v rohu (objeví se po najetí myší). Agent kreslí diagramy uuBml sám: napíše je jako Mermaid a Studio je rozvrhne a vloží do textu. Tlačítkem na liště vložíte **prázdný diagram uuBml** a **Upravit diagram** otevře editor diagramu přes celé okno. Krátké texty (odpovědi) mají vložený editor s přepínačem **Upravit zdroj** / **Upravit vizuálně**.
 
 **Obrázek** na liště vloží obrázek ze souboru (PNG, JPEG, GIF, WebP, SVG do 10 MB) jako `Uu5ImagingBricks.Image`, stejně jako ho vkládá uuCourseKit. Do publikace leží v kurzu (`assets/…`); při publikaci se nahraje do úložiště příloh kartičky, otázky nebo lekce v uuCourseKit a adresa v textu se přepíše. Obrázky, které už v uuCourseKit jsou, Studio v náhledu zobrazí (stáhne je s vaším přihlášením). Odpovědi mají vedle editoru tlačítka pro obrázek a diagram uuBml. Obrázky v textech nastavení kurzu se nenahrají – kurz nemá vlastní úložiště příloh.
 

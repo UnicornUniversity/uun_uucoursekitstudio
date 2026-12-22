@@ -14,11 +14,11 @@ Everything the agent can create you can edit yourself too. Click an item in the 
 
 Longer texts (tasks, solutions, descriptions) are uu5strings, the content format of uuCourseKit. The field has three views:
 
-- **Visual**: a regular rich text editor (bold, lists, links, code, icons),
+- **Visual**: the section editor of uuCourseKit. It shows the whole text with its components (sections, a uuBml diagram, a code sample, a picture). A click on a block of text edits it in place with a formatting toolbar (font size, bold, lists, links, code),
 - **Source**: the uu5string source next to a live preview,
 - **Preview**: the text as uuCourseKit shows it.
 
-A text with a picture or a component the visual editor does not handle (e.g. a uuBml diagram) opens in the preview; the **</>** button in the corner of the preview (shown on hover) reveals its uu5string. The agent draws uuBml diagrams itself: it writes them as Mermaid and Studio lays them out and puts them into the text. A toolbar button inserts an **empty uuBml diagram** and **Edit diagram** opens the diagram editor over the whole window. Short texts (answers) have an inline editor with **Edit source** / **Edit visually**.
+The section editor hands over the edit of a block once you click elsewhere. Saving (⌘S), switching the view and going to another item or tab finish the edits first, so nothing is lost. Picking a new component (**Choose component**) needs a sign-in to uuCourseKit and does not work in Studio yet: insert a picture or a diagram with the buttons above the field, other components in the **Source** view. The task of a gap question (T01, T09) and the sources of the course keep a simpler text editor; the **</>** button in the corner of the preview (shown on hover) reveals its uu5string. The agent draws uuBml diagrams itself: it writes them as Mermaid and Studio lays them out and puts them into the text. A toolbar button inserts an **empty uuBml diagram** and **Edit diagram** opens the diagram editor over the whole window. Short texts (answers) have an inline editor with **Edit source** / **Edit visually**.
 
 **Picture** on the toolbar inserts a picture from a file (PNG, JPEG, GIF, WebP, SVG up to 10 MB) as `Uu5ImagingBricks.Image`, the way uuCourseKit inserts it. Until you publish it stays in the course (`assets/…`); publishing uploads it into the attachments of the card, question or lesson in uuCourseKit and rewrites its address in the text. Pictures already in uuCourseKit show in the preview (downloaded with your sign-in). Answers have buttons for a picture and a uuBml diagram next to the editor. Pictures in the texts of the course settings are not uploaded: the course has no attachments of its own.
 

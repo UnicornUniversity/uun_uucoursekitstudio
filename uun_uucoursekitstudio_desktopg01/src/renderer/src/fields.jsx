@@ -1,8 +1,10 @@
 // Form fields of the editors, in the look of uu5Mock Studio (its inputs, buttons, segmented controls).
 // LSI values are maps language → text; the editors edit one language at a time (`lang`).
 import { RichEditor } from "@uun/uustudio-ui/RichEditor.jsx";
+import { EccEditor } from "@uun/uustudio-ui/EccEditor.jsx";
+import { flushPendingEdits } from "@uun/uustudio-ui/pendingEdits.js";
 import React from "react";
-import { useState, useMemo, Utils } from "uu5g05";
+import { useState, useMemo, useRef, Utils } from "uu5g05";
 import { Ico } from "@uun/uustudio-ui/ui.jsx";
 import BmlEditor, { BML_TEMPLATE, bmlValueOf, bmlSimpleOf, withBmlValue } from "@uun/uustudio-ui/BmlEditor.jsx";
 import { t } from "@uun/uustudio-ui/i18n.js";
@@ -124,7 +126,7 @@ export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {
   // a picture or a diagram is shown rendered, its uu5string behind </>; other components open in the source
   const [src, setSrc] = useState(() => hasComponents(text) && !media);
   const [bml, setBml] = useState(false);
-  const set = (s) => onChange(single ? s : setLsi(value, lang, layout ? wrap(s, layout) : s));
+  const set = (s) => onChange(setLsi(value, lang, layout ? wrap(s, layout) : s));
   const add = (tag) => { set(appendTo(text, tag)); setSrc(false); };
   const img = usePickImage(add);
   const hasBml = hasBmlIn(text);
@@ -151,15 +153,28 @@ export function Uu5Inline({ value, lang, onChange, placeholder, layout }) {
 /** A uu5string field. `single`: one text for all languages (the sources of the course), not an LSI map; no pictures or diagrams. */
 /** `plain`: a text without pictures and diagrams (the task of a gap question, T01 / T09): no Picture / uuBml buttons, a bare preview. */
 export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain = false, layout, single = false }) {
-  const text = shown(single ? (typeof value === "string" ? value : "") : getLsi(value, lang), layout);
-  // visual (WYSIWYG) | split (source + preview) | preview; a text with components the editor does not edit opens rendered, its uu5string
-  // behind the </> button in the corner of the preview
-  const [mode, setMode] = useState(() => (hasComponents(text) ? "preview" : "visual"));
+  const raw = single ? (typeof value === "string" ? value : "") : getLsi(value, lang);
+  const text = shown(raw, layout);
+  // the section editor of uuEcc (as in uuCourseKit) for the visual mode: it renders every brick and edits the whole text with its wrapper;
+  // a gap task (plain) and the sources (single) keep the RichText editor
+  const ecc = !plain && !single;
+  // visual (WYSIWYG) | split (source + preview) | preview; with the RichText editor a text with components it does not edit opens rendered,
+  // its uu5string behind the </> button in the corner of the preview
+  const [mode, setMode] = useState(() => (!ecc && hasComponents(text) ? "preview" : "visual"));
   const [bml, setBml] = useState(false);
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const set = (s) => onChange(single ? s : setLsi(value, lang, layout ? wrap(s, layout) : s));
+  // what the section editor still holds is given out first (it gives it out only when its editing ends)
+  const flushed = async () => { await flushPendingEdits(); const v = valueRef.current; return shown(single ? (typeof v === "string" ? v : "") : getLsi(v, lang), layout); };
+  const switchMode = async (v) => { if (mode === "visual" && ecc) await flushPendingEdits(); setMode(v); };
   const hasBml = hasBmlIn(text);
-  // a new picture or diagram is shown rendered (the visual editor keeps only formatting)
-  const add = (tag) => { set(appendTo(text, tag)); setMode("preview"); };
+  // a new picture or diagram: the section editor shows it; with the RichText editor it is shown rendered (that editor keeps only formatting)
+  const add = async (tag) => {
+    const cur = ecc && mode === "visual" ? await flushed() : text;
+    onChange(single ? appendTo(cur, tag) : setLsi(valueRef.current, lang, layout ? wrap(appendTo(cur, tag), layout) : appendTo(cur, tag)));
+    if (!ecc) setMode("preview");
+  };
   const insertBml = () => add(BML_TEMPLATE);
   const img = usePickImage(add);
   return (
@@ -171,24 +186,24 @@ export function Uu5Field({ label, help, value, lang, onChange, rows = 5, plain =
           <>
             {img.available && <button type="button" className="quiet sm" disabled={img.busy} onClick={img.pick} title={t("Vloží obrázek ze souboru; do uuCourseKit se nahraje při publikaci", "Inserts a picture from a file; it is uploaded to uuCourseKit when you publish")}><ImageIco />{t("Obrázek", "Picture")}</button>}
             <button type="button" className="quiet sm" onClick={insertBml} title={t("Vloží prázdný uuBml diagram", "Inserts an empty uuBml diagram")}><Ico name="plus" />uuBml diagram</button>
-            {hasBml && <button type="button" className="quiet sm" onClick={() => setBml(true)} title={t("Otevře editor diagramu", "Opens the diagram editor")}><Ico name="settings" />{t("Upravit diagram", "Edit diagram")}</button>}
+            {hasBml && <button type="button" className="quiet sm" onClick={async () => { if (ecc && mode === "visual") await flushPendingEdits(); setBml(true); }} title={t("Otevře editor diagramu", "Opens the diagram editor")}><Ico name="settings" />{t("Upravit diagram", "Edit diagram")}</button>}
           </>
         )}
         <span className="ef-seg" role="radiogroup" aria-label={t("Zobrazení", "View")}>
-          {[["visual", t("Vizuálně", "Visual")], ["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}>{l}</button>)}
+          {[["visual", t("Vizuálně", "Visual")], ["split", t("Zdroj", "Source")], ["preview", t("Náhled", "Preview")]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => switchMode(v)}>{l}</button>)}
         </span>
       </div>
-      {mode === "visual" ? <RichEditor value={text} onChange={set} placeholder={t("Pište text…", "Write text…")} /> : <div className={`ef-uu5 ${mode}`}>
+      {mode === "visual" ? (ecc ? <EccEditor key={lang} value={singleWrap(raw)} onChange={(s) => onChange(setLsi(valueRef.current, lang, layout ? wrap(s, layout) : s))} />
+        : <RichEditor value={text} onChange={set} placeholder={t("Pište text…", "Write text…")} />) : <div className={`ef-uu5 ${mode}`}>
         {mode !== "preview" && <textarea className="field mono" rows={rows} spellCheck={false} value={text} placeholder={plain ? "" : `${UU5}${t("Text…", "Text…")}`} onChange={(e) => set(e.target.value)} />}
         {plain ? <Uu5Preview text={text} /> : <PreviewBox text={text} source={mode === "split"} onSource={() => setMode(mode === "split" ? "preview" : "split")} />}
       </div>}
       {help && <span className="ef-help">{help}</span>}
-      {bml && <BmlEditor value={bmlValueOf(text)} simpleMode={bmlSimpleOf(text)} onClose={() => setBml(false)} onSave={(v, sm) => { set(withBmlValue(text, v, sm)); setBml(false); }} />}
+      {bml && <BmlEditor value={bmlValueOf(text)} simpleMode={bmlSimpleOf(text)} onClose={() => setBml(false)} onSave={(v, sm) => { onChange(single ? withBmlValue(valueRef.current, v, sm) : setLsi(valueRef.current, lang, layout ? wrap(withBmlValue(shown(getLsi(valueRef.current, lang), layout), v, sm), layout) : withBmlValue(getLsi(valueRef.current, lang), v, sm))); setBml(false); }} />}
     </div>
   );
 }
 
-/** A list editor: rows with move up / down / remove, an add button; `min` / `max` from the data model. */
 export function ListEditor({ items, onChange, render, make, min = 0, max = 99, addLabel = t("Přidat", "Add"), marker }) {
   const move = (i, d) => { const l = [...items]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; onChange(l); };
   return (

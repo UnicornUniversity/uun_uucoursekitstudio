@@ -17,6 +17,7 @@ import { LinkCourseDialog } from "./CourseLink.jsx";
 import HistoryView from "./HistoryView.jsx";
 import RulesDialog from "./RulesDialog.jsx";
 import PlanCanvas from "@uun/uustudio-ui/PlanCanvas.jsx";
+import { flushPendingEdits } from "@uun/uustudio-ui/pendingEdits.js";
 import ChatPanel from "@uun/uustudio-ui/ChatPanel.jsx";
 import { courseChatProfile } from "./chatProfile.js";
 import { coursePlanModel } from "./CoursePlanStructure.jsx";
@@ -52,7 +53,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const [course, setCourse] = useState(null);
   const [selected, setSelected] = useState(null); // course | rules | block/… | topic/… | lesson/… | test/…
   const [item, setItem] = useState(null); // a card or question opened from a lesson: { key, lessonOid }
-  const [tab, setTab] = useState(project.openTab ?? "overview");
+  const [tab, setTabNow] = useState(project.openTab ?? "overview");
+  // leaving an editor: what its section editor (uuEcc) still holds is given out first, so the draft saves it (pendingEdits.js)
+  const setTab = (v) => { flushPendingEdits().then(() => setTabNow(v)); };
   useEffect(() => { if (project.openTab) setTab(project.openTab); }, [project]); // a backup restored as a version opens Versions
   const [backup, setBackup] = useState(null); // "export" | "import" (a backup of this branch as a version)
   const [linking, setLinking] = useState(false); // Propojit s uuCourseKit… of a course not linked
@@ -261,9 +264,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     count();
     return on("rules:changed", (p) => { if (sameCourse(p.dir)) { count(); setRulesRev((n) => n + 1); } });
   }, [dir]);
-  const select = (key) => { setItem(null); setSelected(key); setTab(key ? "entity" : lastView.current); };
+  const select = (key) => { flushPendingEdits().then(() => { setItem(null); setSelected(key); setTabNow(key ? "entity" : lastView.current); }); };
   const openRules = () => { planHandle?.close(); setPreviewOpen(false); select("rules"); };
-  const openItem = (lessonOid, key) => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTab("entity"); };
+  const openItem = (lessonOid, key) => { flushPendingEdits().then(() => { setSelected(`lesson/${lessonOid}`); setItem({ key, lessonOid }); setTabNow("entity"); }); };
   const lessonOf = (oid) => course?.tree?.blocks.flatMap((b) => b.topics.flatMap((t) => t.lessons)).find((l) => l.oid === oid);
   // Navigation (reviewed for UX): the tab bar switches the VIEWS of the whole course (always the same, in the same order). What is
   // opened on its own — an item picked in the tree, Versions, Publishing — is a PAGE: no view is highlighted then, and a breadcrumb
@@ -385,7 +388,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
     const common = { dir, lang: editLang, onChanged: changed };
     if (item) {
       const [kind, oid] = item.key.split("/");
-      const back = () => setItem(null);
+      const back = () => { flushPendingEdits().then(() => setItem(null)); };
       const lesson = lessonOf(item.lessonOid);
       const nav = lesson && { lessonName: lsiText(lesson.name, editLang), items: lesson.items ?? [], current: item.key, go: (key) => setItem({ key, lessonOid: item.lessonOid }), back };
       return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} />;
