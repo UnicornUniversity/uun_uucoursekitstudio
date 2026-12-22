@@ -18,7 +18,7 @@
 | ⌥⌘P | Plány agenta |
 | ⌘S | Uložit otevřený editor (v Markdownu pravidel uložit pravidla) |
 | ⌘Z, ⇧⌘Z | Zpět, znovu: v textovém poli psaní, jinak poslední změna kurzu |
-| ⌥↑, ⌥↓ | Předchozí, další položka lekce v editoru kartičky nebo otázky |
+| ⌥↑, ⌥↓ | Předchozí, další položka v editoru kartičky nebo otázky (položky lekce, nebo s filtrem ve stromu kartičky či položky s grafikou celého kurzu) |
 | →, ← | Rozbalit, sbalit položku stromu |
 | Enter, Shift+Enter | Odeslat zprávu, nový řádek |
 | Tab | V prázdném poli zprávy převzít navržený text |

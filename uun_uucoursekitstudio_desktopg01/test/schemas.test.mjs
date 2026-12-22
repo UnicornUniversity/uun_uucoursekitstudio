@@ -41,6 +41,12 @@ test("unknown attributes are kept", () => {
 test("question limits", () => {
   bad("question", { ...valid.T02, answerList: [{ cs: "jen jedna" }] }, "answerList");
   bad("question", { ...valid.T07, answerList: Array.from({ length: 11 }, (_, i) => ({ cs: String(i) })) }, "answerList");
+  // uuCourseKit takes at most 5 items under each other (answerListOverflow), up to 10 side by side
+  const items = (n) => Array.from({ length: n }, (_, i) => ({ cs: String(i) }));
+  bad("question", { ...valid.T07, horizontal: false, answerList: items(6) }, "answerList");
+  bad("question", { ...valid.T07, horizontal: undefined, answerList: items(6) }, "answerList");
+  assert.equal(validateEntity("question", { ...valid.T07, horizontal: false, answerList: items(5) }).ok, true);
+  assert.equal(validateEntity("question", { ...valid.T07, horizontal: true, answerList: items(10) }).ok, true);
   bad("question", { ...valid.T03, correctAnswerIndexList: [3] }, "correctAnswerIndexList");
   bad("question", { ...valid.T05, correctAnswerIndexList: [] }, "correctAnswerIndexList");
   bad("question", { ...valid.T06, answerList: [[{ cs: "a" }, { cs: "b" }], [{ cs: "c" }, { cs: "d" }, { cs: "e" }]] }, "answerList");

@@ -110,7 +110,7 @@ Aplikace porovná tři stavy: poslední stažení, váš pracovní stav a větev
 - **Smazané – smažou se v uuCourseKit**,
 - **Konflikty – změněno tady i v uuCourseKit**,
 - **Změny v uuCourseKit – stáhnou se po publikaci** a **Smazané v uuCourseKit**,
-- **Upozornění** a seznam **Operace v uuCourseKit** (volání v pořadí, v jakém proběhnou).
+- **Upozornění** a seznam **Operace v uuCourseKit** (volání v pořadí, v jakém proběhnou). Upozornění jmenuje i položky, které uuCourseKit nepřijme (třeba řazení pod sebou s více než 5 položkami): publikace by se u nich zastavila, proto je opravte předem. Když se publikace zastaví, logo se nepošle a počká na další publikaci, aby jeho hláška nepřekryla chybu.
 
 **Zkontrolovat znovu** porovnání zopakuje. Když se kurz od uuCourseKit neliší, uvidíte jen *Vše je publikované* s časem posledního porovnání a tlačítko Publikovat se skryje.
 

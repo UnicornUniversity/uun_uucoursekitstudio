@@ -14,6 +14,7 @@ import { IMAGE_KINDS, localImagesOf, fieldsWithImages, withImageUrls, entityFile
 import { writeSources } from "../courseSources.mjs";
 import { publishLogo } from "./publishLogo.mjs";
 import { logoChanges } from "../courseLogo.mjs";
+import { validateEntity } from "../courseModel/schemas.mjs";
 
 const isLocal = (oid) => /^local:/.test(String(oid ?? ""));
 const keyOf = (kind, oid) => (kind === "course" ? "course" : `${kind}/${oid}`);
@@ -462,6 +463,12 @@ export async function previewPublish({ dir, client, resolutions = {}, onProgress
   const configOid = local.course?.oid ?? remote.meta.course?.branch?.branchConfigOid;
   const { ops, blocked } = planOps({ changes: sending, local: view, bid, configOid, resolutions });
   const warnings = [];
+  // an item uuCourseKit would refuse (e.g. a vertical order with 6 items) stops the publish at it: say so before it starts
+  const LE = entityMap(local);
+  for (const c of sending.filter((x) => x.status !== "delete" && x.status !== "remoteDeleted")) {
+    const e = LE[c.key], v = e && validateEntity(c.kind, e);
+    if (v && !v.ok) warnings.push({ key: c.key, message: tr(`„${Object.values(e.name ?? {}).find(Boolean) ?? c.key}“ uuCourseKit nepřijme a publikace se u něj zastaví: ${v.issues.map((i) => i.message).join("; ")}.`, `uuCourseKit will refuse “${Object.values(e.name ?? {}).find(Boolean) ?? c.key}” and publishing stops at it: ${v.issues.map((i) => i.message).join("; ")}.`) });
+  }
   for (const c of changes.filter((x) => x.status === "create" && x.kind === "question")) {
     const q = local.question[c.oid];
     if (q?.type === "T04" || q?.type === "T05") (q.answerList ?? []).forEach((a, i) => { if (!a?.imageOid && !Object.values(a?.imageFile ?? {}).some(Boolean)) warnings.push({ key: c.key, message: tr(`Odpověď ${i + 1} otázky „${Object.values(q.name ?? {}).find(Boolean) ?? ""}“ nemá obrázek: v uuCourseKit se nevytvoří.`, `Answer ${i + 1} of the question “${Object.values(q.name ?? {}).find(Boolean) ?? ""}” has no picture: it will not be created in uuCourseKit.`) }); });
@@ -532,8 +539,8 @@ export async function publishCourse({ dir, client, resolutions = {}, onProgress 
     await writeFile(createdFile(dir), JSON.stringify({ oids: [...new Set([...pre.created, ...Object.values(result.idMap)])], sent }, null, 2));
     await writeModel(dir, after);
     await carryStudioData(dir, result.idMap, pre.local, after); // review marks, Check and comments follow the new oids
-    const logo = await sendLogo();
-    return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap, logo };
+    // the logo waits for the next publish: its message would hide the error that stopped this one
+    return { ok: false, failed: result.failed, done: result.done.length, total: pre.plan.length, snapshot: snapshot.id, idMap: result.idMap };
   }
   await rm(createdFile(dir), { force: true });
   onProgress({ step: "refresh" });

@@ -84,7 +84,7 @@ Společné: `type` **T01–T09** (povinné při create), `name` (LSI, povinné),
 | T04 | radiobutton, obrázky | `answerList` [{ `imageOid`: LSI id, `desc`: LSI uu5String(16000) }][2..5] — první = správná; `fillImages` |
 | T05 | checkbox, obrázky | jako T04 + `correctAnswerIndexList` int[1..5] |
 | T06 | páry / trojice | `answerList` LSI[2\|3][2..5] (všechny řádky stejné délky); `groupAnswers` |
-| T07 | pořadí | `answerList` LSI[2..10] ve správném pořadí; `horizontal`; `labelAnswers` noLabels\|numbers\|letters |
+| T07 | pořadí | `answerList` LSI[2..10] ve správném pořadí, bez `horizontal` nejvýš 5 (`answerListOverflow`, `T07_MAX_VERTICAL`); `horizontal`; `labelAnswers` noLabels\|numbers\|letters |
 | T08 | ano / ne | `correctAnswer` bool; `answerType` text\|icon\|emoticon |
 | T09 | více mezer (`task` s `$1..$n`) | `answerList` LSI[2..5][2..5] — pro každou mezeru možnosti, **první = správná**; `answersInOneColumn` |
 

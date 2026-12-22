@@ -79,6 +79,18 @@ export function normalizeCourse({ branch, structure, lessonContents = [], tests 
   return { model, meta };
 }
 
+/**
+ * { graphics: n } when an entity has n pictures and uuBml diagrams (in its texts, and the pictures of the answers of T04 / T05), else {}:
+ * the tree filters the items with graphics and the editors move through them.
+ */
+function graphicsCount(e) {
+  if (!e) return {};
+  const inText = (JSON.stringify(e).match(/UuBml\.Draw\.Diagram|Uu5ImagingBricks\.Image/g) ?? []).length;
+  const answers = e.type === "T04" || e.type === "T05" ? (e.answerList ?? []).length : 0;
+  const n = inText + answers;
+  return n ? { graphics: n } : {};
+}
+
 /** The ordered tree for the UI: blocks → topics → lessons (oids that are missing in the model are reported). */
 export function courseTree(model) {
   const missing = [];
@@ -90,7 +102,7 @@ export function courseTree(model) {
       // each lesson with a summary of its cards and questions (for the tree and moving between them in the editors)
       lessons: (t.lessonOidList ?? []).map((oid) => pick("lesson", oid)).filter(Boolean).map((l) => ({
         ...l,
-        items: (l.itemList ?? []).map((it) => { const e = model[it.type]?.[it.oid]; return { oid: it.oid, type: it.type, name: e?.name ?? null, state: e?.state ?? null, qtype: it.type === "question" ? e?.type ?? null : null, ...(it.type === "question" && e?.hiddenQuestion ? { hidden: true } : {}) }; }),
+        items: (l.itemList ?? []).map((it) => { const e = model[it.type]?.[it.oid]; return { oid: it.oid, type: it.type, name: e?.name ?? null, state: e?.state ?? null, qtype: it.type === "question" ? e?.type ?? null : null, ...(it.type === "question" && e?.hiddenQuestion ? { hidden: true } : {}), ...graphicsCount(e) }; }),
       })),
     })),
   }));

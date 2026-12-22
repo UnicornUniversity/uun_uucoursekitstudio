@@ -464,3 +464,22 @@ test("a question passive in uuCourseKit goes to underConstruction for the pictur
   // another error is not touched
   await assert.rejects(inEditableState(client, { kind: "question" }, { bid: "b", oid: "o" }, async () => { throw new Error("other"); }), /other/);
 });
+
+test("an item uuCourseKit would refuse is a warning before publishing; a stopped publish does not send the logo", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ckpub-"));
+  const p = await createProject({ root, name: "Kurz", courseUrl: URL_WITH_BID });
+  const remote = remoteCourse();
+  await pull({ dir: p.dir, client: fakeClient(remote) });
+  const m = await readModel(p.dir);
+  const q = m.question[OID.q1];
+  m.question[OID.q1] = { ...q, type: "T07", horizontal: false, answerList: Array.from({ length: 6 }, (_, i) => ({ cs: `<uu5string/>${i}` })) };
+  await writeModel(p.dir, m);
+  const pre = await previewPublish({ dir: p.dir, client: fakeClient(remote) });
+  const w = pre.warnings.find((x) => x.key === `question/${OID.q1}`);
+  assert.ok(w, "the vertical order with 6 items is named before the publish");
+  assert.match(w.message, /at most 5/);
+  const client = { ...fakeClient(remote), post: async (cmd) => { const e = new Error(`${cmd}: AnswerList for vertical sorting type contains more items than allowed.`); e.status = 400; throw e; } };
+  const r = await publishCourse({ dir: p.dir, client });
+  assert.equal(r.ok, false);
+  assert.equal(r.logo, undefined, "the logo waits: its message would hide the error");
+});

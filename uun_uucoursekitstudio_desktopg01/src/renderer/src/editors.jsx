@@ -2,7 +2,7 @@
 import React from "react";
 import TopicImageField from "./TopicImage.jsx";
 import PersonPicker from "./PersonPicker.jsx";
-import { useState, useEffect, useCallback } from "uu5g05";
+import { useState, useEffect, useCallback, useContext } from "uu5g05";
 import { call, lsiText, KIND_LABEL } from "./api.js";
 import { Ico, Confirm, useToast } from "@uun/uustudio-ui/ui.jsx";
 import { useDraft } from "@uun/uustudio-ui/useDraft.js";
@@ -22,20 +22,24 @@ export const QUESTION_LABEL = {
   T07: t("Seřazení", "Ordering"), T08: t("Pravda / nepravda", "True / false"), T09: t("Více mezer", "Multiple gaps"),
 };
 
-/** The frame of every editor: title, save bar, issues. */
+/** The way to the item being edited (the breadcrumb of CourseScreen.jsx): the head of the editor shows it in its first row. */
+export const EditorCrumbs = React.createContext(null);
+
 /**
- * The head of an editor: what it is (a small kicker: Lesson, Card…) and its name; on the right the tools of the item (add, move,
- * preview, delete — quiet, icons where the meaning is clear) and, apart from them, the state of the changes: "Saved ✓" as plain
- * text, or Discard + Save while there is something to save.
+ * The head of every editor, one card the same for every item: the way to it (breadcrumb) with the arrows through the items on the
+ * right (`top`, ItemNav), then what it is (a small kicker: Lesson, Card…) and its name with the state of the changes on the right
+ * ("Saved ✓" as plain text, or Discard + Save while there is something to save), then the tools of the item (add, move, comment,
+ * history, preview, delete). Below it the issues and the form.
  */
 function Frame({ title, kicker, draft, children, actions, top }) {
+  const crumbs = useContext(EditorCrumbs);
   return (
     <>
-      {top}
-      <div className="ed-head">
-        <div className="ed-title">{kicker && <span className="ed-kicker">{kicker}</span>}<h2 className="cv-h2">{title}</h2></div>
+      <div className="ed-hcard">
+        {(crumbs || top) && <div className="ed-hrow">{crumbs ?? <span />}<span className="grow" />{top}</div>}
+        <div className="ed-head">
+        <div className="ed-title">{kicker && <span className="ed-kicker">{kicker}</span>}<h2 className="cv-h2" title={typeof title === "string" ? title : undefined}>{title}</h2></div>
         <span className="grow" />
-        {actions && <div className="ed-tools">{actions}</div>}
         <div className="ed-save" aria-live="polite">
           {draft.saving ? <span className="ed-state mute">{t("Ukládám…", "Saving…")}</span>
             : draft.dirty ? <>
@@ -44,6 +48,8 @@ function Frame({ title, kicker, draft, children, actions, top }) {
             </>
             : <span className="ed-state saved" title={t("Všechny změny jsou uložené", "All changes are saved")}><Ico name="check" />{t("Uloženo", "Saved")}</span>}
         </div>
+        </div>
+        {actions && <div className="ed-tools">{actions}</div>}
       </div>
       <Issues validation={draft.validation} />
       {children}
@@ -68,7 +74,12 @@ function useEditor(dir, key, onChanged) {
   return useDraft(dir, key, { toast, onSaved: onChanged });
 }
 
-const loading = (d) => (d.error ? <div className="cv-card cv-warn">{d.error}</div> : <p className="mute">{t("Načítám…", "Loading…")}</p>);
+/** While the item loads: the way to it stays where it will be, so the page does not jump. */
+function Loading({ d }) {
+  const crumbs = useContext(EditorCrumbs);
+  return <>{crumbs && <div className="ed-hcard"><div className="ed-hrow">{crumbs}</div></div>}{d.error ? <div className="cv-card cv-warn">{d.error}</div> : <p className="mute">{t("Načítám…", "Loading…")}</p>}</>;
+}
+const loading = (d) => <Loading d={d} />;
 
 // ---- course settings ---------------------------------------------------------------------------------
 const KNOWN_LANGS = ["cs", "en", "sk", "uk", "de", "pl", "es", "fr", "it", "hu", "ru"];
@@ -293,40 +304,55 @@ export function LessonEditor({ dir, oid, lang, onChanged, onOpenItem, onSelect }
 
 // ---- knowledge card ---------------------------------------------------------------------------------------
 /**
- * Moving between the cards and questions of the lesson while editing one: back to the lesson, previous / next (also ⌥↑ / ⌥↓), and a
- * list of all items. Unsaved changes are saved before moving on.
- * `nav` = { lessonName, items: [{ oid, type, name, qtype }], current: key, go(key), back() }.
+ * Moving between the cards and questions while editing one: previous / next (also ⌥↑ / ⌥↓) and a list. It goes through what the course
+ * tree shows: the items of the lesson, or with a filter of the tree (cards, items with pictures or uuBml diagrams) those of the whole course.
+ * Unsaved changes are saved before moving on.
+ * `nav` = { lessonName, filter, items: [{ oid, type, name, qtype, lessonOid?, lessonName? }], courseItems (all, in the course order),
+ * current: key, go(key, lessonOid), back() }.
  */
 function ItemNav({ nav, draft, lang }) {
   const toast = useToast();
-  const keys = nav.items.map((it) => `${it.type}/${it.oid}`);
+  const course = nav.filter && nav.filter !== "all";
+  const list = nav.items;
+  const all = nav.courseItems ?? [];
+  const keys = list.map((it) => `${it.type}/${it.oid}`);
   const i = keys.indexOf(nav.current);
+  // the current item may be outside the list (a question while the tree shows cards): previous / next are the nearest ones in the course
+  const order = (key) => all.findIndex((it) => `${it.type}/${it.oid}` === key);
+  const at = order(nav.current);
+  const prev = i >= 0 ? keys[i - 1] : [...keys].reverse().find((k) => order(k) < at);
+  const next = i >= 0 ? keys[i + 1] : keys.find((k) => order(k) > at);
   async function go(key) {
     if (!key || key === nav.current) return;
     if (draft.dirty && !(await draft.save())) { toast(t("Změny se nepodařilo uložit, zůstávám u položky.", "Couldn’t save the changes; staying on this item."), { err: true }); return; }
-    nav.go(key);
+    nav.go(key, course ? list[keys.indexOf(key)]?.lessonOid : undefined);
   }
   useEffect(() => {
     const k = (e) => {
       if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
       e.preventDefault();
-      go(keys[i + (e.key === "ArrowUp" ? -1 : 1)]);
+      go(e.key === "ArrowUp" ? prev : next);
     };
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   });
-  const label = (it, n) => `${n + 1}. ${it.type === "knowledgeCard" ? t("Kartička", "Card") : it.qtype ?? t("Otázka", "Question")} · ${lsiText(it.name, lang) || t("(bez názvu)", "(untitled)")}`;
+  const kind = (it) => it.type === "knowledgeCard" ? t("Kartička", "Card") : it.qtype ?? t("Otázka", "Question");
+  const label = (it, n) => `${n + 1}. ${nav.filter === "cards" ? "" : `${kind(it)} · `}${lsiText(it.name, lang) || t("(bez názvu)", "(untitled)")}${course ? ` — ${it.lessonName}` : ""}`;
+  const chip = nav.filter === "cards" ? t("Kartičky", "Cards") : nav.filter === "graphics" ? t("Grafika", "Graphics") : null;
   return (
     <div className="inav">
-      {/* back to the lesson is the last step of the path above (leaving saves the draft, see useDraft) */}
-      <span className="mute inav-t">{t("Položky lekce", "Items of the lesson")}</span>
-      <span className="grow" />
-      <button type="button" className="icon" disabled={i <= 0} onClick={() => go(keys[i - 1])} title={t("Předchozí položka (⌥↑)", "Previous item (⌥↑)")} aria-label={t("Předchozí položka", "Previous item")}><Ico name="back" /></button>
-      <select className="field inav-sel" value={nav.current} onChange={(e) => go(e.target.value)} aria-label={t("Položka lekce", "Lesson item")}>
-        {nav.items.map((it, n) => <option key={it.oid} value={`${it.type}/${it.oid}`}>{label(it, n)}</option>)}
-      </select>
-      <span className="mute inav-pos">{i + 1} / {nav.items.length}</span>
-      <button type="button" className="icon" disabled={i < 0 || i >= keys.length - 1} onClick={() => go(keys[i + 1])} title={t("Další položka (⌥↓)", "Next item (⌥↓)")} aria-label={t("Další položka", "Next item")}><Ico name="chevR" /></button>
+      {/* what the arrows go through is set by the filter above the course tree: a chip when it is on; back to the lesson is the breadcrumb */}
+      {chip && <span className="inav-chip" title={t("Šipky procházejí, co ukazuje filtr nad stromem kurzu", "The arrows go through what the filter above the course tree shows")}>{chip}</span>}
+      <button type="button" className="icon" disabled={!prev} onClick={() => go(prev)} title={t("Předchozí (⌥↑)", "Previous (⌥↑)")} aria-label={t("Předchozí", "Previous")}><Ico name="back" /></button>
+      {/* the position opens the list of the items (a native select over it) */}
+      <label className="inav-pos" title={t("Seznam položek", "List of the items")}>
+        <span>{i >= 0 ? i + 1 : "–"} / {list.length}</span><Ico name="chevD" />
+        <select value={i >= 0 ? nav.current : ""} onChange={(e) => go(e.target.value)} aria-label={t("Položka", "Item")}>
+          {i < 0 && <option value="" disabled>{list.length ? t("— tato položka není v seznamu —", "— this item is not in the list —") : t("— žádné položky —", "— no items —")}</option>}
+          {list.map((it, n) => <option key={`${it.type}/${it.oid}`} value={`${it.type}/${it.oid}`}>{label(it, n)}</option>)}
+        </select>
+      </label>
+      <button type="button" className="icon" disabled={!next} onClick={() => go(next)} title={t("Další (⌥↓)", "Next (⌥↓)")} aria-label={t("Další", "Next")}><Ico name="chevR" /></button>
     </div>
   );
 }

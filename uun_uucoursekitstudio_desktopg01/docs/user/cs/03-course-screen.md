@@ -33,6 +33,8 @@ Nadpisy **Struktura** a **Testy** sbalíte a rozbalíte kliknutím (aplikace si 
 
 Kliknutím na položku otevřete její editor na záložce s detailem.
 
+Přepínač pod nadpisem Struktura zúží strom: **Vše**, **Kartičky** (jen znalostní kartičky) nebo **Grafika** (kartičky a otázky s obrázkem nebo diagramem uuBml). Číslo ukazuje, kolik takových položek kurz má. Šipky v hlavičce editoru (⌥↑ / ⌥↓) pak procházejí jen to, co strom ukazuje.
+
 ### Připnutí a schování stromu
 
 Tlačítko se špendlíkem v hlavičce stromu (**Odepnout strukturu** / **Připnout strukturu**) strom schová k levému okraji. Zůstane tam úzká lišta s ikonami **Nastavení kurzu**, **Pravidla kurzu**, **Struktura kurzu** a **Přidat blok**; po najetí myší nebo kliknutí na ikonu struktury strom vyjede přes obsah. V úzkém okně (pod zhruba 820 bodů) se strom chová takto vždy a po výběru položky se zase schová.

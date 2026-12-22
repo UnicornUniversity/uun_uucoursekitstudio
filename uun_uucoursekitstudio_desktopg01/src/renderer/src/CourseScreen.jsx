@@ -5,12 +5,12 @@ import { useState, useEffect, useCallback, useRef } from "uu5g05";
 import { call, on, lsiText, formatTs, KIND_LABEL, useMenuAction } from "./api.js";
 import { Ico, useToast } from "@uun/uustudio-ui/ui.jsx";
 import AccountButton from "@uun/uustudio-ui/AccountButton.jsx";
-import CourseTree from "./CourseTree.jsx";
+import CourseTree, { matchesFilter } from "./CourseTree.jsx";
 import CourseSearch from "./CourseSearch.jsx";
 import OverviewDashboard from "./OverviewDashboard.jsx";
 import AuditView from "./AuditView.jsx";
 import TestsView from "./TestsView.jsx";
-import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor } from "./editors.jsx";
+import { CourseEditor, StructureEditor, LessonEditor, CardEditor, QuestionEditor, TestEditor, EditorCrumbs } from "./editors.jsx";
 import SnapshotsPanel from "./SnapshotsPanel.jsx";
 import { ExportBackupDialog, RestoreBackupDialog } from "./BackupDialogs.jsx";
 import { LinkCourseDialog } from "./CourseLink.jsx";
@@ -101,6 +101,9 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   const hasAgent = Boolean(agentsNow?.any); // without an agent the course is still edited, checked without a model, published, shared
   const [chatOpen, setChatOpen] = useState(() => { try { return localStorage.getItem("ckstudio.chat") !== "0"; } catch { return true; } });
   // the structure panel: pinned next to the content, or folded to a rail on the left edge that slides it out on hover / click
+  // what the structure shows (CourseTree): all | cards | graphics; the arrows of a card or question go through what it shows
+  const [treeFilter, setTreeFilter] = useState(() => { try { return localStorage.getItem("ckstudio.treeFilter") ?? "all"; } catch { return "all"; } });
+  useEffect(() => { try { localStorage.setItem("ckstudio.treeFilter", treeFilter); } catch { /* per viewer */ } }, [treeFilter]);
   const [treePinned, setTreePinned] = useState(() => { try { return localStorage.getItem("ckstudio.tree") !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("ckstudio.tree", treePinned ? "1" : "0"); } catch { /* per viewer */ } }, [treePinned]);
   const [peek, setPeek] = useState(false);
@@ -322,6 +325,19 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
   // the path only where there is one (an item in the course). Publishing, course settings and rules have their own heading, the header
   // button or the tree shows them as open, and the tabs above lead back: a row with "‹ <view> · <page>" only repeated that
   const page = tab !== "entity" || !selected || selected === "rules" || (selected === "course" && !item) ? null : crumbsOf(selected);
+  // the path is the first row of the head of the editor (editors.jsx, Frame)
+  const crumbsNode = page && (
+            <nav className="cv-crumbs" aria-label={t("Kde jste", "Where you are")}>
+              <ol>
+                {page.map((c, i) => (
+                  <li key={c.key}>
+                    {i < page.length - 1 && c.kind ? <button type="button" title={c.kind !== "view" ? `${KIND_LABEL[c.kind]}: ${c.name}` : c.name} onClick={() => (c.kind === "view" ? setTab(c.key) : c.kind === "lesson" && item ? select(c.key) : select(c.key))}>{c.name}</button>
+                      : <b aria-current="page">{c.name}</b>}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+  );
   // a tab bar that scrolls keeps the open tab in view
   useEffect(() => { document.querySelector(".cs .cv-tabs > .on")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab, selected]);
   // what the author has open, for the agent ("this lesson", "the selected question")
@@ -390,7 +406,12 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
       const [kind, oid] = item.key.split("/");
       const back = () => { flushPendingEdits().then(() => setItem(null)); };
       const lesson = lessonOf(item.lessonOid);
-      const nav = lesson && { lessonName: lsiText(lesson.name, editLang), items: lesson.items ?? [], current: item.key, go: (key) => setItem({ key, lessonOid: item.lessonOid }), back };
+      // with a filter in the tree the arrows go through what it shows across the whole course (an item in several lessons once, in the
+      // first one); without one through the items of the lesson
+      const seen = new Set();
+      const courseItems = (course?.tree?.blocks ?? []).flatMap((b) => b.topics.flatMap((tp) => tp.lessons.flatMap((l) => (l.items ?? []).map((it) => ({ ...it, lessonOid: l.oid, lessonName: lsiText(l.name, editLang) })))))
+        .filter((it) => { const k = `${it.type}/${it.oid}`; if (seen.has(k)) return false; seen.add(k); return true; });
+      const nav = lesson && { lessonName: lsiText(lesson.name, editLang), filter: treeFilter, items: treeFilter === "all" ? lesson.items ?? [] : courseItems.filter((it) => matchesFilter(treeFilter, it)), courseItems, current: item.key, go: (key, lessonOid = item.lessonOid) => (lessonOid === item.lessonOid ? setItem({ key, lessonOid }) : openItem(lessonOid, key)), back };
       return kind === "knowledgeCard" ? <CardEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} /> : <QuestionEditor key={`${item.key}#${revision}`} {...common} oid={oid} onBack={back} nav={nav} />;
     }
     if (selected === "rules") return <RulesDialog embedded courseName={lsiText(course?.course?.name, editLang)} key={`rules#${rulesRev}`} onImport={pulled && hasAgent ? ({ id, title, scope }) => {
@@ -508,7 +529,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               </button>
             </div>
             <div id="course-tree">
-              {course && pulled ? <CourseSearch dir={dir} lang={editLang} revision={revision} lessonName={lessonNameOf} onPick={pickHit} focusRef={findRef}><CourseTree notes={notes} review={review} onResumeReview={resumeReview} course={course} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} onOpenTests={() => { setItem(null); setTab("tests"); }} onOpenStructure={() => { setItem(null); setTab("structure"); }} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /></CourseSearch> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
+              {course && pulled ? <CourseSearch dir={dir} lang={editLang} revision={revision} lessonName={lessonNameOf} onPick={pickHit} focusRef={findRef}><CourseTree filter={treeFilter} onFilter={setTreeFilter} notes={notes} review={review} onResumeReview={resumeReview} course={course} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} onOpenTests={() => { setItem(null); setTab("tests"); }} onOpenStructure={() => { setItem(null); setTab("structure"); }} selected={selected} item={item?.key} onSelect={(k) => { select(k); if (narrow()) setTreeOpen(false); }} onSelectItem={(l, k) => { openItem(l, k); if (narrow()) setTreeOpen(false); }} lang={editLang} onAddBlock={addBlock} onSetState={setStates} /></CourseSearch> : <p className="mute" style={{ padding: "4px 10px", margin: 0 }}>{course ? t("Strom se zobrazí po stažení kurzu.", "The tree appears once the course is downloaded.") : t("Načítám…", "Loading…")}</p>}
             </div>
           </aside>
         )}
@@ -541,19 +562,7 @@ export default function CourseScreen({ project, account, onAccountChange, onSett
               {views.map(([id, label, badge]) => <button key={id} type="button" role="tab" aria-selected={tab === id || (id === "history" && tab === "versions")} className={tab === id || (id === "history" && tab === "versions") ? "on" : ""} onClick={() => setTab(id)}>{label}{badge && <span className={`cv-tab-n${badge.warn ? " warn" : ""}${badge.note ? " note" : ""}`} title={badge.title} aria-label={badge.title}>{badge.note && <span aria-hidden="true">💬</span>}{badge.n}</span>}</button>)}
             </div>
           </div>}
-          {page && (
-            <nav className="cv-crumbs" aria-label={t("Kde jste", "Where you are")}>
-              <ol>
-                {page.map((c, i) => (
-                  <li key={c.key}>
-                    {i < page.length - 1 && c.kind ? <button type="button" title={c.kind !== "view" ? `${KIND_LABEL[c.kind]}: ${c.name}` : c.name} onClick={() => (c.kind === "view" ? setTab(c.key) : c.kind === "lesson" && item ? select(c.key) : select(c.key))}>{c.name}</button>
-                      : <b aria-current="page">{c.name}</b>}
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          )}
-          {!course ? <div className="cs-loading" role="status"><span className="cs-spin" aria-hidden="true" /><span>{t("Otevírám kurz…", "Opening the course…")}</span></div> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} kit={course.project?.course} courseName={lsiText(course.course?.name, editLang)} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} languages={languages} primaryLanguage={course?.course?.primaryLanguage ?? languages[0]} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? editor() : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} branchName={lsiText(course.remote?.branch?.name, editLang)} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : <>
+          {!course ? <div className="cs-loading" role="status"><span className="cs-spin" aria-hidden="true" /><span>{t("Otevírám kurz…", "Opening the course…")}</span></div> : tab === "overview" ? <>{pulled && <OverviewDashboard dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onOpenTests={() => setTab("tests")} onOpenReview={() => setTab("audit")} />}<Overview course={course} lastPull={lastPull} /></> : tab === "structure" && pulled ? <StructureView dir={dir} tree={course.tree} tests={course.tests} testIssues={course.testIssues} onAddTest={addTest} lang={editLang} notes={notes} onOpen={select} onOpenItem={openItem} canSend={hasAgent} onSend={(plan) => { setChatOpen(true); setSendReq({ plan, n: Date.now() }); }} /> : tab === "graphics" && pulled ? <GraphicsView dir={dir} tree={course.tree} kit={course.project?.course} courseName={lsiText(course.course?.name, editLang)} lang={editLang} revision={revision} onOpen={select} onOpenItem={openItem} onChanged={() => { setRevision((r) => r + 1); load(); }} onRules={openRules} onAsk={hasAgent ? (text) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, text }); } : null} /> : tab === "tests" && pulled ? <TestsView dir={dir} course={course} lang={editLang} revision={revision} onOpen={select} onAddTest={addTest} /> : tab === "audit" && pulled ? <AuditView dir={dir} tree={course.tree} lang={editLang} languages={languages} primaryLanguage={course?.course?.primaryLanguage ?? languages[0]} revision={revision} hasAgent={hasAgent} agentsKnown={agentsNow != null} onReviewChanges={reviewChanges} onOpen={select} onOpenItem={openItem} onAsk={hasAgent ? (attach) => { planHandle?.close(); setChatOpen(true); setSendReq({ n: Date.now(), plan: false, attach }); } : null} /> : tab === "states" && pulled ? <StatesView dir={dir} tree={course.tree} tests={course.tests} lang={editLang} revision={revision} onSetState={setStates} onOpen={select} onOpenItem={openItem} /> : tab === "entity" && selected ? <EditorCrumbs.Provider value={crumbsNode || null}>{editor()}</EditorCrumbs.Provider> : tab === "publish" ? <PublishPanel dir={dir} lang={editLang} account={account} branchName={lsiText(course.remote?.branch?.name, editLang)} onReviewChanges={reviewChanges} onAccountChange={onAccountChange} onDone={() => { setRevision((r) => r + 1); load(); }} /> : tab === "sources" ? <SourcesPanel dir={dir} lessons={course.lessons} tree={course.tree} lang={editLang} revision={revision} /> : <>
             {/* one place for what happened to the course: the changes one by one, or the saved versions of the whole course */}
             <span className="ef-seg hj-mode" role="radiogroup" aria-label={t("Historie", "History")}>
               <button type="button" role="radio" aria-checked={tab === "history"} onClick={() => setTab("history")}>{t("Změny", "Changes")}</button>

@@ -44,6 +44,10 @@ test("courseTree follows the order of references and reports missing ones", () =
   const t = courseTree(model);
   assert.deepEqual(t.blocks[0].topics.map((x) => x.name.cs), ["Zlomky a desetinná čísla", "Procenta"]);
   assert.deepEqual(t.blocks[0].topics[0].lessons.map((x) => x.name.cs), ["Zlomky", "Desetinná čísla"]);
+  const item = t.blocks[0].topics[0].lessons[0].items.find((x) => x.type === "knowledgeCard");
+  assert.equal(item.graphics, undefined);
+  model.knowledgeCard[item.oid].task = { cs: '<uu5string/><UuBml.Draw.Diagram data="{}"/><Uu5ImagingBricks.Image src="assets/a.png"/>' };
+  assert.equal(courseTree(model).blocks[0].topics[0].lessons[0].items.find((x) => x.oid === item.oid).graphics, 2); // a diagram and a picture
   delete model.lesson[OID.lesson2];
   assert.deepEqual(courseTree(model).missing, [`lesson/${OID.lesson2}`]);
 });

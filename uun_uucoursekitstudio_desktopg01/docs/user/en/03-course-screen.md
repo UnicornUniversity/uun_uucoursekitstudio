@@ -33,6 +33,8 @@ Click the **Structure** and **Tests** headings to collapse and expand them (the 
 
 A click on an item opens its editor in the detail tab.
 
+The switch under the Structure heading narrows the tree: **All**, **Cards** (knowledge cards only) or **Graphics** (cards and questions with a picture or a uuBml diagram). The number shows how many such items the course has. The arrows in the editor head (⌥↑ / ⌥↓) then go only through what the tree shows.
+
 ### Pinning and hiding the tree
 
 The pin button in the tree header (**Unpin structure** / **Pin structure**) hides the tree at the left edge. A narrow rail stays there with the icons **Course settings**, **Course rules**, **Course structure** and **Add block**; hovering or clicking the structure icon slides the tree out over the content. In a narrow window (below about 820 points) the tree always works this way and hides again after you pick an item.

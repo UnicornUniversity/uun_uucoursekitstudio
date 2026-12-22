@@ -158,6 +158,9 @@ export const QUESTION_TYPES = {
   T09: "multiple cloze ($1..$n)",
 };
 
+/** The most items uuCourseKit takes in a T07 order shown under each other (horizontal: up to 10). */
+export const T07_MAX_VERTICAL = 5;
+
 export const questionSchema = z.discriminatedUnion("type", [
   z.looseObject({ ...questionBase, type: z.literal("T01"), answerList: z.array(answer).min(2).max(5), answersInOneColumn: nullish(z.boolean()) }),
   z.looseObject({ ...questionBase, type: z.literal("T02"), answerList: z.array(answer).min(2).max(5), answersInOneColumn: nullish(z.boolean()) }),
@@ -173,6 +176,8 @@ export const questionSchema = z.discriminatedUnion("type", [
   if (q.type === "T03" || q.type === "T05") {
     for (const i of q.correctAnswerIndexList || []) if (i >= q.answerList.length) ctx.addIssue({ code: "custom", path: ["correctAnswerIndexList"], message: `index ${i} is outside answerList` });
   }
+  // uuCourseKit refuses a vertical order with more than 5 items (question/create*: answerListOverflow, maxVerticalAnswersCount)
+  if (q.type === "T07" && !q.horizontal && q.answerList.length > T07_MAX_VERTICAL) ctx.addIssue({ code: "custom", path: ["answerList"], message: `a vertical order has at most ${T07_MAX_VERTICAL} items (uuCourseKit refuses more): remove some or set horizontal` });
   if (q.type === "T06") {
     const len = q.answerList[0]?.length;
     if (q.answerList.some((row) => row.length !== len)) ctx.addIssue({ code: "custom", path: ["answerList"], message: "all rows must be pairs or all triplets" });

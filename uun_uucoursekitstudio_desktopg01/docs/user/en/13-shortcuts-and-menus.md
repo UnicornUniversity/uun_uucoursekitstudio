@@ -18,7 +18,7 @@
 | ⌥⌘P | Agent plans |
 | ⌘S | Save the open editor (in the Markdown of the rules, save the rules) |
 | ⌘Z, ⇧⌘Z | Undo, redo: the typing in a text field, otherwise the last change of the course |
-| ⌥↑, ⌥↓ | Previous, next item of the lesson in the card or question editor |
+| ⌥↑, ⌥↓ | Previous, next item in the card or question editor (the items of the lesson, or with a filter in the tree the cards or the items with graphics of the whole course) |
 | →, ← | Expand, collapse a tree item |
 | Enter, Shift+Enter | Send the message, new line |
 | Tab | In an empty message field, take the suggested text |

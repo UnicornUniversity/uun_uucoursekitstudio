@@ -110,7 +110,7 @@ The app compares three states: the last download, your working state and the bra
 - **Deleted – will be deleted in uuCourseKit**,
 - **Conflicts – changed here and in uuCourseKit**,
 - **Changes in uuCourseKit – downloaded after publishing** and **Deleted in uuCourseKit**,
-- **Warnings** and the list **Operations in uuCourseKit** (the calls in the order they will run).
+- **Warnings** and the list **Operations in uuCourseKit** (the calls in the order they will run). The warnings also name items uuCourseKit will refuse (such as an order under each other with more than 5 items): publishing would stop at them, so fix them first. When publishing stops, the logo is not sent and waits for the next publish, so its message does not hide the error.
 
 **Check again** repeats the comparison. When the course is the same as in uuCourseKit, you see only *Everything is published* with the time of the last comparison, and the Publish button is hidden.
 
