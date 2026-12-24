@@ -1,5 +1,5 @@
 // What Settings… sets up once for the whole app (as in uu5Mock Studio): Claude Code and its plugins, Codex and its plugins, and picture
-// generation (OpenAI key kept encrypted by the system, on / off, model). The logic is in the shared core; this wires it to the window.
+// generation (OpenAI or Google: the keys kept encrypted by the system, on / off, model). The logic is in the shared core; this wires it to the window.
 import { L } from "@uun/uustudio-core/uiLang";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
@@ -49,24 +49,16 @@ export async function fitTopicPicture(nativeImage, dir, rel, { cover = true } = 
   return path.relative(dir, out).split(path.sep).join("/");
 }
 
-/** `userDataDir` (settings.json, openai-key.bin), `safeStorage` and `nativeImage` of Electron, `emit(event, payload)`. */
+/** `userDataDir` (settings.json, openai-key.bin, gemini-key.bin), `safeStorage` and `nativeImage` of Electron, `emit(event, payload)`. */
 export function createSetup({ userDataDir, safeStorage, auth = null, nativeImage = null, emit = () => {} }) {
   claudeEnv.configure({ userDataDir });
   const settingsFile = path.join(userDataDir, "settings.json");
   const readSettings = async () => { try { return JSON.parse(await readFile(settingsFile, "utf8")); } catch { return {}; } };
   const writeSettings = async (patch) => { const s = { ...(await readSettings()), ...patch }; await mkdir(userDataDir, { recursive: true }); await writeFile(settingsFile, JSON.stringify(s, null, 2)); return s; };
-  const keyStore = imageGen.createKeyStore({ file: path.join(userDataDir, "openai-key.bin"), safeStorage });
-  const imageModel = async () => (await readSettings()).imageGen?.model || process.env.STUDIO_IMAGE_MODEL || imageGen.DEFAULT_MODEL;
-  const images = imageGen.createImageGenerator({
-    keyStore, save: saveCourseImage, getModel: imageModel,
-    getQuality: async () => (await readSettings()).imageGen?.quality || "",
-    isEnabled: async () => Boolean((await readSettings()).imageGen?.enabled),
-    get settingsHint() { return L("uuCourseKit Studio > Nastavení… > Generování obrázků", "uuCourseKit Studio > Settings… > Picture generation"); },
+  const { images, channels: imageChannels } = imageGen.createImageGeneration({
+    userDataDir, safeStorage, readSettings, writeSettings, save: saveCourseImage,
+    settingsHint: () => L("uuCourseKit Studio > Nastavení… > Generování obrázků", "uuCourseKit Studio > Settings… > Picture generation"),
   });
-  const imageStatus = async () => {
-    const s = (await readSettings()).imageGen ?? {};
-    return { enabled: Boolean(s.enabled), model: s.model || "", quality: s.quality || "", qualities: imageGen.QUALITIES, defaultQuality: imageGen.DEFAULT_QUALITY, defaultModel: imageGen.DEFAULT_MODEL, models: imageGen.MODELS, ...(await keyStore.status()) };
-  };
   const progress = (kind) => (s) => emit("setup:progress", { kind, ...s });
 
   /** A picture for a topic: wide (1536 × 1024) on white, then made transparent, cut to the drawing and scaled to the tile. { file } | { message }. */
@@ -131,16 +123,7 @@ export function createSetup({ userDataDir, safeStorage, auth = null, nativeImage
         return codebaseAccess.storeCodebaseKey({ publicKey, token: async (base) => { const t = await auth.tokenFor(base, { interactive: true }); return typeof t === "string" ? t : t.access; } });
       },
       // picture generation
-      "imagegen:status": imageStatus,
-      "imagegen:save": async ({ enabled, key, model, quality } = {}) => {
-        if (String(key ?? "").trim()) await keyStore.set(key);
-        const m = String(model ?? "").trim();
-        if (m && !imageGen.MODEL_RE.test(m)) throw new Error(L("Neplatný název modelu.", "Invalid model name."));
-        const q = imageGen.QUALITIES.includes(quality) ? quality : "";
-        await writeSettings({ imageGen: { enabled: Boolean(enabled), model: m, quality: q } });
-        return imageStatus();
-      },
-      "imagegen:clearKey": async () => { await keyStore.clear(); return imageStatus(); },
+      ...imageChannels,
     },
   };
 }

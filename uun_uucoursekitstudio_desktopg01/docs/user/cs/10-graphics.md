@@ -15,7 +15,7 @@ Náhled kreslí logo stejnou komponentou jako uuCourseKit (`Plus4U5Elements.Logo
 
 ### Vygenerovat obrázek loga
 
-**Vygenerovat…** otevře malý panel: napište, co má obrázek ukazovat (nepovinné, např. *anténa LoRa, IoT uzly*), a stiskněte **Vygenerovat**. Obrázek nakreslí model OpenAI podle pravidel v oddílu Grafika, názvu a obsahu kurzu a barev pozadí loga: jednoduchý symbol na průhledném pozadí, oříznutý a vycentrovaný, zmenšený na nejvýš 256 px. Nahradí obrázek loga (místo výchozího monitoru uuCourseKit) a z loga se pak vytvoří i ikona a obrázek pro sdílení. Je to úprava loga jako každá jiná: hned se ukáže, čeká na publikaci a **⋯ → Vrátit změny loga** ji vrátí. Generování se zapíná v **Nastavení… → Generování obrázků**; když je vypnuté, karta to oznámí.
+**Vygenerovat…** otevře malý panel: napište, co má obrázek ukazovat (nepovinné, např. *anténa LoRa, IoT uzly*), a stiskněte **Vygenerovat**. Obrázek nakreslí obrázkový model podle pravidel v oddílu Grafika, názvu a obsahu kurzu a barev pozadí loga: jednoduchý symbol na průhledném pozadí, oříznutý a vycentrovaný, zmenšený na nejvýš 256 px. Nahradí obrázek loga (místo výchozího monitoru uuCourseKit) a z loga se pak vytvoří i ikona a obrázek pro sdílení. Je to úprava loga jako každá jiná: hned se ukáže, čeká na publikaci a **⋯ → Vrátit změny loga** ji vrátí. Generování se zapíná v **Nastavení… → Generování obrázků**; když je vypnuté, karta to oznámí.
 
 Úpravy zůstávají jen u vás, dokud kurz nepublikujete. Dokud nějaká čeká, ukazuje karta štítek **čeká na publikaci**; která pole se změnila, prozradí jeho popisek. Menu **⋯** nabízí:
 
@@ -30,13 +30,15 @@ Do uuCourseKit se logo nahraje při [publikaci](11-versions-and-publishing.md#lo
 
 ## Generování obrázků
 
-Obrázky může vytvořit obrázkový model OpenAI. Nejdřív ho zapněte: **Nastavení… → Integrace → Generování obrázků (OpenAI) → Nastavit…**
+Obrázky může vytvořit obrázkový model OpenAI nebo Google (Nano Banana). Nejdřív ho zapněte: **Nastavení… → Integrace → Generování obrázků → Nastavit…**
 
 - **Povolit generování obrázků**,
-- **OpenAI API klíč** (uloží se zašifrovaně; klíč z proměnné prostředí `OPENAI_API_KEY` má přednost),
-- **Model**: výchozí, jiný ze seznamu, nebo **Jiný model** s vlastním názvem.
+- **Služba**: **OpenAI**, nebo **Google (Nano Banana)**. Obrázky dělá vždy jen ta zvolená; každá má svůj klíč a model, přepnutím o ně nepřijdete,
+- **OpenAI API klíč**, nebo **Gemini API klíč** (uloží se zašifrovaně; bez uloženého klíče se použije proměnná prostředí `OPENAI_API_KEY`, nebo `GEMINI_API_KEY`). Google nemá pro obrázky bezplatný tarif, účet musí mít zapnuté placení,
+- **Model**: výchozí, jiný ze seznamu, nebo **Jiný model** s vlastním názvem,
+- **Kvalita**: u Google určuje rozlišení (nízká 1K, střední 2K, vysoká 4K).
 
-Co opustí váš počítač: popis obrázku jde do OpenAI. Každý obrázek platí účet OpenAI daného klíče (centy za obrázek). Na jeden požadavek vzniknou nejvýš 4 obrázky a za stejný popis se neplatí dvakrát.
+Co opustí váš počítač: popis obrázku jde do zvolené služby. Každý obrázek platí účet daného klíče (centy za obrázek). Na jeden požadavek vzniknou nejvýš 4 obrázky a za stejný popis se neplatí dvakrát.
 
 Vygenerovaný obrázek se uloží do složky `assets` kurzu a do uuCourseKit se nahraje při publikaci.
 
@@ -46,7 +48,7 @@ uuStudyEngine ukazuje kolem bílého obsahu kurzu pozadí z nastavení kurzu v u
 
 Karta **Pozadí kurzu** na záložce Grafika ukazuje obě varianty, jejich stav (*obrázek v uuCourseKit*, *nový · nahraje se při publikaci*, *odebere se při publikaci*) a barvy. Hlavní akce je jedna, **Vygenerovat…**, a ostatní jsou v menu **⋯**. **Kliknutím na náhled varianty** se otevře popover s jejími barvami (hlavní barva, tón textu, přechod) a nahráním vlastního obrázku. Nové pozadí vznikne vždy v obou variantách a všech velikostech:
 
-- **Vygenerovat…** – obrázek přes OpenAI podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
+- **Vygenerovat…** – obrázek od obrázkového modelu podle pravidel v oddílu **Pozadí kurzu** (a barev v oddílu Grafika), obsahu kurzu a vašeho přání; **Ukázat zadání** ukáže, co model dostane. Vygenerují se dva obrázky: na šířku pro velké obrazovky a na výšku pro telefony. Ztlumená varianta se odvodí z obrázku (rozmazaná a ztmavená).
 - **⋯ → Nakreslit z barev** – klidný přechod barev kurzu s jemnými tvary, bez modelu.
 - **⋯ → Vybrat obrázek…** – vlastní obrázek (PNG, JPEG, WebP), ořízne se od středu na tvar každé velikosti (m na výšku pro telefony, l a xl 16 : 9).
 - **⋯ → Převzít z kurzu…** – vložte adresu jiného kurzu v uuCourseKit (s `?bid=`); aplikace stáhne jeho obrázky pozadí i barvy a nastaví je na otevřeném kurzu.

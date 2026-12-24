@@ -172,7 +172,7 @@ export default function BackgroundCard({ dir, lang, bg, onChanged, onAsk }) {
         </div>
       ) : (
         <div className="bg-acts">
-          <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => setWish("")} title={t("Dva obrázky přes OpenAI podle pravidel a obsahu kurzu (na šířku a na výšku pro telefony; zapíná se v Nastavení)", "Two pictures with OpenAI by the rules and the content of the course (wide, and tall for phones; turned on in Settings)")}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
+          <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => setWish("")} title={t("Dva obrázky od obrázkového modelu podle pravidel a obsahu kurzu (na šířku a na výšku pro telefony; zapíná se v Nastavení)", "Two pictures by the image model, following the rules and the content of the course (wide, and tall for phones; turned on in Settings)")}><Ico name="sparkle" />{t("Vygenerovat…", "Generate…")}</button>
           {bg?.pending && <button type="button" disabled={Boolean(busy)} onClick={() => run("undo", () => call("course:backgroundRemove", dir, "both", true), t("Změna pozadí vrácena.", "Background change taken back."))}><Ico name="undo" />{t("Vrátit změnu", "Take back")}</button>}
           <span className="grow" />
           <MoreMenu disabled={Boolean(busy)} items={[

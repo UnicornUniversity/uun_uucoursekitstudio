@@ -48,7 +48,7 @@ The window (`coursePlan.js`) cuts the plan blocks out of the answer and shows th
 | `test_add`, `test_update`, `test_remove`, `test_range_set`, `test_ranges_auto`, `test_check`, `question_set_hidden` | tests, ranges, hidden questions |
 | `findings_list`, `finding_set_status` | findings of the Check tab: list them, close many as not a problem (with a note as a comment) or reopen; emits `audit:changed` |
 | `course_background_get`, `course_background_generate`, `course_background_copy`, `course_background_colors_set`, `course_background_remove` | the course background of uuStudyEngine (`courseBackground.mjs`): read both variants and the rules, make a new one (mode `model` by the rules, `pattern` drawn by code; `dimmed` `same` keeps one picture for both variants), take over the background of another course, set the colour configs, remove the pictures on publish |
-| `image_generate`, `topic_image_generate` | pictures (OpenAI, only when on in Settings): answers of T04 / T05, topic tiles in the course style |
+| `image_generate`, `topic_image_generate` | pictures (OpenAI or Google, only when on in Settings): answers of T04 / T05, topic tiles in the course style |
 | `sources_list`, `source_read`, `sources_search`, `coverage_set`, `source_add_link` | study materials; `source_add_link` exists only when the app can download links with the author's sign-in |
 | `rules_get`, `rules_add`, `rules_update` | rules of the course / all courses (allowed in Plan mode) |
 | `uu5string_check` | check a uu5string before saving it |

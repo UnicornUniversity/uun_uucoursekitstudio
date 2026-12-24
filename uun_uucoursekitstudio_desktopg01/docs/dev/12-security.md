@@ -27,7 +27,7 @@
 ## Tokens and secrets
 
 - **Plus4U**: the sign-in runs in an app window of the session partition `persist:plus4u` (uuIdentity OIDC with PKCE, `plus4uAuth.mjs` of the core). Tokens are kept per audience, encrypted with Electron `safeStorage` (the system keychain) in `userData/plus4u-tokens.enc` with mode 0600; without encryption available they live only in memory for the run. Tokens never reach the window: the main process adds them to its own requests (`courseKitClient.mjs`, `uuAppGetter`). A binary is fetched with the token only when it belongs to the same uuApp (`getBinary`).
-- **OpenAI key** (picture generation, optional): encrypted with `safeStorage` in `userData/openai-key.bin`; the window sees only whether a key is set.
+- **OpenAI and Gemini keys** (picture generation, optional): encrypted with `safeStorage` in `userData/openai-key.bin` and `gemini-key.bin`; the window sees only whether a key is set.
 - **Claude Code / Codex**: the app stores no credentials of them; it runs the user's binaries with their own sign-in. When the Claude account is to be used, `ANTHROPIC_API_KEY` is not passed to the child process (core `claudeEnv.mjs`).
 - The app writes no token into a course folder, a log or a snapshot.
 
@@ -41,4 +41,4 @@
 
 ## Network
 
-The app itself talks to: the Plus4U CDN (the window's libraries), uuCourseKit (the linked course), uuBookKit, uuManagementKit and Plus4U People (when the author uses them, with the author's token), web pages the author adds as study materials, the GitHub API and release assets (updates), and `api.openai.com` only when picture generation is on and a key is set. The agents reach their own services.
+The app itself talks to: the Plus4U CDN (the window's libraries), uuCourseKit (the linked course), uuBookKit, uuManagementKit and Plus4U People (when the author uses them, with the author's token), web pages the author adds as study materials, the GitHub API and release assets (updates), and, only when picture generation is on and a key is set, the service the author picked: `api.openai.com` or `generativelanguage.googleapis.com` (with `store: false`, so Google does not keep the request for later retrieval). The agents reach their own services.

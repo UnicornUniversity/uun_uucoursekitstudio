@@ -15,7 +15,7 @@ The preview is drawn by the same component as in uuCourseKit (`Plus4U5Elements.L
 
 ### Generate the logo picture
 
-**Generate…** opens a small panel: write what the picture should show (optional, e.g. *a LoRa antenna, IoT nodes*) and press **Generate**. The OpenAI model draws the picture by the rules in the Grafika section, the name and content of the course and the background colours of the logo: a simple symbol on a transparent background, cropped and centred, at most 256 px. It replaces the logo picture (instead of the uuCourseKit default monitor), and the icon and the sharing picture are then made from the logo. It is a logo edit like any other: shown at once, waiting for publish, and **⋯ → Take back the logo changes** takes it back. Generation is turned on in **Settings… → Picture generation**; when it is off, the card says so.
+**Generate…** opens a small panel: write what the picture should show (optional, e.g. *a LoRa antenna, IoT nodes*) and press **Generate**. The image model draws the picture by the rules in the Grafika section, the name and content of the course and the background colours of the logo: a simple symbol on a transparent background, cropped and centred, at most 256 px. It replaces the logo picture (instead of the uuCourseKit default monitor), and the icon and the sharing picture are then made from the logo. It is a logo edit like any other: shown at once, waiting for publish, and **⋯ → Take back the logo changes** takes it back. Generation is turned on in **Settings… → Picture generation**; when it is off, the card says so.
 
 Edits stay with you until you publish the course. While any waits, the card shows the badge **waits for publish**; its tooltip tells which fields changed. The **⋯** menu offers:
 
@@ -30,13 +30,15 @@ The logo goes to uuCourseKit on [publish](11-versions-and-publishing.md#course-l
 
 ## Image generation
 
-Pictures can be created by an OpenAI image model. Turn it on first: **Settings… → Integrations → Picture generation (OpenAI) → Set up…**
+Pictures can be created by an image model of OpenAI or Google (Nano Banana). Turn it on first: **Settings… → Integrations → Picture generation → Set up…**
 
 - **Allow image generation**,
-- **OpenAI API key** (stored encrypted; a key in the `OPENAI_API_KEY` environment variable takes precedence),
-- **Model**: the default, another from the list, or **Another model** with its name.
+- **Service**: **OpenAI** or **Google (Nano Banana)**. Only the one you pick makes the pictures; each keeps its own key and model, so switching loses nothing,
+- **OpenAI API key** or **Gemini API key** (stored encrypted; without a stored key the `OPENAI_API_KEY` or `GEMINI_API_KEY` environment variable is used). Google has no free tier for images: the account needs billing turned on,
+- **Model**: the default, another from the list, or **Another model** with its name,
+- **Quality**: with Google it sets the resolution (low 1K, medium 2K, high 4K).
 
-What leaves your computer: the image description is sent to OpenAI. Each image is paid by the OpenAI account of the key (cents per image). One request creates at most 4 images, and the same description is never paid twice.
+What leaves your computer: the image description is sent to the service you picked. Each image is paid by the account of the key (cents per image). One request creates at most 4 images, and the same description is never paid twice.
 
 A generated picture is saved to the `assets` folder of the course and uploaded to uuCourseKit when you publish.
 
@@ -46,7 +48,7 @@ uuStudyEngine shows the background from the course settings in uuCourseKit aroun
 
 The **Course background** card on the Graphics tab shows both variants, their state (*picture in uuCourseKit*, *new · uploaded on publish*, *removed on publish*) and colours. There is one main action, **Generate…**, and the others are in the **⋯** menu. **A click on the preview of a variant** opens a popover with its colours (the main colour, the text tone, the gradient) and the upload of your own picture. A new background is always made in both variants and all sizes:
 
-- **Generate…** – a picture with OpenAI by the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. Two pictures are generated: a wide one for large screens and a tall one for phones. The dimmed variant is made from the picture (blurred and darker).
+- **Generate…** – a picture by the image model, following the rules in the section **Pozadí kurzu** (and the colours in the section Grafika), the content of the course and your wish; **Show the prompt** shows what the model gets. Two pictures are generated: a wide one for large screens and a tall one for phones. The dimmed variant is made from the picture (blurred and darker).
 - **⋯ → Draw from the colours** – a calm gradient of the course colours with soft shapes, no model.
 - **⋯ → Choose a picture…** – your own picture (PNG, JPEG, WebP), cut from its centre to the shape of each size (m portrait for phones, l and xl 16 : 9).
 - **⋯ → Take over from a course…** – paste the address of another course in uuCourseKit (with `?bid=`); the app downloads its background pictures and colours and sets them on the open course.

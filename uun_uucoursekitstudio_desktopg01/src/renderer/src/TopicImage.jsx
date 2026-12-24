@@ -95,7 +95,7 @@ export default function TopicImageField({ dir, topic, lang, onChange }) {
           <label className="ef-label" htmlFor="tp-prompt">{t("Zadání obrázku (ve stylu kurzu podle pravidel; můžete upravit)", "Picture prompt (in the course style from the rules; you can edit it)")}</label>
           <textarea id="tp-prompt" className="field" rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) generate(); if (e.key === "Escape") setPrompt(null); }} />
           <div className="tp-tools">
-            <span className="mute grow">{t("OpenAI, zapíná se v Nastavení → Generování obrázků. Stejné zadání se neplatí dvakrát.", "OpenAI, turned on in Settings → Picture generation. The same prompt is never paid twice.")}</span>
+            <span className="mute grow">{t("Zapíná se v Nastavení → Generování obrázků. Stejné zadání se neplatí dvakrát.", "Turned on in Settings → Picture generation. The same prompt is never paid twice.")}</span>
             <button type="button" onClick={() => setPrompt(null)} disabled={busy}>{t("Zrušit", "Cancel")}</button>
             <button type="button" className="primary" disabled={busy || !prompt.trim()} onClick={generate}>{busy ? t("Generuji…", "Generating…") : t("Vytvořit obrázek", "Create picture")}</button>
           </div>

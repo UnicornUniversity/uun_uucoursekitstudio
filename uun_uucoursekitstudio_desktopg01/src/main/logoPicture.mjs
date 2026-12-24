@@ -97,8 +97,8 @@ export function logoPictureMessage(r) {
     case "tooLarge": return L(`Obrázek je pro logo příliš velký (${r.kb} kB, nejvýš ${LOGO_PICTURE.maxBytes / 1024} kB).`, `The picture is too large for the logo (${r.kb} kB, at most ${LOGO_PICTURE.maxBytes / 1024} kB).`);
     case "generator": {
       const m = String(r.message ?? "");
-      if (/switched off/i.test(m)) return L(`Generování obrázků je vypnuté. Zapněte ho a zadejte klíč OpenAI API (${settings}).`, `Picture generation is switched off. Turn it on and enter an OpenAI API key (${settings}).`);
-      if (/no OpenAI API key/i.test(m)) return L(`Generování obrázků nemá klíč OpenAI API. Zadejte ho (${settings}).`, `Picture generation has no OpenAI API key. Enter it (${settings}).`);
+      if (/switched off/i.test(m)) return L(`Generování obrázků je vypnuté. Zapněte ho a zadejte API klíč (${settings}).`, `Picture generation is switched off. Turn it on and enter an API key (${settings}).`);
+      if (/has no .*API key/i.test(m)) return L(`Generování obrázků nemá API klíč. Zadejte ho (${settings}).`, `Picture generation has no API key. Enter it (${settings}).`);
       if (/At most \d+ pictures/i.test(m)) return L("Dosažen limit vygenerovaných obrázků pro jeden požadavek. Zkuste to znovu.", "The limit of generated pictures for one request is reached. Try again.");
       return m ? L(`Obrázek se nepodařilo vygenerovat: ${m}`, `The picture was not generated: ${m}`) : L("Obrázek se nepodařilo vygenerovat.", "The picture was not generated.");
     }

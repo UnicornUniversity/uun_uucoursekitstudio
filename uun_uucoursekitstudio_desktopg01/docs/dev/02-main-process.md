@@ -8,7 +8,7 @@
 | `preload.cjs` | `window.studio`: `call`, `on`, `pathOf`, with allow-lists of channels and events. A new channel must be added here too. |
 | `menu.mjs` | `buildMenuTemplate({ platform, appName, projects, current, isDev, lang, send })`: the native menu as a plain template (testable without Electron). Custom items send an action id; `main.mjs` handles `app:about`, `project:reveal`, `folder:reveal` and forwards the rest as `menu:action` to the window. Undo / Redo show their shortcut but do not register it (`registerAccelerator: false`), so text fields keep their own ⌘Z. Rebuilt when the open course, the list of courses or the language changes. |
 | `appConfig.mjs` | `APP_NAME`, `GITHUB_REPO`, the plugin prerequisites; `configureCore()`. |
-| `setup.mjs` | `createSetup`: the channels of Settings (`setup:*` for Claude Code / Codex and their plugins, `imagegen:*`), settings in `userData/settings.json`, the OpenAI key encrypted with `safeStorage` in `userData/openai-key.bin`, the image generator of the core with `saveCourseImage` (into `assets/`), `fitTopicPicture` (topic tiles via `nativeImage`). |
+| `setup.mjs` | `createSetup`: the channels of Settings (`setup:*` for Claude Code / Codex and their plugins, `imagegen:*`), settings in `userData/settings.json`, the image keys encrypted with `safeStorage` in `userData/openai-key.bin` and `gemini-key.bin`, the image generator of the core with `saveCourseImage` (into `assets/`), `fitTopicPicture` (topic tiles via `nativeImage`). |
 | `appUpdate.mjs` | Self-update from GitHub releases. See [Self-update](09-self-update.md). |
 
 ## The API

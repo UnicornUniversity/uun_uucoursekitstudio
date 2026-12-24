@@ -21,7 +21,7 @@ See also [Getting started](01-getting-started.md#first-start).
 
 ### Integrations
 
-- **Picture generation (OpenAI)**: **Set up** turns generation on, saves the key and picks the model (see [Graphics](10-graphics.md#image-generation)). The row shows the state: on, no key, off. **Remove saved key** deletes the key.
+- **Picture generation**: **Set up** turns generation on, picks the service (OpenAI or Google), saves its key and picks the model (see [Graphics](10-graphics.md#image-generation)). The row shows the state: on, no key, off. **Remove saved key** deletes the key.
 
 **Esc** closes the dialog.
 

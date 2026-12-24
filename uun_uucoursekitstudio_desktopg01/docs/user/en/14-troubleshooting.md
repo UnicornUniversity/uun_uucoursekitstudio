@@ -53,9 +53,11 @@ Overview or an editor reports *Doesn’t match the uuCourseKit data model*. The 
 
 ## Image generation
 
-- *On, but the key is still missing*: enter an OpenAI API key in **Settings… → Picture generation (OpenAI)**.
-- OpenAI reports that the model does not exist: your key has no access to it. Pick another one, or **Another model** and type its name.
-- *This computer cannot encrypt the key*: set the `OPENAI_API_KEY` environment variable and restart the app.
+- *On, but the key is still missing*: enter an API key of the service you picked (OpenAI or Google) in **Settings… → Picture generation**.
+- OpenAI or Google reports that the model does not exist: your key has no access to it. Pick another one, or **Another model** and type its name.
+- *This computer cannot encrypt the key*: set the `OPENAI_API_KEY` (OpenAI) or `GEMINI_API_KEY` (Google) environment variable and restart the app.
+- *Google limit or credit reached*: Google has no free tier for images. Turn on billing of the account in Google AI Studio.
+- *cannot draw a transparent background* or *cannot change only a part of a picture*: the Google model you picked cannot do it. Pick `gemini-nano-banana-3`.
 
 ## Updates
 

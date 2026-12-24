@@ -29,7 +29,7 @@ Almost every handler is in `api.mjs`; `setup:*` and `imagegen:*` come from `setu
 | `setup:claude` | `refresh?` → Claude Code: installed, signed in, plugins |
 | `setup:claudeInstallPlugins`, `setup:claudeCheckUpdates`, `setup:claudeUpdatePlugins(ids)`, `setup:claudeLogin` | install / check / update the plugins, sign in; steps arrive as `setup:progress` |
 | `setup:codex`, `setup:codexEnsurePlugins` | Codex status and version, install its plugins |
-| `imagegen:status`, `imagegen:save({ enabled, key, model })`, `imagegen:clearKey` | picture generation: on / off, the encrypted OpenAI key, the model |
+| `imagegen:status`, `imagegen:save({ enabled, provider, keys, models, quality })`, `imagegen:clearKey(provider)` | picture generation (`createImageGeneration` of the core): on / off, the service (`openai`, `google`), `keys` and `models` by service, the keys encrypted |
 
 ### Account and people
 

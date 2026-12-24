@@ -53,9 +53,11 @@ Přehled nebo editor hlásí *Neodpovídá datovému modelu uuCourseKit*. Polož
 
 ## Generování obrázků
 
-- *Zapnuto, ale zatím chybí klíč*: zadejte API klíč OpenAI v **Nastavení… → Generování obrázků (OpenAI)**.
-- OpenAI hlásí, že model neexistuje: váš klíč k modelu nemá přístup. Vyberte jiný, nebo **Jiný model** a napište jeho název.
-- *Tento počítač neumí klíč zašifrovat*: nastavte proměnnou prostředí `OPENAI_API_KEY` a aplikaci spusťte znovu.
+- *Zapnuto, ale zatím chybí klíč*: zadejte API klíč zvolené služby (OpenAI nebo Google) v **Nastavení… → Generování obrázků**.
+- OpenAI nebo Google hlásí, že model neexistuje: váš klíč k modelu nemá přístup. Vyberte jiný, nebo **Jiný model** a napište jeho název.
+- *Tento počítač neumí klíč zašifrovat*: nastavte proměnnou prostředí `OPENAI_API_KEY` (OpenAI) nebo `GEMINI_API_KEY` (Google) a aplikaci spusťte znovu.
+- *Google limit or credit reached*: obrázky nemají u Google bezplatný tarif. Zapněte placení účtu v Google AI Studiu.
+- *cannot draw a transparent background* nebo *cannot change only a part of a picture*: zvolený model Google to neumí. Vyberte `gemini-nano-banana-3`.
 
 ## Aktualizace
 

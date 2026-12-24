@@ -30,8 +30,8 @@ configureUi({
     "plan.commentsHint": ["Komentáře přidáte bublinou u bloku, tématu, lekce nebo položky. Nebo napište obecnou poznámku.", "Add comments with the bubble next to a block, topic, lesson or item. Or write a general note."],
     "plan.editHint": ["Upravujete plán: názvy, cíle lekcí, typy otázek, pořadí, přidávání a mazání. Změny se pošlou agentovi se schválením.", "You are editing the plan: names, lesson goals, question types, order, adding and removing. The changes go to the agent with the approval."],
     imageGenIntro: () => t(
-      <>Agent může obrázkovým modelem OpenAI vytvořit obrázek do kurzu (obrázky témat, odpovědi otázek T04 a T05) a uložit ho do složky <b>assets</b> kurzu. Do uuCourseKit se nahraje při publikaci. Obrázek jde vygenerovat i v editoru tématu, v záložce Grafika nebo tlačítkem u odpovědi.</>,
-      <>The agent can create an image for the course with an OpenAI image model (topic pictures, answers of T04 and T05 questions) and save it to the <b>assets</b> folder of the course. It is uploaded to uuCourseKit when you publish. You can also generate one in the topic editor, the Graphics tab or with the button next to an answer.</>,
+      <>Agent může obrázkovým modelem vytvořit obrázek do kurzu (obrázky témat, odpovědi otázek T04 a T05) a uložit ho do složky <b>assets</b> kurzu. Do uuCourseKit se nahraje při publikaci. Obrázek jde vygenerovat i v editoru tématu, v záložce Grafika nebo tlačítkem u odpovědi.</>,
+      <>The agent can create an image for the course with an image model (topic pictures, answers of T04 and T05 questions) and save it to the <b>assets</b> folder of the course. It is uploaded to uuCourseKit when you publish. You can also generate one in the topic editor, the Graphics tab or with the button next to an answer.</>,
     ),
   },
 });

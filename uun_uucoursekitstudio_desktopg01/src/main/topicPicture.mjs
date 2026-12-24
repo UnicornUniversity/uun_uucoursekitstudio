@@ -1,5 +1,5 @@
 // The picture of a topic for the tile of uuCourseKit (176 × 96, a transparent background, the icon filling the tile): the image models
-// of OpenAI the app uses mostly cannot draw a transparent background, so a picture is generated on plain white and here
+// the app uses mostly cannot draw a transparent background, so a picture is generated on plain white and here
 //   1. the background colour (the corners) becomes transparent — "colour to alpha", so the soft edges of lines stay smooth,
 //   2. the picture is cut to what is drawn, with a small margin, widened to the shape of the tile (11:6) and centred.
 // Pixels are BGRA as Electron's nativeImage gives them (toBitmap / createFromBitmap), premultiplied by alpha.

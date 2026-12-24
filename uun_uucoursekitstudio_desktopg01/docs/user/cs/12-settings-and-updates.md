@@ -21,7 +21,7 @@ Viz také [Začínáme](01-getting-started.md#první-spuštění).
 
 ### Integrace
 
-- **Generování obrázků (OpenAI)**: **Nastavit** zapne generování, uloží klíč a vybere model (viz [Grafika](10-graphics.md#generování-obrázků)). Řádek ukazuje stav: zapnuto, bez klíče, vypnuto. **Odstranit uložený klíč** klíč smaže.
+- **Generování obrázků**: **Nastavit** zapne generování, vybere službu (OpenAI nebo Google), uloží její klíč a vybere model (viz [Grafika](10-graphics.md#generování-obrázků)). Řádek ukazuje stav: zapnuto, bez klíče, vypnuto. **Odstranit uložený klíč** klíč smaže.
 
 **Esc** zavře dialog.
 

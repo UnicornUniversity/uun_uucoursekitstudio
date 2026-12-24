@@ -40,7 +40,7 @@
 | MCP over HTTP | `studioMcpHttp.mjs` (`startBrowserMcpHttp`) | the course tools for Codex |
 | Plus4U | `plus4uAuth.mjs`, `plus4uOidc.mjs`, `signInRelay.mjs`, `ebcClient.mjs` (`multipart`) | tokens for uuCourseKit, uuBookKit, uuManagementKit, Plus4U People |
 | Updates | `githubUpdates.mjs` (`checkGithub`), `selfUpdate.mjs` | [Self-update](09-self-update.md) |
-| Other | `imageGen.mjs` (OpenAI images, key store), `repo.mjs` (`accessPolicy`), `cdnCache.mjs`, `uiLang.mjs` (`L(cs, en)` of the main process) | pictures, the agent's file access, texts of the main process |
+| Other | `imageGen.mjs` (images by OpenAI or Google, key stores; the request of Google in `googleImages.mjs`), `repo.mjs` (`accessPolicy`), `cdnCache.mjs`, `uiLang.mjs` (`L(cs, en)` of the main process) | pictures, the agent's file access, texts of the main process |
 | Project data | `store.mjs` (`.studio`, `writeJson`, `hashOf`), `history.mjs` (undo / redo), `journal.mjs`, `snapshots.mjs`, `backup.mjs`, `attachments.mjs` (chat pictures) | undo, the change history, versions, backups — the course parts are in `src/main` (`journal.mjs`, `snapshots.mjs`, `backup.mjs` configure them) |
 | Rules and content | `rules.mjs`, `rulesDoc.mjs`, `rulesShare.mjs`, `sources.mjs`, `bookDownload.mjs`, `uubmlDiagram.mjs` + `vendor/uubml`, `inlineImages.mjs`, `imagePrompt.mjs`, `color.mjs` | rules, study materials, offline books and documents, uuBml diagrams, pictures in texts |
 | Help | `helpDocs.mjs`, `helpSearch.mjs` | the user guide (also in the window) and the macOS Help menu |

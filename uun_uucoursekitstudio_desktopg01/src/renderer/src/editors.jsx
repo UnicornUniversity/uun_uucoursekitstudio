@@ -417,7 +417,7 @@ function AnswerImage({ dir, qOid, answer, lang, onChange }) {
       </button>
       <div className="ans-tools">
         <button type="button" onClick={pick}>{local || remote ? t("Změnit", "Change") : t("Vybrat obrázek", "Choose picture")}</button>
-        <button type="button" onClick={() => setGen(gen == null ? plainText(getLsi(answer?.desc, lang)) : null)} title={t("Vygenerovat obrázek z popisu (OpenAI, zapíná se v Nastavení)", "Generate a picture from the description (OpenAI, turned on in Settings)")}>{t("Vygenerovat", "Generate")}</button>
+        <button type="button" onClick={() => setGen(gen == null ? plainText(getLsi(answer?.desc, lang)) : null)} title={t("Vygenerovat obrázek z popisu (zapíná se v Nastavení)", "Generate a picture from the description (turned on in Settings)")}>{t("Vygenerovat", "Generate")}</button>
         {local && <button type="button" onClick={() => { const f = { ...(answer.imageFile ?? {}) }; delete f[lang]; onChange({ ...answer, imageFile: Object.keys(f).length ? f : undefined }); }}>{t("Zrušit změnu", "Undo change")}</button>}
       </div>
       {gen != null && (

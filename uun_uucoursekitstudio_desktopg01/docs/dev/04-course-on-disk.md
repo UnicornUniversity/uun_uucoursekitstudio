@@ -34,7 +34,7 @@ A course project is a folder in the projects root (`STUDIO_PROJECTS_DIR` or `~/D
 
 The folders of the kinds come from `KINDS` in `courseModel/normalize.mjs`. One entity = one JSON file named by its oid (`fileNameOf`); an entity created in the app has a local id `local:<12 hex>` until it is published, stored as `local-<12 hex>.json` (":" is not allowed on Windows). Keeping one file per entity makes changes small, diffs readable and lets the agent's tools and the editors write the same files without rewriting the course.
 
-Outside the course folders the app keeps, in Electron's `userData`: `plus4u-tokens.enc` (encrypted tokens), `settings.json`, `openai-key.bin` (encrypted), `update.json` (the updater) and `photos/` (cached photos of people).
+Outside the course folders the app keeps, in Electron's `userData`: `plus4u-tokens.enc` (encrypted tokens), `settings.json`, `openai-key.bin` and `gemini-key.bin` (encrypted), `update.json` (the updater) and `photos/` (cached photos of people).
 
 ## Reading and writing
 

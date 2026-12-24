@@ -6,7 +6,7 @@
 - **Claude Code** and a Claude account, or **Codex** and a ChatGPT account. The app has no agent of its own: it drives *your* Claude Code or Codex and uses your subscription.
 - **Plugins** for the agent: `uu5bricks` (required; course content is uu5string with uu5 Bricks), `uu5-development`, and from the `uu-business-products-mp` marketplace `uu-uubml-diagram`, `uubookkit` and `uumanagementkit` (recommended; uuBml diagrams and reading uuBookKit books and uuManagementKit documents). Installing the plugins needs access to uuCodebase over SSH.
 - A **Plus4U account** with access to the course in uuCourseKit (downloading and publishing the course, study materials from Plus4U).
-- Optionally an **OpenAI API key** for image generation (see [Graphics](10-graphics.md)).
+- Optionally an **API key of OpenAI or Google (Gemini)** for image generation (see [Graphics](10-graphics.md)).
 
 ## Install
 
