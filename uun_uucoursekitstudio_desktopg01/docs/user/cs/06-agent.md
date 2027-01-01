@@ -24,6 +24,8 @@ Na konci odpovědi agent navrhne **další krok**: ukáže se šedě v prázdné
 
 Během práce chat ukazuje, co agent dělá (*Čtu lekci*, *Přidávám otázku*, *Nastavuji rozsah testu*…). **Zastavit** práci přeruší. Strom i otevřený editor se po změnách agenta samy načtou znovu.
 
+**Další zprávu můžete poslat i během práce.** Napište ji a stiskněte **Enter**: zařadí se do fronty nad polem zprávy a agent ji vezme, jakmile dokončí, na čem pracuje. Zprávy jdou po jedné v pořadí, v jakém jste je poslali; čekající zprávu můžete tužkou vrátit do pole a upravit, nebo křížkem odebrat. Do běžící práce zpráva nezasáhne; když má agent přestat hned, použijte **Zastavit**. Po zastavení, po chybě, nebo když na vás čeká návrh plánu či pravidel, fronta počká a pustíte ji tlačítkem **Pokračovat**.
+
 ## Režimy, Eco a model
 
 Pod polem zprávy jsou volby pro tento požadavek:

@@ -24,6 +24,8 @@ At the end of an answer the agent suggests the **next step**: it appears greyed 
 
 While it works, the chat shows what the agent is doing (*Reading a lesson*, *Adding a question*, *Setting a test range*…). **Stop** interrupts it. The tree and the open editor reload by themselves after the agent's changes.
 
+**You can send another message while it works.** Write it and press **Enter**: it joins the queue above the message field and the agent takes it once it is done with its current work. Messages go one by one in the order you sent them; the pencil puts a waiting message back into the field to edit, the cross removes it. A message does not reach into the work in progress; to make the agent stop at once, use **Stop**. After a stop, after an error, or while a proposed plan or rules wait for you, the queue waits and you start it with **Continue**.
+
 ## Modes, Eco and the model
 
 Under the message field are the options of this request:
