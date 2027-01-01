@@ -75,7 +75,7 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     };
   }
 
-  async function send(dir, { chatId, prompt, model = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false, pictures = [], by = null }) {
+  async function send(dir, { chatId, prompt, model = "", effort = "", plan = false, economy = false, context = "", lang = null, rulesOnly = false, pictures = [], by = null }) {
     const provider = providerOfModel(model);
     let s = sessions.get(dir);
     if (s?.busy) throw new Error("The agent is still working on the previous request.");
@@ -123,14 +123,14 @@ export function createAgentSessions({ emit = () => {}, images = null, fetchLink 
     const modelArg = provider === "codex" ? String(model).replace(/^codex:?/, "") || undefined : model || undefined;
     const before = checking ? await readModel(dir).catch(() => null) : null;
     try {
-      await s.agent.send(prompt, modelArg, { plan: plan || rulesOnly, economy, images: attached });
+      await s.agent.send(prompt, modelArg, { plan: plan || rulesOnly, economy, effort, images: attached });
       if (held && !held.isError && before && !s.stopped) {
         const check = await checkTurn(dir, before, lang).catch(() => null);
         // the review of the rules: not in Economy, unless the checks without a model found something anyway (then both in one round)
         if (check && (check.found.length || (check.review && !economy)) && !s.stopped) {
           emit("agent:event", { dir, chatId: chat.id, ev: { type: "note", text: findingsNote(check.found, { fixing: true }) } });
           carry = held.usage ?? null; held = null; fixing = true;
-          await s.agent.send(`[Mode: Agent — change the course now with the course-studio tools.]\n\n${[findingsPrompt(check.found), check.review].filter(Boolean).join("\n\n")}`, modelArg, { plan: false, economy, images: [] });
+          await s.agent.send(`[Mode: Agent — change the course now with the course-studio tools.]\n\n${[findingsPrompt(check.found), check.review].filter(Boolean).join("\n\n")}`, modelArg, { plan: false, economy, effort, images: [] });
           const left = await checkTurn(dir, before, lang).catch(() => null);
           if (left?.found.length) emit("agent:event", { dir, chatId: chat.id, ev: { type: "note", text: findingsNote(left.found, { fixing: false }) } });
         }

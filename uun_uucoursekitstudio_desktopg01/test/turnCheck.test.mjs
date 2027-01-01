@@ -44,11 +44,11 @@ async function project(rules) {
 test("agent session: a request that changed the course is followed by one round of the check; the chat gets the note and one result at the end", async () => {
   const run = async ({ rules = "# Pravidla kurzu\n\n## Obecné\n\n- R-001 Zpětná vazba vysvětluje, proč je odpověď správná.\n", economy = false, change = (m) => { m.knowledgeCard[OID.card1].solution = { cs: "<uu5string/>Rub kartičky, který vysvětluje pojem celou větou." }; } } = {}) => {
     const dir = await project(rules);
-    const prompts = [], events = [];
+    const prompts = [], events = [], efforts = [];
     let round = 0;
     const makeClaude = ({ onEvent }) => ({
-      async send(text) {
-        prompts.push(text);
+      async send(text, model, o) {
+        prompts.push(text); efforts.push(o.effort);
         if (++round === 1) { const m = await readModel(dir); change(m); await writeModel(dir, m); }
         await onEvent({ type: "text_delta", text: `kolo ${round}` });
         await onEvent({ type: "result", isError: false, text: "", usage: null });
@@ -56,12 +56,13 @@ test("agent session: a request that changed the course is followed by one round 
       stop() {},
     });
     const sessions = createAgentSessions({ emit: (ch, p) => ch === "agent:event" && events.push(p.ev), makeClaude });
-    await sessions.send(dir, { prompt: "Uprav kartičku", economy });
-    return { prompts, events };
+    await sessions.send(dir, { prompt: "Uprav kartičku", economy, effort: "high" });
+    return { prompts, events, efforts };
   };
   // rules and a change: the review of the rules
   const a = await run();
   assert.equal(a.prompts.length, 2);
+  assert.deepEqual(a.efforts, ["high", "high"]); // the round of the check thinks as hard as the request
   assert.match(a.prompts[0], /APPLYING THE RULES/);
   assert.match(a.prompts[1], /rules of the course/);
   assert.match(a.prompts[1], new RegExp(`card ${OID.card1}`));

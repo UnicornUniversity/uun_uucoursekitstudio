@@ -31,6 +31,7 @@ Under the message field are the options of this request:
 - **Mode**: **Agent** creates and edits the course content directly; **Plan** proposes the structure and content first and changes nothing until you approve the plan.
 - **Eco**: the agent thinks less, changes only what you ask for and answers briefly (saves tokens).
 - **Model**: the Claude models (Default, Opus, Sonnet, Haiku) and, when Codex is installed, its models.
+- **Effort**: the bars next to the model set how hard the model thinks: **Low**, **Medium**, **High**, **Extra high**, **Max** (only the levels the model has). A higher level tends to be more careful, but slower, and uses more tokens. **Default** leaves the level to the settings of Claude Code or Codex. The choice is remembered for each model; with **Eco** on it is always **Low**. A model without levels shows no bars.
 - **Subscription limits**: the ring shows the usage of your subscription (like `/usage` in Claude Code); a click shows the limit windows and when they reset. A line under each answer shows the tokens it used.
 
 ## Attachments

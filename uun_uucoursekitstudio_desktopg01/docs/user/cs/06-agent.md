@@ -31,6 +31,7 @@ Pod polem zprávy jsou volby pro tento požadavek:
 - **Režim**: **Agent** rovnou vytváří a upravuje obsah kurzu; **Plán** nejdřív navrhne strukturu a obsah a nic nemění, dokud plán neschválíte.
 - **Eco**: agent méně přemýšlí, mění jen to, oč žádáte, a odpovídá stručně (šetří tokeny).
 - **Model**: modely Claude (Výchozí, Opus, Sonnet, Haiku) a, je-li nainstalovaný Codex, jeho modely.
+- **Effort**: sloupečky vedle modelu určují, jak důkladně model přemýšlí: **Low**, **Medium**, **High**, **Extra high**, **Max** (jen úrovně, které model má). Vyšší úroveň bývá pečlivější, ale pomalejší a spotřebuje víc tokenů. **Default** nechá úroveň podle nastavení Claude Code nebo Codexu. Volba se pamatuje pro každý model zvlášť; se zapnutým **Eco** platí vždy **Low**. U modelu bez úrovní se sloupečky nezobrazí.
 - **Limity předplatného**: kroužek ukazuje čerpání předplatného (jako `/usage` v Claude Code); kliknutím uvidíte okna limitů a kdy se obnoví. Pod odpovědí je řádek se spotřebou tokenů.
 
 ## Přílohy
