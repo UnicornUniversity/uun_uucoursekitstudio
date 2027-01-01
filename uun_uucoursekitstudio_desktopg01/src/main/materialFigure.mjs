@@ -1,4 +1,4 @@
-// A slide, a part of it or a picture of a file of the materials (pptx, docx) as a picture of the course: kept in assets/ like every new
+// A slide, a part of it or a picture of a file of the materials (pdf, pptx, docx) as a picture of the course: kept in assets/ like every new
 // picture (uploaded into the attachments of the entity on publish) and written into a text with its caption, which says its origin.
 import { originOf } from "@uun/uustudio-core/materialTools";
 import { saveAsset, MAX_IMAGE, EXT_OF } from "./assets.mjs";

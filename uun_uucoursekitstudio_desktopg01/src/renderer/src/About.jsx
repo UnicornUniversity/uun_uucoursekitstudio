@@ -20,7 +20,7 @@ const rows = (meta) => {
     [t("Další AI backend", "Other AI backend"), t("Codex (OpenAI) nainstalovaný na tomto počítači; zvolíte ho v seznamu modelů.", "Codex (OpenAI) installed on this computer; pick it in the model list.")],
     [t("Nástroje agenta", "Agent tools"), t(`MCP server kurzu (Model Context Protocol SDK${v(d["@modelcontextprotocol/sdk"])})`, `The course MCP server (Model Context Protocol SDK${v(d["@modelcontextprotocol/sdk"])})`)],
     [t("Kurzy", "Courses"), t("uuCourseKit g02 na Plus4U: stažení a publikace větve kurzu (bid)", "uuCourseKit g02 on Plus4U: download and publishing of a course branch (bid)")],
-    [t("Studijní materiály", "Study materials"), `mammoth${v(d.mammoth)} (DOCX), JSZip${v(d.jszip)}`],
+    [t("Studijní materiály", "Study materials"), `mammoth${v(d.mammoth)} (DOCX), JSZip${v(d.jszip)} (PPTX), unpdf${v(d.unpdf)} (PDF)`],
     [t("Jádro studia", "Studio core"), `@uun/uustudio-core${v(d["@uun/uustudio-core"])}`],
     [t("Aktualizace", "Updates"), t("Releasy tohoto repozitáře na GitHubu", "Releases of this repository on GitHub")],
   ];

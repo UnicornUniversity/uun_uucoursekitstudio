@@ -103,6 +103,6 @@ test("a picture uuCourseKit does not take is drawn anew; a text with only a pict
 
 test("the prompt tells the agent it can see the files and how to take a picture over", () => {
   const p = courseAgentPrompt({ courseName: "K", languages: ["cs"], editingLanguage: "cs" });
-  assert.match(p, /PICTURES OF FILES \(pptx, docx/);
+  assert.match(p, /PICTURES OF FILES \(pdf, pptx, docx/);
   assert.match(p, /source_pages, source_page_view, source_figure_insert/);
 });

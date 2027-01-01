@@ -40,6 +40,7 @@ import { createCourseKitClient } from "./courseKitClient.mjs";
 import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "@uun/uustudio-core/bookDownload";
 import { createAgentSessions } from "./agentSession.mjs";
+import { isPdf, addPdfSource, pdfjs } from "./pdfSource.mjs";
 import { createMaterialPages, removeMaterialPages } from "@uun/uustudio-core/materialPages";
 import { createPictureFetcher } from "@uun/uustudio-core/webPictures";
 import { createHistory } from "@uun/uustudio-core/history";
@@ -136,7 +137,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, materialRender = null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a), pictures: pictureFetcher, materialPages: createMaterialPages({ render: materialRender }) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, materialRender = null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a), pictures: pictureFetcher, materialPages: createMaterialPages({ render: materialRender, pdfjs }) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   pictureGet = uuAppGet;
   pictureTokenOf = async (base) => { const t = await auth.tokenFor(base, { interactive: true }); return typeof t === "string" ? t : t.access; };
@@ -909,7 +910,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       dir = await inRoot(dir);
       const files = await pickFiles();
       const added = [], failed = [];
-      for (const f of files) { try { added.push(await addFileSource(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); } }
+      for (const f of files) { try { added.push(await (isPdf(f) ? addPdfSource : addFileSource)(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); } }
       return { added, failed };
     },
     /** Files dropped into the window (the chat): added as study materials like the picked ones. */
@@ -917,7 +918,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       dir = await inRoot(dir);
       const added = [], failed = [];
       for (const f of (Array.isArray(paths) ? paths : []).filter((x) => typeof x === "string" && path.isAbsolute(x)).slice(0, 20)) {
-        try { added.push(await addFileSource(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); }
+        try { added.push(await (isPdf(f) ? addPdfSource : addFileSource)(dir, f)); } catch (e) { failed.push({ file: f, error: e.message }); }
       }
       if (added.length) emit("course:changed", { dir, keys: [] });
       return { added, failed };

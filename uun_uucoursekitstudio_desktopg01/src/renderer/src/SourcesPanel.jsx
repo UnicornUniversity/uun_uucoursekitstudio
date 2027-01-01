@@ -1,4 +1,4 @@
-// Study materials of the course: files (md, txt, html, docx, pptx) and links to uuBookKit / uuManagementKit documents or web pages, and the
+// Study materials of the course: files (md, txt, html, docx, pptx, pdf) and links to uuBookKit / uuManagementKit documents or web pages, and the
 // coverage of lessons by them (which lesson is based on which material).
 import React from "react";
 import { useState, useEffect, useCallback } from "uu5g05";
@@ -174,7 +174,7 @@ export default function SourcesPanel({ dir, lessons = [], tree = null, lang, rev
         <button type="button" className={`src-tile src-drop${drag ? " hot" : ""}${busy ? " busy" : ""}`} disabled={busy} onClick={addFiles} aria-label={t("Přidat soubory: přetáhněte je sem, nebo klikněte a vyberte", "Add files: drag them here, or click to choose")}>
           <span className="src-ico"><UploadIco /></span>
           <span className="src-tt"><b>{busy ? t("Přidávám…", "Adding…") : drag ? t("Pusťte soubory", "Drop the files") : t("Přetáhněte soubory sem", "Drag files here")}</b><span>{t("nebo klikněte a vyberte z disku", "or click to choose from disk")}</span></span>
-          <span className="src-types">{["MD", "DOCX", "PPTX", "HTML", "TXT"].map((x) => <span key={x}>{x}</span>)}</span>
+          <span className="src-types">{["MD", "DOCX", "PPTX", "PDF", "HTML", "TXT"].map((x) => <span key={x}>{x}</span>)}</span>
         </button>
         <form className={`src-tile src-link${kindOfUrl(url.trim()) ? ` ok ${kindOfUrl(url.trim())}` : ""}`} onSubmit={addLink}>
           <span className="src-ico"><LinkIco /></span>

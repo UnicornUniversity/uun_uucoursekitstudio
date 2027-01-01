@@ -54,7 +54,8 @@ Rules every handler follows:
 | File | Responsibility |
 | --- | --- |
 | `sources.mjs` | The core's `sources` (files, links, web pages, `readSource`, `searchSources`) plus `setCoverage` (which lessons a source covers). |
-| `materialFigure.mjs` | A slide, a part of it or a picture of a pptx / docx material as a picture of the course: `takeFigure` (into `assets/`), `figureTag`, `withFigure` (the picture and its caption as one element of a text). Seeing the files is in the core: `materialPages` (index, look, take), `materialTools` (the agent's tools), `materialRender` (the hidden window `main.mjs` creates; no preload, no network). |
+| `pdfSource.mjs` | PDF materials: the core's `createPdfSource` (text page by page, pdf.js for the pages as pictures) with the `unpdf` of this app; `PDFJS_DIR` is served to the hidden window. |
+| `materialFigure.mjs` | A slide, a part of it or a picture of a pdf / pptx / docx material as a picture of the course: `takeFigure` (into `assets/`), `figureTag`, `withFigure` (the picture and its caption as one element of a text). Seeing the files is in the core: `materialPages` (index, look, take), `materialTools` (the agent's tools), `materialRender` (the hidden window `main.mjs` creates; no preload, no network). |
 | `inlineImages.mjs` | The core's `inlineImages` plus `IMAGE_KINDS` (the course entities whose texts hold pictures). |
 
 ## The agent and the check

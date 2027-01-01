@@ -49,8 +49,7 @@ Overview or an editor reports *Doesn’t match the uuCourseKit data model*. The 
 
 - Some pages of a book or document failed to load: **Update the offline copy**.
 - Only the first 500 pages of a document are downloaded; pick just the pages you need.
-- PDF cannot be added yet; convert it to docx, md or txt.
-- The agent does not see a chart or a picture of a presentation or a document (*not shown*): paste a screenshot of it into the chat. See [Pictures in materials](07-rules-and-materials.md#pictures-in-materials).
+- The agent does not see a chart or a picture of a presentation or a document (*not shown*): save the file as PDF in PowerPoint or Word and add it to the materials, or paste a screenshot of it into the chat. See [Pictures in materials](07-rules-and-materials.md#pictures-in-materials).
 
 ## Image generation
 

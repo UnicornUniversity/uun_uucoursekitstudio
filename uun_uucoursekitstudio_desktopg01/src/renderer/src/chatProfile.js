@@ -38,7 +38,7 @@ const toolLabels = () => ({
 export const courseChatProfile = {
   mcpServer: "course-studio",
   toolLabels,
-  attachFormats: "md, docx, pptx, html, txt",
+  attachFormats: "md, docx, pptx, pdf, html, txt",
   fences: { plan: "course-plan", questions: "course-questions", rules: "course-rules" },
   plan: {
     extract: extractPlan, isAnswer: isPlanAnswer, inheritStructure, fromHistory: plansFromHistory,

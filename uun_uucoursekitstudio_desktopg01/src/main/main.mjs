@@ -13,6 +13,7 @@ import { createAppUpdater } from "./appUpdate.mjs";
 import { installHelpSearch } from "@uun/uustudio-core/helpSearch";
 import { createSetup } from "./setup.mjs";
 import { createLogoRenderer } from "./logoRender.mjs";
+import { PDFJS_DIR } from "./pdfSource.mjs";
 import { createMaterialRender } from "@uun/uustudio-core/materialRender";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
@@ -85,9 +86,9 @@ app.whenReady().then(async () => {
     onSignedIn: () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (process.platform === "darwin") app.focus({ steal: true }); },
   });
   const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, auth, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
-  // slides and pictures of documents as pictures, for the agent to look at and take over (source_page_view, as uuBookKit Studio); the
+  // pages of PDF, slides and pictures of documents as pictures, for the agent to look at and take over (source_page_view, as uuBookKit Studio); the
   // hidden window goes with the main one, or the app would not quit (Windows, Linux) or open its window again (macOS)
-  const materialRender = createMaterialRender({ BrowserWindow, session });
+  const materialRender = createMaterialRender({ BrowserWindow, session, pdfjsDir: PDFJS_DIR });
   closeMaterials = materialRender.close;
   const api = createApi({
     materialRender,
@@ -119,7 +120,7 @@ app.whenReady().then(async () => {
         return await page.webContents.printToPDF({ pageSize: "A4", printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: '<div style="width:100%;font-size:8px;color:#8b93a3;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>' });
       } finally { page.destroy(); rm(tmp, { recursive: true, force: true }).catch(() => {}); }
     },
-    pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx", "pptx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+    pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx", "pptx", "pdf"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   // the app updates itself from the releases on GitHub (appUpdate.mjs)
   const updater = createAppUpdater({ app, net, shell, emit: (ch, payload) => win?.webContents.send(ch, payload), file: path.join(app.getPath("userData"), "update.json") });
   Object.assign(api, updater.channels);
@@ -163,7 +164,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("app:meta", () => ({ ok: true, data: {
     version: app.getVersion(), platform: process.platform,
     runtime: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
-    deps: Object.fromEntries(["@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk", "@uun/uustudio-core", "@uun/uustudio-ui", "mammoth", "jszip"].map((n) => [n, depVersion(n)])),
+    deps: Object.fromEntries(["@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk", "@uun/uustudio-core", "@uun/uustudio-ui", "mammoth", "jszip", "unpdf"].map((n) => [n, depVersion(n)])),
   } }));
   ipcMain.handle("app:setLang", async (_e, l) => { uiLang = l === "en" ? "en" : "cs"; setUiLang(uiLang); await rebuildMenu(); helpSearch(); return { ok: true, data: null }; });
   ipcMain.handle("theme:set", (_e, pref) => { nativeTheme.themeSource = ["light", "dark"].includes(pref) ? pref : "system"; return { ok: true, data: null }; });
