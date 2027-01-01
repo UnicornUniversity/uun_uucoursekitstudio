@@ -37,7 +37,7 @@ Under the message field are the options of this request:
 
 You can attach to a message:
 
-- **files** (md, docx, html, txt): with **Attach files** or by dragging them into the chat. The files are added to the study materials of the course and to the message,
+- **files** (md, docx, pptx, html, txt): with **Attach files** or by dragging them into the chat. The files are added to the study materials of the course and to the message,
 - **study materials**: the **Materials** button in the chat lists the course materials, **Attach** adds one to the message; **Manage materials** opens the Materials tab,
 - a **picture** (a screenshot): paste it with ⌘V or drop it (up to 10 MB); the agent looks at it,
 - a **link** to a uuBookKit book or a uuManagementKit document in the message: the app offers its pages to download, downloads them with your sign-in and attaches them as a material.

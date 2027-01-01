@@ -37,7 +37,7 @@ Pod polem zprávy jsou volby pro tento požadavek:
 
 Ke zprávě přiložíte:
 
-- **soubory** (md, docx, html, txt): tlačítkem **Přiložit soubory** nebo přetažením do chatu. Soubory se přidají do studijních materiálů kurzu a ke zprávě,
+- **soubory** (md, docx, pptx, html, txt): tlačítkem **Přiložit soubory** nebo přetažením do chatu. Soubory se přidají do studijních materiálů kurzu a ke zprávě,
 - **studijní materiály**: tlačítko **Materiály** v chatu ukáže materiály kurzu, **Přiložit** jeden přidá ke zprávě; **Spravovat materiály** otevře záložku Materiály,
 - **obrázek** (snímek obrazovky): vložte ho ⌘V nebo přetáhněte (nejvýš 10 MB); agent si ho prohlédne,
 - **odkaz** na knihu uuBookKit nebo dokument uuManagementKit ve zprávě: aplikace nabídne stránky ke stažení, stáhne je s vaším přihlášením a přiloží jako materiál.

@@ -13,6 +13,7 @@ import { createAppUpdater } from "./appUpdate.mjs";
 import { installHelpSearch } from "@uun/uustudio-core/helpSearch";
 import { createSetup } from "./setup.mjs";
 import { createLogoRenderer } from "./logoRender.mjs";
+import { createMaterialRender } from "@uun/uustudio-core/materialRender";
 
 const RENDERER = path.resolve(import.meta.dirname, "../renderer");
 const ICON = path.resolve(import.meta.dirname, "../../build/icon.png");
@@ -23,6 +24,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 app.setName(APP_NAME);
 
 let win = null;
+let closeMaterials = () => {}; // closes the hidden window that draws the materials
 let currentProject = null; // the dir of the course open in the window (for the menu)
 let agentsOk = null; // whether Claude Code or Codex can be used (null: not known yet); the Agent menu follows it
 let uiLang = "cs"; // the language of the app, as the window chose it in Settings (the menu follows it)
@@ -60,6 +62,7 @@ function createWindow() {
     webPreferences: { preload: path.join(import.meta.dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.once("ready-to-show", () => win.show());
+  win.on("closed", () => closeMaterials());
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(ORIGIN)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
   if (process.env.STUDIO_DEBUG) win.webContents.on("console-message", (e) => console.log(`[renderer] ${e.message}`));
@@ -82,7 +85,12 @@ app.whenReady().then(async () => {
     onSignedIn: () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (process.platform === "darwin") app.focus({ steal: true }); },
   });
   const setup = createSetup({ userDataDir: app.getPath("userData"), safeStorage, auth, nativeImage, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+  // slides and pictures of documents as pictures, for the agent to look at and take over (source_page_view, as uuBookKit Studio); the
+  // hidden window goes with the main one, or the app would not quit (Windows, Linux) or open its window again (macOS)
+  const materialRender = createMaterialRender({ BrowserWindow, session });
+  closeMaterials = materialRender.close;
   const api = createApi({
+    materialRender,
     photoDir: path.join(app.getPath("userData"), "photos"),
     renderLogo: createLogoRenderer({ BrowserWindow, origin: ORIGIN }),
     setup,
@@ -111,7 +119,7 @@ app.whenReady().then(async () => {
         return await page.webContents.printToPDF({ pageSize: "A4", printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: '<div style="width:100%;font-size:8px;color:#8b93a3;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>' });
       } finally { page.destroy(); rm(tmp, { recursive: true, force: true }).catch(() => {}); }
     },
-    pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
+    pickFiles: async () => (await dialog.showOpenDialog(win, { title: L("Přidat studijní materiály", "Add study materials"), properties: ["openFile", "multiSelections"], filters: [{ name: L("Dokumenty", "Documents"), extensions: ["md", "txt", "html", "htm", "docx", "pptx"] }] })).filePaths ?? [], auth: { ...auth, login: async () => auth.login({ audiences: (await listProjects()).map((p) => p.course?.baseUri).filter(Boolean) }) }, emit: (ch, payload) => win?.webContents.send(ch, payload) });
   // the app updates itself from the releases on GitHub (appUpdate.mjs)
   const updater = createAppUpdater({ app, net, shell, emit: (ch, payload) => win?.webContents.send(ch, payload), file: path.join(app.getPath("userData"), "update.json") });
   Object.assign(api, updater.channels);

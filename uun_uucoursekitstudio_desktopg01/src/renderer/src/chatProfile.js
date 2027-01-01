@@ -31,13 +31,14 @@ const toolLabels = () => ({
   structure_add: t("Přidávám do struktury", "Adding to the structure"), structure_move: t("Přesouvám ve struktuře", "Moving in the structure"), structure_remove: t("Mažu ze struktury", "Removing from the structure"), entity_update: t("Upravuji", "Updating"),
   card_add: t("Přidávám kartičku", "Adding a card"), question_add: t("Přidávám otázku", "Adding a question"), item_move: t("Přesouvám v lekci", "Moving in the lesson"), item_remove: t("Odebírám z lekce", "Removing from the lesson"),
   rules_add: t("Zapisuji pravidlo", "Writing a rule"), rules_update: t("Upravuji pravidlo", "Updating a rule"), persona_list: t("Čtu persony testu", "Reading the test personas"), persona_set: t("Upravuji personu", "Updating a persona"),
-  source_add_link: t("Stahuji materiál z odkazu", "Downloading material from a link"), sources_list: t("Čtu seznam materiálů", "Reading the list of materials"), source_read: t("Čtu studijní materiál", "Reading study material"), sources_search: t("Hledám v materiálech", "Searching the materials"), coverage_set: t("Zapisuji pokrytí lekce", "Writing lesson coverage"), uu5string_check: t("Kontroluji uu5string", "Checking uu5string"),
+  source_add_link: t("Stahuji materiál z odkazu", "Downloading material from a link"), sources_list: t("Čtu seznam materiálů", "Reading the list of materials"), source_read: t("Čtu studijní materiál", "Reading study material"), source_pages: t("Hledám obrázky v materiálu", "Finding the pictures of a material"), source_page_view: t("Prohlížím si materiál", "Looking at a material"), source_figure_insert: t("Přebírám obrázek z materiálu", "Taking over a picture of a material"), sources_search: t("Hledám v materiálech", "Searching the materials"), coverage_set: t("Zapisuji pokrytí lekce", "Writing lesson coverage"), uu5string_check: t("Kontroluji uu5string", "Checking uu5string"),
   test_add: t("Přidávám test", "Adding a test"), test_update: t("Upravuji test", "Updating a test"), test_range_set: t("Nastavuji rozsah testu", "Setting a test range"), test_ranges_auto: t("Rozděluji test po tématech", "Splitting a test by topics"), test_remove: t("Mažu test", "Deleting a test"), test_check: t("Kontroluji test", "Checking a test"), question_set_hidden: t("Nastavuji skryté otázky", "Setting hidden questions"), findings_list: t("Čtu nálezy kontroly", "Reading the check findings"), finding_set_status: t("Uzavírám nálezy kontroly", "Closing check findings"),
 });
 
 export const courseChatProfile = {
   mcpServer: "course-studio",
   toolLabels,
+  attachFormats: "md, docx, pptx, html, txt",
   fences: { plan: "course-plan", questions: "course-questions", rules: "course-rules" },
   plan: {
     extract: extractPlan, isAnswer: isPlanAnswer, inheritStructure, fromHistory: plansFromHistory,

@@ -50,6 +50,7 @@ Přehled nebo editor hlásí *Neodpovídá datovému modelu uuCourseKit*. Polož
 - Kniha nebo dokument má stránky, které se nenačetly: **Aktualizovat offline kopii**.
 - Stahuje se nejvýš prvních 500 stránek dokumentu; vyberte jen stránky, které potřebujete.
 - PDF zatím přidat nejde; převeďte ho do docx, md nebo txt.
+- Agent v prezentaci nebo dokumentu nevidí graf či obrázek (*not shown*): vložte do chatu snímek obrazovky s ním. Viz [Obrázky v materiálech](07-rules-and-materials.md#obrázky-v-materiálech).
 
 ## Generování obrázků
 

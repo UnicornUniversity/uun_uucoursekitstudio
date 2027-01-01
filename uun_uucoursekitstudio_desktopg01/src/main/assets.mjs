@@ -7,7 +7,7 @@ import { STUDIO_DIR } from "./courseStore.mjs";
 
 export const ASSETS_DIR = "assets";
 export const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml" };
-const EXT_OF = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "image/svg+xml": ".svg" };
+export const EXT_OF = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "image/svg+xml": ".svg" };
 export const MAX_IMAGE = 10 * 1024 * 1024;
 
 /** Copies a picture into assets/ of the course: returns its path relative to the course ("assets/…"). */

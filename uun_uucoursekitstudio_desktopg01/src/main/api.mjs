@@ -40,6 +40,7 @@ import { createCourseKitClient } from "./courseKitClient.mjs";
 import { linkKind, listSources, addFileSource, addLinkSource, removeSource, setCoverage, readSource, refreshLinkSource, sourceFile, saveSourceText } from "./sources.mjs";
 import { bookBase, downloadBook, previewBook, mkTarget, downloadMkDocument, previewMkDocument } from "@uun/uustudio-core/bookDownload";
 import { createAgentSessions } from "./agentSession.mjs";
+import { createMaterialPages, removeMaterialPages } from "@uun/uustudio-core/materialPages";
 import { createPictureFetcher } from "@uun/uustudio-core/webPictures";
 import { createHistory } from "@uun/uustudio-core/history";
 import { recordChange, recordPublish, readJournal, journalEntry, objectOf, pruneJournal, MERGE_WITHIN } from "./journal.mjs";
@@ -135,7 +136,7 @@ function uuAppGetter(auth, emit = () => {}) {
   };
 }
 
-export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a), pictures: pictureFetcher }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
+export function createApi({ photoDir = null, renderLogo = null, auth, emit = () => {}, reveal = () => {}, trash = null, appInfo = () => ({}), openPath = async () => "", openUrl = () => false, setup = null, pickFiles = async () => [], pickImage = async () => null, pickRulesFile = async () => null, pickBackup = async () => null, materialRender = null, saveFile = async () => null, printPdf = async () => { throw new Error("PDF export is not available."); }, onAgents = () => {}, agents = createAgentSessions({ emit, images: setup?.images ?? null, fetchLink: (...a) => linkFetcher?.(...a), copyBackground: (...a) => backgroundCopier?.(...a), remoteImage: (...a) => remoteImageReader?.(...a), pictures: pictureFetcher, materialPages: createMaterialPages({ render: materialRender }) }), audits = createAuditRunner({ emit }), agentList = listAgents, limits = readLimits, root = projectsRoot(), clientFor = (baseUri) => createCourseKitClient({ baseUri, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }), ebcFor = (baseUri, bid) => branchEbc({ baseUri, bid, token: async () => { const t = await auth.tokenFor(baseUri, { interactive: true }); return typeof t === "string" ? t : t.access; } }) }) {
   const uuAppGet = uuAppGetter(auth, emit);
   pictureGet = uuAppGet;
   pictureTokenOf = async (base) => { const t = await auth.tokenFor(base, { interactive: true }); return typeof t === "string" ? t : t.access; };
@@ -949,7 +950,7 @@ export function createApi({ photoDir = null, renderLogo = null, auth, emit = () 
       if (kind === "managementkit") { const t = mkTarget(u); if (!t) throw new Error(L("Neplatná adresa dokumentu uuManagementKit.", "Not an address of a uuManagementKit document.")); return { kind, ...(await previewMkDocument(uuAppGet(t.base), { oid: t.oid })) }; }
       return { kind, title: u, pages: [] };
     },
-    "sources:remove": async (dir, id) => removeSource(await inRoot(dir), id),
+    "sources:remove": async (dir, id) => { const d = await inRoot(dir), r = await removeSource(d, id); await removeMaterialPages(d, id).catch(() => { /* only pictures the agent looked at */ }); return r; },
     "sources:setCoverage": async (dir, lessonOid, ids) => { const r = await setCoverage(await inRoot(dir), lessonOid, ids); emit("course:changed", { dir, keys: [`lesson/${lessonOid}`] }); return r; },
     "course:rules": async (dir) => readFile(path.join(await inRoot(dir), RULES_FILE), "utf8").catch(() => ""),
     "course:setRules": async (dir, text) => { await writeFile(path.join(await inRoot(dir), RULES_FILE), String(text ?? ""), "utf8"); return true; },

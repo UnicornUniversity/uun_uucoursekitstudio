@@ -26,7 +26,7 @@ Pravidla jsou rozdělená do oddílů: **Obecné**, **Struktura kurzu**, **Karti
 
 ### Pravidla z příručky
 
-**Z příručky** vytvoří pravidla z existujícího návodu nebo stylové příručky: vložte odkaz na knihu uuBookKit, dokument uuManagementKit nebo webovou stránku (**Načíst**), nebo vyberte soubor md, txt, docx či html (**Vybrat soubor** nebo přetažením). Příručka se stáhne mezi studijní materiály kurzu a agent v nové konverzaci navrhne pravidla. V chatu se objeví karta **Návrh pravidel**: odškrtněte, co nechcete, a klikněte na **Zapsat pravidla**. O změny návrhu požádáte v chatu; **Zahodit** návrh zahodí.
+**Z příručky** vytvoří pravidla z existujícího návodu nebo stylové příručky: vložte odkaz na knihu uuBookKit, dokument uuManagementKit nebo webovou stránku (**Načíst**), nebo vyberte soubor md, txt, docx, pptx či html (**Vybrat soubor** nebo přetažením). Příručka se stáhne mezi studijní materiály kurzu a agent v nové konverzaci navrhne pravidla. V chatu se objeví karta **Návrh pravidel**: odškrtněte, co nechcete, a klikněte na **Zapsat pravidla**. O změny návrhu požádáte v chatu; **Zahodit** návrh zahodí.
 
 ### Sdílení pravidel
 
@@ -39,7 +39,7 @@ Materiály jsou podklady, ze kterých agent kurz tvoří: soubory a odkazy. Najd
 
 ### Přidání materiálu
 
-- **Soubory** (md, txt, html, docx): přetáhněte je na dlaždici **Přetáhněte soubory sem**, nebo na ni klikněte a vyberte z disku. Soubor se zkopíruje do projektu a aplikace z něj vytáhne text.
+- **Soubory** (md, txt, html, docx, pptx): přetáhněte je na dlaždici **Přetáhněte soubory sem**, nebo na ni klikněte a vyberte z disku. Soubor se zkopíruje do projektu a aplikace z něj vytáhne text.
 - **Odkazy**: do pole **Vložte odkaz** vložte adresu a stiskněte Enter (**Přidat odkaz**). Aplikace pozná, co odkaz je:
   - **kniha uuBookKit** nebo **dokument uuManagementKit**: nejdřív vyberete stránky a podstránky ke stažení (zaškrtnutí stránky zahrne i podstránky; **Hledat stránku…**), pak se s vaším přihlášením do Plus4U stáhne offline kopie textu,
   - **webová stránka**: stáhne se její text.
@@ -57,6 +57,18 @@ Seznam má dvě části: **V projektu (offline)** a **Odkazy (online)**. U mater
 - **Odebrat**: odebere materiál z projektu (u souboru i jeho kopii); obsah kurzu se nezmění.
 
 Agent materiály čte po částech, hledá v nich a s knihami uuBookKit a dokumenty uuManagementKit umí pracovat i přímo.
+
+### Obrázky v materiálech
+
+**Soubory pptx a docx** si agent umí i prohlédnout, nejen přečíst. Platí to také pro soubory, které jste přidali dřív, než to aplikace uměla.
+
+- Agent zjistí, na kterém snímku obrázky jsou, a otevře jen ty, které potřebuje. Stačí napsat *„podívej se na schéma na snímku 20“* nebo *„v přiložené prezentaci je schéma ekosystému, dej ho na rub této kartičky“*.
+- **pptx**: vidí celý snímek, tedy i schémata nakreslená z čar a tvarů. Do kurzu převezme celý snímek, jeden obrázek, nebo výřez.
+- **docx**: vidí jednotlivé obrázky a kresby, ne celé stránky. Dokument Word nemá stránky pevně dané, agent se proto řídí nadpisem a popiskem u obrázku.
+- Převzatý obrázek dostane pod sebe popisek se zdrojem (název souboru a snímek), nebo popisek, jaký chtějí pravidla kurzu. Může být v kartičce, otázce, textové odpovědi i popisu lekce, tématu, bloku nebo testu. U otázek T04 a T05 se stane obrázkem odpovědi, tam popisek není.
+- Do uuCourseKit se nahraje až při publikaci, jako každý nový obrázek.
+
+Snímky a kresby z Wordu kreslí aplikace sama, drobnosti (písmo, zalomení textu, efekty) se proto mohou od PowerPointu a Wordu lišit. Grafy vložené z Excelu, obrázky TIFF a kresby ze starých verzí Wordu nakreslit neumí a agent to řekne. Pomůže vložit do chatu snímek obrazovky.
 
 ### Pokrytí lekcí materiály
 

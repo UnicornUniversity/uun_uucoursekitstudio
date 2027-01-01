@@ -26,7 +26,7 @@ Rules are grouped in sections: **General**, **Course structure**, **Knowledge ca
 
 ### Rules from a guide
 
-**From a guide** creates rules from an existing manual or style guide: paste a link to a uuBookKit book, a uuManagementKit document or a web page (**Load**), or pick an md, txt, docx or html file (**Choose file** or drag it in). The guide is downloaded into the study materials of the course and the agent proposes rules in a new conversation. A **Proposed rules** card appears in the chat: untick what you do not want and click **Record rules**. Ask for changes to the proposal in the chat; **Discard** drops it.
+**From a guide** creates rules from an existing manual or style guide: paste a link to a uuBookKit book, a uuManagementKit document or a web page (**Load**), or pick an md, txt, docx, pptx or html file (**Choose file** or drag it in). The guide is downloaded into the study materials of the course and the agent proposes rules in a new conversation. A **Proposed rules** card appears in the chat: untick what you do not want and click **Record rules**. Ask for changes to the proposal in the chat; **Discard** drops it.
 
 ### Sharing rules
 
@@ -39,7 +39,7 @@ Materials are what the agent builds the course from: files and links. Find them 
 
 ### Adding a material
 
-- **Files** (md, txt, html, docx): drag them onto the **Drag files here** tile, or click it and choose from disk. The file is copied into the project and its text is extracted.
+- **Files** (md, txt, html, docx, pptx): drag them onto the **Drag files here** tile, or click it and choose from disk. The file is copied into the project and its text is extracted.
 - **Links**: paste an address into **Paste a link** and press Enter (**Add link**). The app recognises what the link is:
   - a **uuBookKit book** or **uuManagementKit document**: first pick the pages and subpages to download (ticking a page includes its subpages; **Find a page…**), then an offline copy of the text is downloaded with your Plus4U sign-in,
   - a **web page**: its text is downloaded.
@@ -57,6 +57,18 @@ The list has two parts: **In the project (offline)** and **Links (online)**. Eac
 - **Remove**: removes the material from the project (for a file, its copy too); the course content does not change.
 
 The agent reads materials part by part, searches them, and can work with uuBookKit books and uuManagementKit documents directly.
+
+### Pictures in materials
+
+The agent can **look at pptx and docx files**, not only read them. This also holds for files you added before the app could do it.
+
+- The agent finds out which slide the pictures are on and opens only those it needs. Just write *“look at the scheme on slide 20”* or *“the attached presentation has a scheme of the ecosystem, put it on the back of this card”*.
+- **pptx**: it sees the whole slide, so also schemes drawn from lines and shapes. It can take the whole slide, one picture or a part of it into the course.
+- **docx**: it sees the single pictures and drawings, not whole pages. A Word document has no fixed pages, so the agent goes by the heading and the caption at the picture.
+- A picture taken over gets a caption with its source under it (the name of the file and the slide), or the caption the rules of the course want. It can go into a card, a question, a text answer and the description of a lesson, topic, block or test. In T04 and T05 questions it becomes the picture of an answer, which has no caption.
+- It is uploaded to uuCourseKit when you publish, like every new picture.
+
+The app draws slides and Word drawings itself, so small things (fonts, line breaks, effects) may differ from PowerPoint and Word. It cannot draw charts inserted from Excel, TIFF pictures and drawings of old versions of Word, and the agent says so. Pasting a screenshot into the chat helps.
 
 ### Lesson coverage by materials
 

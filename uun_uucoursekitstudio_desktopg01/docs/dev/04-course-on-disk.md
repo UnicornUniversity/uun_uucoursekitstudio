@@ -28,6 +28,7 @@ A course project is a folder in the projects root (`STUDIO_PROJECTS_DIR` or `~/D
       logo.local.json             the author's edits of the logo, not published yet: only the changed editable fields (EDITABLE), `null` = remove the field; a field equal to the server copy is dropped
       images/<fileOid>.<ext>      cache of pictures already in uuCourseKit
       attachments/                screenshots pasted into the chat
+      material-pages/<id>/        slides and pictures of materials the agent looked at (can be made again)
       snapshots/<id>/             versions (same layout as the course + manifest.json)
       journal/                    the change history (journal.mjs): log.jsonl, open.json, objects/<hash>.json, pruned.json
 ```

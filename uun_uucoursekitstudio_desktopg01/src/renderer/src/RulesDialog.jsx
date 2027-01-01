@@ -17,7 +17,7 @@ const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* per view
 const SECTIONS = [t("Obecné", "General"), t("Struktura kurzu", "Course structure"), t("Kartičky", "Knowledge cards"), t("Otázky", "Questions"), t("Jazyk a styl", "Language and style")];
 
 /** `dir` null = only the rules of all courses (no course is open). `lessons` for the sections of single lessons. */
-/** A guide with rules (a uuBookKit book, a uuManagementKit document, a web page, or a file md / txt / docx / html): downloaded as a
+/** A guide with rules (a uuBookKit book, a uuManagementKit document, a web page, or a file md / txt / docx / pptx / html): downloaded as a
  * study material of the course, then the agent reads it and records its rules (onImport). */
 function GuideImport({ dir, scope, onImport, onCancel }) {
   const [url, setUrl] = useState("");
@@ -64,7 +64,7 @@ function GuideImport({ dir, scope, onImport, onCancel }) {
         <input className="field" autoFocus placeholder={t("Odkaz na knihu uuBookKit, dokument uuManagementKit nebo web", "Link to a uuBookKit book, uuManagementKit document or web page")} value={url} disabled={Boolean(busy)} onChange={(e) => setUrl(e.target.value)} />
         <button type="submit" className="primary" disabled={Boolean(busy) || !url.trim()}>{t("Načíst", "Load")}</button>
       </form>
-      <div className="rc-guide-row"><span className="mute">{t("nebo", "or")}</span><button type="button" disabled={Boolean(busy)} onClick={pick}>{t("Vybrat soubor", "Choose file")}</button><span className="mute">{t("md, txt, docx, html — můžete ho sem i přetáhnout", "md, txt, docx, html — you can also drag it here")}</span></div>
+      <div className="rc-guide-row"><span className="mute">{t("nebo", "or")}</span><button type="button" disabled={Boolean(busy)} onClick={pick}>{t("Vybrat soubor", "Choose file")}</button><span className="mute">{t("md, txt, docx, pptx, html — můžete ho sem i přetáhnout", "md, txt, docx, pptx, html — you can also drag it here")}</span></div>
       {busy && <p className="rc-guide-busy"><span className="st run" />{busy}</p>}
       {err && <p className="err">{err}</p>}
       <div className="rc-guide-row end"><button type="button" onClick={onCancel} disabled={Boolean(busy)}>{t("Zrušit", "Cancel")}</button></div>

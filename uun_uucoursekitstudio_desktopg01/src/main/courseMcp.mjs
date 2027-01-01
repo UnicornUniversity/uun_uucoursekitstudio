@@ -11,6 +11,7 @@ import { recordChange } from "./journal.mjs";
 import { courseTree, entityMap, hashOf } from "./courseModel/normalize.mjs";
 import { validateEntity, QUESTION_TYPES } from "./courseModel/schemas.mjs";
 import * as Edit from "./courseModel/edit.mjs";
+import { layoutOf, unlayout } from "./courseModel/layout.mjs";
 import { testKindOf, blockOfTest } from "./courseModel/testKinds.mjs";
 import { checkTest, checkTests, testRanges, hiddenShortfall } from "./courseModel/testCheck.mjs";
 import { topicPrompt, styleRules, backgroundRules, logoRules } from "./imagePrompt.mjs";
@@ -20,6 +21,9 @@ import { readAsset, cachedImage, saveAsset } from "./assets.mjs";
 import { sniff } from "@uun/uustudio-core/attachments";
 import { backgroundSummary, cleanColorConfig, makeBackground, withBackground, withoutBackground } from "./courseBackground.mjs";
 import { listSources, readSource, searchSources, setCoverage } from "./sources.mjs";
+import { takeFigure, figureTag, withFigure } from "./materialFigure.mjs";
+import { materialViewTools, cropArg, seeNote } from "@uun/uustudio-core/materialTools";
+import { IMAGE_KINDS } from "./inlineImages.mjs";
 import { readPersonas, writePersonas, BLOOM, readAudit, setFindingStatus } from "./audit.mjs";
 import { textSlots, missingIn, setTranslation, missingTranslations } from "./courseModel/translation.mjs";
 import { diagramFromMermaid, withDiagram, withDiagramsSimpleMode, readDiagrams, diagramIcons, iconRegister } from "@uun/uustudio-core/uubmlDiagram";
@@ -41,7 +45,7 @@ import { readRules, writeRules, readGlobalRules, writeGlobalRules, appendRule, a
 import { parseRules, editItem } from "@uun/uustudio-core/rulesDoc";
 
 /** Tools that change the course: taken away in Plan mode (the rules tools stay). */
-export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "structure_add", "structure_move", "structure_remove", "entity_update", "entity_translate", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set", "course_logo_picture_generate"];
+export const WRITE_TOOLS = ["image_generate", "topic_image_generate", "diagram_set", "source_figure_insert", "structure_add", "structure_move", "structure_remove", "entity_update", "entity_translate", "card_add", "question_add", "item_move", "item_remove", "coverage_set", "state_set", "test_add", "test_update", "test_range_set", "test_ranges_auto", "test_remove", "question_set_hidden", "finding_set_status", "course_background_generate", "course_background_copy", "course_background_colors_set", "course_background_remove", "course_logo_set", "course_logo_picture_generate"];
 export const writeToolNames = () => WRITE_TOOLS.map((t) => `mcp__${SERVER}__${t}`);
 
 /** A light check of uu5string: the prefix and balanced tags. Returns [] or a list of problems. */
@@ -99,7 +103,7 @@ export function mergeLogoPatch(logo, patch) {
   return out;
 }
 
-export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onLogo = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, pictures = null, lang: langOf = () => "cs" }) {
+export function createCourseTools({ dir, journal = null, onChange = () => {}, onRules = () => {}, onPersonas = () => {}, onLogo = () => {}, onAudit = () => {}, images = null, fetchLink = null, copyBackground = null, remoteImage = null, pictures = null, materialPages = null, lang: langOf = () => "cs" }) {
   async function change(op, ...args) {
     const model = await readModel(dir);
     const prev = journal ? structuredClone(entityMap(model)) : {}; // the entities as they were (the model is changed in place)
@@ -130,6 +134,20 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
   }
   const report = (r, what) => text({ ok: !Object.keys(r.problems).length, ...what, changed: r.changed, removed: r.removed, ...(Object.keys(r.problems).length ? { problems: r.problems, hint: "Saved, but fix the problems (call entity_update with corrected data)." } : {}) });
   const guard = (fn) => async (args) => { try { return await fn(args); } catch (e) { return fail(String(e?.message ?? e)); } };
+  /** A patch that changes one uu5string text of an entity by `edit`: a field, or an answer of answerList (answerIndex). Throws on what is no such text. */
+  function textPatch(cur, { key, field, lang: l, answerIndex }, edit) {
+    if (field === "answerList") {
+      const list = Array.isArray(cur.answerList) ? structuredClone(cur.answerList) : [];
+      const a = list[answerIndex ?? -1];
+      if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("answerIndex must point to a text answer (an LSI map) of T02 / T03 / T07.");
+      a[l] = edit(a[l]);
+      return { answerList: list };
+    }
+    if (["name", "oid", "type", "state"].includes(field)) throw new Error(`${field} is not a uu5string text.`);
+    const v = cur[field];
+    if (v != null && (typeof v !== "object" || Array.isArray(v))) throw new Error(`${field} is not a text (LSI map) of ${key}.`);
+    return { [field]: { ...(v ?? {}), [l]: edit(v?.[l]) } };
+  }
   const ref = z.string().describe("oid of the entity (24 hex chars) or a local id like local:ab12cd34ef56");
 
   const tools = [
@@ -176,19 +194,7 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
       } else {
         edit = (t) => { const r = withDiagramsSimpleMode(t, simpleMode, index); count = r.count; return r.text; };
       }
-      let patch;
-      if (field === "answerList") {
-        const list = Array.isArray(cur.answerList) ? structuredClone(cur.answerList) : [];
-        const a = list[answerIndex ?? -1];
-        if (!a || typeof a !== "object" || Array.isArray(a)) return fail("answerIndex must point to a text answer (an LSI map) of T02 / T03 / T07.");
-        a[l] = edit(a[l]);
-        patch = { answerList: list };
-      } else {
-        if (["name", "oid", "type", "state"].includes(field)) return fail(`${field} is not a uu5string text.`);
-        const v = cur[field];
-        if (v != null && (typeof v !== "object" || Array.isArray(v))) return fail(`${field} is not a text (LSI map) of ${key}.`);
-        patch = { [field]: { ...(v ?? {}), [l]: edit(v?.[l]) } };
-      }
+      const patch = textPatch(cur, { key, field, lang: l, answerIndex }, edit);
       if (!mermaid?.trim() && !count) return fail("The text has no uuBml diagram to set simpleMode of (draw one with mermaid).");
       return report(await change("updateEntity", key, { ...cur, ...patch }), { key, field, lang: l, ...(rep ? { diagram: rep } : { simpleMode, diagrams: count }) });
     })),
@@ -487,12 +493,49 @@ export function createCourseTools({ dir, journal = null, onChange = () => {}, on
       })),
     tool("item_remove", "Take a card or question out of a lesson (deleted when no other lesson or test uses it).", { lessonOid: ref, oid: ref },
       guard(async ({ lessonOid, oid }) => report(await change("unlinkItem", lessonOid, oid), {}))),
-    tool("sources_list", "The study materials of the course: files (with text you can read) and links to uuBookKit / uuManagementKit documents (read them with your uuBookKit / uuManagementKit tools) and web pages; with the lessons each covers.", {},
-      guard(async () => text((await listSources(dir)).map(({ id, kind, title, url, chars, lessonOids, error }) => ({ id, kind, title, url, chars, lessonOids, error }))))),
+    tool("sources_list", "The study materials of the course: files (with text you can read; a file with `see` — pptx, docx — can be SEEN too, not only read: source_pages says where its pictures and schemes are, source_page_view shows them) and links to uuBookKit / uuManagementKit documents (read them with your uuBookKit / uuManagementKit tools) and web pages; with the lessons each covers.", {},
+      guard(async () => text((await listSources(dir)).map(({ id, kind, file, title, url, chars, lessonOids, error }) => ({ id, kind, title, url, chars, lessonOids, error, see: materialPages ? seeNote({ kind, file }) : undefined }))))),
     ...(fetchLink ? [tool("source_add_link", "Add a link the author gives (a uuBookKit book, a uuManagementKit document, a web page) to the study materials: the app downloads it with the author's Plus4U sign-in (a whole book with all its pages). Returns its id; then read it with source_read. Use this for such links instead of the uuBookKit / uuManagementKit MCP tools.", { url: z.string().url(), title: z.string().optional() },
       guard(async ({ url, title }) => { const s = await fetchLink(url, title); return text({ ok: true, id: s.id, title: s.title, kind: s.kind, chars: s.chars ?? null, pages: s.pageCount ?? null, bookPages: s.bookPages ?? null, failedPages: s.failedList ?? null }); }))] : []),
     tool("source_read", "Read the text of a study material (part by part for long ones: offset, limit in characters).", { id: z.string(), offset: z.number().int().optional(), limit: z.number().int().optional() },
-      guard(async ({ id, offset, limit }) => text(await readSource(dir, id, { offset, limit })))),
+      guard(async ({ id, offset, limit }) => { const r = await readSource(dir, id, { offset, limit }); return text(materialPages ? { ...r, see: seeNote(r.source) } : r); })),
+    ...(materialPages ? [
+      ...materialViewTools({ dir, materialPages, project: "course" }),
+      tool("source_figure_insert", "Put a picture of a file of the study materials (pptx, docx) into the course as it is there, with its caption: `id` of the material, `figure` from source_pages: p20 = the whole slide, p20.1 = a picture on it, d3 = a picture of a Word document; `crop` = only a part in %. Look at it with source_page_view first, and for a scheme on a slide crop away the title and the footer. The picture is kept in assets/ of the course and uploaded on publish. Target: `key` with `field` (solution, task, instruction, desc … in `lang`; mode append, the default, or prepend) or an answer of answerList (answerIndex): a text answer of T02 / T03 / T07, or the picture of an answer of T04 / T05. Under a picture in a text goes its caption: by default its origin (\"Zdroj: <file>, snímek 5\"); give `caption` when the rules of the course want another wording or the slide itself names the author of the picture (always keep the origin in it), \"\" only when a rule says pictures have no caption. Without `key` the picture is only kept: the answer gives its path and a ready `tag` for card_add or entity_update (rows of T06). Never into feedback when a rule forbids pictures there.", {
+        id: z.string(), figure: z.string(), crop: cropArg,
+        key: z.string().optional().describe("'<kind>/<oid>' of a card, question, lesson, topic, block or test"), field: z.string().optional(), lang: z.string().optional(), answerIndex: z.number().int().min(0).optional(),
+        mode: z.enum(["append", "prepend"]).optional(), alt: z.string().optional().describe("what the picture shows, in the language of the text"), caption: z.string().optional(),
+        height: z.number().int().min(80).max(600).optional().describe("height in px (default 240; it opens large on a click)"),
+      }, guard(async ({ id, figure, crop, key, field, lang, answerIndex, mode, alt, caption, height }) => {
+        const l = lang || langOf();
+        let cur = null, imageAnswer = false;
+        if (key) { // the target is checked before the picture is made
+          const kind = key.split("/")[0];
+          cur = entityMap(await readModel(dir))[key];
+          if (!cur) return fail(`Not found: ${key}`);
+          if (!IMAGE_KINDS.includes(kind)) return fail(`The texts of ${key} cannot hold pictures (uuCourseKit has no attachments there).`);
+          if (!field) return fail("field is missing: which text of the entity gets the picture (solution, task, answerList with answerIndex …).");
+          if (field === "task" && (cur.type === "T01" || cur.type === "T09")) return fail(`The task of ${cur.type} is plain text with gaps: put the picture into its instruction.`);
+          imageAnswer = field === "answerList" && (cur.type === "T04" || cur.type === "T05");
+          if (imageAnswer) { if (!cur.answerList?.[answerIndex ?? -1]) return fail("answerIndex must point to an answer of the question."); }
+          else textPatch(cur, { key, field, lang: l, answerIndex }, (t) => t);
+        }
+        const f = await takeFigure(dir, materialPages, { id, figure, crop, lang: l });
+        const info = { figure, path: f.path, origin: f.origin, notShown: f.notShown };
+        if (imageAnswer) {
+          const list = structuredClone(cur.answerList), a = list[answerIndex];
+          a.imageFile = { ...(a.imageFile ?? {}), [l]: f.path };
+          return report(await change("updateEntity", key, { ...cur, answerList: list }), { key, field, answerIndex, lang: l, ...info, note: `An answer shows no caption: put the origin (${f.origin}) among the sources of the course (course.sources) if it is not there.` });
+        }
+        const label = { cs: "Zdroj", sk: "Zdroj" }[l] ?? "Source";
+        const text_ = caption ?? `${label}: ${f.origin}`, tag = figureTag({ path: f.path, name: alt ?? f.name, height }, text_);
+        if (!key) return text({ ok: true, ...info, caption: text_, tag });
+        // into the Section the app puts around the text, not next to it (the change lays the text out again)
+        const laidOut = layoutOf(key.split("/")[0], field === "answerList" ? "answer" : field, cur.type);
+        const others = Object.keys((field === "answerList" ? cur.answerList[answerIndex] : cur[field]) ?? {}).filter((x) => x !== l);
+        return report(await change("updateEntity", key, { ...cur, ...textPatch(cur, { key, field, lang: l, answerIndex }, (t) => withFigure(laidOut ? unlayout(t) : t, tag, mode)) }), { key, field, lang: l, ...info, caption: text_, ...(others.length ? { note: `The text is also in ${others.join(", ")}: the picture is now only in ${l}; put it there too (lang) so that the languages stay the same.` } : {}) });
+      })),
+    ] : []),
     tool("sources_search", "Find lines in the texts of the study materials that contain all the given words.", { query: z.string() },
       guard(async ({ query }) => text(await searchSources(dir, query)))),
     tool("coverage_set", "Record which study materials a lesson is based on (the coverage of lessons by materials the author sees).", { lessonOid: ref, sourceIds: z.array(z.string()) },
